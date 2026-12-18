@@ -3,36 +3,96 @@
 import { call, describeErrorHtml } from "./api.js"
 import { getAccessToken, loginAvailable } from "./auth.js"
 import { removeDraft } from "./core/drafts.js"
+import { showCheckedStops } from "./busStopsLayer.js"
+import { collectionKey, stopKeys } from "./core/stops.js"
 import { escapeHtml, getBusCollectionName, styleStopName } from "./core/text.js"
+import { pinPlacer } from "./core/visibility.js"
+import { SEVERITY_LOW } from "./engine/codes.js"
 import { loginAndReturn } from "./loginReturn.js"
+import { slideTo } from "./map.js"
 import { showMessage } from "./messageBox.js"
 import { downloadOsmChange } from "./oscDownload.js"
 import { session } from "./session.js"
 import { createElementFromHTML } from "./utils.js"
-import { switchView } from "./views.js"
+import { currentView, onViewShown, switchView } from "./views.js"
 
 const sumitBackBtn = document.querySelector("#view-submit .btn-back")
 const routeSummary = document.getElementById("route-summary")
 const submitUploadBtn = document.querySelector("#view-submit .btn-upload")
 const submitDownloadBtn = document.querySelector("#view-submit .btn-download")
+// what scrolls in the summary: the list, below the heading and the buttons
+const summaryScroller = document.querySelector("#view-submit .view-scroll")
 
 // --- the summary ---
 
-const processRouteStops = (data) => {
-    routeSummary.innerHTML = ""
+// The stops the user has checked off, by their place on the route: the key of
+// the collection and which time the route passes it ("node,1#0"), as a route
+// can pass a stop twice. Kept by stop rather than by place in the list, so the
+// checks survive stops added or removed while the summary is open, and going
+// back to the edit view; kept only while the relation is open, not in drafts.
+let checked = new Set()
 
+// The stops that came into the list while it was there (added on the map, in
+// the summary or in the edit view, or put back with undo), by the same keys:
+// marked until they are checked off, so that they can be found in it.
+let marked = new Set()
+
+// What the list shows now: its key for each item, and what it was built from,
+// to leave it alone when a new route has the same stops (the other relations
+// of split ways checked, a way changed elsewhere). null before the first list.
+let shownKeys = null
+let shownSignature = null
+let shownCollections = []
+
+const placeKeys = (busStops) => {
+    const passes = new Map()
+    return busStops.map((collection) => {
+        const key = collectionKey(collection)
+        const pass = passes.get(key) ?? 0
+        passes.set(key, pass + 1)
+        return `${key}#${pass}`
+    })
+}
+
+const forgetChecks = () => {
+    checked = new Set()
+    marked = new Set()
+    shownKeys = null
+    shownSignature = null
+    shownCollections = []
+    routeSummary.innerHTML = ""
+    showCheckedOnMap()
+}
+
+const processRouteStops = (data) => {
     // the vehicle of the route, as on the map pins
     const vehicle = session.tags?.[session.tags.type]
     const stopKind = ["trolleybus", "tram"].includes(vehicle) ? vehicle : "bus"
 
-    for (const collection of data.busStops) {
+    const keys = placeKeys(data.busStops)
+    const signature = `${stopKind}|${keys.join("|")}`
+    if (signature === shownSignature) return
+
+    // a stop that was not in the list before is marked
+    const previousKeys = shownKeys === null ? null : new Set(shownKeys)
+    const added = previousKeys === null ? [] : keys.filter((key) => !previousKeys.has(key))
+
+    // a stop taken off the route loses its check and its mark: one put back
+    // (or added again elsewhere) is to be checked again
+    checked = new Set(keys.filter((key) => checked.has(key)))
+    marked = new Set([...keys.filter((key) => marked.has(key)), ...added])
+
+    // the list is built again in place: where it was scrolled to stays
+    const scrollTop = summaryScroller.scrollTop
+    routeSummary.innerHTML = ""
+
+    for (const [index, collection] of data.busStops.entries()) {
         const isPlatform = collection.platform != null
         const isStop = collection.stop != null
 
-        routeSummary.appendChild(
-            createElementFromHTML(`
+        const item = createElementFromHTML(`
         <div class="route-summary-item">
-            <div class="stop-icon"><span class="ph ph-stop ph-stop-${stopKind}"></span><span class="ph ph-checkmark"></span></div>
+            <button type="button" class="stop-icon"><span class="ph ph-stop ph-stop-${stopKind}"></span><span class="ph ph-checkmark"></span></button>
             <div class="stop-name">${styleStopName(getBusCollectionName(collection))}</div>
             <div class="stop-info">
                 ${
@@ -52,28 +112,115 @@ const processRouteStops = (data) => {
                         : ""
                 }
             </div>
-        </div>`),
-        )
+        </div>`)
+
+        routeSummary.appendChild(item)
     }
 
-    const allItems = Array.from(routeSummary.querySelectorAll(".route-summary-item"))
+    shownKeys = keys
+    shownSignature = signature
+    shownCollections = data.busStops
+    showChecks()
 
-    for (const [outerIndex, outerItem] of allItems.entries()) {
-        outerItem.onclick = (e) => {
+    summaryScroller.scrollTop = scrollTop
+    // a stop just added in the summary is brought into view
+    if (added.length > 0 && currentView() === "submit") reveal(itemAt(keys.indexOf(added[0])))
+
+    // Clicking the icon of a stop that is not checked checks it off, and every
+    // stop before it; the checks after it stay, as a stop added while checking
+    // comes in between them. Clicking one that is checked takes its check off,
+    // and only its own. Clicking anywhere else on the stop (but its links)
+    // moves the map to it.
+    for (const [index, item] of Array.from(routeSummary.querySelectorAll(".route-summary-item")).entries()) {
+        item.querySelector(".stop-icon").onclick = (e) => {
             e.stopPropagation()
 
-            if (e.target.tagName === "A") return
+            const key = keys[index]
+            if (checked.has(key)) checked = new Set([...checked].filter((other) => other !== key))
+            else checked = new Set([...checked, ...keys.slice(0, index + 1)])
 
-            for (const [index, item] of allItems.entries()) {
-                item.classList.toggle("route-summary-item-checked", index <= outerIndex)
-            }
+            // a marked stop checked off is no longer marked
+            marked = new Set([...marked].filter((other) => !checked.has(other)))
+            showChecks()
+        }
+
+        item.onclick = (e) => {
+            e.stopPropagation()
+            if (e.target.closest("a")) return
+            // where its pin is, placed among all the stops as on the map
+            slideTo(pinPlacer(session.stops)(data.busStops[index]), 17)
         }
     }
 }
 
-session.on("route", ({ route }) => {
-    if (route) processRouteStops(route)
+const itemAt = (index) => routeSummary.querySelectorAll(".route-summary-item")[index] ?? null
+
+const showChecks = () => {
+    for (const [index, item] of routeSummary.querySelectorAll(".route-summary-item").entries()) {
+        const isChecked = checked.has(shownKeys[index])
+        item.classList.toggle("route-summary-item-checked", isChecked)
+        item.classList.toggle("route-summary-item-new", marked.has(shownKeys[index]))
+
+        const icon = item.querySelector(".stop-icon")
+        icon.title = isChecked ? "Take the check off" : "Check off, with the stops before it"
+        icon.setAttribute("aria-pressed", String(isChecked))
+    }
+    showCheckedOnMap()
+}
+
+// While the summary is shown, the stops checked off have a ring on the map. A
+// stop that the route passes twice has one when both are checked off.
+const showCheckedOnMap = () => {
+    if (currentView() !== "submit" || shownKeys === null) {
+        showCheckedStops(new Set())
+        return
+    }
+
+    const unchecked = new Set(shownCollections.filter((_, index) => !checked.has(shownKeys[index])).map(collectionKey))
+    const done = shownCollections.filter((collection) => !unchecked.has(collectionKey(collection)))
+    showCheckedStops(new Set(done.flatMap(stopKeys)))
+}
+
+// Shows an item of the list: the list is scrolled only when the item is out
+// of view, and then to put it in the middle, with the stops around it. Only
+// while the summary is shown: a hidden one has no size.
+const reveal = (item) => {
+    if (!item) return
+    const scroller = summaryScroller
+    const top = item.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
+    const bottom = top + item.offsetHeight
+    const inView = top >= scroller.scrollTop && bottom <= scroller.scrollTop + scroller.clientHeight
+
+    if (!inView) scroller.scrollTop = (top + bottom) / 2 - scroller.clientHeight / 2
+}
+
+// Back in the summary, it is where it was left (see views.js), with the first
+// stop that is not checked off, where checking goes on, in view.
+onViewShown((name) => {
+    showCheckedOnMap()
+    if (name !== "submit" || shownKeys === null) return
+    const next = shownKeys.findIndex((key) => !checked.has(key))
+    if (next !== -1) reveal(itemAt(next))
 })
+
+// The list stays while a change is being calculated, greyed out: the route
+// that comes next fills it in again, with the checks kept. A route that
+// cannot be finished is never summed up (the edit view shows it instead), so
+// it leaves the list as it was: one cut short by a missing way would take the
+// checks off the stops after the gap, and mark them all new once mended.
+session.on("route", ({ route }) => {
+    routeSummary.classList.toggle("route-summary-stale", !route)
+    submitDownloadBtn.disabled = !route
+    if (route && route.warnings.every((warning) => warning.severity === SEVERITY_LOW)) processRouteStops(route)
+    updateUploadButton()
+})
+
+// another relation, or this one loaded again as it is on OpenStreetMap, starts
+// with nothing checked; refreshing the map data keeps the checks
+session.on("load", ({ merge }) => {
+    if (!merge) forgetChecks()
+})
+session.on("clear", forgetChecks)
 
 sumitBackBtn.onclick = () => switchView("edit")
 
@@ -82,11 +229,18 @@ sumitBackBtn.onclick = () => switchView("edit")
 const pageElement = document.querySelector(".container-full-screen")
 let uploading = false
 
+// A route can be uploaded once it is calculated and the other relations of
+// the ways it splits are checked.
+const routeReady = () => Boolean(session.route) && session.route.relationCheck !== "pending"
+
 // Uploading needs an OpenStreetMap login; everything else works without one.
 export const updateUploadButton = () => {
     const label = submitUploadBtn.querySelector(".upload-label")
     if (uploading) {
         label.innerText = "Uploading…"
+        submitUploadBtn.disabled = true
+    } else if (getAccessToken() && !routeReady()) {
+        label.innerText = "Checking the route…"
         submitUploadBtn.disabled = true
     } else if (getAccessToken()) {
         label.innerText = "Upload to OSM"
@@ -109,7 +263,7 @@ submitUploadBtn.onclick = () => {
     }
 
     // no route of what is on the screen: nothing to upload
-    if (!session.route || uploading) return
+    if (!routeReady() || uploading) return
 
     const uploadRelationId = session.relationId
     const uploadEpoch = session.epoch

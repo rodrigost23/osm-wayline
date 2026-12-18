@@ -2,9 +2,11 @@
 // into changes.
 import { clearBusStopsPopup, entryExitText, markEntryExit, showContextMenu } from "./busStopsContext.js"
 import { entryExitEntry, stopEntry } from "./core/history.js"
-import { entryExitInEffect, isStopMember, stopElement } from "./core/stops.js"
+import { entryExitInEffect, isStopMember, stopElement, stopKeys } from "./core/stops.js"
 import { stopLabel } from "./core/text.js"
 import { memberSegmentBoxes, visibleStops } from "./core/visibility.js"
+import { WARNING_STOPS_FAR_AWAY, WARNING_STOPS_NOT_REACHED } from "./engine/codes.js"
+import { typedId } from "./engine/stops.js"
 import { setMapHandlers, showStops } from "./mapView.js"
 import { session } from "./session.js"
 
@@ -22,12 +24,36 @@ const indexSurroundings = () => {
     surroundings.load(memberSegmentBoxes(session.ways))
 }
 
+// The stops checked off in the summary, while it is shown: the keys of their
+// elements, as stopKeys gives them (see submitView.js).
+let checkedKeys = new Set()
+
+export const showCheckedStops = (keys) => {
+    checkedKeys = keys
+    draw()
+}
+
+// The stops that the warnings of the route name, as they name them ("node/104").
+const STOP_WARNINGS = [WARNING_STOPS_FAR_AWAY, WARNING_STOPS_NOT_REACHED]
+let warnedIds = new Set()
+
+// Each stop pin has a ring when it is checked off, and another when a warning names it.
+const withRings = (shownStop) => {
+    const collection = session.stops[shownStop.index]
+    const elements = [collection.platform, collection.stop].filter(Boolean)
+    return {
+        ...shownStop,
+        checked: shownStop.member && stopKeys(collection).some((key) => checkedKeys.has(key)),
+        warned: elements.some((element) => warnedIds.has(typedId(element))),
+    }
+}
+
 // Shown are the member stops, and the others near a member way.
 const draw = () => {
     const isNearRoute = (latLng) =>
         surroundings.search({ minX: latLng[0], minY: latLng[1], maxX: latLng[0], maxY: latLng[1] }).length > 0
 
-    const shown = session.stops && surroundings ? visibleStops(session.stops, isNearRoute) : []
+    const shown = session.stops && surroundings ? visibleStops(session.stops, isNearRoute).map(withRings) : []
 
     // the pins show the vehicle of the route: route=bus, trolleybus or tram
     showStops(shown, session.tags?.[session.tags.type])
@@ -40,7 +66,20 @@ const redrawAll = () => {
 }
 
 session.on("load", redrawAll)
-session.on("clear", redrawAll)
+session.on("clear", () => {
+    warnedIds = new Set()
+    redrawAll()
+})
+
+// The rings of the warnings follow the route. While a change is being
+// calculated, those of the route before stay, rather than blink.
+session.on("route", ({ route, pending }) => {
+    if (pending) return
+    const ids = new Set((route?.warnings ?? []).filter((warning) => STOP_WARNINGS.includes(warning.code)).flatMap((warning) => warning.extra))
+    if (ids.size === warnedIds.size && [...ids].every((id) => warnedIds.has(id))) return
+    warnedIds = ids
+    draw()
+})
 
 session.on("edit", ({ changes }) => {
     if (changes.stops.length > 0 || changes.entryExit?.length > 0) clearBusStopsPopup()

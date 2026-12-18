@@ -450,6 +450,124 @@ if (state.canFinish) {
 
     await downloadOsc("osmChange file built from the summary", "#view-submit .btn-download")
 
+    // Changing the stops while the summary is open keeps it open, and keeps
+    // what was checked off: take the second stop off the route, and put it
+    // back with undo (Ctrl+Z works in the summary too).
+    const itemCount = Number(await evaluate(`document.querySelectorAll("#route-summary .route-summary-item").length`))
+    if (itemCount >= 4) {
+        const summaryState = `JSON.stringify({
+            submit: ${visible("#view-submit")},
+            names: [...document.querySelectorAll("#route-summary .route-summary-item .stop-name")].map((e) => e.innerText),
+            checked: [...document.querySelectorAll("#route-summary .route-summary-item")].map((e) => e.classList.contains("route-summary-item-checked")),
+            fresh: [...document.querySelectorAll("#route-summary .route-summary-item")].map((e) => e.classList.contains("route-summary-item-new")),
+        })`
+        const routeSettled = `(async () => { const { route } = (await import("/static/js/session.js")).session; return Boolean(route) && route.relationCheck !== "pending" })()`
+
+        // clicking the name of a stop moves the map to its pin, and checks nothing off
+        await evaluate(`document.querySelectorAll("#route-summary .route-summary-item .stop-name")[3].click()`)
+        await waitFor(
+            "map moved to the fourth stop",
+            `(async () => {
+                const { session } = await import("/static/js/session.js")
+                const { pinPlacer } = await import("/static/js/core/visibility.js")
+                const { map } = await import("/static/js/map.js")
+                const [lat, lon] = pinPlacer(session.stops)(session.route.busStops[3])
+                const center = map.getCenter()
+                return !map.isMoving() && Math.abs(center.lat - lat) < 1e-5 && Math.abs(center.lng - lon) < 1e-5
+            })()`,
+            5000,
+        )
+        const navigated = JSON.parse(await evaluate(summaryState))
+        if (navigated.checked.some(Boolean)) await fail(`clicking the name of a stop checked ${JSON.stringify(navigated.checked)}`)
+
+        // check off the first three, with the icon of the third
+        await evaluate(`document.querySelectorAll("#route-summary .route-summary-item .stop-icon")[2].click()`)
+        const before = JSON.parse(await evaluate(summaryState))
+        if (before.checked.slice(0, 4).join() !== "true,true,true,false") await fail(`clicking the third stop checked ${JSON.stringify(before.checked)}`)
+
+        // the stops checked off have a ring on the map, while the summary is shown
+        const ringCounts = `import("/static/js/mapView.js").then(({ shownCounts }) => JSON.stringify(shownCounts().checkedStops))`
+        const ringed = Number(await evaluate(ringCounts))
+        if (ringed < 1 || ringed > 3) await fail(`${ringed} stops have the ring of a checked stop, after three were checked off`)
+
+        await evaluate(`(async () => {
+            const { session } = await import("/static/js/session.js")
+            const { stopEntry } = await import("/static/js/core/history.js")
+            const { collectionKey } = await import("/static/js/core/stops.js")
+            const key = collectionKey(session.route.busStops[1])
+            const collection = session.stops.find((c) => collectionKey(c) === key)
+            session.commit(stopEntry("Remove smoke test stop", collection, false))
+        })()`)
+        await waitFor("route calculated without the second stop", routeSettled, 60000)
+        await waitFor("summary without the second stop", `document.querySelectorAll("#route-summary .route-summary-item").length === ${itemCount - 1}`, 10000)
+        const removed = JSON.parse(await evaluate(summaryState))
+        if (!removed.submit) await fail("the summary closed when a stop was taken off the route")
+        if (removed.checked.slice(0, 3).join() !== "true,true,false")
+            await fail(`the checks did not follow the stops: ${JSON.stringify(removed.checked.slice(0, 3))} for ${JSON.stringify(removed.names.slice(0, 3))}`)
+
+        // the summary has the undo and redo buttons of the edit view
+        const reviewUndoTip = await evaluate(`document.querySelector("#view-submit .btn-undo").disabled ? null : document.querySelector("#view-submit .btn-undo").dataset.tip`)
+        if (!reviewUndoTip?.startsWith("Undo: Remove smoke test stop")) await fail(`the undo button of the summary says ${JSON.stringify(reviewUndoTip)}`)
+
+        await evaluate(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }))`)
+        await waitFor("route calculated with the stop put back", routeSettled, 60000)
+        const reviewRedoTip = await evaluate(`document.querySelector("#view-submit .btn-redo").disabled ? null : document.querySelector("#view-submit .btn-redo").dataset.tip`)
+        if (!reviewRedoTip?.startsWith("Redo: Remove smoke test stop")) await fail(`the redo button of the summary says ${JSON.stringify(reviewRedoTip)}`)
+        await waitFor("summary with the stop put back", `document.querySelectorAll("#route-summary .route-summary-item").length === ${itemCount}`, 10000)
+        const restored = JSON.parse(await evaluate(summaryState))
+        if (!restored.submit) await fail("the summary closed when the stop was put back")
+        if (restored.names.join("|") !== before.names.join("|")) await fail("undo did not put the stop back in its place")
+        if (restored.checked.slice(0, 4).join() !== "true,false,true,false")
+            await fail(`after undo the checks are ${JSON.stringify(restored.checked.slice(0, 4))}, expected the stop put back unchecked`)
+        if (restored.fresh.join() !== before.names.map((_, i) => i === 1).join()) await fail(`the stop put back is not marked as new: ${JSON.stringify(restored.fresh)}`)
+        console.log(`     checks kept through removing and restoring a stop in the summary`)
+
+        // A way taken off the middle of the route leaves a gap: the route
+        // cannot be finished, so the edit view comes back. Undone there and
+        // finished again, the summary still has its checks.
+        const gap = await evaluate(`(async () => {
+            const { session } = await import("/static/js/session.js")
+            const { waysEntry } = await import("/static/js/core/history.js")
+            const way = Object.values(session.ways).find((w) => w.member && w.id !== session.startWay.id && w.id !== session.stopWay.id)
+            if (!way) return false
+            session.commit(waysEntry("Remove smoke test way", [way], false))
+            return true
+        })()`)
+        // the list of the summary is put back where it was scrolled to after the edit view
+        const scrolledTo = await evaluate(`document.querySelector("#view-submit .view-scroll").scrollTop = 40, document.querySelector("#view-submit .view-scroll").scrollTop`)
+        if (gap) {
+            await waitFor("edit view back for the route with a gap", `${visible("#view-edit")} && document.querySelector("#view-edit .btn-next").disabled`, 60000)
+            if (Number(await evaluate(ringCounts)) !== 0) await fail("the rings of the checked stops stay on the map in the edit view")
+            await evaluate(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }))`)
+            await waitFor("finishing possible again", enabled("#view-edit .btn-next"), 60000)
+            await evaluate(`document.querySelector("#view-edit .btn-next").click()`)
+            await waitFor("summary shown again", visible("#view-submit"), 10000)
+            if (Number(await evaluate(ringCounts)) === 0) await fail("the rings of the checked stops did not come back with the summary")
+            const again = JSON.parse(await evaluate(summaryState))
+            if (again.names.join("|") !== restored.names.join("|") || again.checked.join() !== restored.checked.join())
+                await fail(`the checks did not survive the route with a gap: ${JSON.stringify(again.checked)}`)
+            if (again.fresh.join() !== restored.fresh.join()) await fail(`the marks did not survive the route with a gap: ${JSON.stringify(again.fresh)}`)
+            const scrollAgain = await evaluate(`document.querySelector("#view-submit .view-scroll").scrollTop`)
+            if (Math.abs(scrollAgain - scrolledTo) > 1) await fail(`the summary was scrolled to ${scrolledTo}, and is at ${scrollAgain} when shown again`)
+            console.log(`     checks, marks and scrolling kept through a route with a gap, back in the edit view`)
+        } else {
+            console.log("     no way between the first and the last; a gap not exercised")
+        }
+
+        // a marked stop is marked until it is checked off
+        await evaluate(`document.querySelectorAll("#route-summary .route-summary-item .stop-icon")[1].click()`)
+        const accepted = JSON.parse(await evaluate(summaryState))
+        if (accepted.fresh.some(Boolean)) await fail(`the stop checked off is still marked: ${JSON.stringify(accepted.fresh)}`)
+
+        // clicking a checked stop takes its check off, and only its own
+        await evaluate(`document.querySelectorAll("#route-summary .route-summary-item .stop-icon")[1].click()`)
+        const toggled = JSON.parse(await evaluate(summaryState))
+        if (toggled.checked.slice(0, 3).join() !== "true,false,true")
+            await fail(`clicking the checked second stop left ${JSON.stringify(toggled.checked.slice(0, 3))}`)
+    } else {
+        console.log("     fewer than four stops; editing in the summary not exercised")
+    }
+
     const uploadLabel = await evaluate(`document.querySelector(".upload-label").innerText`)
     console.log(`     upload button: "${uploadLabel}"`)
 } else {

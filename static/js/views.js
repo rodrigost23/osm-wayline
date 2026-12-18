@@ -12,8 +12,23 @@ let activeView = "load"
 
 export const currentView = () => activeView
 
+// Below its heading (and its bar of buttons), each view scrolls on its own
+// (.view-scroll in style.css). A view that is hidden loses where it was
+// scrolled to, so it is put back there when shown again, while the relation
+// is open.
+const scrollTops = new Map()
+
+const scrollerOf = (name) => document.querySelector(`#view-${name} .view-scroll`)
+
+// callbacks(name), after a view other than the one shown is shown
+const shownListeners = []
+
+export const onViewShown = (callback) => shownListeners.push(callback)
+
 export const switchView = (name) => {
     const className = `view-${name}`
+    const changed = name !== activeView
+    if (changed) scrollTops.set(activeView, scrollerOf(activeView)?.scrollTop ?? 0)
 
     for (const view of document.querySelectorAll(".view")) {
         if (view.id === className) view.classList.remove("d-none")
@@ -21,6 +36,12 @@ export const switchView = (name) => {
     }
 
     activeView = name
+
+    if (changed) {
+        const scroller = scrollerOf(name)
+        if (scroller) scroller.scrollTop = scrollTops.get(name) ?? 0
+        for (const callback of shownListeners) callback(name)
+    }
 }
 
 // The headings of the edit and the submit view name the route, with its
@@ -35,7 +56,9 @@ const showRouteName = () => {
     }
 }
 
-session.on("load", () => {
+session.on("load", ({ merge }) => {
+    // another relation, or this one loaded again, starts at the top
+    if (!merge) scrollTops.clear()
     showRouteName()
     for (const element of relationIdElements) element.innerText = `${session.relationId}`
     for (const element of relationUrlElements) element.href = `https://www.openstreetmap.org/relation/${session.relationId}`
@@ -46,7 +69,10 @@ session.on("edit", ({ changes }) => {
 })
 
 // a relation that is closed leaves the load view
-session.on("clear", () => switchView("load"))
+session.on("clear", () => {
+    switchView("load")
+    scrollTops.clear()
+})
 
 // After signing in to upload, the page comes back and goes straight on to the
 // summary, once there is a route that can be finished. The wish is made when

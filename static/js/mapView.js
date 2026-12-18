@@ -46,7 +46,9 @@ export const showWays = (ways) => {
 const STOP_KINDS = ["bus", "trolleybus", "tram"]
 const stopImage = (kind, member) => `stop-${kind}-${member ? "on" : "off"}`
 
-// stops: [{ index, latLng, member, name }]; name is HTML, shown on hover.
+// stops: [{ index, latLng, member, name, checked, warned }]; name is HTML,
+// shown on hover; checked: checked off in the summary, warned: named by a
+// warning, each drawn as a ring round the pin.
 // kind: the vehicle on the pins, one of STOP_KINDS (anything else: a bus).
 export const showStops = (stops, kind = "bus") => {
     if (!STOP_KINDS.includes(kind)) kind = "bus"
@@ -55,7 +57,7 @@ export const showStops = (stops, kind = "bus") => {
     data.stops = collection(
         stops.map((stop, position) => ({
             type: "Feature",
-            properties: { position, member: stop.member, icon: stopImage(kind, stop.member) },
+            properties: { position, member: stop.member, icon: stopImage(kind, stop.member), checked: Boolean(stop.checked), warned: Boolean(stop.warned) },
             geometry: { type: "Point", coordinates: toLngLat(stop.latLng) },
         })),
     )
@@ -95,6 +97,8 @@ export const showRoute = (latLngs) => {
 export const shownCounts = () => ({
     ways: shownWays.size,
     stops: shownStops.length,
+    checkedStops: shownStops.filter((stop) => stop.checked).length,
+    warnedStops: shownStops.filter((stop) => stop.warned).length,
     endpoints: data.endpoints.features.length,
     turnPoints: data.turns.features.length,
     ready,
@@ -456,6 +460,19 @@ mapReady.then(async () => {
     })
     map.addLayer({ id: "stops-on", type: "symbol", source: "stops", filter: isMember, layout: { ...icon, "icon-image": ["get", "icon"] } })
     map.addLayer({ id: "endpoints", type: "symbol", source: "endpoints", layout: { ...icon, "icon-image": ["get", "icon"] } })
+    // over all the pins, rings round the stops: dark round one checked off in
+    // the summary, amber (further out, when both) round one that a warning
+    // names, with dark edges to stand out from the yellow and orange of the
+    // roads. A pin on the route is 26 pixels across. Over the pins, so that no
+    // pin next to it hides a part of a ring; a click goes to the pin under it
+    // (see pick).
+    const isChecked = ["boolean", ["get", "checked"], false]
+    const isWarned = ["boolean", ["get", "warned"], false]
+    const ring = (color, width) => ({ "circle-opacity": 0, "circle-stroke-width": width, "circle-stroke-color": color })
+    const warnedRadius = ["case", isChecked, 18, 15]
+    map.addLayer({ id: "stops-warned-edge", type: "circle", source: "stops", filter: isWarned, paint: { ...ring("#1b1b1b", 5), "circle-radius": warnedRadius } })
+    map.addLayer({ id: "stops-warned", type: "circle", source: "stops", filter: isWarned, paint: { ...ring("#ffb000", 3), "circle-radius": warnedRadius } })
+    map.addLayer({ id: "stops-checked", type: "circle", source: "stops", filter: isChecked, paint: { ...ring("#1b1b1b", 3), "circle-radius": 14.5 } })
 
     ready = true
     animateRoute()

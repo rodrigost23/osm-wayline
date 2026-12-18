@@ -150,6 +150,11 @@ map.getContainer().addEventListener("contextmenu", (e) => e.preventDefault())
 // Centers the map on a position, at an OpenStreetMap zoom level.
 export const showOnMap = (latLng, osmZoom) => map.jumpTo({ center: toLngLat(latLng), zoom: osmZoom - OSM_ZOOM_OFFSET })
 
+// Slides the map to a position, zooming in to an OpenStreetMap zoom level when
+// it is further out than that, but never out.
+export const slideTo = (latLng, osmZoom) =>
+    map.easeTo({ center: toLngLat(latLng), zoom: Math.max(map.getZoom(), osmZoom - OSM_ZOOM_OFFSET), duration: 400 })
+
 const boundsOf = (latLngs) => {
     const bounds = new maplibregl.LngLatBounds()
     for (const latLng of latLngs) bounds.extend(toLngLat(latLng))

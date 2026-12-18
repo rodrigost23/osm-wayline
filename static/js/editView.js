@@ -149,8 +149,6 @@ const removeMembersList = (wayIds, what) => {
 }
 
 const processRouteWarnings = (data) => {
-    if (currentView() === "submit") switchView("edit")
-
     editWarnings.innerHTML = ""
     let highestSeverityLevel = 0
 
@@ -325,6 +323,12 @@ const processRouteWarnings = (data) => {
     const canExport = Boolean(data.ways) && highestSeverityLevel !== SEVERITY_UNCHANGED
     setFinishButtons({ canFinish, canExport })
 
+    // The summary stays open through changes made while it is shown, as long
+    // as the route can still be finished: only the edit view shows what
+    // keeps it from being finished. While the other relations of split ways
+    // are being checked, the summary waits for the result.
+    if (currentView() === "submit" && !canFinish && data.relationCheck !== "pending") switchView("edit")
+
     // after signing in to upload: straight on to the summary, if the route
     // allows (kept while the relations of split ways are being checked)
     if (data.relationCheck !== "pending") {
@@ -373,7 +377,9 @@ session.on("route", ({ route, error, pending }) => {
         })
     } else if (route) processRouteWarnings(route)
     else {
-        if (currentView() === "submit") switchView("edit")
+        // a route on its way keeps the summary open (see processRouteWarnings);
+        // without one coming, there is nothing to sum up
+        if (currentView() === "submit" && !pending) switchView("edit")
         setFinishButtons({ canFinish: false, canExport: false })
 
         // the warnings shown are about the route that has gone

@@ -101,26 +101,28 @@
             <span class="title-main" id="load-title">Open a route</span>
             <span class="title-sub" id="load-title-sub">Bus, trolleybus or tram (PTv2)</span>
           </h5>
-          <form class="body" id="load-relation-form">
-            <label class="small mb-1" for="relation-id-input">Relation ID</label>
-            <input type="text" class="form-control mb-2" id="relation-id-input" name="relation-id" required>
-            <button type="submit" class="btn btn-load btn-primary w-100">
-              Load
-            </button>
-            <div class="small text-muted mt-2 d-none" id="engine-status"></div>
-          </form>
+          <div class="view-scroll">
+            <form class="body" id="load-relation-form">
+              <label class="small mb-1" for="relation-id-input">Relation ID</label>
+              <input type="text" class="form-control mb-2" id="relation-id-input" name="relation-id" required>
+              <button type="submit" class="btn btn-load btn-primary w-100">
+                Load
+              </button>
+              <div class="small text-muted mt-2 d-none" id="engine-status"></div>
+            </form>
 
-          <div class="body pt-0" id="find-routes">
-            <button type="button" class="btn btn-outline-primary btn-sm w-100 btn-find-routes">Find routes in this view</button>
-            <div class="small text-muted mt-2 d-none" id="find-routes-status"></div>
-            <input type="search" class="form-control form-control-sm mt-2 d-none" id="find-routes-filter"
-              placeholder="Filter by number or name" aria-label="Filter the routes">
-            <div class="list-group small mt-2 d-none" id="find-routes-list"></div>
-          </div>
+            <div class="body pt-0" id="find-routes">
+              <button type="button" class="btn btn-outline-primary btn-sm w-100 btn-find-routes">Find routes in this view</button>
+              <div class="small text-muted mt-2 d-none" id="find-routes-status"></div>
+              <input type="search" class="form-control form-control-sm mt-2 d-none" id="find-routes-filter"
+                placeholder="Filter by number or name" aria-label="Filter the routes">
+              <div class="list-group small mt-2 d-none" id="find-routes-list"></div>
+            </div>
 
-          <div class="body pt-0 d-none" id="drafts">
-            <div class="small fw-bold mb-1">Unsaved changes</div>
-            <div class="list-group small" id="drafts-list"></div>
+            <div class="body pt-0 d-none" id="drafts">
+              <div class="small fw-bold mb-1">Unsaved changes</div>
+              <div class="list-group small" id="drafts-list"></div>
+            </div>
           </div>
         </div>
 
@@ -129,8 +131,8 @@
             <span class="title-main">Editing <b class="route-name"></b></span>
             <span class="title-sub">relation <a class="relation-url" target="_blank" rel="noopener" title="Open on OpenStreetMap">#<span class="relation-id"></span></a></span>
           </h5>
-          <div class="body">
-            <div class="btn-group w-100 mb-2 edit-toolbar" role="toolbar" aria-label="Relation">
+          <div class="view-toolbar">
+            <div class="btn-group w-100 edit-toolbar" role="toolbar" aria-label="Relation">
               <button type="button" class="btn btn-outline-secondary btn-back" aria-label="Select another route"
                 data-tip="Select another route"><span class="ph ph-arrow-left" aria-hidden="true"></span></button>
               <button type="button" class="btn btn-outline-secondary btn-undo" aria-label="Nothing to undo"
@@ -143,7 +145,8 @@
               <button type="button" class="btn btn-outline-secondary btn-start-over" aria-label="Start over"
                 data-tip="Start over: discard your changes and load the relation again"><span class="ph ph-trash" aria-hidden="true"></span></button>
             </div>
-
+          </div>
+          <div class="body view-scroll pt-0">
             <div class="small py-1 px-2 mb-2 d-none" id="edit-draft-notice"></div>
 
             <table class="table table-sm table-bordered table-tags mb-2">
@@ -185,14 +188,20 @@
             <span class="title-main">Review <b class="route-name"></b></span>
             <span class="title-sub">relation <a class="relation-url" target="_blank" rel="noopener" title="Open on OpenStreetMap">#<span class="relation-id"></span></a></span>
           </h5>
-          <div class="body">
-            <button class="btn btn-link btn-back p-0 mb-2"><span class="ph ph-arrow-left" aria-hidden="true"></span> Go back</button>
-
-            <div class="alert alert-light text-center small py-1 px-2 mb-2">
-              Clicking on the stops doesn't do anything.<br>
-              It's just to help you check the route.
+          <div class="view-toolbar">
+            <div class="btn-group w-100 edit-toolbar" role="toolbar" aria-label="Relation">
+              <button type="button" class="btn btn-outline-secondary btn-back" aria-label="Back to editing"
+                data-tip="Back to editing"><span class="ph ph-arrow-left" aria-hidden="true"></span></button>
+              <button type="button" class="btn btn-outline-secondary btn-undo" aria-label="Nothing to undo"
+                data-tip="Nothing to undo" disabled><span class="ph ph-undo" aria-hidden="true"></span></button>
+              <button type="button" class="btn btn-outline-secondary btn-redo" aria-label="Nothing to redo"
+                data-tip="Nothing to redo" disabled><span class="ph ph-redo" aria-hidden="true"></span></button>
+              <!-- not in use yet: they keep the buttons the size and the place they have in the edit view -->
+              <button type="button" class="btn btn-outline-secondary" aria-hidden="true" tabindex="-1" disabled></button>
+              <button type="button" class="btn btn-outline-secondary" aria-hidden="true" tabindex="-1" disabled></button>
             </div>
-
+          </div>
+          <div class="body view-scroll pt-0">
             <div id="route-summary"></div>
 
             <div class="actions">

@@ -68,7 +68,11 @@
   min-width: min(320px, calc(100% - 20px));
   max-width: 400px;
   max-height: calc(100% - 20px);
-  overflow-y: auto;
+  /* the heading of a view (and its bar of buttons) stays put, and only the
+     rest of the view scrolls, in its .view-scroll */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 
   background: white;
   border-radius: 3px;
@@ -81,11 +85,26 @@
   opacity: 1;
 }
 
-/* stays in view when the panel is scrolled, above the tips of the buttons */
+#menu .view {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#menu .view-scroll {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* the bar of buttons of the edit view and the summary, below the heading and
+   above what scrolls */
+#menu .view-toolbar {
+  flex: none;
+  padding: 12px 14px 8px;
+}
+
 #menu .title {
-  position: sticky;
-  top: 0;
-  z-index: 11;
+  flex: none;
   margin-bottom: 0;
   background: #eee;
   border-bottom: 1px solid #ccc;
@@ -126,7 +145,7 @@
   line-height: 1;
 }
 
-/* The edit view's buttons: one bar of icons. Each says what it does on hover
+/* The buttons of the edit view and the summary: one bar of icons. Each says what it does on hover
    or keyboard focus, from its data-tip. Disabled buttons say it too (Bootstrap
    turns their pointer events off). The tips of the outer buttons are lined up
    with the bar's ends, so that they stay inside the menu. */
@@ -413,6 +432,17 @@
   font-weight: bold;
 }
 
+/* the list while a change is being calculated */
+.route-summary-stale {
+  opacity: .5;
+  pointer-events: none;
+}
+
+/* a stop that came into the list while it was there, until it is checked off */
+.route-summary-item-new .stop-name {
+  background: #fff3a0;
+}
+
 .route-summary-item:hover .stop-name {
   text-decoration: underline;
 }
@@ -438,6 +468,18 @@
 
 .route-summary-item-checked .stop-icon {
   background: #0a9a1c;
+}
+
+/* the icon is the button that checks the stop off; the rest of the item shows it */
+.route-summary-item button.stop-icon {
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.route-summary-item button.stop-icon:hover {
+  /* inside the disc: the first item is at the top edge of the scrolling list, which would cut off a ring outside it */
+  box-shadow: inset 0 0 0 3px #1b1b1b;
 }
 
 .route-summary-item .stop-icon .ph-checkmark,
