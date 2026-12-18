@@ -45,6 +45,7 @@ export const loadRelation = (id, { restoreDraft }) => {
     if (loadRelationBtn.classList.contains("is-loading")) return
 
     session.open(id)
+    const epoch = session.epoch
     showTitle(id)
     relationIdInput.value = `${id}`
     relationIdInput.disabled = true
@@ -59,14 +60,23 @@ export const loadRelation = (id, { restoreDraft }) => {
         ? { relationId: id, downloadHistory: draft.downloadHistory, downloadTargets: [], reload: true }
         : { relationId: id }
 
+    // whether the draft is why it failed: it said what to download, or it
+    // was being put back on what was downloaded
+    let draftInvolved = Boolean(request.downloadHistory)
+
     call("query", request)
         .then((data) => {
+            draftInvolved = Boolean(draft)
             session.load(data, draft)
         })
         .catch((error) => {
             console.error(error)
             wantSubmit(false)
-            showMessage("danger", "Relation load failed", escapeHtml(describeError(error)))
+            // Nothing is open: a draft that was put back in part must not
+            // carry over into the next attempt (its base version, its history).
+            if (session.epoch === epoch) session.clear()
+            if (draftInvolved) showRestoreFailed(id, draft, error)
+            else showMessage("danger", "Relation load failed", escapeHtml(describeError(error)))
         })
         .finally(() => {
             showTitle()
@@ -76,6 +86,35 @@ export const loadRelation = (id, { restoreDraft }) => {
             loadRelationBtn.innerHTML = "Load"
         })
 }
+
+// Opening a relation with unsaved changes puts them back on map data that is
+// downloaded again. When that fails, it would fail the same way every time the
+// relation is opened, so the user is told that the changes are why, and can
+// try again (the failure may pass, as a server that is down does) or open the
+// relation without them.
+const showRestoreFailed = (id, draft, error) =>
+    showMessage(
+        "danger",
+        "Your unsaved changes could not be restored",
+        `Relation #${id} has unsaved changes from ${escapeHtml(formatSavedAt(draft.savedAt))}. ` +
+            `Opening it downloads its map data again and puts your changes back on it, and that failed:` +
+            `<br><br>${escapeHtml(describeError(error))}<br><br>` +
+            `You can try again, or discard your changes to open the relation as it is on OpenStreetMap.`,
+        {
+            actions: [
+                { label: "Try again", className: "btn-primary", onClick: () => loadRelation(id, { restoreDraft: true }) },
+                {
+                    label: "Discard my changes and open",
+                    className: "btn-outline-danger",
+                    onClick: () => {
+                        removeDraft(id)
+                        renderDraftsList()
+                        loadRelation(id, { restoreDraft: false })
+                    },
+                },
+            ],
+        },
+    )
 
 // Lists the drafts on the load view, so changes can be found again after a
 // crash or a power cut without remembering the relation ID.
