@@ -229,7 +229,7 @@ test("a stop of the relation outside the downloaded area is shown, is said to be
     // it is placed by the nearest point of the route, here its end, and only
     // said to be far away (low): it does not keep the route from being finished
     const route = await engine.call("calc_route", calcInput(1, query))
-    assert.deepEqual(route.warnings.find((w) => w.code === "stops_far_away")?.extra, ["401"])
+    assert.deepEqual(route.warnings.find((w) => w.code === "stops_far_away")?.extra, ["node/401"])
     assert.ok(memberList(route).includes("node/401:platform_exit_only"))
 
     const fixed = await engine.call("calc_route", calcInput(1, without(query, "node/401")))

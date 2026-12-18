@@ -325,8 +325,8 @@ test("a one-way street against the route stops it", async () => {
         [1, 1, 1, 1, 0],
     )
     assert.deepEqual([...route.warnings[0].extra].sort(), ["11", "12"])
-    assert.deepEqual([...route.warnings[2].extra].sort(), ["102", "103"])
-    assert.deepEqual([...route.warnings[4].extra].sort(), ["102", "103"])
+    assert.deepEqual([...route.warnings[2].extra].sort(), ["node/102", "node/103"])
+    assert.deepEqual([...route.warnings[4].extra].sort(), ["node/102", "node/103"])
 })
 
 // https://github.com/watmildon/humPTy-osm/issues/17
@@ -747,7 +747,7 @@ test("a stop the route does not pass is reported", async () => {
     assert.deepEqual(wayIds(route), ["10", "11", "12"])
     // it is still a member, placed at the nearest way, and flagged
     assert.ok(messages(route).includes("Some stops are far away"), messages(route).join())
-    assert.deepEqual(route.warnings.find((w) => w.message === "Some stops are far away").extra, ["104"])
+    assert.deepEqual(route.warnings.find((w) => w.message === "Some stops are far away").extra, ["node/104"])
 })
 
 test("existing roles are kept where they fit, and new members get the standard ones", async () => {
@@ -1197,7 +1197,8 @@ test("which roundtrip stop is listed at both ends, from the member list and the 
         ["10", false],
     ]
     const ring = route(open, ["1", "2", "3"], { closed: true })
-    const onFirstWay = (ids) => ({ firstWayStopIds: new Set(ids) })
+    // by type and id, as route.js stopsOnFirstWay gives them
+    const onFirstWay = (ids) => ({ firstWayStopIds: new Set(ids.map((id) => `node/${id}`)) })
 
     // from the member list, on a path that ends where it starts
     assert.deepEqual(stops(buildMembers(ring, listed("3", "1", "2", "3"))), ["3", "1", "2", "3"])
@@ -1798,7 +1799,7 @@ test("without a turn-round point the route does not double back", async () => {
 
     assert.deepEqual(wayIds(route), ["10", "11", "12"])
     assert.deepEqual(route.warnings.find((w) => w.code === "ways_not_used").extra, ["13"])
-    assert.deepEqual(route.warnings.find((w) => w.code === "stops_not_reached").extra, ["104"])
+    assert.deepEqual(route.warnings.find((w) => w.code === "stops_not_reached").extra, ["node/104"])
 
     // nor for a caller that knows nothing of them
     const { turnNodes, ...older } = calcInput(1, query)

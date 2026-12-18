@@ -266,7 +266,7 @@ export const checkForIssues = (route, ways, endWayId, collections, relationMembe
                 SEVERITY_LOW,
                 WARNING_STOPS_FAR_AWAY,
                 "Some stops are far away",
-                farAway.map((entry) => bestOf(entry.collection).id),
+                farAway.map((entry) => typedId(bestOf(entry.collection))),
             ),
         )
 
@@ -276,16 +276,15 @@ export const checkForIssues = (route, ways, endWayId, collections, relationMembe
     // other reached. The route's collections are not always the very objects
     // given (a stop position that is not on the path is left out of its
     // pair), so they are compared by the element a collection is known by:
-    // by type and id, as a node and a way can have the same number. The
-    // warning names them by id, as the others do.
+    // by type and id, as a node and a way can have the same number, and the
+    // warning names them so ("node/104"), as the stops far away are named.
     const countByElement = (list) => {
         const counts = new Map()
         for (const c of list) counts.set(typedId(bestOf(c)), (counts.get(typedId(bestOf(c))) ?? 0) + 1)
         return counts
     }
-    const idOf = new Map(collections.map((c) => [typedId(bestOf(c)), bestOf(c).id]))
     const reached = countByElement(route.busStops)
-    const notReached = [...countByElement(collections)].filter(([key, count]) => (reached.get(key) ?? 0) < count).map(([key]) => idOf.get(key))
+    const notReached = [...countByElement(collections)].filter(([key, count]) => (reached.get(key) ?? 0) < count).map(([key]) => key)
     if (notReached.length > 0) warnings.push(warning(SEVERITY_HIGH, WARNING_STOPS_NOT_REACHED, "Some stops are not reached", notReached))
 
     if (route.busStops.length < 2) warnings.push(warning(SEVERITY_HIGH, WARNING_TOO_FEW_STOPS, "The route has less than 2 stops"))

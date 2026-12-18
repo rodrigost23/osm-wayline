@@ -88,8 +88,8 @@ const repeatedStop = (route, relationMembers, firstWayStopIds, collections) => {
     // first stop alone: with two stops on that way it is not clear at which
     // the route starts and ends.
     if (again) {
-        // by type and id; a bare id, as callers gave it before, still counts
-        const onFirstWay = stops.filter((collection) => firstWayStopIds.has(typedKey(bestOf(collection))) || firstWayStopIds.has(bestOf(collection).id))
+        // by type and id: a node and a way can have the same number
+        const onFirstWay = stops.filter((collection) => firstWayStopIds.has(typedKey(bestOf(collection))))
         if (onFirstWay.length === 1 && onFirstWay[0] === stops[0]) return "first"
     }
     return null
@@ -120,8 +120,8 @@ const CHOICE_SUFFIXES = { entry_and_exit: "", entry_only: "_entry_only", exit_on
 //
 // Members are looked up by type and id: a node and a way can have the same
 // number. The options: firstWayStopIds, the stops reached on the route's
-// first way, by type and id ("node/1", as route.js stopsOnFirstWay gives them;
-// bare ids are understood too), which only roundtrips look at;
+// first way, by type and id ("node/1", as route.js stopsOnFirstWay gives
+// them), which only roundtrips look at;
 // collections, the stops as they were given to calc_route.
 export const buildMembers = (route, relationMembers, { firstWayStopIds = new Set(), collections = [] } = {}) => {
     const existing = new Map(relationMembers.map((m) => [typedKey(m), m]))
@@ -479,7 +479,7 @@ export const buildOsmChange = async (relationId, route, includeChangesetId, sour
     // the pieces the members name first, then the others in the order of the
     // editor pieces they hold, then any left: where nothing is joined, the
     // numbering of the editor pieces as they were uploaded before
-    for (const member of route.members) if (pieces.has(String(member.id))) give(String(member.id))
+    for (const member of route.members) if (member.type === "way" && pieces.has(String(member.id))) give(String(member.id))
     for (const way of route.extraWaysToUpdate ?? []) if (pieceOf.has(String(way.id))) give(pieceOf.get(String(way.id)))
     for (const pieceId of pieces.keys()) give(pieceId)
 
@@ -560,7 +560,8 @@ export const buildOsmChange = async (relationId, route, includeChangesetId, sour
     stripMetadata(relationData, includeChangesetId)
     relationData.member = route.members.map((member) => ({
         "@type": member.type,
-        "@ref": uniqueIds.get(member.id) ?? member.id,
+        // a piece of a way gets the id given to it above; other members keep theirs
+        "@ref": member.type === "way" ? (uniqueIds.get(member.id) ?? member.id) : member.id,
         "@role": member.role,
     }))
     // the tags it has, with the user's changes; members before tags, as

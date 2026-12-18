@@ -24,6 +24,7 @@ import {
     WARNING_WAYS_BEFORE_START,
     WARNING_WAYS_NOT_USED,
 } from "./engine/codes.js"
+import { bestOf, typedId } from "./engine/stops.js"
 import { refreshMapData } from "./downloadTriggers.js"
 import { onDraftChangedElsewhere, onDraftSaveFailure, saveCurrentDraft } from "./draftSaver.js"
 import { loadRelation } from "./loadView.js"
@@ -239,11 +240,11 @@ const processRouteWarnings = (data) => {
             </div>`)
 
             child.querySelector("button.primary").onclick = () => {
-                // show me
-                const stopId = warning.extra[0]
-                const stop = session.stops.find(
-                    (c) => (c.platform && c.platform.id === stopId) || (c.stop && c.stop.id === stopId),
-                )
+                // show me: the warning names a stop by the element it is
+                // known by, with its type ("node/104"), as a node and a way
+                // can have the same number
+                const stopKey = warning.extra[0]
+                const stop = session.stops.find((c) => typedId(bestOf(c)) === stopKey)
 
                 // where its pin is
                 if (stop) showOnMap(pinPlacer(session.stops)(stop), 19)
