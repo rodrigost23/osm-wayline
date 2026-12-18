@@ -1,7 +1,7 @@
 // Unsaved changes (see core/drafts.js). Once the user changes something, every
-// change is saved as a draft until it is uploaded or discarded. There is one
-// draft: changing another relation replaces it.
-import { saveDraft } from "./core/drafts.js"
+// change is saved as a draft until it is uploaded or discarded. Each relation
+// has its own draft; two tabs with the same relation open share one.
+import { relationIdOfDraftKey, saveDraft } from "./core/drafts.js"
 import { session } from "./session.js"
 
 let saveFailed = false
@@ -26,4 +26,20 @@ session.on("edit", saveCurrentDraft)
 
 session.on("clear", () => {
     saveFailed = false
+})
+
+// --- the same relation in another tab ---
+
+const elsewhereListeners = []
+
+// listener({ removed }): called when another tab or window saves the draft of
+// the relation open here (removed: false), which replaces the changes saved
+// from here, or removes it (removed: true), by uploading or discarding them.
+export const onDraftChangedElsewhere = (listener) => elsewhereListeners.push(listener)
+
+// The browser tells every other page of the site when storage is changed.
+window.addEventListener("storage", (e) => {
+    const relationId = relationIdOfDraftKey(e.key)
+    if (relationId === null || relationId !== session.relationId) return
+    for (const listener of elsewhereListeners) listener({ removed: e.newValue === null })
 })

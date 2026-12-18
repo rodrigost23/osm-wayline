@@ -1,6 +1,6 @@
 // The load view: the form that opens a relation, and the list of unsaved changes.
 import { call, describeError, onEngineStatus } from "./api.js"
-import { listDrafts, loadDraft, removeDraft } from "./core/drafts.js"
+import { listDrafts, loadDraft, relationIdOfDraftKey, removeDraft } from "./core/drafts.js"
 import { escapeHtml, formatSavedAt } from "./core/text.js"
 import { showMessage } from "./messageBox.js"
 import { session } from "./session.js"
@@ -43,15 +43,6 @@ const showTitle = (openingId = null) => {
 // Loads the relation; with restoreDraft, unsaved changes to it are restored.
 export const loadRelation = (id, { restoreDraft }) => {
     if (loadRelationBtn.classList.contains("is-loading")) return
-
-    const otherDraft = listDrafts().find((draft) => draft.relationId !== id)
-    if (
-        otherDraft &&
-        !confirm(
-            `You have unsaved changes to relation ${otherDraft.relationId}${otherDraft.nameOrRef ? ` (${otherDraft.nameOrRef})` : ""}. They will be discarded as soon as you change this one. Continue?`,
-        )
-    )
-        return
 
     session.open(id)
     showTitle(id)
@@ -124,6 +115,11 @@ const renderDraftsList = () => {
 }
 
 renderDraftsList()
+
+// drafts saved, uploaded or discarded in another tab or window
+window.addEventListener("storage", (e) => {
+    if (e.key === null || relationIdOfDraftKey(e.key) !== null) renderDraftsList()
+})
 
 // The engine starts in a moment; this mostly shows when it could not.
 onEngineStatus((status) => {

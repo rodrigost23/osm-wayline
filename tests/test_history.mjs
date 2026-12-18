@@ -363,7 +363,7 @@ globalThis.localStorage = {
     setItem: (key, value) => storage.set(key, String(value)),
     removeItem: (key) => storage.delete(key),
 }
-const { listDrafts, loadDraft, removeDraft, saveDraft } = await import("../static/js/core/drafts.js")
+const { listDrafts, loadDraft, relationIdOfDraftKey, removeDraft, saveDraft } = await import("../static/js/core/drafts.js")
 
 beforeEach(() => storage.clear())
 
@@ -376,14 +376,16 @@ test("a draft keeps the history", () => {
     assert.equal(loadDraft(8), null)
 })
 
-test("there is one draft: saving another relation's replaces it", () => {
+test("each relation has its own draft: saving one leaves the others", () => {
     saveDraft(draftOf(7))
     saveDraft(draftOf(7))
     assert.deepEqual(listDrafts().map((d) => d.relationId), [7])
 
     saveDraft(draftOf(8))
-    assert.deepEqual(listDrafts().map((d) => d.relationId), [8])
-    assert.equal(loadDraft(7), null)
+    assert.deepEqual(listDrafts().map((d) => d.relationId).sort(), [7, 8])
+    assert.equal(loadDraft(7).relationId, 7)
+    removeDraft(7)
+    removeDraft(8)
 
     // other things in the storage are left alone
     storage.set("relatify.settings", "{}")
@@ -392,6 +394,14 @@ test("there is one draft: saving another relation's replaces it", () => {
 
     removeDraft(9)
     assert.deepEqual(listDrafts(), [])
+})
+
+test("the relation of a draft's storage key, as a storage event names it", () => {
+    saveDraft(draftOf(7))
+    const [key] = storage.keys()
+    assert.equal(relationIdOfDraftKey(key), 7)
+    for (const other of [null, "humpty.settings", "humpty.draft.", "humpty.draft.x", "humpty.draft.07", "relatify.draft.7"])
+        assert.equal(relationIdOfDraftKey(other), null, other)
 })
 
 test("a draft that does not fit is reported", () => {

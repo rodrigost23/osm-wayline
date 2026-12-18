@@ -25,7 +25,7 @@ import {
     WARNING_WAYS_NOT_USED,
 } from "./engine/codes.js"
 import { refreshMapData } from "./downloadTriggers.js"
-import { onDraftSaveFailure, saveCurrentDraft } from "./draftSaver.js"
+import { onDraftChangedElsewhere, onDraftSaveFailure, saveCurrentDraft } from "./draftSaver.js"
 import { loadRelation } from "./loadView.js"
 import { showOnMap } from "./map.js"
 import { showMessage } from "./messageBox.js"
@@ -92,6 +92,15 @@ const showRestoredNotice = (draft, currentVersion) => {
         )
     else showDraftNotice("alert-secondary", `Restored your unsaved changes from ${when}.`, { discardButton: true })
 }
+
+onDraftChangedElsewhere(({ removed }) =>
+    showDraftNotice(
+        "alert-warning",
+        removed
+            ? "This relation's changes were uploaded or discarded in another tab or window. Your changes here are kept while this page is open, and saved again with your next change."
+            : "This relation is also being edited in another tab or window. Each saves its changes over the other's, so only the last one changed is kept: carry on in one of them only.",
+    ),
+)
 
 onDraftSaveFailure(() =>
     showDraftNotice(

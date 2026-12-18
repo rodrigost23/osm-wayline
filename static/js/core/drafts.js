@@ -1,7 +1,8 @@
 // Unsaved changes, kept in localStorage, so that they survive a login
-// redirect, a page reload, a crash or a power cut. There is one draft: saving
-// changes to a relation removes the draft of any other. A draft is removed
-// when its changes are uploaded or the user discards them.
+// redirect, a page reload, a crash or a power cut. There is a draft for each
+// relation with changes, so that relations edited in different tabs keep
+// theirs. A draft is removed when its changes are uploaded or the user
+// discards them.
 //
 // A draft holds only what the user decided, not the map data: that is fetched
 // again on restore (from the same map cells) and the decisions are put back on.
@@ -36,6 +37,14 @@ const KEY_PREFIX = `${SITE_KEY_PREFIX}draft.`
 const FORMAT = 1
 
 const keyFor = (relationId) => `${KEY_PREFIX}${relationId}`
+
+// The relation whose draft is kept under a storage key, or null for a key
+// that is not a draft's (as a storage event names it).
+export const relationIdOfDraftKey = (key) => {
+    if (typeof key !== "string" || !key.startsWith(KEY_PREFIX)) return null
+    const rest = key.slice(KEY_PREFIX.length)
+    return /^[1-9]\d*$/.test(rest) ? Number(rest) : null
+}
 
 const parse = (text) => {
     try {
@@ -91,9 +100,6 @@ export const removeDraft = (relationId) => localStorage.removeItem(keyFor(relati
 export const saveDraft = (draft) => {
     const key = keyFor(draft.relationId)
     const text = JSON.stringify({ ...draft, format: FORMAT, savedAt: new Date().toISOString() })
-
-    // there is one draft
-    for (const other of allKeys()) if (other !== key) localStorage.removeItem(other)
 
     try {
         localStorage.setItem(key, text)
