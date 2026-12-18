@@ -5,7 +5,7 @@ import { test } from "node:test"
 import { createEngine } from "../static/js/engine/engine.js"
 import { onewayOf } from "../static/js/engine/overpass.js"
 import { buildMembers } from "../static/js/engine/relationBuilder.js"
-import { angleBetweenWays, cannotBeat, searchRoute, selectBest } from "../static/js/engine/route.js"
+import { angleBetweenWays, buildGraph, cannotBeat, searchRoute, selectBest, selectNeighbors } from "../static/js/engine/route.js"
 import { sortStopsOnPath } from "../static/js/engine/stopsOnPath.js"
 import { relationTurnNodes, withTurnNodes } from "../static/js/engine/turnPoints.js"
 import { parseXml } from "../static/js/engine/xml.js"
@@ -2107,6 +2107,52 @@ test("the angle between two connected ways", () => {
     close(angleBetweenWays([at(0), at(1)], [at(1), at(1, 1)]), 90) // a turn
     close(angleBetweenWays([at(0), at(1)], [at(2), at(1)]), 180) // straight on, the other way drawn in reverse
     assert.throws(() => angleBetweenWays([at(0), at(1)], [at(5), at(6)]))
+})
+
+test("the angle between two ways that meet at the start of the first is measured where they meet", () => {
+    // https://github.com/watmildon/humPTy-osm/issues/38
+    const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 0.5, `${actual} != ${expected}`)
+    close(angleBetweenWays([at(1), at(0)], [at(1), at(1, 1)]), 90)
+    close(angleBetweenWays([at(1), at(0)], [at(1, 1), at(1)]), 90)
+    close(angleBetweenWays([at(1), at(0)], [at(1), at(2)]), 180)
+    close(angleBetweenWays([at(1), at(0)], [at(2), at(1)]), 180)
+})
+
+test("how much the path turns into each way that can follow, in the direction of travel", () => {
+    // https://github.com/watmildon/humPTy-osm/issues/38, https://github.com/watmildon/humPTy-osm/issues/55
+    // Way 1 is driven east to at(1). From there way 2 goes straight on, way 3
+    // turns north and way 4 goes nearly straight back. Way 5 goes west from
+    // at(0), the other end of way 1.
+    const turnsFrom = (first, firstNode) => {
+        const ways = new Map(
+            [
+                [1, first],
+                [2, [at(1), at(2)]],
+                [3, [at(1, 1), at(1)]],
+                [4, [at(1), at(0, 0.2)]],
+                [5, [at(0), at(-1)]],
+            ].map(([id, latLngs]) => [id, { id, latLngs, oneway: 0, connectedTo: [1, 2, 3, 4, 5].filter((other) => other !== id) }]),
+        )
+        Object.assign(ways.get(1), first.extra)
+        const graph = buildGraph(ways)
+        return Object.fromEntries(selectNeighbors(graph.get(1)[firstNode]).map(([neighbor, turn]) => [neighbor.way.id, Math.round(turn)]))
+    }
+
+    // drawn east, and drawn west and driven against the way it is drawn
+    for (const turns of [turnsFrom([at(0), at(1)], "start"), turnsFrom([at(1), at(0)], "end")]) {
+        assert.deepEqual(Object.keys(turns).sort(), ["2", "3", "4"])
+        assert.equal(turns[2], 0)
+        assert.equal(turns[3], 90)
+        assert.ok(turns[4] > 150, `nearly straight back turns ${turns[4]}`)
+    }
+
+    // where the bus may turn round at the end of way 1, way 5 is reached by
+    // turning round and driving way 1 back west, straight on into way 5
+    const first = [at(0), at(1)]
+    first.extra = { turn_in_place_end: true }
+    const turns = turnsFrom(first, "start")
+    assert.equal(turns[5], 180)
+    assert.equal(turns[2], 0)
 })
 
 test("every warning says which one it is, apart from the English text", async () => {

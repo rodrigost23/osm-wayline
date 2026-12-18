@@ -158,14 +158,15 @@ export const angleBetweenWays = (latLngs1, latLngs2) => {
     const start2 = latLngs2[0]
     const end2 = last(latLngs2)
 
-    // only the segments next to the meeting point are considered; the angle is at b
+    // only the segments next to the meeting point are considered; the angle is
+    // at b (https://github.com/watmildon/humPTy-osm/issues/38)
     let a
     let b
     let c
     if (sameLatLng(end1, start2)) [a, b, c] = [latLngs1[latLngs1.length - 2], end1, latLngs2[1]]
     else if (sameLatLng(end1, end2)) [a, b, c] = [latLngs1[latLngs1.length - 2], end1, latLngs2[latLngs2.length - 2]]
-    else if (sameLatLng(start1, start2)) [a, b, c] = [start1, latLngs1[1], latLngs2[1]]
-    else if (sameLatLng(start1, end2)) [a, b, c] = [start1, latLngs1[1], latLngs2[latLngs2.length - 2]]
+    else if (sameLatLng(start1, start2)) [a, b, c] = [latLngs1[1], start1, latLngs2[1]]
+    else if (sameLatLng(start1, end2)) [a, b, c] = [latLngs1[1], start1, latLngs2[latLngs2.length - 2]]
     else throw new Error("Ways are not connected")
 
     const d12 = haversineDistance(a, b)
@@ -180,12 +181,28 @@ export const angleBetweenWays = (latLngs1, latLngs2) => {
     return degrees(Math.acos(Math.min(Math.max(cosAngle, -1), 1)))
 }
 
-// [neighbor, how far it is from going straight on, in degrees (0-90)]
-const selectNeighbors = (way, neighbors) => {
+// A node's points in the order it is driven.
+const inTravelOrder = (node) => (node.isStart ? node.way.latLngs : [...node.way.latLngs].reverse())
+
+// The ways that can follow a node: [neighbor, how much the path turns to take
+// it, in degrees]. Going straight on is 0, a right-angle turn 90 and going
+// straight back the way it came 180
+// (https://github.com/watmildon/humPTy-osm/issues/55). The turn is measured
+// in the direction of travel, so where two ways meet at both ends it is
+// measured at the end that is driven to. A neighbor that is reached by
+// turning round at the end of the way is the 180 of turning round, and the
+// turn from driving the way back into the neighbor.
+export const selectNeighbors = (node) => {
+    const neighbors = node.opposite.connectedTo
     if (neighbors.length === 0) return []
     if (neighbors.length === 1) return [[neighbors[0], 0]]
-    // Folding makes a sharp turn score like a gentle bend: https://github.com/watmildon/humPTy-osm/issues/55
-    return neighbors.map((neighbor) => [neighbor, 90 - Math.abs(90 - angleBetweenWays(way.latLngs, neighbor.way.latLngs))])
+    const driven = inTravelOrder(node)
+    const drivenBack = [...driven].reverse()
+    return neighbors.map((neighbor) => {
+        const next = inTravelOrder(neighbor)
+        if (node.opposite.uTurnTo?.has(neighbor)) return [neighbor, 180 + 180 - angleBetweenWays(drivenBack, next)]
+        return [neighbor, 180 - angleBetweenWays(driven, next)]
+    })
 }
 
 // The stops along a way in the direction of travel: [on the kerb side, on the
@@ -324,7 +341,7 @@ const searchPaths = (endWayId, stopsByWay, rules, from, maxLength, only, within,
     const neighbors = new Map()
     const neighborsOf = (node) => {
         let found = neighbors.get(node)
-        if (!found) neighbors.set(node, (found = selectNeighbors(node.way, node.opposite.connectedTo)))
+        if (!found) neighbors.set(node, (found = selectNeighbors(node)))
         return found
     }
 
