@@ -1,4 +1,5 @@
 // Page entry point.
+import "./preflight.js" // first: it stops the page in a browser that cannot run it
 import { config } from "../../config.js"
 import { completeLogin, fetchUser, getAccessToken, isLoginReturn, loginAvailable, logout } from "./auth.js"
 import { showMessage } from "./messageBox.js"

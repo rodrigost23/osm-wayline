@@ -5,6 +5,7 @@
 import * as maplibregl from "../maplibre/maplibre-gl.mjs"
 import { initialMapView, readMapHash } from "./core/mapHash.js"
 import { KEY_PREFIX } from "./core/storageKeys.js"
+import { showStartupProblems } from "./preflight.js"
 import { createElementFromHTML } from "./utils.js"
 
 export const toLngLat = (latLng) => [latLng[1], latLng[0]]
@@ -41,10 +42,27 @@ const baseLayers = {
 }
 const baseLayerId = (name) => `base ${name}`
 
-const savedBaseLayer = localStorage.getItem("baseLayer")
+const savedBaseLayer = (() => {
+    try {
+        return localStorage.getItem("baseLayer")
+    } catch {
+        return null
+    }
+})()
 let selectedBaseLayer = savedBaseLayer in baseLayers ? savedBaseLayer : "OpenStreetMap"
 
-export const map = new maplibregl.Map({
+// MapLibre fails here when it cannot draw (see core/capabilities.js): the page
+// then says why, where it would otherwise stay blank.
+const createMap = (options) => {
+    try {
+        return new maplibregl.Map(options)
+    } catch (error) {
+        if (error?.name === "GPUInitializationError" || /WebGL/.test(error?.message ?? "")) showStartupProblems(["webgl2"])
+        throw error
+    }
+}
+
+export const map = createMap({
     container: "map",
     style: {
         version: 8,
@@ -192,7 +210,11 @@ for (const name of Object.keys(baseLayers)) {
 }
 layerSelect.firstElementChild.onchange = (e) => {
     selectedBaseLayer = e.target.value
-    localStorage.setItem("baseLayer", selectedBaseLayer)
+    try {
+        localStorage.setItem("baseLayer", selectedBaseLayer)
+    } catch {
+        // storage is full or turned off: the default layer is shown next time
+    }
     for (const name of Object.keys(baseLayers))
         map.setLayoutProperty(baseLayerId(name), "visibility", name === selectedBaseLayer ? "visible" : "none")
 }
