@@ -57,6 +57,20 @@ export const hiddenMembersHtml = (members) => {
     return items.length > 0 ? `<ul class="warning-members">${items.join("")}</ul>` : ""
 }
 
+// The route's ways that the editor could not load (unsupportedWays of the
+// engine's query: { id, kind }), as a list of links to them on OpenStreetMap
+// with what they are after each ("highway=footway"). Returns HTML.
+export const unsupportedWaysHtml = (ways) => {
+    const items = (ways ?? [])
+        .filter((way) => Number.isSafeInteger(way.id))
+        .map((way) => {
+            const name = `way/${way.id}`
+            const kind = way.kind ? ` (${escapeHtml(way.kind)})` : ""
+            return `<li><a href="https://www.openstreetmap.org/${name}" target="_blank" rel="noopener">${name}</a>${kind}</li>`
+        })
+    return items.length > 0 ? `<ul class="warning-members">${items.join("")}</ul>` : ""
+}
+
 // Sets a stop number at the start or the end of a name in boxed digits.
 // Takes and returns HTML.
 export const styleStopName = (name) =>

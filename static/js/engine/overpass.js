@@ -147,8 +147,10 @@ export const ROUTABLE_HIGHWAY = new Set([
 ])
 // routable only when buses are explicitly allowed
 export const ROUTABLE_HIGHWAY_DESIGNATED = new Set(["pedestrian"])
-// not routable unless buses are explicitly allowed
-export const NON_ROUTABLE_SERVICE = new Set(["driveway", "parking_aisle", "alley", "emergency_access"])
+// Service roads of every kind are routable, driveways, parking aisles, alleys
+// and emergency access roads too: bus terminals and turning loops are often
+// mapped so (https://github.com/watmildon/humPTy-osm/issues/67). Those closed
+// to traffic are left out by their access tags, as other roads are.
 
 const NO_ACCESS = new Set(["private", "customers", "no"])
 
@@ -158,7 +160,6 @@ export const isRoutable = (tags, routeType) => {
 
     const highwayValid = ROUTABLE_HIGHWAY.has(tags.highway)
     const highwayDesignatedValid = ROUTABLE_HIGHWAY_DESIGNATED.has(tags.highway)
-    const serviceValid = !NON_ROUTABLE_SERVICE.has(tags.service ?? "no")
 
     let accessDesignated = false
     let accessValid = true
@@ -171,7 +172,17 @@ export const isRoutable = (tags, routeType) => {
 
     const noAreaValid = (tags.area ?? "no") === "no"
 
-    return (highwayValid || (highwayDesignatedValid && accessDesignated)) && (serviceValid || accessDesignated) && accessValid && noAreaValid
+    return (highwayValid || (highwayDesignatedValid && accessDesignated)) && accessValid && noAreaValid
+}
+
+// A way of the relation's route is loaded when it is a road, whatever its
+// access tags say: the mapper put it on the route, and a way the editor cannot
+// show would stop the route there. Footways, paths and the like stay out, kept
+// in the member list where they are (see relationBuilder.keepHiddenMembers).
+export const isRoutableMember = (tags, routeType) => {
+    if (routeType === "tram") return true
+    if (routeType !== "bus") throw new Error(`Unsupported route type '${routeType}'`)
+    return (ROUTABLE_HIGHWAY.has(tags.highway) || ROUTABLE_HIGHWAY_DESIGNATED.has(tags.highway)) && (tags.area ?? "no") === "no"
 }
 
 // Which way a route's vehicles may go along a way: 1 in the direction it is
@@ -459,6 +470,8 @@ export class Overpass {
 
     // Everything in the given boxes, as the element lists of buildQuery().
     // The session only keeps the cache of one editing session apart from the next.
+    // It is also given the relation's route ways (see queryRelation), which
+    // this query does not need: it gets every road, whatever its tags.
     _downloadCells(session, cellBbs, cellBbsExpanded, routeType) {
         const timeout = 180
         const query = buildQuery(cellBbs, cellBbsExpanded, timeout, routeType)
@@ -467,7 +480,7 @@ export class Overpass {
 
     // Downloads every set of cells in the history (the cache holds all but the
     // newest) and joins the results. -> [the element lists, the downloaded boxes]
-    async _queryRelationHistory(relationId, downloadHistory, routeType) {
+    async _queryRelationHistory(relationId, downloadHistory, routeType, memberWays) {
         if (downloadHistory.history.length === 0 || downloadHistory.history.some((cells) => cells.length === 0))
             throw new Error("No grid cells to download")
 
@@ -480,7 +493,7 @@ export class Overpass {
 
             this.log(`[${this.name.toUpperCase()}] Downloading ${cellBbs.length} cells for relation ${relationId}`)
 
-            const elements = await this._downloadCells(downloadHistory.session, cellBbs, cellBbsExpanded, routeType)
+            const elements = await this._downloadCells(downloadHistory.session, cellBbs, cellBbsExpanded, routeType, memberWays)
             // copies: the downloaded lists stay in the cache
             if (allElements === null) allElements = elements.map((list) => [...list])
             else for (const [i, list] of elements.entries()) allElements[i].push(...list)
@@ -495,15 +508,18 @@ export class Overpass {
     // answered from the cache. memberStops: (Set of the OSM ids of the ways
     // downloaded as roads) -> promise of the relation's own stops and
     // platforms, as the download gives stops (see memberStops.js). They are
-    // shown whatever their name, kind or place.
+    // shown whatever their name, kind or place. memberWays: the OSM ids of the
+    // relation's route ways (its way members that are not stops or platforms),
+    // which are loaded when they are roads, whatever their access tags (see
+    // isRoutableMember; https://github.com/watmildon/humPTy-osm/issues/67).
     // -> { bounds, downloadHistory, downloadTriggers, ways (Map), idMap (Map), stopCollections, restrictions }
     // restrictions: the turn restrictions that hold for the route's vehicles (see turnRestrictions.js)
-    queryRelation(relationId, downloadHistory, downloadTargets, routeType, { version = null, memberStops = async () => [] } = {}) {
+    queryRelation(relationId, downloadHistory, downloadTargets, routeType, { version = null, memberStops = async () => [], memberWays = new Set() } = {}) {
         const key = JSON.stringify([relationId, version, downloadHistory, downloadTargets, routeType])
-        return this.relationCache.get(key, () => this._queryRelation(relationId, downloadHistory, downloadTargets, routeType, memberStops))
+        return this.relationCache.get(key, () => this._queryRelation(relationId, downloadHistory, downloadTargets, routeType, memberStops, memberWays))
     }
 
-    async _queryRelation(relationId, downloadHistory, downloadTargets, routeType, memberStops) {
+    async _queryRelation(relationId, downloadHistory, downloadTargets, routeType, memberStops, memberWays) {
         let relationWayMembers
         let cells
 
@@ -525,7 +541,7 @@ export class Overpass {
         if (downloadHistory === null) downloadHistory = { session: makeSession(), history: [cells] }
         else if (cells.length > 0) downloadHistory = { ...downloadHistory, history: [...downloadHistory.history, cells] }
 
-        const [elementsSplit, bbs] = await this._queryRelationHistory(relationId, downloadHistory, routeType)
+        const [elementsSplit, bbs] = await this._queryRelationHistory(relationId, downloadHistory, routeType, memberWays)
 
         const maybeRoadElements = preprocessElements(elementsSplit[0])
         const nodeElements = preprocessElements(elementsSplit[1])
@@ -539,7 +555,9 @@ export class Overpass {
         mergeRelationsTags(stopAreaRelations, stopAreaPlatformElements, "platform", "platform")
         mergeRelationsTags(stopAreaRelations, stopAreaStopPositionElements, "stop", "stop_position")
 
-        const roadElements = maybeRoadElements.filter((e) => isRoutable(e.tags, routeType))
+        const roadElements = maybeRoadElements.filter(
+            (e) => isRoutable(e.tags, routeType) || (memberWays.has(e.id) && isRoutableMember(e.tags, routeType)),
+        )
         const nodesMap = new Map(nodeElements.map((e) => [e.id, e]))
         const turnInPlaceNodes = new Set(turnInPlaceElements.map((e) => e.id))
 

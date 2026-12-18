@@ -1,7 +1,7 @@
 // The load view: the form that opens a relation, and the list of unsaved changes.
 import { call, describeError, onEngineStatus } from "./api.js"
 import { listDrafts, loadDraft, relationIdOfDraftKey, removeDraft } from "./core/drafts.js"
-import { escapeHtml, formatSavedAt } from "./core/text.js"
+import { escapeHtml, formatSavedAt, unsupportedWaysHtml } from "./core/text.js"
 import { showMessage } from "./messageBox.js"
 import { session } from "./session.js"
 import { wantSubmit } from "./views.js"
@@ -68,6 +68,8 @@ export const loadRelation = (id, { restoreDraft }) => {
         .then((data) => {
             draftInvolved = Boolean(draft)
             session.load(data, draft)
+            draftInvolved = false
+            if (data.unsupportedWays?.length > 0) showUnsupportedWays(id, data.unsupportedWays)
         })
         .catch((error) => {
             console.error(error)
@@ -86,6 +88,20 @@ export const loadRelation = (id, { restoreDraft }) => {
             loadRelationBtn.innerHTML = "Load"
         })
 }
+
+// The relation's route uses ways the editor cannot route along, such as
+// footways. They are kept in the member list, but the route cannot pass along
+// them, so the user is told, and sent to look at them.
+const showUnsupportedWays = (id, ways) =>
+    showMessage(
+        "warning",
+        "This route uses ways the editor cannot follow",
+        `Relation #${id} has ways in its route that are not roads or tracks this editor can route along, such as footways. ` +
+            `Editing routes that use them is not supported yet.<br><br>` +
+            `They are kept where they are in the member list, but the route worked out here cannot pass along them, ` +
+            `so it may stop at one, or start or end beside it. Review these ways on OpenStreetMap before you go on:` +
+            unsupportedWaysHtml(ways),
+    )
 
 // Opening a relation with unsaved changes puts them back on map data that is
 // downloaded again. When that fails, it would fail the same way every time the

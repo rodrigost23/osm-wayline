@@ -779,3 +779,23 @@ test("an unnamed pair of the relation stays a pair beside unnamed stops that are
     assert.deepEqual(memberList(route), asListed(members))
     assert.ok(codes(route).includes("unchanged"), JSON.stringify(codes(route)))
 })
+
+for (const [source, settings] of SOURCES)
+    test(`${source}: the route's ways that cannot be loaded, such as footways, are named when the relation is opened`, async () => {
+        // way 20 is a footway on the route; way 21 a footway that is no member;
+        // way 7, with no role, a platform, which is shown as a stop
+        const members = [...MEMBERS, ["way", 7, ""]]
+        const definition = street({ members, ways: { 7: { nodes: [70, 71], tags: { highway: "platform", public_transport: "platform", name: "Far Side" } } } })
+        definition.nodes = { ...NODES, 70: at(3.4, -0.1), 71: at(3.6, -0.1) }
+        const { engine, query } = await load(definition, settings)
+        assert.deepEqual(query.unsupportedWays, [{ id: 20, kind: "highway=footway" }])
+
+        // and again when the map data is downloaded again
+        const again = await engine.call("query", { relationId: 1, downloadHistory: query.downloadHistory, downloadTargets: [], reload: true })
+        assert.deepEqual(again.unsupportedWays, [{ id: 20, kind: "highway=footway" }])
+    })
+
+test("a relation whose ways are all roads has none that cannot be loaded", async () => {
+    const { query } = await load(street({ members: MEMBERS.filter(([type, id]) => !(type === "way" && id === 20)) }))
+    assert.deepEqual(query.unsupportedWays, [])
+})

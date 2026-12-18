@@ -4,7 +4,17 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { describeDataAge, describeEngineError, describeEngineErrorHtml, escapeHtml, getBusCollectionName, hiddenMembersHtml, stopLabel, styleStopName } from "../static/js/core/text.js"
+import {
+    describeDataAge,
+    describeEngineError,
+    describeEngineErrorHtml,
+    escapeHtml,
+    getBusCollectionName,
+    hiddenMembersHtml,
+    stopLabel,
+    styleStopName,
+    unsupportedWaysHtml,
+} from "../static/js/core/text.js"
 
 test("escapeHtml leaves no character that can start markup or end an attribute", () => {
     assert.equal(escapeHtml(`<img src=x onerror="alert(1)">`), "&lt;img src=x onerror=&quot;alert(1)&quot;&gt;")
@@ -71,6 +81,26 @@ test("the members that are not loaded are listed as links, with their roles as t
     assert.equal(html, '<ul class="warning-members"><li><a href="https://www.openstreetmap.org/way/5" target="_blank" rel="noopener">way/5</a> (&lt;img src=x onerror=&quot;alert(1)&quot;&gt;)</li></ul>')
     assert.equal(hiddenMembersHtml([]), "")
     assert.equal(hiddenMembersHtml(undefined), "")
+})
+
+test("the route's ways that cannot be loaded are listed as links, with what they are as text", () => {
+    assert.equal(
+        unsupportedWaysHtml([
+            { id: 20, kind: "highway=footway" },
+            { id: 21, kind: null },
+        ]),
+        '<ul class="warning-members">' +
+            '<li><a href="https://www.openstreetmap.org/way/20" target="_blank" rel="noopener">way/20</a> (highway=footway)</li>' +
+            '<li><a href="https://www.openstreetmap.org/way/21" target="_blank" rel="noopener">way/21</a></li>' +
+            "</ul>",
+    )
+    // a tag is written by anyone; the id is checked, not escaped
+    assert.equal(
+        unsupportedWaysHtml([{ id: 5, kind: "highway=<b>x</b>" }, { id: "1 onclick=x", kind: "" }]),
+        '<ul class="warning-members"><li><a href="https://www.openstreetmap.org/way/5" target="_blank" rel="noopener">way/5</a> (highway=&lt;b&gt;x&lt;/b&gt;)</li></ul>',
+    )
+    assert.equal(unsupportedWaysHtml([]), "")
+    assert.equal(unsupportedWaysHtml(undefined), "")
 })
 
 test("a hostile stop name comes out as text", () => {

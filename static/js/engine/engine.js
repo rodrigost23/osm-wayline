@@ -30,7 +30,7 @@ import { Postpass } from "./postpass.js"
 import { buildMembers, buildOsmChange, findSplitWays, getRelationMembers, keepHiddenMembers, splitRelationProblems } from "./relationBuilder.js"
 import { finalizeRoute, searchRoute, stopsOnFirstWay } from "./route.js"
 import { checkedBox, summarizeRoutes } from "./routesInBox.js"
-import { addUnplacedMembers, assignMembers, typedId } from "./stops.js"
+import { addUnplacedMembers, assignMembers, isStopRole, typedId } from "./stops.js"
 import { effectiveTagChanges, getRouteType, nameOrRefOf } from "./tags.js"
 import { TtlCache } from "./ttlCache.js"
 import { relationTurnNodes, withTurnNodes } from "./turnPoints.js"
@@ -133,6 +133,36 @@ export const describeError = (error) => {
     return described(500, `${error?.name ?? "Error"}: ${error?.message ?? error}`)
 }
 
+// What a way is, by its main tag: "highway=footway". null for a way without tags.
+const kindOfWay = (tags = {}) => {
+    const key = ["highway", "railway", "public_transport"].find((k) => k in tags) ?? Object.keys(tags)[0]
+    return key === undefined ? null : `${key}=${tags[key]}`
+}
+
+// The relation's route ways (its way members that are not stops or
+// platforms; memberWays, OSM ids in member order) that were loaded neither as
+// roads nor as platforms: footways, paths, and other ways the route's vehicles
+// do not drive on. The editor cannot route along them. They are kept where they
+// are in the member list (see relationBuilder.keepHiddenMembers), but a route
+// that runs along one stops there. -> [{ id, kind }], kind as kindOfWay says,
+// or null when the way cannot be read. read: ways read already, by id.
+const waysNotLoaded = async (osm, memberWays, loadedWays, busStops, read) => {
+    const loaded = new Set([...loadedWays.keys()].map((id) => String(id).split("_")[0]))
+    const shownAsStops = new Set(busStops.flatMap((c) => [c.platform, c.stop]).filter((e) => e?.type === "way").map((e) => String(e.id)))
+    const missing = [...memberWays].filter((id) => !loaded.has(String(id)) && !shownAsStops.has(String(id)))
+    if (missing.length === 0) return []
+
+    const found = new Map(missing.filter((id) => read.has(id)).map((id) => [id, read.get(id)]))
+    const unread = missing.filter((id) => !found.has(id))
+    try {
+        if (unread.length > 0) for (const [id, way] of await osm.fetchElements("ways", unread)) found.set(id, way)
+    } catch (error) {
+        // only what they are is missing then: they are still listed
+        console.warn(`Could not read the ways the route cannot use: ${error?.name ?? error}`)
+    }
+    return missing.map((id) => ({ id, kind: found.has(id) ? kindOfWay(found.get(id).tags) : null }))
+}
+
 // The search for the route, right here. It cannot be stopped while it runs.
 const searchHere = ({ ways, startWayId, stopWayId, collections, restrictions }) => searchRoute(ways, startWayId, stopWayId, collections, restrictions)
 
@@ -223,13 +253,27 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
         const routeType = getRouteType(tags)
         if (routeType === null) throw new ApiError(400, "Relation must be a PTv2 bus/tram/trolleybus route")
 
-        // the relation's own stops and platforms, read from OpenStreetMap
-        const memberStops = (roadIds) => timed("Reading the relation's stops", () => fetchMemberStops(osm, relation, roadIds))
+        // the relation's own stops and platforms, read from OpenStreetMap; the
+        // ways read for it are kept, for waysNotLoaded
+        const readWays = new Map()
+        const keepingOsm = Object.create(osm, {
+            fetchElements: {
+                value: async (type, ids) => {
+                    const found = await osm.fetchElements(type, ids)
+                    if (type === "ways") for (const [id, way] of found) readWays.set(id, way)
+                    return found
+                },
+            },
+        })
+        const memberStops = (roadIds) => timed("Reading the relation's stops", () => fetchMemberStops(keepingOsm, relation, roadIds))
+        // its route ways, loaded whatever their tags
+        const memberWays = new Set((relation.members ?? []).filter((m) => m.type === "way" && !isStopRole(m.role ?? "")).map((m) => m.ref))
         const data = await timed("Querying relation data", () =>
-            source().queryRelation(relationId, downloadHistory, downloadTargets, routeType, { version: relation.version ?? null, memberStops }),
+            source().queryRelation(relationId, downloadHistory, downloadTargets, routeType, { version: relation.version ?? null, memberStops, memberWays }),
         )
 
         const [startWay, stopWay] = findStartStopWays(data.ways, data.idMap, relation)
+        const busStops = addUnplacedMembers(assignMembers(data.stopCollections, relation), relation)
 
         return {
             fetchMerge: data.downloadHistory.history.length > 1 || reload,
@@ -241,7 +285,9 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
             startWay: startWay,
             stopWay: stopWay,
             ways: Object.fromEntries(data.ways),
-            busStops: addUnplacedMembers(assignMembers(data.stopCollections, relation), relation),
+            busStops,
+            // the route's ways that could not be loaded (see waysNotLoaded)
+            unsupportedWays: await waysNotLoaded(osm, memberWays, data.ways, busStops, readWays),
             // the turn restrictions that hold for the route's vehicles, on the
             // loaded ways (see turnRestrictions.js)
             restrictions: data.restrictions,

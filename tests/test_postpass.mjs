@@ -282,13 +282,23 @@ test("parents are kept for each way: ways asked for before are not downloaded ag
 
 const BBS = [{ minlat: 47.6, minlon: -122.34, maxlat: 47.61, maxlon: -122.33 }]
 
+test("the road filter asks for the route's own ways in the area as well, for buses", () => {
+    const sql = buildRoadsSql(BBS, "bus", new Set([12, 3]))
+    assert.ok(sql.includes(" OR osm_id IN (3,12))"), sql)
+    assert.ok(sql.includes("ST_Intersects"), sql)
+    assert.ok(!buildRoadsSql(BBS, "bus").includes("osm_id IN"))
+    assert.ok(!buildRoadsSql(BBS, "tram", new Set([12])).includes("osm_id IN"))
+})
+
 test("the road filter is not narrower than isRoutable()", () => {
     // every tag the SQL filter looks at is one isRoutable() also decides on
     const sql = buildRoadsSql(BBS, "bus")
     for (const highway of ["residential", "busway", "motorway_link", "pedestrian"]) assert.ok(sql.includes(`'${highway}'`))
     // values the SQL leaves out must be ones isRoutable() rejects too
-    for (const tags of [{ highway: "footway" }, { highway: "pedestrian" }, { highway: "service", service: "driveway" }])
-        assert.equal(isRoutable(tags, "bus"), false, JSON.stringify(tags))
+    for (const tags of [{ highway: "footway" }, { highway: "pedestrian" }]) assert.equal(isRoutable(tags, "bus"), false, JSON.stringify(tags))
+    // the SQL does not look at service=*, and neither does isRoutable() (#67)
+    assert.ok(!sql.includes("tags->>'service'"), sql)
+    assert.equal(isRoutable({ highway: "service", service: "driveway" }, "bus"), true)
     // and the exceptions it makes are the ones isRoutable() makes
     assert.equal(isRoutable({ highway: "pedestrian", bus: "yes" }, "bus"), true)
     assert.equal(isRoutable({ highway: "service", service: "driveway", psv: "yes" }, "bus"), true)

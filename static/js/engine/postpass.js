@@ -20,7 +20,7 @@ import { ApiError, HttpStatusError } from "./errors.js"
 import { center } from "./geo.js"
 import { batches, gatherLimited } from "./openstreetmap.js"
 import { needsAllMemberWays, relationTags } from "./parentRelations.js"
-import { NON_ROUTABLE_SERVICE, Overpass, ROUTABLE_HIGHWAY, ROUTABLE_HIGHWAY_DESIGNATED, TRAM_TRACK, collectParents, isRoutable } from "./overpass.js"
+import { Overpass, ROUTABLE_HIGHWAY, ROUTABLE_HIGHWAY_DESIGNATED, TRAM_TRACK, collectParents, isRoutable, isRoutableMember } from "./overpass.js"
 import { TtlCache } from "./ttlCache.js"
 import { parseXml } from "./xml.js"
 
@@ -67,16 +67,19 @@ const sqlArea = (bbs) =>
 
 const sqlTagEquals = ([k, v]) => `tags @> '${JSON.stringify({ [k]: v })}'`
 
-// Ids of the ways that can carry the route. A superset of isRoutable().
-export const buildRoadsSql = (cellBbs, routeType) => {
+// Ids of the ways that can carry the route. A superset of isRoutable(), and for
+// buses of the relation's route ways in the area, whatever their tags; they
+// are sorted out with isRoutableMember() (see isRoad). memberWays: their OSM ids.
+export const buildRoadsSql = (cellBbs, routeType, memberWays = []) => {
     let tags
     if (routeType === "bus") {
         const designated = `tags ?| ARRAY[${sqlList(BUS_ACCESS_KEYS)}]`
         tags =
             `(tags->>'highway' IN (${sqlList(ROUTABLE_HIGHWAY)})` +
             ` OR (tags->>'highway' IN (${sqlList(ROUTABLE_HIGHWAY_DESIGNATED)}) AND ${designated}))` +
-            " AND NOT tags ? 'footway'" +
-            ` AND (COALESCE(tags->>'service','') NOT IN (${sqlList(NON_ROUTABLE_SERVICE)}) OR ${designated})`
+            " AND NOT tags ? 'footway'"
+        const ids = [...memberWays].filter(Number.isSafeInteger).sort((a, b) => a - b)
+        if (ids.length > 0) tags = `(${tags} OR osm_id IN (${ids.join(",")}))`
     } else if (routeType === "tram") tags = `(${TRAM_TRACK.map((value) => sqlTagEquals(["railway", value])).join(" OR ")})`
     else throw new Error(`Unsupported route type '${routeType}'`)
 
@@ -177,11 +180,13 @@ const halveBox = (bb) => {
 // Below this size (in degrees; about 100 m) a box is not cut further.
 const SMALLEST_BOX = 0.001
 
-// The Overpass road filter and isRoutable(), on the way's current tags.
-const isRoad = (way, routeType) => {
+// The Overpass road filter and isRoutable(), on the way's current tags; for a
+// route way of the relation (memberWays, OSM ids), isRoutableMember().
+const isRoad = (way, routeType, memberWays) => {
     const tags = way.tags ?? {}
     if (!way.nodes?.length) return false
-    if (routeType === "bus") return "highway" in tags && !("footway" in tags) && isRoutable(tags, routeType)
+    if (routeType === "bus")
+        return "highway" in tags && !("footway" in tags) && (isRoutable(tags, routeType) || (memberWays.has(way.id) && isRoutableMember(tags, routeType)))
     if (routeType === "tram") return TRAM_TRACK.includes(tags.railway)
     throw new Error(`Unsupported route type '${routeType}'`)
 }
@@ -268,9 +273,9 @@ export class Postpass extends Overpass {
         return result
     }
 
-    _downloadCells(session, cellBbs, cellBbsExpanded, routeType) {
-        const key = JSON.stringify([session, cellBbs, cellBbsExpanded, routeType])
-        return this.postpassCellsCache.get(key, () => this._downloadCellsNow(cellBbs, cellBbsExpanded, routeType))
+    _downloadCells(session, cellBbs, cellBbsExpanded, routeType, memberWays = new Set()) {
+        const key = JSON.stringify([session, cellBbs, cellBbsExpanded, routeType, [...memberWays].sort((a, b) => a - b)])
+        return this.postpassCellsCache.get(key, () => this._downloadCellsNow(cellBbs, cellBbsExpanded, routeType, memberWays))
     }
 
     // Ids of relations found through their members in the boxes.
@@ -319,11 +324,11 @@ export class Postpass extends Overpass {
         return this._idsInBoxes(bbs, search, "turn restrictions")
     }
 
-    async _downloadCellsNow(cellBbs, cellBbsExpanded, routeType) {
+    async _downloadCellsNow(cellBbs, cellBbsExpanded, routeType, memberWays) {
         const osm = this.osm
 
         // 1. Postpass: which objects? One query at a time, to go easy on the server.
-        const roadIds = new Set((await this._sql(buildRoadsSql(cellBbs, routeType))).map((row) => row.osm_id))
+        const roadIds = new Set((await this._sql(buildRoadsSql(cellBbs, routeType, memberWays))).map((row) => row.osm_id))
         const candidateIds = { node: new Set(), way: new Set(), relation: new Set() }
         for (const row of await this._sql(buildStopsSql(cellBbsExpanded))) candidateIds[TYPES[row.osm_type]].add(row.osm_id)
         const stopAreaIds = await this._stopAreaIds(cellBbsExpanded)
@@ -355,7 +360,7 @@ export class Postpass extends Overpass {
         const roads = [...roadIds]
             .sort(ascending)
             .map((id) => ways.get(id))
-            .filter((way) => way && isRoad(way, routeType))
+            .filter((way) => way && isRoad(way, routeType, memberWays))
         // ways that are shown as a point: possible platforms and stop area members
         const pointWays = [...new Set([...candidateIds.way, ...platformRefs.way])]
             .sort(ascending)
