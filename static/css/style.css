@@ -481,6 +481,11 @@
   background: white;
 }
 
+/* the page is inert while an upload runs (see submitView.js) */
+body.uploading {
+  cursor: progress;
+}
+
 /* ANIMATION */
 
 .animation-container {

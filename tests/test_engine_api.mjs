@@ -262,6 +262,80 @@ test("a failed upload still closes the changeset", async () => {
     assert.ok(requests.some((r) => r.url.endsWith("/0.6/changeset/123/close")))
 })
 
+// An engine whose fake OpenStreetMap answers the given paths its own way:
+// path -> () => answer (or throws, as a request that gets no answer)
+const engineWith = (overrides) =>
+    createEngine({
+        transport: async (method, url, body, headers) => {
+            const override = url.startsWith(OSM) ? overrides[url.slice(OSM.length)] : undefined
+            if (!override) return transport(method, url, body, headers)
+            requests.push({ method, url, body, headers })
+            return override()
+        },
+    })
+
+const UPLOAD = { relationId: 1, route: ROUTE, tags: ROUTE.tags, accessToken: "good-token" }
+const SUCCEEDED = { ok: true, error_code: null, error_message: null, changeset_id: 123 }
+const timeout = () => {
+    throw new DOMException("The operation timed out.", "TimeoutError")
+}
+const changeset = (count) => () => ({ status: 200, text: JSON.stringify({ changeset: { id: 123, open: false, changes_count: count } }) })
+const paths = () => requests.filter((r) => r.url.startsWith(`${OSM}/0.6/changeset/`)).map((r) => [r.method, r.url.slice(OSM.length)])
+
+test("an upload that went in is a success, though the changeset cannot be closed", async () => {
+    for (const close of [() => ({ status: 503, text: "Service Unavailable" }), timeout]) {
+        const result = await engineWith({ "/0.6/changeset/123/close": close }).call("upload_osm", UPLOAD)
+        assert.deepEqual(result, { ...SUCCEEDED, changeset_left_open: true })
+    }
+})
+
+test("a failed upload whose changeset cannot be closed says so", async () => {
+    const failing = engineWith({
+        "/0.6/changeset/123/upload": () => ({ status: 409, text: "Version mismatch" }),
+        "/0.6/changeset/123/close": () => ({ status: 503, text: "" }),
+    })
+    const result = await failing.call("upload_osm", UPLOAD)
+    assert.deepEqual(result, { ok: false, error_code: 409, error_message: "Version mismatch", changeset_id: 123, changeset_left_open: true })
+})
+
+test("an upload that gets no answer closes the changeset, and asks it whether the change went in", async () => {
+    const result = await engineWith({ "/0.6/changeset/123/upload": timeout, "/0.6/changeset/123.json": changeset(3) }).call("upload_osm", UPLOAD)
+    assert.deepEqual(result, SUCCEEDED)
+    assert.deepEqual(paths(), [
+        ["PUT", "/0.6/changeset/create"],
+        ["POST", "/0.6/changeset/123/upload"],
+        ["PUT", "/0.6/changeset/123/close"],
+        ["GET", "/0.6/changeset/123.json"],
+    ])
+})
+
+test("an upload that gets no answer, and leaves no sign that it went in, is not known to have failed", async () => {
+    const uncertain = { ok: false, error_code: null, error_message: null, changeset_id: 123, uncertain: true }
+    const answers = [changeset(0), () => ({ status: 503, text: "" }), timeout, () => ({ status: 200, text: "<html>busy</html>" })]
+    for (const answer of answers) {
+        const result = await engineWith({ "/0.6/changeset/123/upload": timeout, "/0.6/changeset/123.json": answer }).call("upload_osm", UPLOAD)
+        assert.deepEqual(result, uncertain)
+    }
+
+    const unclosed = engineWith({ "/0.6/changeset/123/upload": timeout, "/0.6/changeset/123/close": timeout, "/0.6/changeset/123.json": changeset(0) })
+    assert.deepEqual(await unclosed.call("upload_osm", UPLOAD), { ...uncertain, changeset_left_open: true })
+})
+
+test("an upload reads the relation afresh, and empties the caches for what comes after it", async () => {
+    const relationReads = () => requests.filter((r) => r.url.startsWith(`${OSM}/0.6/relations?`)).length
+    const download = () => engine.call("download_osm_change", { relationId: 1, route: ROUTE, tags: ROUTE.tags })
+
+    await download()
+    await download()
+    assert.equal(relationReads(), 1) // the second from the cache
+
+    await engine.call("upload_osm", UPLOAD)
+    assert.equal(relationReads(), 2) // not from the cache
+
+    await download()
+    assert.equal(relationReads(), 3) // the cache was emptied
+})
+
 test("changeset comments", () => {
     assert.equal(makeComment(5, { name: "Bus 1", ref: "1" }), "Updated route: Bus 1, #5")
     assert.equal(makeComment(5, { name: "Downtown", ref: "33" }), "Updated route: 33 Downtown, #5")

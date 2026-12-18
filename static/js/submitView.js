@@ -79,10 +79,16 @@ sumitBackBtn.onclick = () => switchView("edit")
 
 // --- uploading and downloading ---
 
+const pageElement = document.querySelector(".container-full-screen")
+let uploading = false
+
 // Uploading needs an OpenStreetMap login; everything else works without one.
 export const updateUploadButton = () => {
     const label = submitUploadBtn.querySelector(".upload-label")
-    if (getAccessToken()) {
+    if (uploading) {
+        label.innerText = "Uploading…"
+        submitUploadBtn.disabled = true
+    } else if (getAccessToken()) {
         label.innerText = "Upload to OSM"
         submitUploadBtn.disabled = false
     } else if (loginAvailable()) {
@@ -103,11 +109,11 @@ submitUploadBtn.onclick = () => {
     }
 
     // no route of what is on the screen: nothing to upload
-    if (!session.route) return
-
-    submitUploadBtn.disabled = true
+    if (!session.route || uploading) return
 
     const uploadRelationId = session.relationId
+    const uploadEpoch = session.epoch
+    setUploading(true)
 
     call("upload_osm", {
         relationId: uploadRelationId,
@@ -117,27 +123,53 @@ submitUploadBtn.onclick = () => {
         accessToken: getAccessToken(),
     })
         .then((data) => {
+            const changesetId = Number(data.changeset_id)
+            const changesetLink = `<a href="https://www.openstreetmap.org/changeset/${changesetId}" target="_blank">${changesetId}</a>`
+            const leftOpen = data.changeset_left_open
+                ? `<br><br>The changeset could not be closed. OpenStreetMap closes it by itself after an hour.`
+                : ""
+
+            if (data.uncertain) {
+                showMessage(
+                    "warning",
+                    "Upload not confirmed",
+                    `OpenStreetMap did not answer in time, and changeset ${changesetLink} does not show the change. It may still go in.<br><br>Your changes are kept here. Look at the changeset before you upload again.${leftOpen}`,
+                )
+                return
+            }
             if (!data.ok) {
-                showMessage("danger", `Upload failed - ${data.error_code}`, escapeHtml(data.error_message))
+                showMessage("danger", `Upload failed - ${data.error_code}`, escapeHtml(data.error_message) + leftOpen)
                 return
             }
 
-            const changesetId = Number(data.changeset_id)
             showMessage(
                 "success",
                 "Upload successful",
-                `The changeset <a href="https://www.openstreetmap.org/changeset/${changesetId}" target="_blank">${changesetId}</a> has been uploaded.<br><br><i>Something broke? Use <a href="https://revert.monicz.dev/?changesets=${changesetId}" target="_blank">this tool</a> to revert it.</i>`,
+                `The changeset ${changesetLink} has been uploaded.<br><br><i>Something broke? Use <a href="https://revert.monicz.dev/?changesets=${changesetId}" target="_blank">this tool</a> to revert it.</i>${leftOpen}`,
             )
             removeDraft(uploadRelationId)
-            session.clear()
+            // only the relation that was uploaded is closed
+            if (session.epoch === uploadEpoch) session.clear()
         })
         .catch((error) => {
             console.error(error)
             showMessage("danger", "Upload failed", describeErrorHtml(error))
         })
-        .finally(() => {
-            submitUploadBtn.disabled = false
-        })
+        .finally(() => setUploading(false))
+}
+
+// While an upload runs, the page cannot be used: an edit made then would be
+// lost when the upload succeeds and the relation is closed.
+const warnBeforeLeaving = (e) => e.preventDefault()
+
+const setUploading = (value) => {
+    uploading = value
+    pageElement.inert = value
+    document.body.classList.toggle("uploading", value)
+    submitUploadBtn.querySelector(".spinner-border").classList.toggle("d-none", !value)
+    if (value) window.addEventListener("beforeunload", warnBeforeLeaving)
+    else window.removeEventListener("beforeunload", warnBeforeLeaving)
+    updateUploadButton()
 }
 
 submitDownloadBtn.onclick = () => downloadOsmChange(submitDownloadBtn)

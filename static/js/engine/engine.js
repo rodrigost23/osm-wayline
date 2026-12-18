@@ -401,13 +401,18 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
     }
 
     // Uploads the change to OpenStreetMap: { relationId, route, tags, accessToken, relationVersion? }
-    // -> { ok, error_code, error_message, changeset_id }
+    // -> { ok, error_code, error_message, changeset_id, changeset_left_open?, uncertain? }
+    // (see OpenStreetMap.uploadOsmChange). The caches are emptied afterwards.
     const upload_osm = async (model) => {
         const relationId = Number(model.relationId)
         if (!model.accessToken) throw new ApiError(401, "You need to sign in with OpenStreetMap to upload")
         log(`Uploading OSM change (${relationId})`)
 
-        const osmChange = await timed("Building OSM change", () => buildOsmChange(relationId, model.route, true, source(), osm, model.relationVersion, true))
+        // The relation and the ways are read again, not taken from the cache:
+        // one changed in the last minute would pass the version check here and
+        // only be refused by OpenStreetMap, after a changeset has been opened.
+        const freshOsm = new OpenStreetMap(request)
+        const osmChange = await timed("Building OSM change", () => buildOsmChange(relationId, model.route, true, source(), freshOsm, model.relationVersion, true))
 
         const userOsm = new OpenStreetMap(request, { accessToken: model.accessToken })
         let user
@@ -419,13 +424,23 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
             throw error
         }
 
-        const result = await userOsm.uploadOsmChange(osmChange, {
-            changesets_count: user.changesets.count + 1,
-            comment: makeComment(relationId, model.tags),
-            created_by: CREATED_BY,
-            host: settings.website,
-        })
-        log(result.ok ? `Changeset upload success: #${result.changeset_id}` : `Changeset upload failure: ${result.error_code}`)
+        let result
+        try {
+            result = await userOsm.uploadOsmChange(osmChange, {
+                changesets_count: user.changesets.count + 1,
+                comment: makeComment(relationId, model.tags),
+                created_by: CREATED_BY,
+                host: settings.website,
+            })
+        } finally {
+            // What was read before may have been changed by this upload (or
+            // may be why it failed): the next load and upload read it again.
+            clearCaches()
+        }
+        if (result.ok) log(`Changeset upload success: #${result.changeset_id}`)
+        else if (result.uncertain) log(`Changeset upload unconfirmed: #${result.changeset_id}`)
+        else log(`Changeset upload failure: ${result.error_code}`)
+        if (result.changeset_left_open) log(`Changeset #${result.changeset_id} could not be closed`)
         return result
     }
 

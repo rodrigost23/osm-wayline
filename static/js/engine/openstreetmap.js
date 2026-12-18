@@ -1,6 +1,6 @@
 // The OpenStreetMap API: reading elements, and uploading a change.
 import { CHANGESET_ID_PLACEHOLDER, OSM_API_URL, OSM_MULTI_FETCH_CONCURRENCY, OSM_MULTI_FETCH_SIZE, TAG_MAX_LENGTH } from "./config.js"
-import { assert } from "./errors.js"
+import { assert, NetworkError } from "./errors.js"
 import { buildXml, parseXml } from "./xml.js"
 
 const SERVICE = "OpenStreetMap"
@@ -127,8 +127,40 @@ export class OpenStreetMap {
         return r.json().user
     }
 
+    // Closes a changeset. -> whether it was closed. A changeset that is left
+    // open is closed by OpenStreetMap itself after an hour without changes.
+    async _closeChangeset(changesetIdRaw) {
+        try {
+            const r = await this._request("PUT", `/0.6/changeset/${changesetIdRaw}/close`)
+            return r.isSuccess
+        } catch (error) {
+            if (error instanceof NetworkError) return false
+            throw error
+        }
+    }
+
+    // The number of changes in a changeset, or null when it cannot be read.
+    async _changesCount(changesetId) {
+        try {
+            const r = await this._request("GET", `/0.6/changeset/${changesetId}.json`)
+            if (!r.isSuccess) return null
+            const count = r.json().changeset?.changes_count
+            return Number.isInteger(count) ? count : null
+        } catch (error) {
+            if (error instanceof NetworkError || error instanceof SyntaxError) return null
+            throw error
+        }
+    }
+
     // Opens a changeset with the given tags, uploads the change and closes it.
-    // -> { ok, error_code, error_message, changeset_id }
+    // -> { ok, error_code, error_message, changeset_id }, and:
+    //   changeset_left_open: true when the changeset could not be closed
+    //   uncertain: true when the upload got no answer (it timed out, or the
+    //              connection was lost) and the changeset does not show
+    //              whether it went in. ok is false then, but the change may
+    //              be in, or still go in.
+    // The upload's own answer decides ok: a failure to close the changeset
+    // after it does not undo the change.
     async uploadOsmChange(osmChange, tags) {
         assert("comment" in tags, "You must provide a comment")
 
@@ -145,22 +177,34 @@ export class OpenStreetMap {
         const changeset = buildXml({ osm: { changeset: { tag: changesetTags } } })
 
         const xmlHeaders = { "Content-Type": "text/xml; charset=utf-8" }
-        let r = await this._request("PUT", "/0.6/changeset/create", { content: changeset, headers: xmlHeaders })
+        const r = await this._request("PUT", "/0.6/changeset/create", { content: changeset, headers: xmlHeaders })
         r.raiseForStatus()
         const changesetIdRaw = r.text
         const changesetId = Number.parseInt(changesetIdRaw, 10)
         if (!Number.isInteger(changesetId)) throw new Error("OpenStreetMap did not return a changeset id")
 
-        const upload = await this._request("POST", `/0.6/changeset/${changesetIdRaw}/upload`, {
-            content: osmChange.replaceAll(CHANGESET_ID_PLACEHOLDER, changesetIdRaw),
-            headers: xmlHeaders,
-            timeout: 150,
-        })
+        let upload = null
+        try {
+            upload = await this._request("POST", `/0.6/changeset/${changesetIdRaw}/upload`, {
+                content: osmChange.replaceAll(CHANGESET_ID_PLACEHOLDER, changesetIdRaw),
+                headers: xmlHeaders,
+                timeout: 150,
+            })
+        } catch (error) {
+            if (!(error instanceof NetworkError)) throw error
+            // no answer: OpenStreetMap may have taken the change all the same
+        }
 
-        r = await this._request("PUT", `/0.6/changeset/${changesetIdRaw}/close`)
-        r.raiseForStatus()
+        const closed = await this._closeChangeset(changesetIdRaw)
+        const leftOpen = closed ? {} : { changeset_left_open: true }
+        const succeeded = { ok: true, error_code: null, error_message: null, changeset_id: changesetId, ...leftOpen }
 
-        if (!upload.isSuccess) return { ok: false, error_code: upload.statusCode, error_message: upload.text, changeset_id: changesetId }
-        return { ok: true, error_code: null, error_message: null, changeset_id: changesetId }
+        if (upload === null) {
+            // read after the close, so that it is as late as can be
+            if ((await this._changesCount(changesetId)) > 0) return succeeded
+            return { ok: false, error_code: null, error_message: null, changeset_id: changesetId, uncertain: true, ...leftOpen }
+        }
+        if (!upload.isSuccess) return { ok: false, error_code: upload.statusCode, error_message: upload.text, changeset_id: changesetId, ...leftOpen }
+        return succeeded
     }
 }
