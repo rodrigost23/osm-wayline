@@ -6,10 +6,17 @@
 //
 // search: the query part of the address, as location.search.
 // -> { relationId: number | null, load, submit, hasUploadFlag }
-export const readStartParams = (search) => {
+export type StartParams = {
+    relationId: number | null
+    load: boolean
+    submit: boolean
+    hasUploadFlag: boolean
+}
+
+export const readStartParams = (search: string): StartParams => {
     const params = new URLSearchParams(search)
-    const digits = (params.get("relation") ?? "").match(/\d+/)
-    const relationId = digits === null ? null : Number.parseInt(digits[0], 10)
+    const digits = (params.get("relation") ?? "").match(/\d+/)?.[0]
+    const relationId = digits === undefined ? null : Number.parseInt(digits, 10)
     const load = relationId !== null && params.get("load") === "1"
 
     return {

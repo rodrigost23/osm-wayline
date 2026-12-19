@@ -1,9 +1,9 @@
-// What the page's address asks for at start-up (src/core/startParams.js,
+// What the page's address asks for at start-up (src/core/startParams.ts,
 // page code).
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { readStartParams } from "../src/core/startParams.js"
+import { readStartParams } from "../src/core/startParams.ts"
 
 test("an address without parameters asks for nothing", () => {
     assert.deepEqual(readStartParams(""), { relationId: null, load: false, submit: false, hasUploadFlag: false })

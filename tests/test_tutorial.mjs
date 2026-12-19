@@ -5,7 +5,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { readStartParams } from "../src/core/startParams.js"
+import { readStartParams } from "../src/core/startParams.ts"
 import { clampStep, markSeen, opensOnLoad, readSeen, TUTORIAL_SEEN_KEY } from "../src/core/tutorial.js"
 import { fakeStorage } from "./support/storage.mjs"
 
