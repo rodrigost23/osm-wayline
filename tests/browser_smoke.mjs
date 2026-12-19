@@ -225,7 +225,7 @@ if (!usePostpass) {
 
 await send("Page.navigate", { url: `http://127.0.0.1:${serverPort}/?relation=${relationId}&load=1` })
 
-await waitFor("the title says which relation is being opened", `document.getElementById("load-title")?.innerText === "Opening relation #${relationId}…"`, 30000)
+await waitFor("the page says which relation is being opened", `document.getElementById("load-title-sub")?.textContent ==="Opening relation ${relationId}…"`, 30000)
 
 await waitFor("relation loaded, editor shown", visible("#view-edit"), 180000)
 await waitFor("route calculated, warnings rendered or finish button enabled", `${enabled("#view-edit .btn-next")} || document.querySelectorAll("#edit-warnings .warning").length > 0`, 60000)

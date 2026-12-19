@@ -9,8 +9,6 @@ import { wantSubmit } from "./views.js"
 const loadRelationForm = document.getElementById("load-relation-form")
 const loadRelationBtn = loadRelationForm.querySelector("button[type=submit]")
 const relationIdInput = loadRelationForm.querySelector("input[name=relation-id]")
-const loadTitle = document.getElementById("load-title")
-const loadTitleSub = document.getElementById("load-title-sub")
 const draftsElement = document.getElementById("drafts")
 const draftsList = document.getElementById("drafts-list")
 const engineStatus = document.getElementById("engine-status")
@@ -32,11 +30,52 @@ export const prefillRelationId = (id) => {
     relationIdInput.value = `${id}`
 }
 
-// What the view is for, or the relation that is being opened.
-const defaultTitle = loadTitle.innerText
-const showTitle = (openingId = null) => {
-    loadTitle.innerText = openingId === null ? defaultTitle : `Opening relation #${openingId}…`
-    loadTitleSub.classList.toggle("d-none", openingId !== null)
+// Which relation is being opened: in the line under the heading, in the colour of the action
+// (it takes the place of the subtitle, so the heading keeps its size), with the Load button's
+// spinner and a thin progress bar under the heading. The rest of the form waits.
+const openingSub = document.getElementById("load-title-sub")
+const openingProgress = document.getElementById("load-progress")
+const findRoutes = document.getElementById("find-routes")
+const entryLists = document.getElementById("entry-lists")
+const defaultSub = openingSub.textContent
+// the row of a list that was clicked, while its relation opens: in the colour of the action, with
+// a spinner, and "Opening…" where it said what else there is to say
+let openingRows = []
+
+const showOpening = (openingId = null) => {
+    const opening = openingId !== null
+    openingSub.textContent = opening ? `Opening relation ${openingId}…` : defaultSub
+    openingSub.classList.toggle("title-sub-busy", opening)
+    openingProgress.setAttribute("aria-hidden", opening ? "false" : "true")
+    openingProgress.classList.toggle("view-progress-active", opening)
+
+    // while it opens, the rest of the view waits, dimmed
+    for (const element of [findRoutes, entryLists]) {
+        element.inert = opening
+        element.classList.toggle("is-waiting", opening)
+    }
+
+    for (const row of openingRows) {
+        row.classList.remove("is-opening")
+        const sub = row.querySelector(".route-row-sub")
+        if (sub && "was" in sub.dataset) {
+            if (sub.dataset.was === "") sub.remove()
+            else sub.textContent = sub.dataset.was
+            delete sub.dataset.was
+        }
+    }
+    openingRows = opening ? [...document.querySelectorAll(`.route-row[data-relation="${openingId}"]`)] : []
+    for (const row of openingRows) {
+        row.classList.add("is-opening")
+        let sub = row.querySelector(".route-row-sub")
+        if (!sub) {
+            sub = document.createElement("span")
+            sub.className = "route-row-sub"
+            row.querySelector(".route-row-text")?.appendChild(sub)
+        }
+        sub.dataset.was = sub.textContent
+        sub.textContent = "Opening…"
+    }
 }
 
 // Loads the relation; with restoreDraft, unsaved changes to it are restored.
@@ -45,7 +84,7 @@ export const loadRelation = (id, { restoreDraft }) => {
 
     session.open(id)
     const epoch = session.epoch
-    showTitle(id)
+    showOpening(id)
     relationIdInput.value = `${id}`
     relationIdInput.disabled = true
     // the label stays in place, hidden under the spinner (see .is-loading in theme.css), so the
@@ -81,7 +120,7 @@ export const loadRelation = (id, { restoreDraft }) => {
             else showMessage("danger", "Relation load failed", escapeHtml(describeError(error)))
         })
         .finally(() => {
-            showTitle()
+            showOpening()
             relationIdInput.disabled = false
             loadRelationBtn.classList.remove("is-loading")
             loadRelationBtn.setAttribute("aria-busy", "false")
@@ -145,6 +184,7 @@ const renderDraftsList = () => {
         const open = document.createElement("button")
         open.type = "button"
         open.className = "route-row"
+        open.dataset.relation = String(draft.relationId)
         open.title = "Continue editing"
         const text = document.createElement("span")
         text.className = "route-row-text"

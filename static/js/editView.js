@@ -101,30 +101,33 @@ onDraftChangedElsewhere(({ removed }) =>
 
 onDraftSaveFailure(() => {
     saveFailed = true
-    showDraftChip()
+    showDraftStatus()
     showDraftNotice(
         "alert-warning",
         "Your changes could not be saved in this browser (its storage is full or turned off), so they will be lost if this page is closed.",
     )
 })
 
-// The pill at the top right says that the changes are kept in this browser, and
-// has the way to throw them away: nobody has to sign in to start editing.
-const draftChip = document.getElementById("draft-chip")
+// The dot in the changes bar says whether the changes are kept in this browser: nobody has to
+// sign in to start editing. Green when they are, amber when the browser would not keep them.
+const draftStatus = document.getElementById("draft-status")
+const SAVED_TIP = "Saved in this browser: your changes are still here if you reload the page"
+const NOT_SAVED_TIP = "Not saved: this browser would not keep your changes, so reloading the page loses them"
 let saveFailed = false
 
-function showDraftChip() {
-    draftChip.classList.toggle("d-none", !session.edited && !saveFailed)
-    draftChip.classList.toggle("draft-chip-failed", saveFailed)
-    draftChip.querySelector(".draft-chip-text").innerText = saveFailed ? "Not saved" : "Saved locally"
+function showDraftStatus() {
+    draftStatus.classList.toggle("d-none", !session.edited && !saveFailed)
+    draftStatus.classList.toggle("changes-bar-save-failed", saveFailed)
+    const tip = saveFailed ? NOT_SAVED_TIP : SAVED_TIP
+    draftStatus.dataset.tip = tip
+    draftStatus.setAttribute("aria-label", tip)
 }
 
-for (const event of ["edit", "load"]) session.on(event, showDraftChip)
+for (const event of ["edit", "load"]) session.on(event, showDraftStatus)
 session.on("clear", () => {
     saveFailed = false
-    showDraftChip()
+    showDraftStatus()
 })
-draftChip.querySelector(".draft-chip-clear").onclick = () => startOver()
 
 // --- the relation ---
 

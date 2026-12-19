@@ -48,32 +48,34 @@
 
   <div class="container-full-screen">
 
-    <!-- Top right, over the map: whether the changes are kept in this browser (editView.js), the
-         login or the account (app.js), and the help and settings button. Signing in is only
-         needed to upload. -->
-    <div class="account-chip">
-      <!-- The changes made, while a relation is open: undo, redo, discard (undoButtons.js,
-           editView.js). On a wide window it is at the top centre of the map instead. -->
-      <div class="changes-bar d-none" id="changes-bar" role="toolbar" aria-label="Changes">
-        <button type="button" class="changes-bar-btn btn-undo" aria-label="Nothing to undo" title="Nothing to undo" disabled><span
-            class="icon" aria-hidden="true">undo</span></button>
-        <button type="button" class="changes-bar-btn btn-redo" aria-label="Nothing to redo" title="Nothing to redo" disabled><span
-            class="icon" aria-hidden="true">redo</span></button>
-        <span class="changes-bar-divider" aria-hidden="true"></span>
-        <span class="changes-bar-count" id="changes-count" role="status"><span class="changes-bar-text">No changes</span></span>
-        <span class="changes-bar-divider" aria-hidden="true"></span>
-        <button type="button" class="changes-bar-btn btn-start-over" aria-label="Discard your changes"
-          title="Discard your changes and load the relation again" disabled><span class="icon" aria-hidden="true">delete</span></button>
+    <!-- Over the top of the map, to the right of the panel. In the middle: the changes made, while a
+         relation is open (undoButtons.js, editView.js): undo, redo, how many, whether they are kept
+         in this browser, and discard. At the right: the login or the account (app.js) and the
+         help and settings button. Signing in is only needed to upload. -->
+    <div class="top-bar">
+      <div class="top-bar-centre">
+        <div class="changes-bar d-none" id="changes-bar" role="toolbar" aria-label="Changes">
+          <button type="button" class="changes-bar-btn btn-undo" aria-label="Nothing to undo" title="Nothing to undo" disabled><span
+              class="icon" aria-hidden="true">undo</span></button>
+          <button type="button" class="changes-bar-btn btn-redo" aria-label="Nothing to redo" title="Nothing to redo" disabled><span
+              class="icon" aria-hidden="true">redo</span></button>
+          <span class="changes-bar-divider" aria-hidden="true"></span>
+          <span class="changes-bar-count" id="changes-count" role="status">
+            <span class="changes-bar-save d-none" id="draft-status" role="img" tabindex="0" aria-label="Saved in this browser"
+              data-tip="Saved in this browser: your changes are still here if you reload the page"></span>
+            <span class="changes-bar-text">No changes</span>
+          </span>
+          <span class="changes-bar-divider" aria-hidden="true"></span>
+          <button type="button" class="changes-bar-btn btn-start-over" aria-label="Discard your changes"
+            title="Discard your changes and load the relation again" disabled><span class="icon" aria-hidden="true">delete</span></button>
+        </div>
       </div>
-      <div class="draft-chip d-none" id="draft-chip" role="status">
-        <span class="draft-chip-dot" aria-hidden="true"></span>
-        <span class="draft-chip-text">Saved locally</span>
-        <button type="button" class="draft-chip-clear" title="Discard your changes and load the relation again">Clear</button>
-      </div>
-      <div class="account-pill">
-        <div class="dropdown" id="user-box"></div>
-        <span class="account-pill-divider" aria-hidden="true"></span>
-        <div class="dropdown" id="help-box"></div>
+      <div class="account-chip">
+        <div class="account-pill">
+          <div class="dropdown" id="user-box"></div>
+          <span class="account-pill-divider" aria-hidden="true"></span>
+          <div class="dropdown" id="help-box"></div>
+        </div>
       </div>
     </div>
 
@@ -84,9 +86,13 @@
 
         <div class="view" id="view-load">
           <h5 class="title">
-            <span class="title-main" id="load-title">Open a route</span>
-            <span class="title-sub" id="load-title-sub">Bus, trolleybus or tram (PTv2)</span>
+            <span class="title-main">Open a route</span>
+            <span class="title-sub" id="load-title-sub" aria-live="polite">Bus, trolleybus or tram (PTv2)</span>
           </h5>
+          <!-- always 2px high, so that nothing moves when a relation is being opened -->
+          <div class="view-progress" id="load-progress" role="progressbar" aria-label="Loading route data" aria-hidden="true">
+            <div class="view-progress-bar"></div>
+          </div>
           <div class="view-scroll">
             <div class="body entry">
               <form class="entry-search" id="load-relation-form">
@@ -101,7 +107,7 @@
 
               <div id="find-routes">
                 <div class="entry-actions">
-                  <button type="button" class="btn-tonal btn-find-routes"><span class="icon" aria-hidden="true">my_location</span><span
+                  <button type="button" class="btn-tonal btn-find-routes"><span class="icon" aria-hidden="true">travel_explore</span><span
                       class="btn-label">Find in view</span></button>
                 </div>
                 <div class="entry-status d-none" id="find-routes-status"></div>
@@ -110,11 +116,14 @@
               </div>
             </div>
 
-            <div class="route-list d-none" id="find-routes-list"></div>
+            <!-- the form above stays; only these lists scroll -->
+            <div class="entry-lists" id="entry-lists">
+              <div class="route-list d-none" id="find-routes-list"></div>
 
-            <div class="d-none" id="drafts">
-              <div class="section-label">Unsaved changes</div>
-              <div class="route-list" id="drafts-list"></div>
+              <div class="d-none" id="drafts">
+                <div class="section-label">Unsaved changes</div>
+                <div class="route-list" id="drafts-list"></div>
+              </div>
             </div>
           </div>
         </div>

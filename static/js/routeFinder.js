@@ -76,6 +76,7 @@ const routeButton = (route, content, className) => {
     button.type = "button"
     button.className = `route-row ${className}`
     button.title = `Open relation ${route.id}`
+    button.dataset.relation = String(route.id)
     button.append(...content)
     button.onclick = () => loadRelation(route.id, { restoreDraft: true })
     return button

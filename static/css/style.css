@@ -353,6 +353,103 @@
   overflow-wrap: anywhere;
 }
 
+/* a relation is being opened: the line under the heading says so, in the colour of the action */
+#menu .title-sub-busy {
+  color: var(--wl-primary);
+}
+
+/* A hairline under the heading: a bar slides along it while a relation is opened. Always there,
+   so that the view does not move. */
+.view-progress {
+  flex: none;
+  height: 2px;
+  overflow: hidden;
+  background: transparent;
+}
+
+.view-progress-active {
+  background: var(--wl-surface-container);
+}
+
+.view-progress-bar {
+  display: none;
+  width: 33%;
+  height: 100%;
+  border-radius: 1px;
+  background: var(--wl-primary);
+}
+
+.view-progress-active .view-progress-bar {
+  display: block;
+  animation: wl-indeterminate 1.4s cubic-bezier(.4, 0, .2, 1) infinite;
+}
+
+@keyframes wl-indeterminate {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-progress-active .view-progress-bar {
+    animation: none;
+    transform: translateX(100%);
+  }
+}
+
+/* The load view: the form stays where it is and only the lists under it scroll. */
+#view-load .view-scroll {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#view-load .entry {
+  flex: none;
+}
+
+.entry-lists {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* what waits while a relation is opened, as in the design: dimmed, except the row that was
+   clicked (below) */
+.is-waiting .btn-tonal,
+.is-waiting .form-control,
+.is-waiting .section-label,
+.is-waiting .route-row:not(.is-opening),
+.is-waiting .route-row-action {
+  opacity: .5;
+}
+
+/* the row that is opening: tinted, its text in the colour of the action, a spinner at its end */
+.route-row.is-opening {
+  background: color-mix(in srgb, var(--wl-primary) 5%, var(--wl-surface));
+  cursor: progress;
+}
+
+.route-row.is-opening .route-row-title,
+.route-row.is-opening .route-row-sub {
+  color: var(--wl-primary);
+}
+
+.route-row.is-opening::after {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--wl-primary);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: wl-spin .75s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-row.is-opening::after { animation-duration: 2s; }
+}
+
 #menu .title-sub {
   display: block;
   font-family: var(--wl-font-body);
@@ -770,25 +867,59 @@
   padding: 0.08em 0.8em;
 }
 
-/* The top right, floating over the map: whether the changes are kept in this browser, and the
-   account chip. Everything else the old top bar held is in the chip's menu. */
-.account-chip {
+/* The top of the map, to the right of the panel: the bar of the changes in the middle of what the
+   panel leaves open, and the account chip at the right. Everything else the old top bar held is in
+   the chip's menu. Only the pills take clicks; the map is under the rest. */
+.top-bar {
   position: fixed;
   top: var(--wl-panel-inset);
+  left: calc(var(--wl-panel-width) + 2 * var(--wl-panel-inset));
   right: var(--wl-panel-inset);
   z-index: 1000;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
   align-items: center;
   gap: var(--wl-gutter-sm);
-  max-width: calc(100vw - 2 * var(--wl-panel-inset));
+  pointer-events: none;
+}
+
+.top-bar-centre {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.top-bar .changes-bar,
+.top-bar .account-chip {
+  pointer-events: auto;
+}
+
+.account-chip {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+
+/* a window too narrow for both beside the panel: the chip, and the bar under it */
+@media (max-width: 1099.98px) {
+  .top-bar {
+    left: auto;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  .account-chip {
+    order: -1;
+  }
+
+  .top-bar-centre {
+    flex: none;
+  }
 }
 
 /* One pill, 36px: the login (or the account), a hairline, and the round "⋯" button that opens the
    app's menu. Both are 28px buttons inside it, as in the design. */
-.account-pill,
-.draft-chip {
+.account-pill {
   display: flex;
   align-items: center;
   height: 36px;
@@ -813,17 +944,6 @@
   background: var(--wl-surface);
   box-shadow: var(--wl-shadow-chip);
   white-space: nowrap;
-}
-
-/* with room for it, the bar is in the middle of the map that the panel leaves open */
-@media (min-width: 1800px) {
-  .changes-bar {
-    position: fixed;
-    top: var(--wl-panel-inset);
-    left: calc(50% + (var(--wl-panel-width) + var(--wl-panel-inset)) / 2);
-    transform: translateX(-50%);
-    z-index: 1000;
-  }
 }
 
 .changes-bar-btn {
@@ -1053,51 +1173,32 @@
   color: var(--wl-on-surface-variant);
 }
 
-/* "Saved locally · Clear": the changes are kept in this browser, with no sign-in. */
-.draft-chip {
-  gap: var(--wl-gutter-sm);
-  padding: 0 var(--wl-gutter-xs) 0 var(--wl-gutter-md);
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.draft-chip-text {
-  font-size: .8125rem;
-}
-
-.draft-chip-dot {
+/* The dot before the number of changes: green when they are kept in this browser, amber when
+   the browser would not keep them. It has a tip (tooltips.js) and a label for screen readers. */
+.changes-bar-save {
+  flex: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--wl-success);
+  /* a bigger target for the pointer, without a bigger dot */
+  box-sizing: content-box;
+  padding: 4px;
+  margin: -4px;
+  background-clip: content-box;
 }
 
-.draft-chip-failed .draft-chip-dot {
-  background: var(--wl-warning);
+.changes-bar-save-failed {
+  background-color: var(--wl-warning);
 }
 
-.draft-chip-clear {
-  height: 28px;
-  padding: 0 var(--wl-gutter-md);
-  border: 0;
-  border-radius: var(--bs-border-radius-pill);
-  background: transparent;
-  color: var(--wl-primary);
-  font-size: .8125rem;
-  font-weight: 600;
-}
-
-.draft-chip-clear:hover {
-  background: var(--wl-primary-soft);
-}
-
-.draft-chip-clear:focus-visible {
+.changes-bar-save:focus-visible {
   outline: 2px solid var(--wl-primary);
   outline-offset: -2px;
+  border-radius: 50%;
 }
 
-/* On a phone the panel and the chip would meet: the chip shrinks to its picture, and the
-   draft pill to its dot and the button. */
+/* On a phone the panel and the chip would meet: the chip shrinks to its picture. */
 @media (max-width: 575.98px) {
   .account-chip-name {
     display: none;
@@ -1105,10 +1206,6 @@
 
   .account-chip-toggle {
     padding: 0 var(--wl-gutter-sm);
-  }
-
-  .draft-chip-text {
-    display: none;
   }
 }
 
@@ -1273,6 +1370,12 @@
   height: 20px;
   border-radius: var(--bs-border-radius-sm);
   font-weight: 500;
+}
+
+/* Bootstrap underlines a link on hover with a rule that outranks a plain one */
+.stop-badge,
+.stop-badge:hover,
+.stop-badge:focus {
   text-decoration: none;
 }
 
