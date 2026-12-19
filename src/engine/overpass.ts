@@ -20,11 +20,13 @@ import type { TurnRestriction } from "./turnRestrictions.ts"
 
 // Elements as Overpass's JSON gives them, with the fields the queries ask
 // for. A way or relation output with its center has it under "center", which
-// preprocessElements copies into lat and lon.
+// preprocessElements copies into lat and lon. One output with its geometry
+// (out geom) has its "bounds" instead, and a way its points under "geometry".
 type Tagged = { type: string; id: number; tags: Tags }
 export type WayElement = Tagged & { nodes: number[] }
 export type NodeElement = { type: string; id: number; lat: number; lon: number }
-export type StopElement = MemberStop & { center?: { lat: number; lon: number } }
+type Point = { lat: number; lon: number }
+export type StopElement = MemberStop & { center?: Point; bounds?: Bbox }
 export type RelationElement = Tagged & { members: OsmMember[] }
 
 // A piece of a way, cut where it meets others (see organizeWays).
@@ -88,15 +90,19 @@ const splitByCount = <E extends { type: string }>(elements: E[]): E[][] => {
 
 const buildBbQuery = (relationId: number | string, timeout: number): string => `[out:json][timeout:${timeout}];rel(${relationId});way(r);out ids bb qt;`
 
+// A platform that can be a way or an area comes with its outline (geom, which
+// replaces center): a platform is measured to by its nearest point, and the
+// middle of a long one can be further from its stop position than the other
+// platform's is. preprocessElements works the middle out from its bounds.
 const STOP_AREA_QUERY =
     ".r out body qt;" +
     ".r out count;" +
     "node(r.r:platform);" +
     "out tags center qt;" +
     "way(r.r:platform);" +
-    "out tags center qt;" +
+    "out tags geom qt;" +
     "rel(r.r:platform);" +
-    "out tags center qt;" +
+    "out tags geom qt;" +
     "out count;" +
     "node(r.r:stop);" +
     "out tags center qt;" +
@@ -134,7 +140,7 @@ export const buildQuery = (cellBbs: Bbox[], cellBbsExpanded: Bbox[], timeout: nu
         // kinds of transport are left out on their tags, by isBusElement()
         stopsFilter = (bb) =>
             `nwr[public_transport=platform](${bb});` +
-            "out tags center qt;" +
+            "out tags geom qt;" +
             `node[public_transport=stop_position](${bb});` +
             "out tags center qt;"
     } else if (routeType === "tram") {
@@ -143,11 +149,11 @@ export const buildQuery = (cellBbs: Bbox[], cellBbsExpanded: Bbox[], timeout: nu
             `node[railway=tram_stop][public_transport=stop_position][name](${bb});` +
             "out tags center qt;" +
             `nwr[railway=platform][public_transport=platform][name](${bb});` +
-            "out tags center qt;" +
+            "out tags geom qt;" +
             `nwr[railway=platform][public_transport=platform][ref](${bb});` +
-            "out tags center qt;" +
+            "out tags geom qt;" +
             `nwr[tram][public_transport=platform][name](${bb});` +
-            "out tags center qt;"
+            "out tags geom qt;"
     } else throw new Error(`Unsupported route type '${routeType}'`)
 
     return (
@@ -380,11 +386,29 @@ const organizeWays = (
 }
 
 // Removes duplicates (the last one wins) and puts the center of ways and
-// relations in lat and lon. Returns new elements.
-const preprocessElements = <E extends { type: string; id: number; center?: { lat: number; lon: number } }>(elements: E[]): E[] => {
+// relations in lat and lon. One downloaded with its outline has no center, but
+// the bounds it fits in: their middle is the center, as Overpass works it out
+// for a way. Returns new elements.
+export const preprocessElements = <E extends { type: string; id: number; center?: Point; bounds?: Bbox }>(elements: E[]): E[] => {
     const byKey = new Map<string, E>()
     for (const e of elements) byKey.set(typedId(e), e)
-    return [...byKey.values()].map((e) => (e.center ? { ...e, ...e.center } : { ...e }))
+    return [...byKey.values()].map((e) => {
+        if (e.center) return { ...e, ...e.center }
+        if (e.bounds && !("lat" in e))
+            return { ...e, lat: (e.bounds.minlat + e.bounds.maxlat) / 2, lon: (e.bounds.minlon + e.bounds.maxlon) / 2 }
+        return { ...e }
+    })
+}
+
+// The outline of each platform mapped as a way, by typed id ("way/123"). A
+// relation comes with the geometry of its members, not an outline of its own,
+// and a node has none, so those are measured to by their center.
+export const platformOutlines = (elements: { type: string; id: number; geometry?: Point[] }[]): Map<string, LatLng[]> => {
+    const outlines = new Map<string, LatLng[]>()
+    for (const e of elements)
+        if (e.type === "way" && e.geometry && e.geometry.length >= 2)
+            outlines.set(typedId(e), e.geometry.map((p): LatLng => [p.lat, p.lon]))
+    return outlines
 }
 
 // Merges neighbouring grid cells into larger boxes, to keep the query short:
@@ -612,7 +636,7 @@ export class Overpass {
         downloadTargets: Cell[] | null,
         routeType: string,
         memberStops: (roadIds: Set<number>) => Promise<StopElement[]>,
-        memberWays: Set<number>,
+        memberWays: Set<number> = new Set(),
     ): Promise<RelationData> {
         let relationWayMembers: Set<number>
         let cells: Cell[]
@@ -712,8 +736,16 @@ export class Overpass {
             if (!shown.has(key)) elementsEx.push(downloadedByKey.get(key) ?? member)
         }
 
+        // A stop position on a way the route uses wins over one about as near
+        // that it passes by. The route's ways are those the relation lists,
+        // which the page passes on every download, so they are the same on a
+        // further one.
+        const routeNodeIds = new Set<number>()
+        for (const piece of pieces) if (memberWays.has(Number(baseWayId(piece.id)))) for (const node of piece.nodes) routeNodeIds.add(node)
+        const outlines = platformOutlines(elementsEx)
+
         const isMember = (element: Stop | null): boolean => element !== null && memberKeys.has(typedId(element))
-        const stopCollections = buildStopCollections(elementsEx.map(stopFromData), memberKeys).filter(
+        const stopCollections = buildStopCollections(elementsEx.map(stopFromData), memberKeys, { routeNodeIds, outlines }).filter(
             // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             (c) => bbs.some((bb) => bboxContains(bb, bestOf(c)!.latLng)) || isMember(c.platform) || isMember(c.stop),
         )

@@ -394,9 +394,11 @@ export class Postpass extends Overpass {
         // 3. The same lists as the Overpass query produces.
         const points = new Map<string, StopElement>()
         for (const node of nodes.values()) points.set(`node/${node.id}`, point(node, node.lat, node.lon))
+        // a way also has its outline, as Overpass gives it with out geom
         for (const way of pointWays) {
-            const c = center((way.nodes ?? []).map((n: number) => nodes.get(n)).filter(Boolean))
-            if (c !== null) points.set(`way/${way.id}`, point(way, ...c))
+            const wayNodes: { lat: number; lon: number }[] = (way.nodes ?? []).map((n: number) => nodes.get(n)).filter(Boolean)
+            const c = center(wayNodes)
+            if (c !== null) points.set(`way/${way.id}`, { ...point(way, ...c), geometry: wayNodes.map((node) => ({ lat: node.lat, lon: node.lon })) })
         }
         for (const [i, relationId] of pointRelationIds.entries()) {
             const full = fulls[i] ?? []

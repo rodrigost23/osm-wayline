@@ -17,8 +17,10 @@ import type { Tags } from "./tags.ts"
 
 export type StopKind = typeof PLATFORM | typeof STOP_POSITION
 
-// A member stop as the download gives stops.
-export type MemberStop = { type: string; id: number; lat: number; lon: number; tags: Tags }
+// A member stop as the download gives stops. A way has its outline under
+// geometry, as Overpass gives it with out geom, to pair it by its nearest
+// point (see pairingCost in stops.ts).
+export type MemberStop = { type: string; id: number; lat: number; lon: number; tags: Tags; geometry?: { lat: number; lon: number }[] }
 
 // An element as the OpenStreetMap API gives it.
 type ApiElement = { type: string; id: number; tags?: Tags; nodes?: number[] }
@@ -79,10 +81,12 @@ export const fetchMemberStops = async (osm: OpenStreetMap, relation: Pick<OsmRel
     const fulls = await gatherLimited(stopRelations.map((r) => () => osm.getRelationFull(r.id)))
 
     const result: MemberStop[] = []
-    const add = (element: ApiElement, latLng: LatLng | null): void => {
+    const add = (element: ApiElement, latLng: LatLng | null, geometry?: ApiNode[]): void => {
         const kind = kindOf(element)
         if (kind === null || latLng === null) return
-        result.push({ type: element.type, id: element.id, lat: latLng[0], lon: latLng[1], tags: { ...element.tags, public_transport: kind } })
+        const stop: MemberStop = { type: element.type, id: element.id, lat: latLng[0], lon: latLng[1], tags: { ...element.tags, public_transport: kind } }
+        if (geometry) stop.geometry = geometry.map((node) => ({ lat: node.lat, lon: node.lon }))
+        result.push(stop)
     }
 
     for (const id of [...wanted.node].sort(ascending)) {
@@ -90,7 +94,10 @@ export const fetchMemberStops = async (osm: OpenStreetMap, relation: Pick<OsmRel
         if (node) add(node, [node.lat, node.lon])
     }
     for (const [i, r] of stopRelations.entries()) add(r, center((fulls[i] ?? []).filter((e) => e.type === "node")))
-    // TODO(ts-migration): cast to ApiNode[], not checked
-    for (const way of stopWays) add(way, center((way.nodes ?? []).map((n) => nodes.get(n)).filter(Boolean) as ApiNode[]))
+    for (const way of stopWays) {
+        // TODO(ts-migration): cast to ApiNode[], not checked
+        const wayNodes = (way.nodes ?? []).map((n) => nodes.get(n)).filter(Boolean) as ApiNode[]
+        add(way, center(wayNodes), wayNodes)
+    }
     return result
 }

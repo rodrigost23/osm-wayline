@@ -5,7 +5,7 @@
 // a collection is { platform, stop }, either of which may be null.
 import { linearSumAssignment } from "./assignment.ts"
 import { BUS_COLLECTION_SEARCH_AREA } from "./config.ts"
-import { elementId } from "./elementId.ts"
+import { elementId, splitElementId } from "./elementId.ts"
 import { extract } from "./fuzz.ts"
 import type { LatLng } from "./geo.ts"
 import { haversineDistance, radians, radiansPair } from "./geo.ts"
@@ -114,23 +114,127 @@ const hasWords = (name: string, other: string): boolean => {
 // Whether another name has the words of a name in another order.
 const reordered = (name: string, other: string): boolean => hasWords(name, other) && !wordsInOrder(name, other)
 
+// What is known of the route and the platforms beyond the stops themselves,
+// to pair each platform with the right stop position.
+// routeNodeIds: the nodes of the ways the route uses. Empty when they are not
+// known, as on a further download, and then distance alone decides.
+// outlines: the outline of each platform mapped as a way, by typed id
+// ("way/123"). A platform without one is measured to by its centre.
+export type PairingHints = { routeNodeIds?: Set<number>; outlines?: Map<string, LatLng[]> }
+
+// What a stop position not on a way the route uses is taken to be further
+// away, in the comparison with the others, in metres. It only breaks a tie: a
+// stop position that is not much nearer than one the route drives over loses
+// to it, as on an island platform with a stop position on each carriageway;
+// one that is clearly nearer still wins. The gap between the two on the BRT
+// routes of Rio goes up to 4.3 m, and then to 12.1 m, which no tie-break this
+// small could settle without costing others.
+export const OFF_ROUTE_PENALTY = 6
+
+// What a platform that is not a node is taken to be further away, in the same
+// way, in metres. A platform node is the stop's own marker, and a way or an
+// area is only its outline, which can pass right beside a stop position that
+// belongs to the node: of two platforms about as near as each other, the node
+// gets it. A node some way off is no competitor, so the outline beside the
+// stop position keeps it.
+export const OUTLINE_PLATFORM_PENALTY = 3
+
+// How far a point is from the nearest point of a line, which can be anywhere
+// along it and not only one of its corners, in metres. Flat metres around the
+// point itself: a platform is metres long, and across it the ground is flat to
+// well within what the places are mapped to.
+export const distanceToOutline = (point: LatLng, outline: LatLng[]): number => {
+    const [lat, lon] = point
+    const metresPerDegree = 111_111
+    const eastScale = metresPerDegree * Math.cos(radians(lat))
+    const local = ([cornerLat, cornerLon]: LatLng): [x: number, y: number] => [(cornerLon - lon) * eastScale, (cornerLat - lat) * metresPerDegree]
+
+    let nearest = Infinity
+    for (let i = 0; i + 1 < outline.length; i++) {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+        const [x1, y1] = local(outline[i]!)
+        const [x2, y2] = local(outline[i + 1]!)
+        const dx = x2 - x1
+        const dy = y2 - y1
+        const lengthSquared = dx * dx + dy * dy
+        // how far along the segment the point's nearest is, 0 at its start and 1 at its end
+        const along = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, -(x1 * dx + y1 * dy) / lengthSquared))
+        nearest = Math.min(nearest, Math.hypot(x1 + along * dx, y1 + along * dy))
+    }
+    return nearest
+}
+
+// How far a stop position is from a platform: to its nearest point when its
+// outline is known, to its middle when it is not (a node, or an area made of
+// several ways). Measured to the middle, a long platform is further from the
+// stop position at one of its ends than from one at its middle, which can be
+// the one on the other carriageway.
+export const pairingDistance = (platform: Stop, stop: Stop, hints: PairingHints = {}): number => {
+    const outline = hints.outlines?.get(typedId(platform))
+    if (outline === undefined || outline.length < 2) return haversineDistance(platform.latLng, stop.latLng)
+    return distanceToOutline(stop.latLng, outline)
+}
+
+// Whether a stop position is a node of a way the route uses. Its id can carry
+// a suffix (see elementId.ts); the OSM id is what the ways' nodes are.
+const isOnRoute = (stop: Stop, routeNodeIds: Set<number>): boolean => stop.type === "node" && routeNodeIds.has(splitElementId(stop.id).id)
+
+// What pairing a platform with a stop position costs: the distance between
+// them, taken as its logarithm.
+//
+// The pairs are chosen for the lowest total, and the total of distances is
+// dominated by whichever pairs are furthest apart: a platform 114 m from every
+// stop position can decide, by a metre, which of the two stop positions beside
+// the next platform it is given. A logarithm weighs a metre by how much of the
+// distance it is, so the difference between 7.7 m and 7.9 m counts for more
+// than the one between 113.9 m and 115 m. Every platform still ranks the stop
+// positions by distance.
+//
+// When the ways the route uses are known, a stop position not on one of them
+// counts as a little further away, to settle between stop positions about as
+// near as each other. A platform mapped as a way or an area counts as a little
+// further away from every stop position, to settle between platforms about as
+// near as each other in favour of a node.
+export const pairingCost = (platform: Stop, stop: Stop, hints: PairingHints = {}): number => {
+    const routeNodeIds = hints.routeNodeIds
+    const offRoute = routeNodeIds !== undefined && routeNodeIds.size > 0 && !isOnRoute(stop, routeNodeIds)
+    const penalty = (offRoute ? OFF_ROUTE_PENALTY : 0) + (platform.type !== "node" ? OUTLINE_PLATFORM_PENALTY : 0)
+    return Math.log1p(pairingDistance(platform, stop, hints) + penalty)
+}
+
+// The cost of a primary going with an element: one of the two is a platform
+// and the other a stop position, either way round.
+const costOf = (primary: Stop, element: Stop, hints: PairingHints): number =>
+    primary.public_transport === PLATFORM ? pairingCost(primary, element, hints) : pairingCost(element, primary, hints)
+
 // For each primary element, the element that goes with it (or null).
 // Every index read is of an element.
-const assign = (primary: Stop[], elements: Stop[], allowElementReuse: boolean): (Stop | null)[] => {
+const assign = (primary: Stop[], elements: Stop[], allowElementReuse: boolean, hints: PairingHints): (Stop | null)[] => {
     const none = () => primary.map(() => null)
 
     if (elements.length >= 2) {
         if (elements.length < primary.length) {
             if (!allowElementReuse) return none()
-            // the closest element to each primary
-            const tree = new HaversineIndex(elements.map((e) => radiansPair(e.latLng)))
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            return primary.map((p) => elements[tree.nearest(radiansPair(p.latLng))[1]]!)
+            // the cheapest element for each primary; of those that cost the
+            // same, the first
+            return primary.map((p) => {
+                let best = 0
+                let bestCost = Infinity
+                for (const [j, e] of elements.entries()) {
+                    const cost = costOf(p, e, hints)
+                    if (cost < bestCost) {
+                        best = j
+                        bestCost = cost
+                    }
+                }
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+                return elements[best]!
+            })
         }
 
-        // minimize the total distance between each primary and its element
-        const distances = primary.map((p) => elements.map((e) => haversineDistance(p.latLng, e.latLng)))
-        const [, columns] = linearSumAssignment(distances)
+        // minimize the total cost of each primary and its element
+        const costs = primary.map((p) => elements.map((e) => costOf(p, e, hints)))
+        const [, columns] = linearSumAssignment(costs)
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         return columns.map((j) => elements[j]!)
     }
@@ -151,7 +255,9 @@ const assign = (primary: Stop[], elements: Stop[], allowElementReuse: boolean): 
 // memberKeys: typed ids ("node/1") of the relation's own stops and platforms,
 // which are never discarded (https://github.com/watmildon/humPTy-osm/issues/19).
 // The groups looked up below by name are there: a name comes from the groups.
-export const buildStopCollections = (stops: Stop[], memberKeys: Set<string> = new Set()): Collection[] => {
+// hints: what pairs a platform of a named group with its stop position besides
+// the distance (see pairingCost).
+export const buildStopCollections = (stops: Stop[], memberKeys: Set<string> = new Set(), hints: PairingHints = {}): Collection[] => {
     if (stops.length === 0) return []
 
     const searchRad = radians(BUS_COLLECTION_SEARCH_AREA / 111_111)
@@ -334,15 +440,15 @@ export const buildStopCollections = (stops: Stop[], memberKeys: Set<string> = ne
             const stopsImplicit = stopPositions.filter((e) => e.highway !== "bus_stop")
 
             if (platformsExplicit.length > 0) {
-                const assigned = assign(platformsExplicit, stopPositions, true)
+                const assigned = assign(platformsExplicit, stopPositions, true, hints)
                 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 for (const [i, platform] of platformsExplicit.entries()) collections.push({ platform, stop: assigned[i]! })
             } else if (stopsExplicit.length > 0) {
-                const assigned = assign(stopsExplicit, platforms, false)
+                const assigned = assign(stopsExplicit, platforms, false, hints)
                 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 for (const [i, stop] of stopsExplicit.entries()) collections.push({ platform: assigned[i]!, stop })
             } else if (platformsImplicit.length > 0 && stopsImplicit.length > 0) {
-                const assigned = assign(platformsImplicit, stopPositions, true)
+                const assigned = assign(platformsImplicit, stopPositions, true, hints)
                 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 for (const [i, platform] of platformsImplicit.entries()) collections.push({ platform, stop: assigned[i]! })
             } else if (platformsImplicit.length > 0) {
