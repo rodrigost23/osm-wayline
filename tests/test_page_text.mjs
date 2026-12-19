@@ -11,6 +11,7 @@ import {
     escapeHtml,
     getBusCollectionName,
     hiddenMembersHtml,
+    routeRefsHtml,
     stopLabel,
     styleStopName,
     unsupportedWaysHtml,
@@ -101,6 +102,39 @@ test("the route's ways that cannot be loaded are listed as links, with what they
     )
     assert.equal(unsupportedWaysHtml([]), "")
     assert.equal(unsupportedWaysHtml(undefined), "")
+})
+
+const served = (platformRefs, stopRefs) => ({
+    platform: platformRefs === null ? null : { tags: platformRefs === undefined ? {} : { route_ref: platformRefs } },
+    stop: stopRefs === null ? null : { tags: stopRefs === undefined ? {} : { route_ref: stopRefs } },
+})
+const refsLine = (text) => `<div class="map-tooltip-refs">Routes ${text}</div>`
+
+test("the lines that serve a stop: from both elements, each once, in the order of the tags", () => {
+    assert.equal(routeRefsHtml(served("8;43", null)), refsLine("8, 43"))
+    assert.equal(routeRefsHtml(served(null, "10")), refsLine("10"))
+    assert.equal(routeRefsHtml(served("8;43", "43;48")), refsLine("8, 43, 48"))
+    assert.equal(routeRefsHtml(served(" 8 ; ;43; ", undefined)), refsLine("8, 43"), "spaces and empty parts are dropped")
+})
+
+test("a stop with no route_ref has no line of routes", () => {
+    assert.equal(routeRefsHtml(served(undefined, undefined)), "")
+    assert.equal(routeRefsHtml(served(null, null)), "")
+    assert.equal(routeRefsHtml(served("", " ; ")), "")
+    assert.equal(routeRefsHtml({ platform: { name: "Main St" }, stop: null }), "", "an element without tags")
+})
+
+test("the route's own ref is in bold among the lines that serve a stop", () => {
+    assert.equal(routeRefsHtml(served("8;43;48", null), "43"), refsLine("8, <b>43</b>, 48"))
+    assert.equal(routeRefsHtml(served("8;43", null), " 43 "), refsLine("8, <b>43</b>"))
+    assert.equal(routeRefsHtml(served("8;43", null), "4"), refsLine("8, 43"), "only a whole ref matches")
+    assert.equal(routeRefsHtml(served("8;43", null), ""), refsLine("8, 43"))
+    assert.equal(routeRefsHtml(served("8;43", null), undefined), refsLine("8, 43"))
+})
+
+test("a hostile route_ref comes out as text", () => {
+    const html = routeRefsHtml(served(`<img src=x onerror="alert(1)">;8`, null), `<img src=x onerror="alert(1)">`)
+    assert.equal(html, refsLine("<b>&lt;img src=x onerror=&quot;alert(1)&quot;&gt;</b>, 8"))
 })
 
 test("a hostile stop name comes out as text", () => {

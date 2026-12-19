@@ -38,6 +38,12 @@
   white-space: nowrap;
 }
 
+/* the lines that serve a stop, under its name */
+.map-tooltip-refs {
+  font-size: 11px;
+  color: #495057;
+}
+
 /* the map layers button, and the panel it opens to its left */
 .layer-control {
   position: relative;

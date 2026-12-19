@@ -41,9 +41,23 @@ function clearPopup() {
 }
 
 // latLng: where on the way the menu was asked for. The turn-round point it
-// offers is at the end of the way that is nearer to there.
+// offers is at the end of the way that is nearer to there. A way that is not
+// on the route can only be inspected, so that its tags can be checked without
+// adding it first (https://github.com/Zaczero/osm-relatify/issues/59).
 export function showContextMenu(latLng, way) {
     clearPopup()
+
+    const inspectButton = `
+        <button class="btn btn-sm btn-light d-flex flex-column align-items-center" id="ep-open-osm">
+            <img class="mb-1" src="static/img/brands/openstreetmap.svg" width="24" height="24" alt="OpenStreetMap logo">
+            <div>Inspect</div>
+        </button>`
+
+    if (!way.member) {
+        closePopup = openPopup(latLng, `<div class="btn-group text-center">${inspectButton}</div>`, { className: "popup-sm" })
+        document.getElementById("ep-open-osm").onclick = () => inspect(way)
+        return
+    }
 
     const end = nearerEnd(way, latLng)
     const turns = session.turnNodes.includes(end.node)
@@ -72,10 +86,7 @@ export function showContextMenu(latLng, way) {
                     <img class="mb-1" src="${pinSource("turn")}" width="24" height="24" alt="">
                     <div>${turns ? "Remove" : "Add"} <b>U-TURN</b></div>
                 </button>
-                <button class="btn btn-sm btn-light d-flex flex-column align-items-center" id="ep-open-osm">
-                    <img class="mb-1" src="static/img/brands/openstreetmap.svg" width="24" height="24" alt="OpenStreetMap logo">
-                    <div>Inspect</div>
-                </button>
+                ${inspectButton}
             </div>`,
         { className: "popup-sm" },
     )
@@ -100,9 +111,11 @@ export function showContextMenu(latLng, way) {
         session.commit(turnEntry(turns ? "Remove U-turn" : "Add U-turn", end.node, !turns, turns))
     }
 
-    openOsmButton.onclick = () => {
-        const id = way.id.split("_")[0]
-        openInOpenStreetMap(`way/${id}`)
-        clearPopup()
-    }
+    openOsmButton.onclick = () => inspect(way)
+}
+
+// Opens the way on OpenStreetMap: the whole way, of which this may be a piece.
+function inspect(way) {
+    openInOpenStreetMap(`way/${way.id.split("_")[0]}`)
+    clearPopup()
 }

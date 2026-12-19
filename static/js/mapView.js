@@ -214,7 +214,7 @@ map.on("click", (e) => {
 map.on("contextmenu", (e) => {
     const target = pick(e.point)
     if (target?.stop) handlers.stopContextMenu?.(target.stop.index, latLngOf(e))
-    else if (target?.way?.member) handlers.wayContextMenu?.(target.way.id, latLngOf(e))
+    else if (target?.way) handlers.wayContextMenu?.(target.way.id, latLngOf(e))
 })
 
 // Rank arrays compare element by element.

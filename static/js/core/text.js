@@ -36,6 +36,23 @@ export const getBusCollectionName = (collection) => {
     return `<i>${Object.hasOwn(UNNAMED, kind) ? UNNAMED[kind] : "Unnamed"}</i>`
 }
 
+// The lines that serve a stop, from the route_ref tags of its platform and its
+// stop position, for under its name when it is pointed at: "Routes 8, 43, 48",
+// in the order the tags give them, each once. ownRef: the ref of the route
+// being edited, set in bold where it is among them. Returns HTML, or "" when
+// neither element has a route_ref.
+// (https://github.com/Zaczero/osm-relatify/issues/114)
+export const routeRefsHtml = (collection, ownRef) => {
+    const refs = new Set()
+    for (const element of [collection.platform, collection.stop])
+        for (const ref of String(element?.tags?.route_ref ?? "").split(";")) if (ref.trim()) refs.add(ref.trim())
+    if (refs.size === 0) return ""
+
+    const own = String(ownRef ?? "").trim()
+    const items = [...refs].map((ref) => (ref === own ? `<b>${escapeHtml(ref)}</b>` : escapeHtml(ref)))
+    return `<div class="map-tooltip-refs">Routes ${items.join(", ")}</div>`
+}
+
 // A stop in the label of a change, for the undo button: "stop Main St", or
 // "unnamed stop". Plain text.
 export const stopLabel = (collection) => {

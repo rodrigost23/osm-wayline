@@ -3,7 +3,7 @@
 import { clearBusStopsPopup, entryExitText, markEntryExit, showContextMenu } from "./busStopsContext.js"
 import { entryExitEntry, stopEntry } from "./core/history.js"
 import { entryExitInEffect, isStopMember, stopElement, stopKeys } from "./core/stops.js"
-import { stopLabel } from "./core/text.js"
+import { routeRefsHtml, stopLabel } from "./core/text.js"
 import { memberSegmentBoxes, visibleStops } from "./core/visibility.js"
 import { WARNING_STOPS_FAR_AWAY, WARNING_STOPS_NOT_REACHED } from "./engine/codes.js"
 import { typedId } from "./engine/stops.js"
@@ -48,12 +48,18 @@ const withRings = (shownStop) => {
     }
 }
 
+// Under the name that shows when a stop is pointed at, the lines that serve it.
+const withRouteRefs = (shownStop) => ({
+    ...shownStop,
+    name: shownStop.name + routeRefsHtml(session.stops[shownStop.index], session.tags?.ref),
+})
+
 // Shown are the member stops, and the others near a member way.
 const draw = () => {
     const isNearRoute = (latLng) =>
         surroundings.search({ minX: latLng[0], minY: latLng[1], maxX: latLng[0], maxY: latLng[1] }).length > 0
 
-    const shown = session.stops && surroundings ? visibleStops(session.stops, isNearRoute).map(withRings) : []
+    const shown = session.stops && surroundings ? visibleStops(session.stops, isNearRoute).map(withRings).map(withRouteRefs) : []
 
     // the pins show the vehicle of the route: route=bus, trolleybus or tram
     showStops(shown, session.tags?.[session.tags.type])
