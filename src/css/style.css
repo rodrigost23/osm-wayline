@@ -1719,6 +1719,111 @@
   color: var(--wl-primary);
 }
 
+/* A member of the relation that the route cannot use as it is, in its place among the stops: a
+   red row with a "!" on a red spine, what is wrong with it, and Replace and Remove, after the
+   design's stop list. */
+.member-row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: var(--wl-gutter-sm);
+  padding: 0 16px;
+  background: color-mix(in srgb, var(--wl-error-container) 40%, transparent);
+  color: var(--wl-on-error-container);
+}
+
+.member-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(16px + 12px - 2px);
+  width: 4px;
+  background: color-mix(in srgb, var(--wl-error) 70%, transparent);
+}
+
+.member-row-mark {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--wl-error);
+  color: var(--wl-on-primary);
+  font-size: .75rem;
+  font-weight: 600;
+}
+
+.member-row-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid color-mix(in srgb, var(--wl-error) 15%, transparent);
+}
+
+.member-row-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--wl-gutter-sm);
+}
+
+.member-row-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.member-row-name,
+.member-row-detail {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.member-row-name {
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.member-row-detail {
+  font-family: var(--wl-font-code);
+  font-size: .75rem;
+  opacity: .8;
+}
+
+.member-row-zoom {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: inherit;
+}
+
+.member-row-zoom:hover {
+  background: color-mix(in srgb, var(--wl-error) 10%, transparent);
+}
+
+.member-row-zoom .icon {
+  font-size: 16px;
+}
+
+.member-row-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--wl-gutter-xs, 4px);
+}
+
 .stop-badge {
   transition-property: background-color, color;
   transition-duration: var(--wl-dur-state);

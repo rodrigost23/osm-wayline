@@ -31,6 +31,10 @@
 //                                    // position, or standing alone (null), by key (see stops.ts);
 //                                    // absent when there are none, and in drafts saved before it
 //                                    // was added
+//   memberFixes: { "node/9": "way/123", "way/8": null },  // members of the relation that the
+//                                    // route cannot use as they are, replaced by another element
+//                                    // or taken out (null), by typed id (see history.ts); absent
+//                                    // when there are none, and in drafts saved before it was added
 //   startWay: "123", stopWay: "789",
 //   history: { undo: [...], redo: [...] },  // what can be undone (see history.ts); may be absent
 // }
@@ -54,6 +58,7 @@ export type Draft = {
     turnNodes?: number[]
     tagChanges?: Record<string, string | null>
     pairs?: Record<string, string | null>
+    memberFixes?: Record<string, string | null>
     startWay?: string | null
     stopWay?: string | null
     history?: SavedHistory
@@ -63,6 +68,12 @@ export type Draft = {
 export type NewDraft = Omit<Draft, "format" | "savedAt">
 
 export type DraftListing = Pick<Draft, "relationId" | "nameOrRef" | "savedAt">
+
+// The fixes of the relation's members in a draft, or none where they cannot be read.
+export const memberFixesOf = (saved: unknown): Record<string, string | null> =>
+    typeof saved === "object" && saved !== null && !Array.isArray(saved)
+        ? Object.fromEntries(Object.entries(saved).filter((entry): entry is [string, string | null] => entry[1] === null || typeof entry[1] === "string"))
+        : {}
 
 const DRAFT_KEY_PREFIX = `${KEY_PREFIX}draft.`
 const FORMAT = 1

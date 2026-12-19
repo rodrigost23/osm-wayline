@@ -18,12 +18,19 @@
 //   pairs: [{ platform: "way,123", before: null, after: { stop: "node,456" } }],   // a platform paired by hand
 //                                                      // (see stops.ts): null for no pair (the engine's
 //                                                      // pairing), and { stop: null } for a platform alone
+//   memberFixes: [{ key: "node/9", before: null, after: { to: "way/123" } }],   // a member of the relation
+//                                                      // that nothing loaded stands for, or whose role
+//                                                      // disagrees with its tags (see engine/stops.ts):
+//                                                      // null for no fix (the member is kept as it is),
+//                                                      // { to: null } for a member taken out, and
+//                                                      // { to: "way/123" } for one replaced by that element
 // }
 //
 // Ways are kept with their nodes, as the pieces of a way can be cut differently
 // by the time the entry is undone (see wayPieces.ts).
 import { tagValue } from "../engine/tags.ts"
-import type { EntryExitChoice, Pairs, StopCollection } from "./stops.ts"
+import { typedId } from "../engine/stops.ts"
+import type { EntryExitChoice, Pairs, StopCollection, StopElement } from "./stops.ts"
 import { applyPairs, carryStopChoices, collectionKey, findCollection, findEntryExitCollections, isEntryExitChoice, isStopMember as isMember, looseElement, stopKeys } from "./stops.ts"
 import type { LatLng, WayPiece, Ways } from "./wayPieces.ts"
 import { findPiece, findPieces, nodeLatLng } from "./wayPieces.ts"
@@ -41,6 +48,15 @@ export type TagChange = { value: string | null } | null
 // with (null to stand alone), or null for no pair (the engine's pairing).
 export type PairChange = { stop: string | null } | null
 
+// A fix of a member of the relation that the route cannot use as it is: { to }
+// for the element that takes its place (null to take it out), or null for no
+// fix (the member is kept as it is).
+export type MemberFixChange = { to: string | null } | null
+
+// The user's fixes of the relation's members: { typed id of the member: typed
+// id of the element that takes its place, or null for a member taken out }.
+export type MemberFixes = Record<string, string | null>
+
 export type HistoryEntry = {
     label: string
     ways?: (PieceRef & Change<boolean>)[]
@@ -51,6 +67,7 @@ export type HistoryEntry = {
     turnNodes?: ({ node: number } & Change<boolean>)[]
     tags?: ({ key: string } & Change<TagChange>)[]
     pairs?: ({ platform: string } & Change<PairChange>)[]
+    memberFixes?: ({ key: string } & Change<MemberFixChange>)[]
 }
 
 // The stacks as a draft keeps them.
@@ -70,6 +87,10 @@ export type HistoryState = {
     // (see stops.ts); without these, stops are taken as the engine's
     pairs?: Pairs | null | undefined
     baseStops?: StopCollection[] | null | undefined
+    // the user's fixes of the relation's members, and where those members
+    // are, for showing a fix on the map (see engine/stops.ts)
+    memberFixes?: MemberFixes | null | undefined
+    unmatchedMembers?: { key: string; latLng: LatLng | null }[] | null | undefined
 }
 
 // What an entry means for the loaded data (see resolveEntry).
@@ -84,6 +105,7 @@ export type ResolvedEntry = {
     // what the page knows of the stops by index no longer holds.
     pairs?: [platform: string, change: PairChange][]
     rebuiltStops?: StopCollection[]
+    memberFixes?: [key: string, change: MemberFixChange][]
     start?: WayPiece
     stop?: WayPiece
     points: LatLng[]
@@ -243,8 +265,56 @@ export const pairEntry = (
     }
 }
 
+// --- members of the relation ---
+
+const memberFixChange = (fixes: MemberFixes, key: string): MemberFixChange => {
+    const to = fixes[key]
+    return to === undefined ? null : { to }
+}
+
+const sameMemberFix = (a: MemberFixChange, b: MemberFixChange): boolean => a === b || (a !== null && b !== null && a.to === b.to)
+
+// The member of the relation with the given typed id ("node/9") is taken out
+// of it. current: the user's fixes so far (see session.ts).
+export const removeMemberEntry = (label: string, key: string, { memberFixes }: { memberFixes: MemberFixes }): HistoryEntry => {
+    const before = memberFixChange(memberFixes, key)
+    const after: MemberFixChange = { to: null }
+    return { label, memberFixes: sameMemberFix(before, after) ? [] : [{ key, before, after }] }
+}
+
+// The member of the relation with the given typed id takes the place of the
+// picked element, and the stop the element belongs to goes on the route, in
+// the one change, so that undoing it gives back both. current: the user's
+// fixes so far (see session.ts); picked: the element, and the collection it
+// was picked in (a stop position can be in several).
+export const replaceMemberEntry = (
+    label: string,
+    key: string,
+    { memberFixes }: { memberFixes: MemberFixes },
+    { collection, element }: { collection: StopCollection; element: StopElement },
+): HistoryEntry => {
+    const before = memberFixChange(memberFixes, key)
+    const after: MemberFixChange = { to: typedId(element) }
+    const collectionId = collectionKey(collection)
+    return {
+        label,
+        memberFixes: sameMemberFix(before, after) ? [] : [{ key, before, after }],
+        stops: isMember(collection) || collectionId === null ? [] : [{ key: collectionId, before: false, after: true }],
+    }
+}
+
 export const isEmptyEntry = (entry: HistoryEntry): boolean =>
-    !(entry.ways?.length || entry.stops?.length || entry.entryExit?.length || entry.turnNodes?.length || entry.tags?.length || entry.pairs?.length || entry.start || entry.stop)
+    !(
+        entry.ways?.length ||
+        entry.stops?.length ||
+        entry.entryExit?.length ||
+        entry.turnNodes?.length ||
+        entry.tags?.length ||
+        entry.pairs?.length ||
+        entry.memberFixes?.length ||
+        entry.start ||
+        entry.stop
+    )
 
 // --- what an entry means for the loaded data ---
 
@@ -371,6 +441,19 @@ export const resolveEntry = (entry: HistoryEntry, direction: Direction, state: H
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         if (!sameTagChange(tagChange(state.tagChanges ?? {}, item.key), item[side])) result.tags!.push([item.key, item[side]])
 
+    // A fix is of a member by its id, which does not change with a download.
+    if (entry.memberFixes?.length) {
+        const fixes = state.memberFixes ?? {}
+        const changed: [string, MemberFixChange][] = []
+        for (const item of entry.memberFixes) {
+            if (sameMemberFix(memberFixChange(fixes, item.key), item[side])) continue
+            changed.push([item.key, item[side]])
+            const latLng = state.unmatchedMembers?.find((member) => member.key === item.key)?.latLng
+            if (latLng) result.points.push(latLng)
+        }
+        result.memberFixes = changed
+    }
+
     return result
 }
 
@@ -385,6 +468,8 @@ const isTagChange = (change: any): boolean => change === null || (typeof change 
 
 const isPairChange = (change: any): boolean => change === null || (typeof change === "object" && (change.stop === null || typeof change.stop === "string"))
 
+const isMemberFixChange = (change: any): boolean => change === null || (typeof change === "object" && (change.to === null || typeof change.to === "string"))
+
 const isEntry = (entry: any): boolean =>
     typeof entry?.label === "string" &&
     (entry.ways ?? []).every?.((w: any) => isRef(w) && w !== null && typeof w.before === "boolean" && typeof w.after === "boolean") &&
@@ -393,6 +478,7 @@ const isEntry = (entry: any): boolean =>
     (entry.turnNodes ?? []).every?.((t: any) => Number.isSafeInteger(t?.node) && typeof t.before === "boolean" && typeof t.after === "boolean") &&
     (entry.tags ?? []).every?.((t: any) => typeof t?.key === "string" && isTagChange(t.before) && isTagChange(t.after)) &&
     (entry.pairs ?? []).every?.((p: any) => typeof p?.platform === "string" && isPairChange(p.before) && isPairChange(p.after)) &&
+    (entry.memberFixes ?? []).every?.((m: any) => typeof m?.key === "string" && isMemberFixChange(m.before) && isMemberFixChange(m.after)) &&
     isChange(entry.start) &&
     isChange(entry.stop)
 

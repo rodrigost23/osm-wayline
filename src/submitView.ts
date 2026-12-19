@@ -4,21 +4,23 @@
 import { call, describeErrorHtml } from "./engineClient.ts"
 import { getAccessToken, loginAvailable } from "./auth.ts"
 import { removeDraft } from "./core/drafts.ts"
-import { showCheckedStops } from "./busStopsLayer.ts"
+import { showCheckedStops, startReplacingMember } from "./busStopsLayer.ts"
 import { collectionKey, stopKeys, stopKindOf } from "./core/stops.ts"
-import { escapeHtml, stopNameHtml, styleStopName } from "./core/text.ts"
+import { removeMemberEntry } from "./core/history.ts"
+import { escapeHtml, memberRowHtml, stopNameHtml, styleStopName } from "./core/text.ts"
 import { pinPlacer } from "./core/visibility.ts"
-import { SEVERITY_HIGH } from "./engine/codes.ts"
+import { SEVERITY_HIGH, WARNING_MEMBER_NOT_FOUND, WARNING_MEMBER_WRONG_ROLE } from "./engine/codes.ts"
 import { loginAndReturn } from "./loginReturn.ts"
-import { slideTo } from "./map.ts"
+import { showOnMap, slideTo } from "./map.ts"
 import { showMessage } from "./messageBox.ts"
 import { downloadOsmChange } from "./oscDownload.ts"
 import { session } from "./session.ts"
 import { createElementFromHTML } from "./utils.ts"
 import { currentView, onViewShown, switchView } from "./views.ts"
-import type { Route } from "./core/session.ts"
+import type { Route, Warning } from "./core/session.ts"
 import type { StopCollection, StopElement } from "./core/stops.ts"
 import type { CalcRoute } from "./engine/engine.ts"
+import type { UnmatchedMember } from "./engine/stops.ts"
 
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const submitBackBtn = document.querySelector("#view-submit .btn-back") as HTMLButtonElement
@@ -84,13 +86,81 @@ const forgetChecks = () => {
     showCheckedOnMap()
 }
 
+// The members the route cannot use as they are, from its warnings (see
+// engine/codes.ts, WARNING_MEMBER_NOT_FOUND), with what the query found out
+// about each: name, place, what it is. after: the typed id of the stop on the
+// route that the relation lists before it, or null.
+type MemberProblemRow = { member: UnmatchedMember; after: string | null }
+const memberProblemsOf = (warnings: Warning[]): MemberProblemRow[] =>
+    warnings.flatMap((warning): MemberProblemRow[] => {
+        if (warning["code"] !== WARNING_MEMBER_NOT_FOUND && warning["code"] !== WARNING_MEMBER_WRONG_ROLE) return []
+        // the session does not type its warnings: what is read is checked
+        const listed: { type?: unknown; id?: unknown; role?: unknown } | undefined = Array.isArray(warning["members"]) ? warning["members"][0] : undefined
+        if (!listed || typeof listed.type !== "string" || typeof listed.id !== "number" || typeof listed.role !== "string") return []
+        const key = `${listed.type}/${listed.id}`
+        const found = session.unmatchedMembers.find((member) => member.key === key)
+        const reason = warning["code"] === WARNING_MEMBER_WRONG_ROLE ? "wrong_role" : "not_found"
+        const member: UnmatchedMember = found ?? {
+            key,
+            type: listed.type,
+            id: listed.id,
+            role: listed.role,
+            reason,
+            kind: /^stop(_|$)/.test(listed.role) ? "stop_position" : "platform",
+            latLng: null,
+            name: "",
+            description: "",
+        }
+        const after = warning["after"]
+        return [{ member, after: typeof after === "string" ? after : null }]
+    })
+
+// Puts each member the route cannot use as it is in the list, as a red row
+// with Replace and Remove, in its place: after the stop on the route that the
+// relation lists before it, or at the top. Several after one stop keep their
+// order.
+const showMemberRows = (problems: MemberProblemRow[], busStops: StopCollection[]): void => {
+    const items = [...routeSummary.querySelectorAll<HTMLElement>(".route-summary-item")]
+    const holds = (collection: StopCollection, key: string): boolean =>
+        [collection.platform, collection.stop].some((element) => element && `${element.type}/${element.id}` === key)
+    // where the next row after each stop goes: after the last one put there
+    const lastAfter = new Map<number, Element>()
+    for (const { member, after } of problems) {
+        const index = after === null ? -1 : busStops.findIndex((collection) => holds(collection, after))
+        const row = createElementFromHTML(memberRowHtml(member))
+        if (!(row instanceof HTMLElement)) continue
+        const previous = lastAfter.get(index) ?? (index === -1 ? null : (items[index] ?? null))
+        if (previous) previous.after(row)
+        else routeSummary.prepend(row)
+        lastAfter.set(index, row)
+
+        row.querySelector<HTMLElement>(".member-row-zoom")?.addEventListener("click", () => {
+            if (member.latLng) showOnMap(member.latLng, 19)
+        })
+        row.querySelector<HTMLElement>(".member-row-replace")?.addEventListener("click", () => startReplacingMember(member))
+        row.querySelector<HTMLElement>(".member-row-remove")?.addEventListener("click", () => {
+            session.commit(removeMemberEntry(`Remove ${member.key}`, member.key, session))
+        })
+    }
+}
+
+// The red row of a member in the list, to bring it into view and focus its
+// Replace button (see the member warnings in editView.ts).
+export const focusMemberRow = (key: string): void => {
+    const row = [...routeSummary.querySelectorAll<HTMLElement>(".member-row")].find((element) => element.dataset["member"] === key)
+    if (!row) return
+    reveal(row)
+    row.querySelector<HTMLElement>(".member-row-replace")?.focus()
+}
+
 // blocked: whether the route has errors, so that its stops may not be all the route's stops
 const processRouteStops = (data: Route, blocked: boolean): void => {
     // the vehicle of the route, as on the map pins
     const stopKind = stopKindOf(session.tags)
 
     const keys = placeKeys(data.busStops)
-    const signature = `${stopKind}|${blocked}|${keys.join("|")}`
+    const problems = memberProblemsOf(data.warnings)
+    const signature = `${stopKind}|${blocked}|${keys.join("|")}|${problems.map((problem) => `${problem.member.key}@${problem.after}`).join("|")}`
     if (signature === shownSignature) return
 
     // a stop that was not in the list before, nor held, is marked
@@ -137,6 +207,8 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         routeSummary.appendChild(item!)
     }
+
+    showMemberRows(problems, data.busStops)
 
     shownKeys = keys
     shownSignature = signature

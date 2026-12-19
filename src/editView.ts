@@ -15,6 +15,8 @@ import {
     SEVERITY_LOW,
     SEVERITY_UNCHANGED,
     WARNING_DOUBLED_BACK,
+    WARNING_MEMBER_NOT_FOUND,
+    WARNING_MEMBER_WRONG_ROLE,
     WARNING_MEMBERS_NOT_LOADED,
     WARNING_RELATION_INVALID,
     WARNING_RELATION_NOT_UPDATED,
@@ -35,7 +37,7 @@ import { showAllOnMap, showOnMap } from "./map.ts"
 import { showMessage } from "./messageBox.ts"
 import { refreshMapData, routeQueue } from "./queues.ts"
 import { session } from "./session.ts"
-import { revealNextStop } from "./submitView.ts"
+import { focusMemberRow, revealNextStop } from "./submitView.ts"
 import { createElementFromHTML } from "./utils.ts"
 import { currentView, switchView, takeSubmitWish } from "./views.ts"
 
@@ -376,6 +378,17 @@ const processRouteWarnings = (data: RouteWarnings) => {
                 if (warning.at) showOnMap(warning.at, 19)
             }
 
+            editWarnings.appendChild(child)
+        } else if ((warning.code === WARNING_MEMBER_NOT_FOUND || warning.code === WARNING_MEMBER_WRONG_ROLE) && warning.extra.length > 0) {
+            // the member's red row in the list of stops has Replace and Remove:
+            // the card opens the Stops tab there, with Replace focused
+            const child = warningCard(severityText, message, SHOW_ME)
+            const key = String(warning.extra[0])
+            child.querySelector<HTMLElement>("button.primary")?.addEventListener("click", () => {
+                const stopsTab = tabs[0]
+                if (stopsTab) selectTab(stopsTab)
+                focusMemberRow(key)
+            })
             editWarnings.appendChild(child)
         } else if (warning.code === WARNING_MEMBERS_NOT_LOADED) {
             // the members, each a link to it on OpenStreetMap with its role

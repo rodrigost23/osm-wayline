@@ -3,13 +3,14 @@
 import RBush from "rbush"
 import { clearBusStopsPopup, entryExitText, markEntryExit, showContextMenu } from "./stopPopup.ts"
 import type { StopAction } from "./stopPopup.ts"
-import { entryExitEntry, pairEntry, stopEntry } from "./core/history.ts"
+import { entryExitEntry, pairEntry, replaceMemberEntry, stopEntry } from "./core/history.ts"
 import { collectionKey, entryExitInEffect, isStopMember, stopElement, stopKeys, stopKindOf } from "./core/stops.ts"
 import { routeRefsHtml, stopLabel } from "./core/text.ts"
 import { memberSegmentBoxes, pairDrawing, visibleStops } from "./core/visibility.ts"
 import { WARNING_STOPS_FAR_AWAY, WARNING_STOPS_NOT_REACHED } from "./engine/codes.ts"
-import { typedId } from "./engine/stops.ts"
-import { map } from "./map.ts"
+import { PLATFORM, typedId } from "./engine/stops.ts"
+import type { UnmatchedMember } from "./engine/stops.ts"
+import { map, showOnMap } from "./map.ts"
 import { setMapHandlers, showStops } from "./mapView.ts"
 import type { StopPart } from "./mapView.ts"
 import { session } from "./session.ts"
@@ -91,13 +92,14 @@ const redrawAll = () => {
 }
 
 session.on("load", () => {
-    // a download makes the collections anew, so the one waiting for its partner is gone
-    setPendingPair(null)
+    // a download makes the collections anew, so the one waiting for its partner is gone,
+    // and the members the route cannot use are found anew
+    setPending(null)
     redrawAll()
 })
 session.on("clear", () => {
     warnedIds = new Set()
-    setPendingPair(null)
+    setPending(null)
     redrawAll()
 })
 
@@ -114,8 +116,8 @@ session.on("route", ({ route, pending }) => {
 session.on("edit", ({ changes }) => {
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     if (changes.stops.length > 0 || changes.entryExit?.length! > 0 || changes.pairs?.length) clearBusStopsPopup()
-    // a pairing makes the list of collections anew, so a pairing that was waiting is let go
-    if (changes.pairs?.length) setPendingPair(null)
+    // a pairing makes the list of collections anew, so a pick that was waiting is let go
+    if (changes.pairs?.length) setPending(null)
     if (changes.ways.length > 0) indexSurroundings()
     // the tags say which vehicle the pins show
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
@@ -163,10 +165,17 @@ session.on("route", () => {
 // its pin. The pair replaces whatever either was paired with, and is on the
 // route when the platform was (see pairEntry in history.ts).
 
-// the platform or stop position waiting for its partner: the key of its element
-// ("way,123", as stopKeys gives it), its name for the bar, and which kind it is
-type PendingPair = { key: string; name: string; kind: "platform" | "stop" }
-let pendingPair: PendingPair | null = null
+// A member of the relation that the route cannot use as it is (see
+// engine/stops.ts) is replaced the same way: its warning's Replace button
+// waits for a click on a platform or a stop position, whichever its role asks
+// for, to take its place (see replaceMemberEntry in history.ts).
+
+// What waits for a click on the map: a platform or stop position waiting for
+// its partner, with the key of its element ("way,123", as stopKeys gives it),
+// its name for the bar, and which kind it is; or a member of the relation
+// waiting for the element that replaces it.
+type Pending = { mode: "pair"; key: string; name: string; kind: "platform" | "stop" } | { mode: "replace"; member: UnmatchedMember }
+let pending: Pending | null = null
 
 const pairBar = createElementFromHTML(`
     <div class="maplibregl-ctrl maplibregl-ctrl-group download-bar pair-bar d-none" role="status">
@@ -175,22 +184,40 @@ const pairBar = createElementFromHTML(`
     </div>`)
 map.addControl({ onAdd: () => pairBar, onRemove: () => pairBar.remove() }, "bottom-right")
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked; a value is asserted not to be null or undefined, not checked
-pairBar.querySelector<HTMLButtonElement>(".pair-bar-cancel")!.onclick = () => setPendingPair(null)
+pairBar.querySelector<HTMLButtonElement>(".pair-bar-cancel")!.onclick = () => setPending(null)
 
-function setPendingPair(pending: PendingPair | null): void {
-    pendingPair = pending
-    pairBar.classList.toggle("d-none", !pending)
-    map.getCanvas().classList.toggle("pairing", Boolean(pending))
-    if (!pending) return
-    const wanted = pending.kind === "platform" ? "stop" : "platform"
+// The kind of element a click has to pick for what waits.
+const wantedKind = (waiting: Pending): "platform" | "stop" => {
+    if (waiting.mode === "replace") return waiting.member.kind === PLATFORM ? "platform" : "stop"
+    return waiting.kind === "platform" ? "stop" : "platform"
+}
+
+const barText = (waiting: Pending): string => {
+    if (waiting.mode === "pair") return `Click a ${wantedKind(waiting)} on the map to pair it with ${waiting.name}. Escape cancels.`
+    const wanted = wantedKind(waiting) === "platform" ? "platform" : "stop position"
+    return `Click a ${wanted} on the map to take the place of the relation's ${waiting.member.key}. Escape cancels.`
+}
+
+function setPending(next: Pending | null): void {
+    pending = next
+    pairBar.classList.toggle("d-none", !next)
+    map.getCanvas().classList.toggle("pairing", Boolean(next))
+    if (!next) return
     // set as text, so a name from OSM is never parsed as HTML
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    pairBar.querySelector(".pair-bar-text")!.textContent = `Click a ${wanted} on the map to pair it with ${pending.name}. Escape cancels.`
+    pairBar.querySelector(".pair-bar-text")!.textContent = barText(next)
 }
 
 document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && pendingPair) setPendingPair(null)
+    if (e.key === "Escape" && pending) setPending(null)
 })
+
+// Waits for a click on the element that takes the place of the member, with
+// the map on where the member is, when that is known.
+export const startReplacingMember = (member: UnmatchedMember): void => {
+    if (member.latLng) showOnMap(member.latLng, 19)
+    setPending({ mode: "replace", member })
+}
 
 // The key of an element, as stopKeys gives it.
 const elementKey = (element: StopElement): string => `${element.type},${element.id}`
@@ -212,13 +239,13 @@ const pairingActions = (collection: StopCollection): StopAction[] => {
                 icon: "link",
                 label,
                 ...(stop ? { done: "Paired" } : {}),
-                run: () => setPendingPair({ key: elementKey(platform), name: elementName(platform), kind: "platform" }),
+                run: () => setPending({ mode: "pair", key: elementKey(platform), name: elementName(platform), kind: "platform" }),
             },
         ]
         if (stop) actions.push({ icon: "link_off", label: "Unpair stop position", run: () => pair(platform, null) })
         return actions
     }
-    if (stop) return [{ icon: "link", label, run: () => setPendingPair({ key: elementKey(stop), name: elementName(stop), kind: "stop" }) }]
+    if (stop) return [{ icon: "link", label, run: () => setPending({ mode: "pair", key: elementKey(stop), name: elementName(stop), kind: "stop" }) }]
     return []
 }
 
@@ -229,26 +256,30 @@ const pickedElement = (collection: StopCollection, part: StopPart, kind: "platfo
     return part === "stop" || !collection.platform ? (collection.stop ?? null) : null
 }
 
-// A click while something waits for its partner: one on the kind wanted pairs
-// the two, and any other does nothing, so that the choice can still be made.
-const finishPairing = (collection: StopCollection, part: StopPart): void => {
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const pending = pendingPair!
-    const wanted = pending.kind === "platform" ? "stop" : "platform"
-    const picked = pickedElement(collection, part, wanted)
+// A click while something waits: one on the kind wanted pairs the two, or
+// replaces the member, and any other does nothing, so that the choice can
+// still be made.
+const finishPick = (waiting: Pending, collection: StopCollection, part: StopPart): void => {
+    const picked = pickedElement(collection, part, wantedKind(waiting))
     if (!picked) return
+    setPending(null)
 
-    const waiting = [...(session.stops ?? [])].flatMap((c) => [c.platform, c.stop]).find((element) => element && elementKey(element) === pending.key)
-    setPendingPair(null)
-    if (!waiting) return
-    if (pending.kind === "platform") pair(waiting, picked)
-    else pair(picked, waiting)
+    if (waiting.mode === "replace") {
+        const { key } = waiting.member
+        session.commit(replaceMemberEntry(`Replace ${key} with ${elementName(picked)}`, key, session, { collection, element: picked }))
+        return
+    }
+
+    const partner = [...(session.stops ?? [])].flatMap((c) => [c.platform, c.stop]).find((element) => element && elementKey(element) === waiting.key)
+    if (!partner) return
+    if (waiting.kind === "platform") pair(partner, picked)
+    else pair(picked, partner)
 }
 
 setMapHandlers({
     stopClick: (index: number, part: StopPart) => {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (pendingPair && session.stops?.[index]) return finishPairing(session.stops[index]!, part)
+        const clicked = session.stops?.[index]
+        if (pending && clicked) return finishPick(pending, clicked, part)
 
         const stop = stopAt(index)
         if (!stop) return
@@ -259,7 +290,7 @@ setMapHandlers({
         session.commit(stopEntry(`${member ? "Add" : "Remove"} ${stopLabel(collection)}`, collection, member))
     },
     stopContextMenu: (index: number, latLng: LatLng) => {
-        setPendingPair(null)
+        setPending(null)
         const stop = stopAt(index)
         if (!stop) return
 

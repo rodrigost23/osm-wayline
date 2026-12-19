@@ -36,9 +36,11 @@
 import { buildCalcInput } from "../engine/calcInput.ts"
 import { splitsWays } from "../engine/relationBuilder.ts"
 import { applyTagChanges, effectiveTagChanges, nameOrRefOf } from "../engine/tags.ts"
+import type { UnmatchedMember } from "../engine/stops.ts"
 import type { TurnRestriction } from "../engine/turnRestrictions.ts"
 import type { NewDraft } from "./drafts.ts"
-import type { Direction, HistoryEntry, ResolvedEntry, SavedHistory } from "./history.ts"
+import { memberFixesOf } from "./drafts.ts"
+import type { Direction, HistoryEntry, MemberFixes, ResolvedEntry, SavedHistory } from "./history.ts"
 import { createHistory, isEmptyEntry, resolveEntry } from "./history.ts"
 import type { Pairs, StopCollection } from "./stops.ts"
 import { applyPairs, entryExitChoices, pairsOf, pinnedPlatforms, setEntryExitChoices, setStopMembers, stopMemberKeys } from "./stops.ts"
@@ -87,6 +89,9 @@ export type QueryResult = {
     downloadHistory: DownloadHistory | null
     // the map cells to download when a way is added to the route, by way ID
     downloadTriggers: Record<string, Cell[]> | null
+    // the members of the relation with a stop or platform role that the
+    // route cannot use as they are (see engine/stops.ts)
+    unmatchedMembers?: UnmatchedMember[] | null | undefined
     [part: string]: any
 }
 
@@ -161,6 +166,13 @@ export const createSession = () => {
     let turnNodes = new Set<number>()
     let relationTurnNodes: number[] = [] // those the relation says, by the last result
 
+    // The members of the relation with a stop or platform role that the
+    // route cannot use as they are, by the last result, and the user's fixes
+    // of them: typed id of the member -> typed id of the element that takes
+    // its place, or null for a member taken out (see history.ts).
+    let unmatchedMembers: UnmatchedMember[] = []
+    let memberFixes = new Map<string, string | null>()
+
     // which map cells were downloaded, and which to download when a way is added
     let downloadHistory: DownloadHistory | null = null
     let downloadTriggers: QueryResult["downloadTriggers"] = null
@@ -205,6 +217,8 @@ export const createSession = () => {
             tagChanges: Object.fromEntries(tagChanges),
             pairs: Object.fromEntries(pairs),
             baseStops,
+            memberFixes: Object.fromEntries(memberFixes),
+            unmatchedMembers,
         })
 
         if (changes.start) startWay = changes.start
@@ -244,6 +258,11 @@ export const createSession = () => {
             else tagChanges.delete(key)
         }
         if (changes.tags?.length) updateTags()
+
+        for (const [key, change] of changes.memberFixes ?? []) {
+            if (change) memberFixes.set(key, change.to)
+            else memberFixes.delete(key)
+        }
 
         edited = true
         revision++
@@ -300,6 +319,16 @@ export const createSession = () => {
         // platform alone } (see stops.ts)
         get pairs(): Pairs {
             return Object.fromEntries(pairs)
+        },
+        // the members of the relation that the route cannot use as they are,
+        // by the last result (see engine/stops.ts)
+        get unmatchedMembers(): UnmatchedMember[] {
+            return unmatchedMembers
+        },
+        // the user's fixes of them: { typed id of the member: typed id of the
+        // element that takes its place, or null for a member taken out }
+        get memberFixes(): MemberFixes {
+            return Object.fromEntries(memberFixes)
         },
         get startWay() {
             return startWay
@@ -426,6 +455,15 @@ export const createSession = () => {
             if (draft) turnNodes = new Set(turnNodesOf(draft.turnNodes) ?? relationTurnNodes)
             else if (!merge) turnNodes = new Set(relationTurnNodes)
 
+            // The members the route cannot use, as the result says, and the
+            // user's fixes of them: kept from the draft, or through more map,
+            // for each member that the result still names. A member that
+            // more map stands for now needs no fix.
+            unmatchedMembers = Array.isArray(data.unmatchedMembers) ? data.unmatchedMembers : []
+            const fixes = draft ? Object.entries(memberFixesOf(draft.memberFixes)) : merge ? [...memberFixes] : []
+            const named = new Set(unmatchedMembers.map((member) => member.key))
+            memberFixes = new Map(fixes.filter(([key]) => named.has(key)))
+
             downloadHistory = data.downloadHistory
             downloadTriggers = data.downloadTriggers
 
@@ -452,6 +490,8 @@ export const createSession = () => {
             restrictions = []
             turnNodes = new Set()
             relationTurnNodes = []
+            unmatchedMembers = []
+            memberFixes = new Map()
             downloadHistory = null
             downloadTriggers = null
             history.clear()
@@ -496,7 +536,7 @@ export const createSession = () => {
         // when there is nothing to calculate from.
         calcInput() {
             if (!startWay || !stopWay || !ways || !stops) return null
-            return buildCalcInput({ relationId, ways, busStops: stops, startWay: startWay.id, stopWay: stopWay.id, tags, restrictions, turnNodes: [...turnNodes], tagChanges: currentTagChanges() })
+            return buildCalcInput({ relationId, ways, busStops: stops, startWay: startWay.id, stopWay: stopWay.id, tags, restrictions, turnNodes: [...turnNodes], tagChanges: currentTagChanges(), memberFixes: Object.fromEntries(memberFixes) })
         },
 
         // The result of a calculation asked for at the given revision: the
@@ -559,6 +599,8 @@ export const createSession = () => {
                     ...(Object.keys(changes).length > 0 ? { tagChanges: changes } : {}),
                     // likewise the pairs
                     ...(pairs.size > 0 ? { pairs: Object.fromEntries(pairs) } : {}),
+                    // and the fixes of the relation's members
+                    ...(memberFixes.size > 0 ? { memberFixes: Object.fromEntries(memberFixes) } : {}),
                     startWay: startWay?.id ?? null,
                     stopWay: stopWay?.id ?? null,
                 },
