@@ -107,3 +107,30 @@ export const visibleStops = (stops: StopCollection[], isNearRoute: (latLng: LatL
 
     return shown
 }
+
+// How a shown stop is drawn besides its pin, which tells a platform from a stop
+// position on the map. A pin stands for a platform when its collection has one,
+// and for a stop position otherwise. When a collection pairs the two, a dashed
+// line joins them, and the stop position gets a small circle of its own where
+// the pin is not on it, so that it can be seen which one the platform goes
+// with, and picked.
+export type PairDrawing = {
+    // the pin stands for a platform
+    platform: boolean
+    // from the platform to its stop position, for a pair
+    line: [LatLng, LatLng] | null
+    // where the stop position of a pair is drawn, when the pin is not on it
+    stopAt: LatLng | null
+}
+
+const sameLatLng = (a: LatLng, b: LatLng): boolean => a[0] === b[0] && a[1] === b[1]
+
+// placedAt: where the collection's pin is, as pinPlacer puts it.
+export const pairDrawing = (collection: StopCollection, placedAt: LatLng): PairDrawing => {
+    const { platform, stop } = collection
+    if (!platform || !stop) return { platform: Boolean(platform), line: null, stopAt: null }
+
+    const from = at(platform)
+    const to = at(stop)
+    return { platform: true, line: sameLatLng(from, to) ? null : [from, to], stopAt: sameLatLng(placedAt, to) ? null : to }
+}

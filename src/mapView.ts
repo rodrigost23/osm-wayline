@@ -7,7 +7,7 @@ import { STOP_KINDS } from "./core/stops.ts"
 import type { StopKind } from "./core/stops.ts"
 import type { LatLng } from "./engine/geo.ts"
 import { addOverlayLayer, isDarkBackground, map, mapReady, onDarkBackgroundChange, openPopup, toLngLat, UNDER_LABELS } from "./map.ts"
-import { darken, platformColour, readableOnColour, routeColour, setRouteColourTag } from "./mapStyle.ts"
+import { darken, MAP, platformColour, readableOnColour, routeColour, setRouteColourTag } from "./mapStyle.ts"
 import { createRouteFlow } from "./routeFlowLayer.ts"
 import type { LngLat } from "./routeFlowLayer.ts"
 
@@ -22,18 +22,27 @@ export type MapStop = {
     name: string
     checked?: boolean | null | undefined
     warned?: boolean | undefined
+    // the pin stands for a platform (see pairDrawing in core/visibility.ts)
+    platform?: boolean | undefined
+    // from the platform to the stop position it is paired with
+    line?: [LatLng, LatLng] | null | undefined
+    // where the stop position of a pair is drawn, when the pin is not on it
+    stopAt?: LatLng | null | undefined
 }
 
 // What the clicks on the map are handed to.
+// part: "stop" when the click is on the circle of a pair's stop position, and
+// "pin" when it is on the pin.
+export type StopPart = "pin" | "stop"
 export type MapHandlers = {
     wayClick?: (id: string) => void
     wayContextMenu?: (id: string, latLng: LatLng) => void
-    stopClick?: (index: number) => void
-    stopContextMenu?: (index: number, latLng: LatLng) => void
+    stopClick?: (index: number, part: StopPart) => void
+    stopContextMenu?: (index: number, latLng: LatLng, part: StopPart) => void
 }
 
 // What is under a point of the map.
-type Target = { stop?: MapStop | undefined; way?: MapWay | undefined } | null
+type Target = { stop?: MapStop | undefined; part?: StopPart; way?: MapWay | undefined } | null
 
 // [image name, file, width in pixels, file over a dark background (if not the same)]
 type Pin = [name: string, url: string, size: number, darkUrl?: string]
@@ -46,8 +55,8 @@ type MapImage = [name: string, data: ImageData, options: { pixelRatio: number }]
 // colour tag, see mapStyle.ts) is the same on both: it is what a member way, a stop's ring and
 // the arrowheads on the route are drawn in.
 const PALETTES = {
-    light: { other: "#444", otherHover: "#000", otherArrow: "#000", checkedRing: "#1b1b1b" },
-    dark: { other: "#c8c8c8", otherHover: "#fff", otherArrow: "#fff", checkedRing: "#f2f2f2" },
+    light: { other: "#444", otherHover: "#000", otherArrow: "#000", checkedRing: "#1b1b1b", neutral: MAP.neutral, stopFill: "#fff" },
+    dark: { other: "#c8c8c8", otherHover: "#fff", otherArrow: "#fff", checkedRing: "#f2f2f2", neutral: "#c8c8c8", stopFill: "#1b1b1b" },
 }
 const palette = () => (isDarkBackground() ? PALETTES.dark : PALETTES.light)
 
@@ -64,7 +73,7 @@ const FAR = 9
 const collection = (features: Feature[] = []): FeatureCollection => ({ type: "FeatureCollection", features })
 
 // What the sources hold; set before the map has loaded, it is drawn once it has.
-const data = { ways: collection(), stops: collection(), endpoints: collection(), turns: collection() }
+const data = { ways: collection(), stops: collection(), pairLines: collection(), pairStops: collection(), endpoints: collection(), turns: collection() }
 let ready = false
 
 // (A source is missing for a moment while a new background is put in; it is
@@ -92,10 +101,15 @@ export const showWays = (ways: MapWay[]): void => {
     push("ways")
 }
 
-// A pin for each vehicle (STOP_KINDS). Only a stop on the route shows its
-// vehicle: one that is not is a plain dot, the same for every vehicle, which
-// tells it apart by its shape and size as well as by its colour.
-const stopImage = (kind: StopKind, member: boolean | null | undefined): string => (member ? `stop-${kind}-on` : "stop-off")
+// A platform's pin shows the vehicle of the route (STOP_KINDS): on the route, a disc in the
+// platform colour with a white rim; off it, a white disc with a dashed grey edge. A stop
+// position on its own has no pin: it is a small white circle on the road, ringed in the route's
+// colour when the route stops there and in grey when not (see addOverlay).
+const stopImage = (kind: StopKind, member: boolean | null | undefined): string => (member ? `stop-${kind}-on` : `platform-${kind}-off`)
+
+// Stops off the route are drawn from this zoom on, where they stop being clutter.
+// (Leaflet's zoom 14, which is MapLibre's plus one.)
+const UNSELECTED_STOPS_MIN_ZOOM = 13
 
 // stops: [{ index, latLng, member, name, checked, warned }]; name is HTML,
 // shown on hover; checked: checked off in the summary, warned: named by a
@@ -107,11 +121,32 @@ export const showStops = (stops: MapStop[], kind: StopKind): void => {
     data.stops = collection(
         stops.map((stop, position) => ({
             type: "Feature",
-            properties: { position, member: stop.member, icon: stopImage(kind, stop.member), checked: Boolean(stop.checked), warned: Boolean(stop.warned) },
+            properties: {
+                position,
+                member: stop.member,
+                platform: stop.platform !== false,
+                icon: stopImage(kind, stop.member),
+                checked: Boolean(stop.checked),
+                warned: Boolean(stop.warned),
+            },
             geometry: { type: "Point", coordinates: toLngLat(stop.latLng) },
         })),
     )
+    // the line from each platform to its stop position, and the circle on the stop position
+    data.pairLines = collection(
+        stops.flatMap((stop, position): Feature[] =>
+            stop.line ? [{ type: "Feature", properties: { position, member: stop.member }, geometry: { type: "LineString", coordinates: stop.line.map(toLngLat) } }] : [],
+        ),
+    )
+    data.pairStops = collection(
+        stops.flatMap((stop, position): Feature[] =>
+            stop.stopAt ? [{ type: "Feature", properties: { position, member: stop.member }, geometry: { type: "Point", coordinates: toLngLat(stop.stopAt) } }] : [],
+        ),
+    )
+    setHoveredPair(null)
     push("stops")
+    push("pairLines")
+    push("pairStops")
 }
 
 // The first and the last way of the route: positions, or null.
@@ -185,9 +220,14 @@ const distanceToWay = (point: Point, way: MapWay): number => {
 const pick = (point: Point): Target => {
     if (!ready) return null
 
-    const stops = map.queryRenderedFeatures(point, { layers: ["stops-on", "stops-off"] })
+    const stops = map.queryRenderedFeatures(point, { layers: ["stops-on", "stop-positions-on", "stops-off", "stop-positions-off"] })
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    if (stops.length > 0) return { stop: shownStops[stops[0]!.properties["position"]] }
+    if (stops.length > 0) return { stop: shownStops[stops[0]!.properties["position"]], part: "pin" }
+
+    // the circle of a pair's stop position, under the pins: a pin at the same place wins
+    const pairStops = map.queryRenderedFeatures(point, { layers: ["pair-stops-on", "pair-stops-off"] })
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+    if (pairStops.length > 0) return { stop: shownStops[pairStops[0]!.properties["position"]], part: "stop" }
 
     const reach = MEMBER_WIDTH / 2 + FAR
     const nearby = map.queryRenderedFeatures(
@@ -219,6 +259,17 @@ const setHoveredWay = (id: string | null): void => {
     if (ready && id !== null) map.setFeatureState({ source: "ways", id }, { hover: true })
 }
 
+// The pair under the pointer: its pin gets a ring, and its line and circle are drawn in the
+// same colour, so that it can be seen which stop position goes with which platform.
+let hoveredPair: number | null = null
+const PAIR_PARTS = ["stops", "pairLines", "pairStops"] as const
+const setHoveredPair = (position: number | null): void => {
+    if (position === hoveredPair) return
+    if (ready && hoveredPair !== null) for (const source of PAIR_PARTS) map.removeFeatureState({ source, id: hoveredPair })
+    hoveredPair = position
+    if (ready && position !== null) for (const source of PAIR_PARTS) map.setFeatureState({ source, id: position }, { hover: true })
+}
+
 let tooltip: (() => void) | null = null
 let tooltipStop: MapStop | null = null
 const hideTooltip = () => {
@@ -239,6 +290,7 @@ const latLngOf = (e: MapMouseEvent): LatLng => [e.lngLat.lat, e.lngLat.lng]
 map.on("mousemove", (e) => {
     const target = pick(e.point)
     setHoveredWay(target?.way ? target.way.id : null)
+    setHoveredPair(target?.stop && (target.stop.line || target.stop.stopAt) ? shownStops.indexOf(target.stop) : null)
     if (target?.stop) showTooltip(target.stop)
     else hideTooltip()
     map.getCanvas().style.cursor = target ? "pointer" : ""
@@ -246,18 +298,19 @@ map.on("mousemove", (e) => {
 
 map.on("mouseout", () => {
     setHoveredWay(null)
+    setHoveredPair(null)
     hideTooltip()
 })
 
 map.on("click", (e) => {
     const target = pick(e.point)
-    if (target?.stop) handlers.stopClick?.(target.stop.index)
+    if (target?.stop) handlers.stopClick?.(target.stop.index, target.part ?? "pin")
     else if (target?.way) handlers.wayClick?.(target.way.id)
 })
 
 map.on("contextmenu", (e) => {
     const target = pick(e.point)
-    if (target?.stop) handlers.stopContextMenu?.(target.stop.index, latLngOf(e))
+    if (target?.stop) handlers.stopContextMenu?.(target.stop.index, latLngOf(e), target.part ?? "pin")
     else if (target?.way) handlers.wayContextMenu?.(target.way.id, latLngOf(e))
 })
 
@@ -421,7 +474,12 @@ const svgImage = (image: HTMLImageElement, size: number, density: number): [Imag
 // same)]: a stop that is not part of the route is drawn smaller
 const PINS: Pin[] = [
     ...STOP_KINDS.map((kind): Pin => [stopImage(kind, true), `${import.meta.env.BASE_URL}img/pins/stop_${kind}_on.svg`, 26]),
-    ["stop-off", `${import.meta.env.BASE_URL}img/pins/stop_off.svg`, 22, `${import.meta.env.BASE_URL}img/pins/stop_off_dark.svg`],
+    ...STOP_KINDS.map((kind): Pin => [
+        stopImage(kind, false),
+        `${import.meta.env.BASE_URL}img/pins/platform_${kind}_off.svg`,
+        24,
+        `${import.meta.env.BASE_URL}img/pins/platform_${kind}_off_dark.svg`,
+    ]),
     ["start", `${import.meta.env.BASE_URL}img/pins/start.svg`, 24],
     ["finish", `${import.meta.env.BASE_URL}img/pins/finish.svg`, 24],
     ["turn", `${import.meta.env.BASE_URL}img/pins/turn.svg`, 22],
@@ -512,7 +570,11 @@ map.on("style.load", () => {
 // The sources and layers of everything drawn over the background.
 const addOverlay = () => {
     map.addSource("ways", { type: "geojson", data: data.ways, promoteId: "id" })
-    map.addSource("stops", { type: "geojson", data: data.stops })
+    // by position, the stop's place in the list given to showStops, which the pair's line and
+    // circle share with its pin (see setHoveredPair)
+    map.addSource("stops", { type: "geojson", data: data.stops, promoteId: "position" })
+    map.addSource("pairLines", { type: "geojson", data: data.pairLines, promoteId: "position" })
+    map.addSource("pairStops", { type: "geojson", data: data.pairStops, promoteId: "position" })
     map.addSource("endpoints", { type: "geojson", data: data.endpoints })
     map.addSource("turns", { type: "geojson", data: data.turns })
 
@@ -566,14 +628,48 @@ const addOverlay = () => {
     addFlowLayer()
     // under the stops: a stop at the same place stays in sight, and is what a click there is for
     addOverlayLayer({ id: "turns", type: "symbol", source: "turns", layout: { ...icon, "icon-image": "turn" } })
-    addOverlayLayer({
-        id: "stops-off",
-        type: "symbol",
-        source: "stops",
-        filter: ["!", isMember],
-        layout: { ...icon, "icon-image": ["get", "icon"] },
-    })
-    addOverlayLayer({ id: "stops-on", type: "symbol", source: "stops", filter: isMember, layout: { ...icon, "icon-image": ["get", "icon"] } })
+    // The stops, off the route under those on it, so that a stop on the route is never covered
+    // by one that is not. Each side has, from the bottom: the tether from a platform to the stop
+    // position it is paired with, the circle on that stop position, the circle of a stop
+    // position on its own, and the platform pins. Those off the route show from
+    // UNSELECTED_STOPS_MIN_ZOOM on.
+    const isPlatform: ExpressionSpecification = ["boolean", ["get", "platform"], true]
+    for (const side of ["off", "on"] as const) {
+        const onSide: ExpressionSpecification = side === "on" ? isMember : ["!", isMember]
+        const zoom = side === "on" ? {} : { minzoom: UNSELECTED_STOPS_MIN_ZOOM }
+        addOverlayLayer({
+            id: `pair-lines-${side}`,
+            type: "line",
+            source: "pairLines",
+            filter: onSide,
+            ...zoom,
+            layout: line,
+            paint: { "line-color": pairColor(), "line-width": 2, "line-dasharray": [1.5, 1] },
+        })
+        addOverlayLayer({
+            id: `pair-stops-${side}`,
+            type: "circle",
+            source: "pairStops",
+            filter: onSide,
+            ...zoom,
+            paint: { "circle-radius": side === "on" ? 6.5 : 5, "circle-stroke-width": side === "on" ? 3 : 2, "circle-color": "#fff", "circle-stroke-color": pairColor() },
+        })
+        addOverlayLayer({
+            id: `stop-positions-${side}`,
+            type: "circle",
+            source: "stops",
+            filter: ["all", onSide, ["!", isPlatform]],
+            ...zoom,
+            paint: {
+                "circle-radius": side === "on" ? 6 : 6.5,
+                "circle-stroke-width": side === "on" ? 2.5 : 2,
+                "circle-color": side === "on" ? "#fff" : palette().stopFill,
+                "circle-opacity": side === "on" ? 1 : 0.85,
+                "circle-stroke-color": stopPositionColor(),
+            },
+        })
+        addOverlayLayer({ id: `stops-${side}`, type: "symbol", source: "stops", filter: ["all", onSide, isPlatform], ...zoom, layout: { ...icon, "icon-image": ["get", "icon"] } })
+    }
     addOverlayLayer({ id: "endpoints", type: "symbol", source: "endpoints", layout: { ...icon, "icon-image": ["get", "icon"] } })
     // over all the pins, rings round the stops: dark round one checked off in
     // the summary, amber (further out, when both) round one that a warning
@@ -588,12 +684,25 @@ const addOverlay = () => {
     addOverlayLayer({ id: "stops-warned-edge", type: "circle", source: "stops", filter: isWarned, paint: { ...ring("#1b1b1b", 5), "circle-radius": warnedRadius } })
     addOverlayLayer({ id: "stops-warned", type: "circle", source: "stops", filter: isWarned, paint: { ...ring("#ffb000", 3), "circle-radius": warnedRadius } })
     addOverlayLayer({ id: "stops-checked", type: "circle", source: "stops", filter: isChecked, paint: { ...ring(palette().checkedRing, 3), "circle-radius": 14.5 } })
+    // round the pin of the pair under the pointer, in the colour of its tether
+    addOverlayLayer({
+        id: "stops-pair-hover",
+        type: "circle",
+        source: "stops",
+        paint: { ...ring(PAIR_HOVER, 3), "circle-radius": ["case", isPlatform, 14, 10.5], "circle-stroke-opacity": ["case", hover, 1, 0] },
+    })
 }
 
 // a way the route does not use goes black under the pointer (white over a dark background); one
 // it uses goes deeper
 const otherColor = (): ExpressionSpecification => ["case", hover, palette().otherHover, palette().other]
 const memberColor = (): ExpressionSpecification => ["case", hover, darken(routeColour(), 0.75), routeColour()]
+// The tether and circle of a pair: blue (the design's colour for what is selected) when the
+// route calls there, grey when not, and amber under the pointer, as the ring round its pin.
+const PAIR_HOVER = "#ffc107"
+const pairColor = (): ExpressionSpecification => ["case", hover, PAIR_HOVER, isMember, MAP.selected, palette().neutral]
+// the ring of a stop position on its own: the route's colour when the route stops there
+const stopPositionColor = (): ExpressionSpecification => ["case", hover, PAIR_HOVER, isMember, routeColour(), palette().neutral]
 
 // Gives the overlay the colours for the background and the route. (While MapLibre builds a
 // new style its layers are missing, and "style.load" calls this once they are back.)
@@ -603,6 +712,12 @@ const applyPalette = () => {
     map.setPaintProperty("ways-other", "line-color", otherColor())
     map.setPaintProperty("ways-member", "line-color", memberColor())
     map.setPaintProperty("stops-checked", "circle-stroke-color", palette().checkedRing)
+    for (const side of ["off", "on"]) {
+        map.setPaintProperty(`pair-lines-${side}`, "line-color", pairColor())
+        map.setPaintProperty(`pair-stops-${side}`, "circle-stroke-color", pairColor())
+        map.setPaintProperty(`stop-positions-${side}`, "circle-stroke-color", stopPositionColor())
+    }
+    map.setPaintProperty("stop-positions-off", "circle-color", palette().stopFill)
 }
 onDarkBackgroundChange(applyPalette)
 

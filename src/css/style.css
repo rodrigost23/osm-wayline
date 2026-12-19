@@ -2195,3 +2195,20 @@ body.uploading {
   outline: 2px solid var(--wl-primary);
   outline-offset: -2px;
 }
+
+/* waiting for a click on the partner of a platform or stop position (see busStopsLayer.ts) */
+.pair-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--wl-gutter-sm);
+  padding-top: var(--wl-gutter-md);
+  max-width: 320px;
+}
+
+.pair-bar p {
+  margin-bottom: 0;
+}
+
+.maplibregl-canvas.pairing {
+  cursor: crosshair;
+}

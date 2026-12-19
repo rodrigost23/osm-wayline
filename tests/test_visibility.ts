@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import type { StopCollection, StopElement } from "../src/core/stops.ts"
-import { STOP_NEAR_WAY_METERS, memberSegmentBoxes, pinPlacer, visibleStops, visibleWayIds } from "../src/core/visibility.ts"
+import { STOP_NEAR_WAY_METERS, memberSegmentBoxes, pairDrawing, pinPlacer, visibleStops, visibleWayIds } from "../src/core/visibility.ts"
 import type { LatLng, WayPiece, Ways } from "../src/core/wayPieces.ts"
 
 // a test way has only what these functions read: no nodes or midpoint
@@ -138,4 +138,24 @@ test("two platforms with two stop positions, every combination: four pins in fou
     const places = stops.map((collection) => placeOf(collection).join())
     assert.deepEqual(places, ["11,11", "9,11", "11,13", "9,13"])
     assert.equal(new Set(places).size, 4)
+})
+
+test("a platform paired with a stop position gets a line to it and a circle on it", () => {
+    const pair: StopCollection = { platform: element("way", 1, [1, 1]), stop: element("node", 2, [1, 2]) }
+    assert.deepEqual(pairDrawing(pair, [1, 1]), {
+        platform: true,
+        line: [
+            [1, 1],
+            [1, 2],
+        ],
+        stopAt: [1, 2],
+    })
+})
+
+test("a pin on the stop position of a pair needs no circle there, and a lone one no line", () => {
+    const pair: StopCollection = { platform: element("way", 1, [1, 1]), stop: element("node", 2, [1, 2]) }
+    assert.deepEqual(pairDrawing(pair, [1, 2]).stopAt, null)
+
+    assert.deepEqual(pairDrawing({ platform: element("way", 1, [1, 1]), stop: null }, [1, 1]), { platform: true, line: null, stopAt: null })
+    assert.deepEqual(pairDrawing({ platform: null, stop: element("node", 2, [1, 2]) }, [1, 2]), { platform: false, line: null, stopAt: null })
 })

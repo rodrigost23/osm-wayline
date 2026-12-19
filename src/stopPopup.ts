@@ -2,7 +2,7 @@
 // there, for a stop on the route, and a button that opens the stop on
 // OpenStreetMap.
 import { typedId } from "./engine/stops.ts"
-import { menuDivider, menuHtml, menuItem, setMenuHeading } from "./mapMenu.ts"
+import { menuDivider, menuHtml, menuItem, menuNote, setMenuHeading } from "./mapMenu.ts"
 import { openInOpenStreetMap, openPopup } from "./map.ts"
 import type { EntryExitChoice, StopElement } from "./core/stops.ts"
 import type { LatLng } from "./engine/geo.ts"
@@ -42,10 +42,22 @@ export function markEntryExit(choice: EntryExitChoice | null): void {
     }
 }
 
+// A row of the menu that does something to the stop, such as pairing it; the
+// label is HTML written by us, and run is called once the menu is closed. done:
+// a state the row carries beyond its action, shown after it as "✓ done".
+export type StopAction = { icon: string; label: string; done?: string; run: () => void }
+
 // entryExit: for a stop on the route, { choice, choose(choice) }: the choice
 // in effect (or null when it is not known yet), and what to do when the user
 // picks one. null for other stops, which get no choices.
-export function showContextMenu(latLng: LatLng, stop: Pick<StopElement, "type" | "id" | "name">, entryExit: EntryExitMenu | null = null, position: number | null = null): void {
+// actions: the rows for pairing a platform and a stop position (see busStopsLayer.ts).
+export function showContextMenu(
+    latLng: LatLng,
+    stop: Pick<StopElement, "type" | "id" | "name">,
+    entryExit: EntryExitMenu | null = null,
+    position: number | null = null,
+    actions: StopAction[] = [],
+): void {
     clearBusStopsPopup()
     entryExitShown = entryExit
 
@@ -65,11 +77,17 @@ export function showContextMenu(latLng: LatLng, stop: Pick<StopElement, "type" |
               .join("") + menuDivider
         : ""
 
+    const actionRows = actions.length
+        ? actions.map((action, i) =>
+              menuItem({ icon: action.icon, label: action.label, trailing: action.done ? menuNote(`✓ ${action.done}`, "is-done") : "", attrs: `data-action="${i}"` }),
+          ).join("") + menuDivider
+        : ""
+
     closePopup = openPopup(
         latLng,
         menuHtml(
             "Stop actions",
-            `${choices}${menuItem({ id: "bs-open-osm", icon: "open_in_new", label: "Inspect in OpenStreetMap" })}`,
+            `${choices}${actionRows}${menuItem({ id: "bs-open-osm", icon: "open_in_new", label: "Inspect in OpenStreetMap" })}`,
         ),
         { className: "popup-menu" },
     )
@@ -84,6 +102,14 @@ export function showContextMenu(latLng: LatLng, stop: Pick<StopElement, "type" |
     openOsmButton.onclick = () => {
         openInOpenStreetMap(typedId(stop))
         clearBusStopsPopup()
+    }
+
+    for (const button of content.querySelectorAll<HTMLButtonElement>("button[data-action]")) {
+        button.onclick = () => {
+            const action = actions[Number(button.dataset["action"])]
+            clearBusStopsPopup()
+            action?.run()
+        }
     }
 
     // picking the choice in effect changes nothing

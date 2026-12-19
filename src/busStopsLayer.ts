@@ -2,14 +2,18 @@
 // into changes.
 import RBush from "rbush"
 import { clearBusStopsPopup, entryExitText, markEntryExit, showContextMenu } from "./stopPopup.ts"
-import { entryExitEntry, stopEntry } from "./core/history.ts"
+import type { StopAction } from "./stopPopup.ts"
+import { entryExitEntry, pairEntry, stopEntry } from "./core/history.ts"
 import { collectionKey, entryExitInEffect, isStopMember, stopElement, stopKeys, stopKindOf } from "./core/stops.ts"
 import { routeRefsHtml, stopLabel } from "./core/text.ts"
-import { memberSegmentBoxes, visibleStops } from "./core/visibility.ts"
+import { memberSegmentBoxes, pairDrawing, visibleStops } from "./core/visibility.ts"
 import { WARNING_STOPS_FAR_AWAY, WARNING_STOPS_NOT_REACHED } from "./engine/codes.ts"
 import { typedId } from "./engine/stops.ts"
+import { map } from "./map.ts"
 import { setMapHandlers, showStops } from "./mapView.ts"
+import type { StopPart } from "./mapView.ts"
 import { session } from "./session.ts"
+import { createElementFromHTML } from "./utils.ts"
 import type { Box, ShownStop } from "./core/visibility.ts"
 import type { EntryExitChoice, StopCollection, StopElement } from "./core/stops.ts"
 import type { LatLng } from "./engine/geo.ts"
@@ -61,13 +65,20 @@ const withRouteRefs = <S extends ShownStop>(shownStop: S) => ({
     name: shownStop.name + routeRefsHtml(session.stops![shownStop.index]!, session.tags?.["ref"]),
 })
 
+// What tells a platform from a stop position on the map, and a pair's line and circle.
+const withPair = <S extends ShownStop>(shownStop: S) => ({
+    ...shownStop,
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+    ...pairDrawing(session.stops![shownStop.index]!, shownStop.latLng),
+})
+
 // Shown are the member stops, and the others near a member way.
 const draw = () => {
     const isNearRoute = (latLng: LatLng) =>
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         surroundings!.search({ minX: latLng[0], minY: latLng[1], maxX: latLng[0], maxY: latLng[1] }).length > 0
 
-    const shown = session.stops && surroundings ? visibleStops(session.stops, isNearRoute).map(withRings).map(withRouteRefs) : []
+    const shown = session.stops && surroundings ? visibleStops(session.stops, isNearRoute).map(withRings).map(withRouteRefs).map(withPair) : []
 
     // the pins show the vehicle of the route: route=bus, trolleybus or tram
     showStops(shown, stopKindOf(session.tags))
@@ -79,9 +90,14 @@ const redrawAll = () => {
     draw()
 }
 
-session.on("load", redrawAll)
+session.on("load", () => {
+    // a download makes the collections anew, so the one waiting for its partner is gone
+    setPendingPair(null)
+    redrawAll()
+})
 session.on("clear", () => {
     warnedIds = new Set()
+    setPendingPair(null)
     redrawAll()
 })
 
@@ -97,11 +113,13 @@ session.on("route", ({ route, pending }) => {
 
 session.on("edit", ({ changes }) => {
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    if (changes.stops.length > 0 || changes.entryExit?.length! > 0) clearBusStopsPopup()
+    if (changes.stops.length > 0 || changes.entryExit?.length! > 0 || changes.pairs?.length) clearBusStopsPopup()
+    // a pairing makes the list of collections anew, so a pairing that was waiting is let go
+    if (changes.pairs?.length) setPendingPair(null)
     if (changes.ways.length > 0) indexSurroundings()
     // the tags say which vehicle the pins show
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    if (changes.ways.length > 0 || changes.stops.length > 0 || changes.tags?.length! > 0) draw()
+    if (changes.ways.length > 0 || changes.stops.length > 0 || changes.tags?.length! > 0 || changes.pairs?.length) draw()
 })
 
 const stopAt = (index: number) => (session.stops?.[index] ? stopElement(session.stops[index]) : null)
@@ -133,8 +151,105 @@ session.on("route", () => {
     }
 })
 
+// --- pairing a platform and a stop position by hand ---
+
+// The engine pairs each platform with a stop position, and sometimes picks the
+// wrong one. The menu of a platform or of a stop position on its own offers
+// "Pair with platform / stop", marked "✓ Paired" on a platform that has a stop
+// position, which can also be unpaired. Pairing then waits for a click on the
+// other kind, with a bar on the map saying so; Escape or its Cancel button lets
+// it go. A stop position is picked by its circle
+// beside a platform, or by its own circle when it stands alone; a platform by
+// its pin. The pair replaces whatever either was paired with, and is on the
+// route when the platform was (see pairEntry in history.ts).
+
+// the platform or stop position waiting for its partner: the key of its element
+// ("way,123", as stopKeys gives it), its name for the bar, and which kind it is
+type PendingPair = { key: string; name: string; kind: "platform" | "stop" }
+let pendingPair: PendingPair | null = null
+
+const pairBar = createElementFromHTML(`
+    <div class="maplibregl-ctrl maplibregl-ctrl-group download-bar pair-bar d-none" role="status">
+        <p class="mb-0 pair-bar-text"></p>
+        <button type="button" class="btn btn-sm btn-outline-secondary pair-bar-cancel">Cancel</button>
+    </div>`)
+map.addControl({ onAdd: () => pairBar, onRemove: () => pairBar.remove() }, "bottom-right")
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked; a value is asserted not to be null or undefined, not checked
+pairBar.querySelector<HTMLButtonElement>(".pair-bar-cancel")!.onclick = () => setPendingPair(null)
+
+function setPendingPair(pending: PendingPair | null): void {
+    pendingPair = pending
+    pairBar.classList.toggle("d-none", !pending)
+    map.getCanvas().classList.toggle("pairing", Boolean(pending))
+    if (!pending) return
+    const wanted = pending.kind === "platform" ? "stop" : "platform"
+    // set as text, so a name from OSM is never parsed as HTML
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+    pairBar.querySelector(".pair-bar-text")!.textContent = `Click a ${wanted} on the map to pair it with ${pending.name}. Escape cancels.`
+}
+
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && pendingPair) setPendingPair(null)
+})
+
+// The key of an element, as stopKeys gives it.
+const elementKey = (element: StopElement): string => `${element.type},${element.id}`
+const elementName = (element: StopElement): string => element.name || typedId(element)
+
+const pair = (platform: StopElement, stop: StopElement | null): void => {
+    const label = stop ? `Pair ${elementName(platform)} with ${elementName(stop)}` : `Unpair ${elementName(platform)}`
+    session.commit(pairEntry(label, elementKey(platform), stop ? elementKey(stop) : null, session))
+}
+
+// What the menu of a collection offers for pairing, after the design's stop and
+// platform menu.
+const pairingActions = (collection: StopCollection): StopAction[] => {
+    const { platform, stop } = collection
+    const label = "Pair with platform / stop"
+    if (platform) {
+        const actions: StopAction[] = [
+            {
+                icon: "link",
+                label,
+                ...(stop ? { done: "Paired" } : {}),
+                run: () => setPendingPair({ key: elementKey(platform), name: elementName(platform), kind: "platform" }),
+            },
+        ]
+        if (stop) actions.push({ icon: "link_off", label: "Unpair stop position", run: () => pair(platform, null) })
+        return actions
+    }
+    if (stop) return [{ icon: "link", label, run: () => setPendingPair({ key: elementKey(stop), name: elementName(stop), kind: "stop" }) }]
+    return []
+}
+
+// The element of the given kind that a click picks: a stop position by the
+// circle beside its platform or by the pin of one alone, a platform by its pin.
+const pickedElement = (collection: StopCollection, part: StopPart, kind: "platform" | "stop"): StopElement | null => {
+    if (kind === "platform") return part === "pin" ? (collection.platform ?? null) : null
+    return part === "stop" || !collection.platform ? (collection.stop ?? null) : null
+}
+
+// A click while something waits for its partner: one on the kind wanted pairs
+// the two, and any other does nothing, so that the choice can still be made.
+const finishPairing = (collection: StopCollection, part: StopPart): void => {
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+    const pending = pendingPair!
+    const wanted = pending.kind === "platform" ? "stop" : "platform"
+    const picked = pickedElement(collection, part, wanted)
+    if (!picked) return
+
+    const waiting = [...(session.stops ?? [])].flatMap((c) => [c.platform, c.stop]).find((element) => element && elementKey(element) === pending.key)
+    setPendingPair(null)
+    if (!waiting) return
+    if (pending.kind === "platform") pair(waiting, picked)
+    else pair(picked, waiting)
+}
+
 setMapHandlers({
-    stopClick: (index: number) => {
+    stopClick: (index: number, part: StopPart) => {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+        if (pendingPair && session.stops?.[index]) return finishPairing(session.stops[index]!, part)
+
         const stop = stopAt(index)
         if (!stop) return
 
@@ -144,6 +259,7 @@ setMapHandlers({
         session.commit(stopEntry(`${member ? "Add" : "Remove"} ${stopLabel(collection)}`, collection, member))
     },
     stopContextMenu: (index: number, latLng: LatLng) => {
+        setPendingPair(null)
         const stop = stopAt(index)
         if (!stop) return
 
@@ -159,6 +275,6 @@ setMapHandlers({
               }
             : null
         choicesFor = entryExit ? index : null
-        showContextMenu(latLng, stop, entryExit, entryExit ? routeNumberOf(collection) : null)
+        showContextMenu(latLng, stop, entryExit, entryExit ? routeNumberOf(collection) : null, pairingActions(collection))
     },
 })

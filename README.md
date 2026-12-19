@@ -14,7 +14,7 @@ and the stops. We work out the path, the order and the roles.
 Enter the ID of a route relation and press **Load**. Don't know the ID? Zoom in on the map, press **Find in view** and pick one from the list.
 
 Click a road to add it to the route or take it off, and click a stop to do the same. After every change we recheck the route for possible errors. Right-click a road on the route to make it the start or the
-end.
+end. A dashed line joins each platform to its stop position; to change it, right-click the platform or the stop position and pick **Pair with platform / stop**.
 
 When it looks right, press **Review & upload** to review your changes, then **Upload to OSM**. You
 can also **Download .osc** and open the change in JOSM instead.
