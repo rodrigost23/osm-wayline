@@ -66,10 +66,10 @@ it:
 | The relation's own stops and platforms, whatever the download found | [memberStops.js](../src/engine/memberStops.js) |
 | Pairing stop positions with platforms, and which of them are on the route | [stops.js](../src/engine/stops.js) |
 | The path search: which paths it looks at, what makes one better than another, turning round, and the order of stops along the path | [route.js](../src/engine/route.js), [stopsOnPath.js](../src/engine/stopsOnPath.js) |
-| Turn-round points: where the route turns round and drives back the way it came. The map's turning circles, a way the relation lists twice in a row, and the points the user marks | [turnPoints.js](../src/engine/turnPoints.js), [route.js](../src/engine/route.js) |
-| Turn restrictions: which hold for a bus, and how they are read from the download. The route breaks one only to reach its end or a member stop, and then with a warning | [turnRestrictions.js](../src/engine/turnRestrictions.js), [route.js](../src/engine/route.js) |
+| Turn-round points: where the route turns round and drives back the way it came. The map's turning circles, a way the relation lists twice in a row, and the points the user marks | [turnPoints.ts](../src/engine/turnPoints.ts), [route.js](../src/engine/route.js) |
+| Turn restrictions: which hold for a bus, and how they are read from the download. The route breaks one only to reach its end or a member stop, and then with a warning | [turnRestrictions.ts](../src/engine/turnRestrictions.ts), [route.js](../src/engine/route.js) |
 | The member list: its order, stop roles, a stop listed at both ends of a roundtrip, members that were not loaded. The osmChange | [relationBuilder.js](../src/engine/relationBuilder.js) |
-| The relation's tags and the user's changes to them: what a tag can be changed to, what a new key may look like, and that only changed tags are touched on upload | [tags.js](../src/engine/tags.js) |
+| The relation's tags and the user's changes to them: what a tag can be changed to, what a new key may look like, and that only changed tags are touched on upload | [tags.ts](../src/engine/tags.ts) |
 | How the ways a route uses are cut for upload | [cutWays.js](../src/engine/cutWays.js) |
 | The other relations of a way that is cut | [parentRelations.js](../src/engine/parentRelations.js) |
 | Which side of the road traffic keeps to | [drivingSide.ts](../src/engine/drivingSide.ts), with the outlines in [leftHandTraffic.ts](../src/engine/leftHandTraffic.ts) made by [tools/build-left-hand-traffic.mjs](../tools/build-left-hand-traffic.mjs) |

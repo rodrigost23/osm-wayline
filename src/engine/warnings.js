@@ -23,12 +23,12 @@ import {
     WARNING_WAYS_BEFORE_START,
     WARNING_WAYS_NOT_USED,
 } from "./codes.ts"
-import { latLngKey } from "./geo.js"
+import { latLngKey } from "./geo.ts"
 import { relationLabel } from "./parentRelations.js"
 import { endsWhereItStarts, isRoundtrip } from "./relationBuilder.js"
 import { bestOf, typedId } from "./stops.js"
 import { sortStopsOnPath } from "./stopsOnPath.js"
-import { DESCRIPTIVE_KEYS } from "./tags.js"
+import { DESCRIPTIVE_KEYS } from "./tags.ts"
 
 const FAR_AWAY_THRESHOLD = 120 // meters
 

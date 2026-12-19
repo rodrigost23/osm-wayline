@@ -4,22 +4,28 @@
 import { VERSION } from "./config.ts"
 import { HttpStatusError, NetworkError } from "./errors.ts"
 
+export type Transport = (method: string, url: string, body: string | null, headers: Record<string, string>, timeout: number) => Promise<{ status: number; text: string }>
+
 // Outside of a browser the engine has to say who is asking: the OpenStreetMap
 // API turns away clients with a generic User-Agent. A browser sends its own,
 // and an extra header there would turn simple cross-origin requests into
 // preflighted ones, which the Postpass server does not answer.
 const IN_BROWSER = typeof navigator !== "undefined" && !/^(Node\.js|Deno|Bun)/.test(navigator.userAgent ?? "")
-const OWN_HEADERS = IN_BROWSER ? {} : { "User-Agent": `humpty-osm/${VERSION}` }
+const OWN_HEADERS: Record<string, string> = IN_BROWSER ? {} : { "User-Agent": `humpty-osm/${VERSION}` }
 
-export const fetchTransport = async (method, url, body, headers, timeout) => {
-    const options = { method, headers: { ...OWN_HEADERS, ...headers }, signal: AbortSignal.timeout(Math.round(timeout * 1000)) }
+export const fetchTransport: Transport = async (method, url, body, headers, timeout) => {
+    const options: RequestInit = { method, headers: { ...OWN_HEADERS, ...headers }, signal: AbortSignal.timeout(Math.round(timeout * 1000)) }
     if (body != null) options.body = body
     const response = await fetch(url, options)
     return { status: response.status, text: await response.text() }
 }
 
 class Response {
-    constructor(service, statusCode, text) {
+    declare service: string
+    declare statusCode: number
+    declare text: string
+
+    constructor(service: string, statusCode: number, text: string) {
         this.service = service
         this.statusCode = statusCode
         this.text = text
@@ -29,7 +35,8 @@ class Response {
         return this.statusCode >= 200 && this.statusCode < 300
     }
 
-    json() {
+    // the shape is the server's
+    json(): any {
         return JSON.parse(this.text)
     }
 
@@ -38,11 +45,19 @@ class Response {
     }
 }
 
-const urlencode = (params) => new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString()
+const urlencode = (params: Record<string, unknown>): string => new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString()
+
+export type RequestOptions = {
+    params?: Record<string, unknown> | null
+    form?: Record<string, unknown> | null
+    content?: string | null
+    headers?: Record<string, string> | null
+    timeout?: number // in seconds
+}
 
 export const makeRequest =
-    (transport) =>
-    async (service, method, url, { params = null, form = null, content = null, headers = null, timeout = 30 } = {}) => {
+    (transport: Transport) =>
+    async (service: string, method: string, url: string, { params = null, form = null, content = null, headers = null, timeout = 30 }: RequestOptions = {}): Promise<Response> => {
         headers = { ...headers }
         if (params) url = `${url}?${urlencode(params)}`
         let body = content
@@ -51,12 +66,12 @@ export const makeRequest =
             headers["Content-Type"] = "application/x-www-form-urlencoded; charset=UTF-8"
         }
 
-        let result
+        let result: { status: number; text: string }
         try {
             result = await transport(method, url, body, headers, timeout)
         } catch (error) {
             // Never include the error text verbatim: it may contain the URL.
-            throw new NetworkError(service, error?.name || "Error")
+            throw new NetworkError(service, (error as Error | null)?.name || "Error")
         }
         return new Response(service, result.status, result.text)
     }

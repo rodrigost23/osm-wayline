@@ -7,7 +7,7 @@
 // from the OpenStreetMap API, whatever their name, kind or place, so that they
 // are shown and can be kept, changed or removed like any other stop. What is
 // read here is the same for both download sources.
-import { center } from "./geo.js"
+import { center } from "./geo.ts"
 import { gatherLimited } from "./openstreetmap.js"
 import { PLATFORM, STOP_POSITION, isStopRole, memberKey, typedId } from "./stops.js"
 

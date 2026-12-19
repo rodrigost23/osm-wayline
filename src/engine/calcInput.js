@@ -35,10 +35,10 @@ const pieceBase = (id) => (id.indexOf("_") > 0 ? baseWayId(id) : null)
 // bear on it.
 //
 // turnNodes: the nodes where the route may turn round and drive back the way
-// it came (see turnPoints.js): those query gave, with what the user changed.
+// it came (see turnPoints.ts): those query gave, with what the user changed.
 //
 // tags: the relation's tags, with the user's changes made. tagChanges: those
-// changes (see tags.js); without any, the input does not mention them.
+// changes (see tags.ts); without any, the input does not mention them.
 /**
  * The engine is not typed yet: this says what the page passes, so that the
  * empty lists given by default are not read as lists of nothing.

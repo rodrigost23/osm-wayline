@@ -6,12 +6,12 @@ import { BUS_COLLECTION_SEARCH_AREA, CHANGESET_ID_PLACEHOLDER, CREATED_BY } from
 import { cutForUpload, cutMemberIds, joinedNodes } from "./cutWays.js"
 import { elementId, splitElementId } from "./elementId.ts"
 import { ApiError, AssertionError } from "./errors.ts"
-import { haversineDistance, latLngKey } from "./geo.js"
+import { haversineDistance, latLngKey } from "./geo.ts"
 import { KIND_ALL_PIECES, relationKind, relationLabel, relationTags, updateMembers } from "./parentRelations.js"
 import { bestOf, isStopRole, typedId } from "./stops.js"
-import { applyTagChanges } from "./tags.js"
-import { WAY_ROLES } from "./turnPoints.js"
-import { buildXml } from "./xml.js"
+import { applyTagChanges } from "./tags.ts"
+import { WAY_ROLES } from "./turnPoints.ts"
+import { buildXml } from "./xml.ts"
 
 // members: [{ id, type, role }]
 export const getRelationMembers = (relation) => relation.members.map((m) => ({ id: elementId(m.ref), type: m.type, role: m.role }))

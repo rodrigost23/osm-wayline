@@ -4,9 +4,11 @@
 // back with new IDs. Membership is therefore carried over by position: segment
 // by segment (pairs of consecutive nodes), which do not depend on the cuts.
 import { baseWayId } from "../engine/elementId.ts"
-import { haversineDistance } from "../engine/geo.js"
+import type { LatLng } from "../engine/geo.ts"
+import { haversineDistance } from "../engine/geo.ts"
 
-export type LatLng = [lat: number, lng: number]
+// a position is the engine's [lat, lon]
+export type { LatLng }
 
 // A loaded piece of a way, as the engine gives it (see overpass.js).
 export type WayPiece = {
@@ -38,8 +40,8 @@ const segmentKeys = (id: string, nodes: number[]): string[] => {
     return keys
 }
 
-// zero-length segments (repeated nodes) still count a little
-const segmentLength = (piece: WayPiece, i: number): number => Math.max(haversineDistance(piece.latLngs[i], piece.latLngs[i + 1]), 0.01)
+// zero-length segments (repeated nodes) still count a little; i is a segment of the piece
+const segmentLength = (piece: WayPiece, i: number): number => Math.max(haversineDistance(piece.latLngs[i]!, piece.latLngs[i + 1]!), 0.01)
 
 // Sets way.member on every piece in ways (as loaded: { id: piece }) from the
 // previous pieces ([{ id, member, nodes? }]). A piece is a member when most of
@@ -166,7 +168,8 @@ export const nodeLatLng = (ways: Ways | null | undefined, nodeId: number): LatLn
 // The end of a piece that is nearer to a position: { node, latLng }.
 export const nearerEnd = (piece: WayPiece, latLng: LatLng): { node: number; latLng: LatLng } => {
     const last = piece.nodes.length - 1
-    const index = haversineDistance(latLng, piece.latLngs[0]) <= haversineDistance(latLng, piece.latLngs[last]) ? 0 : last
+    // a piece has two nodes at least
+    const index = haversineDistance(latLng, piece.latLngs[0]!) <= haversineDistance(latLng, piece.latLngs[last]!) ? 0 : last
     return { node: piece.nodes[index] as number, latLng: piece.latLngs[index] as LatLng }
 }
 

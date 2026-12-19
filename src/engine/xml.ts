@@ -10,11 +10,11 @@
 // A tag name that occurs once holds the element itself, not an array, unless
 // the name is listed in forceList.
 
-const ENTITIES = { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" }
+const ENTITIES: Record<string, string> = { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" }
 
-const decode = (text) =>
+const decode = (text: string): string =>
     text.includes("&")
-        ? text.replace(/&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);/g, (whole, name) => {
+        ? text.replace(/&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);/g, (whole: string, name: string) => {
               if (name[0] === "#") return String.fromCodePoint(name[1] === "x" ? Number.parseInt(name.slice(2), 16) : Number(name.slice(1)))
               return ENTITIES[name] ?? whole
           })
@@ -22,15 +22,23 @@ const decode = (text) =>
 
 const ATTRIBUTE = /([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g
 
+// An element as it is built up. What a document holds depends on the
+// document, so parseXml gives it untyped: its readers know its shape.
+type Element = Record<string, any>
+
 // Returns { rootName: element }. convertAttribute(name, value) may turn an
 // attribute's text into another value.
-export const parseXml = (text, { forceList = [], convertAttribute = null } = {}) => {
+export const parseXml = (
+    text: string,
+    { forceList = [], convertAttribute = null }: { forceList?: string[]; convertAttribute?: ((name: string, value: string) => unknown) | null } = {},
+): any => {
     const forced = new Set(forceList)
-    const document = {}
-    const stack = [{ name: null, element: document }]
+    const document: Element = {}
+    // never empty: the document stays at the bottom
+    const stack: { name: string | null; element: Element }[] = [{ name: null, element: document }]
     let position = 0
 
-    const addChild = (parent, name, child) => {
+    const addChild = (parent: Element, name: string, child: Element) => {
         const existing = parent[name]
         if (existing === undefined) parent[name] = forced.has(name) ? [child] : child
         else if (Array.isArray(existing)) existing.push(child)
@@ -39,7 +47,7 @@ export const parseXml = (text, { forceList = [], convertAttribute = null } = {})
 
     while (position < text.length) {
         const open = text.indexOf("<", position)
-        const top = stack[stack.length - 1]
+        const top = stack[stack.length - 1]!
 
         const chunk = (open === -1 ? text.slice(position) : text.slice(position, open)).trim()
         if (chunk && top.name !== null) top.element["#text"] = (top.element["#text"] ?? "") + decode(chunk)
@@ -78,12 +86,13 @@ export const parseXml = (text, { forceList = [], convertAttribute = null } = {})
         const nameEnd = inner.search(/\s/)
         const name = nameEnd === -1 ? inner : inner.slice(0, nameEnd)
 
-        const element = {}
+        const element: Element = {}
         if (nameEnd !== -1) {
             ATTRIBUTE.lastIndex = nameEnd
             for (let match; (match = ATTRIBUTE.exec(inner)); ) {
-                const value = decode(match[2] ?? match[3])
-                element[`@${match[1]}`] = convertAttribute ? convertAttribute(match[1], value) : value
+                // the name, and the value in one of the two quotes
+                const value = decode((match[2] ?? match[3])!)
+                element[`@${match[1]}`] = convertAttribute ? convertAttribute(match[1]!, value) : value
             }
         }
 
@@ -91,27 +100,27 @@ export const parseXml = (text, { forceList = [], convertAttribute = null } = {})
         if (!selfClosing) stack.push({ name, element })
     }
 
-    if (stack.length !== 1) throw new Error(`Invalid XML: <${stack[stack.length - 1].name}> is not closed`)
+    if (stack.length !== 1) throw new Error(`Invalid XML: <${stack[stack.length - 1]!.name}> is not closed`)
     return document
 }
 
-const escapeText = (value) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+const escapeText = (value: string): string => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
-const quoteAttribute = (value) => {
+const quoteAttribute = (value: string): string => {
     const escaped = escapeText(value).replace(/\n/g, "&#10;").replace(/\r/g, "&#13;").replace(/\t/g, "&#9;")
     if (!escaped.includes('"')) return `"${escaped}"`
     if (!escaped.includes("'")) return `'${escaped}'`
     return `"${escaped.replace(/"/g, "&quot;")}"`
 }
 
-const toText = (value) => (value === null || value === undefined ? "" : typeof value === "boolean" ? (value ? "true" : "false") : String(value))
+const toText = (value: unknown): string => (value === null || value === undefined ? "" : typeof value === "boolean" ? (value ? "true" : "false") : String(value))
 
 // Writes { rootName: element } as a document. Empty arrays produce no element.
-export const buildXml = (document, { pretty = false } = {}) => {
+export const buildXml = (document: Record<string, unknown>, { pretty = false }: { pretty?: boolean } = {}): string => {
     const newline = pretty ? "\n" : ""
     const out = ['<?xml version="1.0" encoding="utf-8"?>\n']
 
-    const emit = (name, value, depth) => {
+    const emit = (name: string, value: unknown, depth: number) => {
         if (Array.isArray(value)) {
             for (const item of value) emit(name, item, depth)
             return
@@ -120,9 +129,10 @@ export const buildXml = (document, { pretty = false } = {}) => {
 
         const indent = pretty ? "\t".repeat(depth) : ""
         let attributes = ""
-        let text = null
-        const children = []
-        for (const [key, item] of Object.entries(value)) {
+        let text: string | null = null
+        const children: [string, unknown][] = []
+        // an object by now
+        for (const [key, item] of Object.entries(value as object)) {
             if (key === "#text") text = toText(item)
             else if (key[0] === "@") attributes += ` ${key.slice(1)}=${quoteAttribute(toText(item))}`
             else if (!(Array.isArray(item) && item.length === 0)) children.push([key, item])
@@ -139,6 +149,7 @@ export const buildXml = (document, { pretty = false } = {}) => {
 
     const roots = Object.entries(document)
     if (roots.length !== 1) throw new Error("Document must have exactly one root.")
-    emit(roots[0][0], roots[0][1], 0)
+    // one root, as checked above
+    emit(roots[0]![0], roots[0]![1], 0)
     return out.join("")
 }

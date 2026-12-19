@@ -1,17 +1,22 @@
 // Coordinates are [lat, lon] arrays in degrees unless a name says otherwise.
 import { DOWNLOAD_RELATION_GRID_SIZE } from "./config.ts"
 
+export type LatLng = [lat: number, lon: number]
+export type Bbox = { minlat: number; minlon: number; maxlat: number; maxlon: number }
+// a cell of the download grid
+export type Cell = { x: number; y: number }
+
 export const EARTH_RADIUS = 6_371_000
 
-export const radians = (x) => x * (Math.PI / 180)
-export const degrees = (x) => x * (180 / Math.PI)
-export const radiansPair = (latLng) => [radians(latLng[0]), radians(latLng[1])]
+export const radians = (x: number): number => x * (Math.PI / 180)
+export const degrees = (x: number): number => x * (180 / Math.PI)
+export const radiansPair = (latLng: LatLng): LatLng => [radians(latLng[0]), radians(latLng[1])]
 
-export const sameLatLng = (a, b) => a[0] === b[0] && a[1] === b[1]
-export const latLngKey = (latLng) => `${latLng[0]},${latLng[1]}`
+export const sameLatLng = (a: LatLng, b: LatLng): boolean => a[0] === b[0] && a[1] === b[1]
+export const latLngKey = (latLng: LatLng): string => `${latLng[0]},${latLng[1]}`
 
 // distance in meters
-export const haversineDistance = (latLng1, latLng2, unitRadians = false) => {
+export const haversineDistance = (latLng1: LatLng, latLng2: LatLng, unitRadians = false): number => {
     const lat1 = unitRadians ? latLng1[0] : radians(latLng1[0])
     const lon1 = unitRadians ? latLng1[1] : radians(latLng1[1])
     const lat2 = unitRadians ? latLng2[0] : radians(latLng2[0])
@@ -24,12 +29,13 @@ export const haversineDistance = (latLng1, latLng2, unitRadians = false) => {
 }
 
 // The length of a line, in metres, and the point halfway along it.
-export const lengthAndMidpoint = (latLngs) => {
-    const distances = []
+// Every index read below is inside the lists.
+export const lengthAndMidpoint = (latLngs: LatLng[]): [length: number, midpoint: LatLng] => {
+    const distances: number[] = []
     let total = 0
     for (let i = 0; i + 1 < latLngs.length; i++) {
-        distances.push(haversineDistance(latLngs[i], latLngs[i + 1]))
-        total += distances[i]
+        distances.push(haversineDistance(latLngs[i]!, latLngs[i + 1]!))
+        total += distances[i]!
     }
 
     const half = total / 2
@@ -38,8 +44,8 @@ export const lengthAndMidpoint = (latLngs) => {
         accumulated += distance
         if (accumulated >= half) {
             const ratio = distance > 0 ? 1 - (accumulated - half) / distance : 0
-            const [lat1, lon1] = latLngs[i]
-            const [lat2, lon2] = latLngs[i + 1]
+            const [lat1, lon1] = latLngs[i]!
+            const [lat2, lon2] = latLngs[i + 1]!
             return [total, [lat1 + (lat2 - lat1) * ratio, lon1 + (lon2 - lon1) * ratio]]
         }
     }
@@ -48,7 +54,7 @@ export const lengthAndMidpoint = (latLngs) => {
 
 // floor(a / b) on the exact quotient. Plain division rounds first, which puts
 // values such as 0.07 / 0.01 in the wrong grid cell.
-export const floorDiv = (a, b) => {
+export const floorDiv = (a: number, b: number): number => {
     let mod = a % b
     let div = (a - mod) / b
     if (mod !== 0 && b < 0 !== mod < 0) {
@@ -63,9 +69,9 @@ export const floorDiv = (a, b) => {
 
 // --- bounding boxes: { minlat, minlon, maxlat, maxlon } ---
 
-export const bboxString = (bb) => `${bb.minlat.toFixed(6)},${bb.minlon.toFixed(6)},${bb.maxlat.toFixed(6)},${bb.maxlon.toFixed(6)}`
+export const bboxString = (bb: Bbox): string => `${bb.minlat.toFixed(6)},${bb.minlon.toFixed(6)},${bb.maxlat.toFixed(6)},${bb.maxlon.toFixed(6)}`
 
-export const extendBboxMeters = (bb, meters) => {
+export const extendBboxMeters = (bb: Bbox, meters: number): Bbox => {
     const latDelta = degrees(meters / EARTH_RADIUS)
     const lonDelta = degrees(meters / (EARTH_RADIUS * Math.cos(radians(bb.minlat))))
     return {
@@ -76,33 +82,33 @@ export const extendBboxMeters = (bb, meters) => {
     }
 }
 
-export const extendBboxDegrees = (bb, delta) => ({
+export const extendBboxDegrees = (bb: Bbox, delta: number): Bbox => ({
     minlat: bb.minlat - delta,
     minlon: bb.minlon - delta,
     maxlat: bb.maxlat + delta,
     maxlon: bb.maxlon + delta,
 })
 
-export const bboxContains = (bb, latLng) =>
+export const bboxContains = (bb: Bbox, latLng: LatLng): boolean =>
     bb.minlat <= latLng[0] && latLng[0] <= bb.maxlat && bb.minlon <= latLng[1] && latLng[1] <= bb.maxlon
 
 // --- download grid: cells are { x, y } ---
 
-export const cellKey = (cell) => `${cell.x},${cell.y}`
+export const cellKey = (cell: Cell): string => `${cell.x},${cell.y}`
 
 // The grid cells a bounding box touches, plus `expand` cells around them.
-export const gridCells = (bb, expand = 0) => {
+export const gridCells = (bb: Bbox, expand = 0): Cell[] => {
     const minX = floorDiv(bb.minlon, DOWNLOAD_RELATION_GRID_SIZE)
     const minY = floorDiv(bb.minlat, DOWNLOAD_RELATION_GRID_SIZE)
     const maxX = floorDiv(bb.maxlon, DOWNLOAD_RELATION_GRID_SIZE)
     const maxY = floorDiv(bb.maxlat, DOWNLOAD_RELATION_GRID_SIZE)
 
-    const cells = []
+    const cells: Cell[] = []
     for (let x = minX - expand; x <= maxX + expand; x++) for (let y = minY - expand; y <= maxY + expand; y++) cells.push({ x, y })
     return cells
 }
 
-export const bboxFromGridCells = (x, y, xMax = x, yMax = y) => ({
+export const bboxFromGridCells = (x: number, y: number, xMax = x, yMax = y): Bbox => ({
     minlat: y * DOWNLOAD_RELATION_GRID_SIZE,
     minlon: x * DOWNLOAD_RELATION_GRID_SIZE,
     maxlat: (yMax + 1) * DOWNLOAD_RELATION_GRID_SIZE,
@@ -110,11 +116,11 @@ export const bboxFromGridCells = (x, y, xMax = x, yMax = y) => ({
 })
 
 // 7 decimals, like every other coordinate in OpenStreetMap
-const round7 = (x) => Number(x.toFixed(7))
+const round7 = (x: number): number => Number(x.toFixed(7))
 
 // Center of the bounding box of nodes ({ lat, lon }), as Overpass computes
 // "out center": [lat, lon], or null without nodes.
-export const center = (nodes) => {
+export const center = (nodes: { lat: number; lon: number }[]): LatLng | null => {
     if (nodes.length === 0) return null
     const lats = nodes.map((n) => n.lat)
     const lons = nodes.map((n) => n.lon)

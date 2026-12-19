@@ -2,11 +2,11 @@
 // are merged into boxes, and the order of things that are otherwise equal.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { bboxContains } from "../src/engine/geo.js"
+import { bboxContains } from "../src/engine/geo.ts"
 import { optimizeCellsAndGetBbs } from "../src/engine/overpass.js"
-import { connectedComponents } from "../src/engine/spatial.js"
+import { connectedComponents } from "../src/engine/spatial.ts"
 import { sortStopsOnPath } from "../src/engine/stopsOnPath.js"
-import { makeRandom } from "./support/random.mjs"
+import { makeRandom } from "./support/random.ts"
 
 const GRID = 0.01
 const cellCenter = (cell) => [(cell.y + 0.5) * GRID, (cell.x + 0.5) * GRID]

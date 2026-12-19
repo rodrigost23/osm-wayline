@@ -5,7 +5,7 @@
 // and its first and last way, and should find the same path.
 import { buildCalcInput } from "../../src/engine/calcInput.js"
 import { createEngine } from "../../src/engine/engine.js"
-import { makeRequest } from "../../src/engine/net.js"
+import { makeRequest } from "../../src/engine/net.ts"
 import { OpenStreetMap } from "../../src/engine/openstreetmap.js"
 import { MAX_SEARCH_STEPS, searchRoute } from "../../src/engine/route.js"
 
@@ -139,7 +139,7 @@ const compareStopLists = (mapped, found) => {
     return sorted(mapped) === sorted(found) ? "other order" : "other members"
 }
 
-// Loads the relation with the given transport (see net.js; a replay of a
+// Loads the relation with the given transport (see net.ts; a replay of a
 // recording, or a made-up map) and measures the route search on it.
 // limit, extraLimit: the most steps a search may take, and one with extra ways.
 // -> {

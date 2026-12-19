@@ -11,7 +11,7 @@
 //   entryExit: [{ key: "way,123+node,456", before: null, after: "entry_only" }],   // a stop's choice, null for none
 //   start: { before: { id, nodes }, after: { id, nodes } },   // the first way of the route
 //   stop: { before: { id, nodes }, after: { id, nodes } },    // the last way
-//   turnNodes: [{ node: 456, before: false, after: true }],   // a turn-round point (see engine/turnPoints.js)
+//   turnNodes: [{ node: 456, before: false, after: true }],   // a turn-round point (see engine/turnPoints.ts)
 //   tags: [{ key: "to", before: null, after: { value: "Harbour" } }],   // the user's change to a tag of the relation:
 //                                                      // null for none (the tag is as on OpenStreetMap), and
 //                                                      // { value: null } for a tag that is taken off
@@ -19,7 +19,7 @@
 //
 // Ways are kept with their nodes, as the pieces of a way can be cut differently
 // by the time the entry is undone (see wayPieces.ts).
-import { tagValue } from "../engine/tags.js"
+import { tagValue } from "../engine/tags.ts"
 import type { EntryExitChoice, StopCollection } from "./stops.ts"
 import { collectionKey, findCollection, findEntryExitCollections, isEntryExitChoice, isStopMember as isMember } from "./stops.ts"
 import type { LatLng, WayPiece, Ways } from "./wayPieces.ts"
@@ -104,7 +104,7 @@ export const entryExitEntry = (label: string, collection: StopCollection, choice
 export const endpointEntry = (label: string, which: "start" | "stop", before: PieceRef | null | undefined, after: PieceRef | null | undefined): HistoryEntry =>
     before?.id === after?.id ? { label } : { label, [which]: { before: pieceRef(before), after: pieceRef(after) } }
 
-// The route may turn round at the node (see engine/turnPoints.js), or no
+// The route may turn round at the node (see engine/turnPoints.ts), or no
 // longer may. marked: whether it may so far.
 export const turnEntry = (label: string, node: number, turn: boolean, marked: boolean): HistoryEntry => ({ label, turnNodes: marked === turn ? [] : [{ node, before: !turn, after: turn }] })
 
@@ -114,7 +114,7 @@ const sameTagChange = (a: TagChange, b: TagChange): boolean => a === b || (a !==
 
 // The tag gets the given value, or is taken off (null). relationTags: the
 // tags on OpenStreetMap; changes: the user's changes to them so far (see
-// engine/tags.js). The value it has on OpenStreetMap is no change.
+// engine/tags.ts). The value it has on OpenStreetMap is no change.
 export const tagEntry = (
     label: string,
     key: string,

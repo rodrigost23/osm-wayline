@@ -1,5 +1,5 @@
 // Editing the relation's tags (https://github.com/watmildon/humPTy-osm/issues/4):
-// the changes themselves (engine/tags.js), undo, the session and drafts, the
+// the changes themselves (engine/tags.ts), undo, the session and drafts, the
 // rows of the table, and what comes out in the change file.
 import assert from "node:assert/strict"
 import { test } from "node:test"
@@ -8,8 +8,8 @@ import { createHistory, isEmptyEntry, tagEntry, waysEntry } from "../src/core/hi
 import { createSession } from "../src/core/session.ts"
 import { editRows, summaryRows, tagRows } from "../src/core/tagRows.ts"
 import { createEngine } from "../src/engine/engine.js"
-import { applyTagChanges, effectiveTagChanges, isNeededTag, newKeyProblem, tagChangeProblem, tagValue } from "../src/engine/tags.js"
-import { parseXml } from "../src/engine/xml.js"
+import { applyTagChanges, effectiveTagChanges, isNeededTag, newKeyProblem, tagChangeProblem, tagValue } from "../src/engine/tags.ts"
+import { parseXml } from "../src/engine/xml.ts"
 import { calcInput } from "./support/calcInput.mjs"
 import { result } from "./support/session_data.ts"
 import { PLATFORM, ROAD, ROUTE_TAGS, codes, makeWorld } from "./support/world.mjs"

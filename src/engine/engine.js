@@ -23,9 +23,9 @@ import { CREATED_BY } from "./config.ts"
 import { cutForUpload } from "./cutWays.js"
 import { baseWayId, splitElementId } from "./elementId.ts"
 import { ApiError, AssertionError, HttpStatusError, NetworkError, assert } from "./errors.ts"
-import { lengthAndMidpoint } from "./geo.js"
+import { lengthAndMidpoint } from "./geo.ts"
 import { fetchMemberStops } from "./memberStops.js"
-import { fetchTransport, makeRequest } from "./net.js"
+import { fetchTransport, makeRequest } from "./net.ts"
 import { OpenStreetMap } from "./openstreetmap.js"
 import { Overpass, makeSession } from "./overpass.js"
 import { Postpass } from "./postpass.js"
@@ -33,9 +33,9 @@ import { buildMembers, buildOsmChange, getRelationMembers, keepHiddenMembers, sp
 import { finalizeRoute, searchRoute, stopsOnFirstWay } from "./route.js"
 import { checkedBox, summarizeRoutes } from "./routesInBox.js"
 import { addUnplacedMembers, assignMembers, isStopRole, typedId } from "./stops.js"
-import { effectiveTagChanges, getRouteType, nameOrRefOf } from "./tags.js"
+import { effectiveTagChanges, getRouteType, nameOrRefOf } from "./tags.ts"
 import { TtlCache } from "./ttlCache.ts"
-import { WAY_ROLES, relationTurnNodes, withTurnNodes } from "./turnPoints.js"
+import { WAY_ROLES, relationTurnNodes, withTurnNodes } from "./turnPoints.ts"
 import { checkForIssues, checkSplitRelations } from "./warnings.js"
 
 // The first and the last way of the relation that were downloaded, as the
@@ -166,7 +166,7 @@ const waysNotLoaded = async (osm, memberWays, loadedWays, busStops, read) => {
 // The search for the route, right here. It cannot be stopped while it runs.
 const searchHere = ({ ways, startWayId, stopWayId, collections, restrictions }) => searchRoute(ways, startWayId, stopWayId, collections, restrictions)
 
-// transport: see net.js (default: fetch). log: receives progress messages.
+// transport: see net.ts (default: fetch). log: receives progress messages.
 // routeSearch: ({ ways, startWayId, stopWayId, collections, restrictions }, signal) -> what
 // searchRoute returns (see route.js), or a promise of it. For running the
 // search somewhere it can be stopped; it should reject once the signal aborts.
@@ -289,10 +289,10 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
             // the route's ways that could not be loaded (see waysNotLoaded)
             unsupportedWays: await waysNotLoaded(osm, memberWays, data.ways, busStops, readWays),
             // the turn restrictions that hold for the route's vehicles, on the
-            // loaded ways (see turnRestrictions.js)
+            // loaded ways (see turnRestrictions.ts)
             restrictions: data.restrictions,
             // where the relation says the route turns round and drives back
-            // (see turnPoints.js): node ids
+            // (see turnPoints.ts): node ids
             turnNodes: relationTurnNodes(relation, data.ways, data.idMap),
             // lets the page warn about stale data
             overpassTimestamp: source().lastTimestamp,
@@ -309,8 +309,8 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
     // member stops, with the user's entry and exit choices; loaded, what was
     // loaded at all; restrictions, the turn restrictions of the member ways,
     // as query gave them; turnNodes, the nodes where the route may turn round
-    // and drive back (see turnPoints.js); tags, the relation's tags with the
-    // user's changes made, and tagChanges, those changes (see tags.js), which
+    // and drive back (see turnPoints.ts); tags, the relation's tags with the
+    // user's changes made, and tagChanges, those changes (see tags.ts), which
     // the route carries on to the osmChange (all as calcInput.js builds them).
     // The route breaks a turn restriction only to reach its end or a member
     // stop, and then comes with a warning. Members of the relation

@@ -1,7 +1,7 @@
 // The OpenStreetMap API: reading elements, and uploading a change.
 import { CHANGESET_ID_PLACEHOLDER, OSM_API_URL, OSM_MULTI_FETCH_CONCURRENCY, OSM_MULTI_FETCH_SIZE, TAG_MAX_LENGTH } from "./config.ts"
 import { assert, NetworkError } from "./errors.ts"
-import { buildXml, parseXml } from "./xml.js"
+import { buildXml, parseXml } from "./xml.ts"
 
 const SERVICE = "OpenStreetMap"
 
@@ -29,7 +29,7 @@ export const batches = (ids) => {
 }
 
 export class OpenStreetMap {
-    // request: see net.js; cache: a TtlCache for element reads, or null
+    // request: see net.ts; cache: a TtlCache for element reads, or null
     constructor(request, { accessToken = null, cache = null } = {}) {
         this.request = request
         this.headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : {}
@@ -45,7 +45,7 @@ export class OpenStreetMap {
         return (await this._getElements("relations", [relationId], true))[0]
     }
 
-    // The current version of a relation, as an XML element (see xml.js).
+    // The current version of a relation, as an XML element (see xml.ts).
     async getRelationXml(relationId) {
         return (await this._getElements("relations", [relationId], false))[0]
     }

@@ -26,7 +26,7 @@
 //
 // It also has what the tests build their maps with (at, ROAD, PLATFORM),
 // run them with (SOURCES) and read routes with (wayIds, memberList, codes).
-import { buildXml } from "../../src/engine/xml.js"
+import { buildXml } from "../../src/engine/xml.ts"
 
 const OSM = "https://api.openstreetmap.org/api"
 export const POSTPASS_URL = "https://postpass.example/api/interpreter"

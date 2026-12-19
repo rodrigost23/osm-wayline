@@ -6,7 +6,7 @@ import { test } from "node:test"
 import { createEngine } from "../src/engine/engine.js"
 import { TRAM_TRACK, buildQuery } from "../src/engine/overpass.js"
 import { buildRoadsSql } from "../src/engine/postpass.js"
-import { getRouteType } from "../src/engine/tags.js"
+import { getRouteType } from "../src/engine/tags.ts"
 import { calcInput } from "./support/calcInput.mjs"
 import { ROUTE_TAGS, SOURCES, at, codes, makeWorld, memberList, wayIds } from "./support/world.mjs"
 

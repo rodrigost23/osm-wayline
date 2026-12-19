@@ -1,21 +1,32 @@
 // Nearest-neighbour and fixed-radius search on a sphere, and connected
 // components. Points are [lat, lon] in radians, and distances are great-circle
 // angles in radians.
-import { EARTH_RADIUS } from "./geo.js"
+import type { LatLng } from "./geo.ts"
+import { EARTH_RADIUS } from "./geo.ts"
 
 const MAX_ABS_LAT = Math.PI / 2 - 1e-6
 
-const hav = (lat1, cosLat1, lon1, lat2, cosLat2, lon2) => {
+const hav = (lat1: number, cosLat1: number, lon1: number, lat2: number, cosLat2: number, lon2: number): number => {
     const s1 = Math.sin((lat2 - lat1) / 2)
     const s2 = Math.sin((lon2 - lon1) / 2)
     return s1 * s1 + cosLat1 * cosLat2 * s2 * s2
 }
 
-const havToAngle = (a) => 2 * Math.asin(Math.sqrt(Math.min(1, a)))
+const havToAngle = (a: number): number => 2 * Math.asin(Math.sqrt(Math.min(1, a)))
 
-// A uniform grid over the points.
+// A uniform grid over the points. Every index it reads is of a point.
 export class HaversineIndex {
-    constructor(pointsRad, { cellMeters = 150 } = {}) {
+    declare points: LatLng[]
+    declare cos: number[] // of each point's latitude
+    declare cell: number // the side of a cell, as an angle
+    declare brute: boolean // whether to scan every point
+    declare buckets: Map<string, number[]> // "y,x" -> the indices of the points in the cell
+    declare minY: number
+    declare maxY: number
+    declare minX: number
+    declare maxX: number
+
+    constructor(pointsRad: LatLng[], { cellMeters = 150 }: { cellMeters?: number } = {}) {
         this.points = pointsRad
         if (pointsRad.length === 0) throw new Error("HaversineIndex requires at least one point")
 
@@ -51,24 +62,24 @@ export class HaversineIndex {
 
     // Returns [distance in radians, index] of the closest point. On exact ties
     // the highest index wins.
-    nearest(pointRad) {
+    nearest(pointRad: LatLng): [distance: number, index: number] {
         const [lat, lon] = pointRad
         const cosLat = Math.cos(lat)
         const { points, cos, buckets, cell } = this
         let bestA = Infinity
         let bestI = -1
 
-        const scan = (indices) => {
+        const scan = (indices: Iterable<number>) => {
             for (const i of indices) {
-                const p = points[i]
-                const a = hav(lat, cosLat, lon, p[0], cos[i], p[1])
+                const p = points[i]!
+                const a = hav(lat, cosLat, lon, p[0], cos[i]!, p[1])
                 if (a < bestA || (a === bestA && i > bestI)) {
                     bestA = a
                     bestI = i
                 }
             }
         }
-        const scanBucket = (y, x) => {
+        const scanBucket = (y: number, x: number) => {
             const bucket = buckets.get(`${y},${x}`)
             if (bucket) scan(bucket)
         }
@@ -113,12 +124,12 @@ export class HaversineIndex {
     }
 
     // Indices of all points within radiusRad (inclusive), nearest first.
-    within(pointRad, radiusRad) {
+    within(pointRad: LatLng, radiusRad: number): number[] {
         const [lat, lon] = pointRad
         const cosLat = Math.cos(lat)
         const { points, cos, buckets, cell } = this
 
-        let candidates
+        let candidates: number[] | ArrayIterator<number>
         if (this.brute) candidates = points.keys()
         else {
             const cy = Math.floor(lat / cell)
@@ -134,10 +145,10 @@ export class HaversineIndex {
                 }
         }
 
-        const result = []
+        const result: [distance: number, index: number][] = []
         for (const i of candidates) {
-            const p = points[i]
-            const d = havToAngle(hav(lat, cosLat, lon, p[0], cos[i], p[1]))
+            const p = points[i]!
+            const d = havToAngle(hav(lat, cosLat, lon, p[0], cos[i]!, p[1]))
             if (d <= radiusRad) result.push([d, i])
         }
         result.sort((a, b) => a[0] - b[0] || a[1] - b[1])
@@ -146,23 +157,24 @@ export class HaversineIndex {
 }
 
 // Connected components of the graph on 0..n-1 in which every group is a
-// clique. The members of a component are in ascending order.
-export const connectedComponents = (n, groups) => {
+// clique. The members of a component are in ascending order. Every index in
+// the groups is below n.
+export const connectedComponents = (n: number, groups: number[][]): number[][] => {
     const adjacency = Array.from({ length: n }, (_, i) => new Set([i]))
     for (const group of groups)
         for (const [position, i] of group.entries())
             for (const j of group.slice(position + 1)) {
-                adjacency[i].add(j)
-                adjacency[j].add(i)
+                adjacency[i]!.add(j)
+                adjacency[j]!.add(i)
             }
 
     const visited = new Array(n).fill(false)
-    const components = []
+    const components: number[][] = []
     for (let source = 0; source < n; source++) {
         if (visited[source]) continue
         // breadth first
         const seen = new Set([source])
-        for (const v of seen) for (const w of adjacency[v]) seen.add(w)
+        for (const v of seen) for (const w of adjacency[v]!) seen.add(w)
         for (const i of seen) visited[i] = true
         components.push([...seen].sort((a, b) => a - b))
     }

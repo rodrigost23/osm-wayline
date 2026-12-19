@@ -3,7 +3,7 @@
 import { waysEntry } from "./core/history.ts"
 import { visibleWayIds } from "./core/visibility.ts"
 import { fitToBounds } from "./map.js"
-import { tagValue } from "./engine/tags.js"
+import { tagValue } from "./engine/tags.ts"
 import { setMapHandlers, setRouteColour, showWays } from "./mapView.js"
 import { session } from "./session.js"
 import { showContextMenu } from "./waysEndpoint.js"

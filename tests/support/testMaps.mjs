@@ -10,7 +10,7 @@
 import { readFileSync } from "node:fs"
 import { WARNING_RELATION_INVALID, WARNING_RELATION_NOT_UPDATED } from "../../src/engine/codes.ts"
 import { createEngine } from "../../src/engine/engine.js"
-import { parseXml } from "../../src/engine/xml.js"
+import { parseXml } from "../../src/engine/xml.ts"
 import { calcInput } from "./calcInput.mjs"
 import { makeWorld } from "./world.mjs"
 

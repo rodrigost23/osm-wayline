@@ -1,9 +1,9 @@
 // Places stops along ways: which way each stop is next to, how far from it,
 // and on which side.
 import { isLeftHandTraffic } from "./drivingSide.ts"
-import { EARTH_RADIUS, haversineDistance, latLngKey, radiansPair, sameLatLng } from "./geo.js"
+import { EARTH_RADIUS, haversineDistance, latLngKey, radiansPair, sameLatLng } from "./geo.ts"
 import { bestOf } from "./stops.js"
-import { HaversineIndex } from "./spatial.js"
+import { HaversineIndex } from "./spatial.ts"
 
 // Is the test point to the right of the line from start to end? null when it is on an end.
 const isRightHandSide = (start, end, test) => {

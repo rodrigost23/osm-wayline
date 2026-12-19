@@ -3,10 +3,10 @@
 import { DEFAULT_OVERPASS_API_INTERPRETER, DOWNLOAD_RELATION_GRID_CELL_EXPAND, DOWNLOAD_RELATION_WAY_BB_EXPAND, randomHex } from "./config.ts"
 import { baseWayId, elementId } from "./elementId.ts"
 import { ApiError, HttpStatusError, NetworkError, assert } from "./errors.ts"
-import { bboxContains, bboxFromGridCells, bboxString, cellKey, extendBboxDegrees, extendBboxMeters, gridCells, lengthAndMidpoint } from "./geo.js"
+import { bboxContains, bboxFromGridCells, bboxString, cellKey, extendBboxDegrees, extendBboxMeters, gridCells, lengthAndMidpoint } from "./geo.ts"
 import { bestOf, buildStopCollections, memberKey, stopFromData, typedId } from "./stops.js"
 import { TtlCache } from "./ttlCache.ts"
-import { buildTurnRestrictions } from "./turnRestrictions.js"
+import { buildTurnRestrictions } from "./turnRestrictions.ts"
 
 // Splits a list of elements at the "count" elements that end each part.
 const splitByCount = (elements) => {
@@ -54,7 +54,7 @@ export const TRAM_TRACK = ["tram", "light_rail"]
 // Parts, each ended by a count: ways, their nodes, turning circles, stops and
 // platforms, stop areas, stop area platforms, stop area stop positions. For a
 // bus route there is an eighth: the turn restrictions of the ways (see
-// turnRestrictions.js), which are picked up while the ways are at hand, and
+// turnRestrictions.ts), which are picked up while the ways are at hand, and
 // written last.
 export const buildQuery = (cellBbs, cellBbsExpanded, timeout, routeType) => {
     const each = (bbs, statement) => bbs.map((bb) => statement(bboxString(bb))).join("")
@@ -492,7 +492,7 @@ export class Overpass {
     // which are loaded when they are roads, whatever their access tags (see
     // isRoutableMember; https://github.com/watmildon/humPTy-osm/issues/67).
     // -> { bounds, downloadHistory, downloadTriggers, ways (Map), idMap (Map), stopCollections, restrictions }
-    // restrictions: the turn restrictions that hold for the route's vehicles (see turnRestrictions.js)
+    // restrictions: the turn restrictions that hold for the route's vehicles (see turnRestrictions.ts)
     queryRelation(relationId, downloadHistory, downloadTargets, routeType, { version = null, memberStops = async () => [], memberWays = new Set() } = {}) {
         const key = JSON.stringify([relationId, version, downloadHistory, downloadTargets, routeType])
         return this.relationCache.get(key, () => this._queryRelation(relationId, downloadHistory, downloadTargets, routeType, memberStops, memberWays))

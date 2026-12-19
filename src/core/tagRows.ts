@@ -1,5 +1,5 @@
 // The rows of the tag table in the edit view. No DOM.
-import { isNeededTag } from "../engine/tags.js"
+import { isNeededTag } from "../engine/tags.ts"
 
 export type Tags = Record<string, string>
 

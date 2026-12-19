@@ -33,7 +33,7 @@
 //             taken in during the epoch it was asked for.
 import { buildCalcInput } from "../engine/calcInput.js"
 import { splitsWays } from "../engine/relationBuilder.js"
-import { applyTagChanges, effectiveTagChanges, nameOrRefOf } from "../engine/tags.js"
+import { applyTagChanges, effectiveTagChanges, nameOrRefOf } from "../engine/tags.ts"
 import type { NewDraft } from "./drafts.ts"
 import type { Direction, HistoryEntry, ResolvedEntry, SavedHistory } from "./history.ts"
 import { createHistory, isEmptyEntry, resolveEntry } from "./history.ts"
@@ -143,10 +143,10 @@ export const createSession = () => {
     let stops: StopCollection[] | null = null // [collection], see stops.ts
     let startWay: WayPiece | null = null
     let stopWay: WayPiece | null = null
-    // the turn restrictions on the loaded ways (see engine/turnRestrictions.js)
+    // the turn restrictions on the loaded ways (see engine/turnRestrictions.ts)
     let restrictions: unknown[] = []
     // The turn-round points: the nodes where the route may turn round and
-    // drive back the way it came (see engine/turnPoints.js). A choice of the
+    // drive back the way it came (see engine/turnPoints.ts). A choice of the
     // user's, as `member` is: those the relation says, with what the user
     // changed.
     let turnNodes = new Set<number>()
@@ -165,12 +165,14 @@ export const createSession = () => {
     const history = createHistory({ onChange: () => emit("history") })
 
     const currentTagChanges = () => effectiveTagChanges(relationTags ?? {}, Object.fromEntries(tagChanges))
+    // called once a relation's tags are loaded
     const updateTags = () => {
-        tags = applyTagChanges(relationTags, currentTagChanges())
+        tags = applyTagChanges(relationTags!, currentTagChanges())
     }
+    // There are changes only to the tags of a loaded relation.
     const currentName = () => {
         const changes = currentTagChanges()
-        return Object.hasOwn(changes, "name") || Object.hasOwn(changes, "ref") ? nameOrRefOf(tags) : nameOrRef
+        return Object.hasOwn(changes, "name") || Object.hasOwn(changes, "ref") ? nameOrRefOf(tags!) : nameOrRef
     }
 
     // What the route was calculated from has changed: the route goes. Called

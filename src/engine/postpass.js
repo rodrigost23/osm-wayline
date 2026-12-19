@@ -17,11 +17,11 @@
 //   type=restriction:bus and the like are not found.
 import { DEFAULT_POSTPASS_API_INTERPRETER } from "./config.ts"
 import { HttpStatusError } from "./errors.ts"
-import { bboxContains, center } from "./geo.js"
+import { bboxContains, center } from "./geo.ts"
 import { batches, gatherLimited } from "./openstreetmap.js"
 import { needsAllMemberWays, relationTags } from "./parentRelations.js"
 import { Overpass, ROUTABLE_HIGHWAY, ROUTABLE_HIGHWAY_DESIGNATED, TRAM_TRACK, checkUrl, collectParents, isRoutable, isRoutableMember } from "./overpass.js"
-import { parseXml } from "./xml.js"
+import { parseXml } from "./xml.ts"
 
 // The OSM API's XML: ids, refs and versions as numbers.
 const NUMERIC_ATTRIBUTES = new Set(["id", "ref", "changeset", "uid", "version"])
@@ -131,7 +131,7 @@ export const buildStopAreasSql = (cellBbsExpanded) => {
 export const RESTRICTIONS_LIMIT = 1000
 
 // Ids of the turn restrictions with a road in the area among their members
-// (see turnRestrictions.js). They have no geometry in the database either,
+// (see turnRestrictions.ts). They have no geometry in the database either,
 // and are found through their ways, in the form that the stop areas are.
 export const buildRestrictionsSql = (cellBbs) =>
     "WITH c AS (SELECT osm_id FROM postpass_line" +
@@ -325,7 +325,7 @@ export class Postpass extends Overpass {
         const candidateIds = { node: new Set(), way: new Set(), relation: new Set() }
         for (const row of await this._sql(buildStopsSql(cellBbsExpanded))) candidateIds[TYPES[row.osm_type]].add(row.osm_id)
         const stopAreaIds = await this._stopAreaIds(cellBbsExpanded)
-        // turn restrictions are for buses (see turnRestrictions.js)
+        // turn restrictions are for buses (see turnRestrictions.ts)
         const restrictionIds = routeType === "bus" ? await this._restrictionIds(cellBbs) : new Set()
         this.log(
             `[POSTPASS] ${roadIds.size} ways, ${candidateIds.node.size + candidateIds.way.size + candidateIds.relation.size} possible stops, ` +
@@ -419,7 +419,7 @@ export class Postpass extends Overpass {
             .filter(Boolean)
             .map((p) => ({ ...p }))
 
-        // read again on their current tags, as everything else (see turnRestrictions.js)
+        // read again on their current tags, as everything else (see turnRestrictions.ts)
         const restrictions = [...restrictionIds]
             .sort(ascending)
             .map((id) => relations.get(id))

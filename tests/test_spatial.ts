@@ -3,21 +3,22 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { linearSumAssignment } from "../src/engine/assignment.ts"
-import { HaversineIndex, connectedComponents } from "../src/engine/spatial.js"
-import { makeRandom } from "./support/random.mjs"
+import type { LatLng } from "../src/engine/geo.ts"
+import { HaversineIndex, connectedComponents } from "../src/engine/spatial.ts"
+import { makeRandom } from "./support/random.ts"
 
-const rad = (x) => (x * Math.PI) / 180
+const rad = (x: number) => (x * Math.PI) / 180
 
-const angle = (p, q) => {
+const angle = (p: LatLng, q: LatLng) => {
     const a = Math.sin((q[0] - p[0]) / 2) ** 2 + Math.cos(p[0]) * Math.cos(q[0]) * Math.sin((q[1] - p[1]) / 2) ** 2
     return 2 * Math.asin(Math.sqrt(Math.min(1, a)))
 }
 
-const randomPoints = (rng, n, lat0, lon0, spread) =>
-    Array.from({ length: n }, () => [rad(lat0 + rng.uniform(-spread, spread)), rad(lon0 + rng.uniform(-spread, spread))])
+const randomPoints = (rng: ReturnType<typeof makeRandom>, n: number, lat0: number, lon0: number, spread: number) =>
+    Array.from({ length: n }, (): LatLng => [rad(lat0 + rng.uniform(-spread, spread)), rad(lon0 + rng.uniform(-spread, spread))])
 
 // city scale, a wide area, high latitude, across the antimeridian, and the equator
-const AREAS = [
+const AREAS: [lat: number, lon: number, spread: number][] = [
     [47.6, -122.3, 0.05],
     [52.2, 21.0, 2.0],
     [78.2, 15.6, 0.3],
@@ -25,7 +26,7 @@ const AREAS = [
     [0.0, 0.0, 0.01],
 ]
 
-const close = (actual, expected, delta) => assert.ok(Math.abs(actual - expected) <= delta, `${actual} is not within ${delta} of ${expected}`)
+const close = (actual: number, expected: number, delta: number) => assert.ok(Math.abs(actual - expected) <= delta, `${actual} is not within ${delta} of ${expected}`)
 
 test("nearest matches brute force", () => {
     const rng = makeRandom(1)
@@ -37,7 +38,7 @@ test("nearest matches brute force", () => {
                 const [d, i] = index.nearest(q)
                 const expected = Math.min(...points.map((p) => angle(q, p)))
                 close(d, expected, 1e-12)
-                close(angle(q, points[i]), expected, 1e-12)
+                close(angle(q, points[i]!), expected, 1e-12)
             }
         }
     }
@@ -45,13 +46,13 @@ test("nearest matches brute force", () => {
 
 test("nearest for a query far from every point", () => {
     const points = randomPoints(makeRandom(2), 200, 47.6, -122.3, 0.02)
-    const q = [rad(48.9), rad(-120.0)]
+    const q: LatLng = [rad(48.9), rad(-120.0)]
     close(new HaversineIndex(points).nearest(q)[0], Math.min(...points.map((p) => angle(q, p))), 1e-12)
 })
 
 test("nearest prefers the highest index on a tie", () => {
-    const p = [rad(10.0), rad(20.0)]
-    const other = [rad(10.001), rad(20.0)]
+    const p: LatLng = [rad(10.0), rad(20.0)]
+    const other: LatLng = [rad(10.001), rad(20.0)]
     assert.deepEqual(new HaversineIndex([p, other, p, other]).nearest(p), [0, 2])
 })
 
@@ -66,7 +67,7 @@ test("within matches brute force, nearest first", () => {
                 const got = index.within(q, r)
                 const expected = points.flatMap((p, i) => (angle(q, p) <= r ? [i] : []))
                 assert.deepEqual([...got].sort((a, b) => a - b), expected)
-                const distances = got.map((i) => angle(q, points[i]))
+                const distances = got.map((i) => angle(q, points[i]!))
                 assert.deepEqual(distances, [...distances].sort((a, b) => a - b))
             }
         }
@@ -78,7 +79,7 @@ test("an index needs at least one point", () => {
 })
 
 test("connected components", () => {
-    const sorted = (components) => components.map((c) => [...c].sort((a, b) => a - b))
+    const sorted = (components: number[][]) => components.map((c) => [...c].sort((a, b) => a - b))
     assert.deepEqual(sorted(connectedComponents(6, [[0, 1], [1, 2], [4], [5, 3]])), [[0, 1, 2], [3, 5], [4]])
     assert.deepEqual(sorted(connectedComponents(2, [])), [[0], [1]])
 })
@@ -99,7 +100,7 @@ test("connected components cover every index exactly once", () => {
     }
 })
 
-const permutations = (items, k) =>
+const permutations = (items: number[], k: number): number[][] =>
     k === 0 ? [[]] : items.flatMap((item, i) => permutations([...items.slice(0, i), ...items.slice(i + 1)], k - 1).map((rest) => [item, ...rest]))
 
 test("assignment finds the minimum total cost", () => {
@@ -116,9 +117,9 @@ test("assignment finds the minimum total cost", () => {
         )
         assert.equal(new Set(columns).size, n)
 
-        const total = rows.reduce((sum, i) => sum + cost[i][columns[i]], 0)
+        const total = rows.reduce((sum, i) => sum + cost[i]![columns[i]!]!, 0)
         const columnIndices = Array.from({ length: m }, (_, j) => j)
-        const best = Math.min(...permutations(columnIndices, n).map((p) => p.reduce((sum, j, i) => sum + cost[i][j], 0)))
+        const best = Math.min(...permutations(columnIndices, n).map((p) => p.reduce((sum, j, i) => sum + cost[i]![j]!, 0)))
         close(total, best, 1e-7)
     }
 })

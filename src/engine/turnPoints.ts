@@ -16,6 +16,8 @@
 // (see route.js). Node ids stay what they are when more map cuts the ways
 // into other pieces.
 
+import type { OsmRelation } from "./osm.ts"
+
 // The roles of a way that the route drives on.
 export const WAY_ROLES = ["", "forward", "backward", "route"]
 
@@ -28,23 +30,24 @@ export const WAY_ROLES = ["", "forward", "backward", "route"]
 // ways: Map of piece id -> piece; idMap: Map of OSM way id -> its piece ids,
 // in order (see overpass.organizeWays).
 // -> [node id], in the order of the list
-export const relationTurnNodes = (relation, ways, idMap) => {
+// Every piece in idMap is in ways, and every piece has nodes.
+export const relationTurnNodes = (relation: OsmRelation, ways: Map<string, { nodes: number[] }>, idMap: Map<number, string[]>): number[] => {
     const refs = relation.members.filter((m) => m.type === "way" && WAY_ROLES.includes(m.role)).map((m) => m.ref)
 
-    const nodesOf = (ref) => (idMap.get(ref) ?? []).flatMap((pieceId) => ways.get(pieceId).nodes)
-    // the end of the way that the other way does not touch, or null
-    const farEnd = (nodes, other) => {
+    const nodesOf = (ref: number) => (idMap.get(ref) ?? []).flatMap((pieceId) => ways.get(pieceId)!.nodes)
+    // the end of the way that the other way does not touch, or null; nodes is not empty
+    const farEnd = (nodes: number[], other: number[]): number | null => {
         const touching = new Set(other)
-        const [first, last] = [nodes[0], nodes.at(-1)]
+        const [first, last] = [nodes[0]!, nodes.at(-1)!]
         if (touching.has(first) === touching.has(last)) return null
         return touching.has(first) ? last : first
     }
 
-    const turnNodes = new Set()
+    const turnNodes = new Set<number>()
     for (let i = 0; i + 1 < refs.length; i++) {
         if (refs[i] !== refs[i + 1]) continue
 
-        const nodes = nodesOf(refs[i])
+        const nodes = nodesOf(refs[i]!)
         if (nodes.length > 0 && nodes[0] !== nodes.at(-1)) {
             const neighbor = i > 0 ? refs[i - 1] : refs[i + 2]
             const node = neighbor === undefined ? null : farEnd(nodes, nodesOf(neighbor))
@@ -58,10 +61,11 @@ export const relationTurnNodes = (relation, ways, idMap) => {
 // The piece as the search is to read it: one that ends at a turn-round point
 // can be turned on there. turnNodes: Set of node ids. A copy when that
 // changes the piece.
-export const withTurnNodes = (way, turnNodes) => {
+// A way has two nodes at least.
+export const withTurnNodes = <Way extends { nodes?: number[]; turn_in_place_start?: boolean; turn_in_place_end?: boolean }>(way: Way, turnNodes: Set<number>): Way => {
     if (turnNodes.size === 0 || !way.nodes) return way
-    const start = turnNodes.has(way.nodes[0])
-    const end = turnNodes.has(way.nodes.at(-1))
+    const start = turnNodes.has(way.nodes[0]!)
+    const end = turnNodes.has(way.nodes.at(-1)!)
     if ((!start || way.turn_in_place_start) && (!end || way.turn_in_place_end)) return way
     return { ...way, turn_in_place_start: way.turn_in_place_start || start, turn_in_place_end: way.turn_in_place_end || end }
 }

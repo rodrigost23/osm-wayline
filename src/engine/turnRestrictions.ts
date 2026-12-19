@@ -28,14 +28,25 @@
 // one line between them, and no way a closed one. Anything else is left out,
 // without a word: it cannot be told what it forbids.
 
+import type { OsmRelation } from "./osm.ts"
+import type { Tags } from "./tags.ts"
+
+// A piece of a way and how it is driven: [piece id, forward]
+export type Step = [pieceId: string, forward: boolean]
+export type BusRestriction = { kind: "no" | "only"; value: string }
+export type TurnRestriction = { id: number; kind: "no" | "only"; value: string; from: Step; via: Step[]; to: Step }
+
+// The pieces of the via ways from one end to the other, and the node where they come out.
+type Line = { steps: Step[]; exit: number }
+
 const BUS_VEHICLES = new Set(["bus", "psv"])
 const TIMES = ["day_on", "day_off", "hour_on", "hour_off"]
 const VALUE = /^(no|only)_(left_turn|right_turn|straight_on|u_turn)$|^no_(entry|exit)$/
 
 // The restriction a relation with these tags puts on a bus:
 // { kind: "no" or "only", value: "no_left_turn" }, or null for none.
-export const busRestriction = (tags) => {
-    const type = tags.type ?? ""
+export const busRestriction = (tags: Tags): BusRestriction | null => {
+    const type = tags["type"] ?? ""
     if (type !== "restriction" && !type.startsWith("restriction:")) return null
     if (TIMES.some((key) => key in tags)) return null
 
@@ -43,9 +54,9 @@ export const busRestriction = (tags) => {
     if (value === undefined) {
         const vehicle = type.slice("restriction:".length) // "" for type=restriction
         if (vehicle && !BUS_VEHICLES.has(vehicle)) return null
-        const excepted = (tags.except ?? "").split(";").some((part) => BUS_VEHICLES.has(part.trim()))
+        const excepted = (tags["except"] ?? "").split(";").some((part) => BUS_VEHICLES.has(part.trim()))
         if (excepted) return null
-        value = tags.restriction
+        value = tags["restriction"]
     }
     if (value === undefined || !VALUE.test(value)) return null
     return { kind: value.startsWith("only_") ? "only" : "no", value }
@@ -60,55 +71,56 @@ export const busRestriction = (tags) => {
 // several to ways (no_exit) gives one for each pair.
 // relations: as Overpass and the OpenStreetMap API give them in JSON.
 // ways: Map of piece id -> { nodes }; idMap: Map of way id -> its piece ids, in order.
-export const buildTurnRestrictions = (relations, ways, idMap) => {
+// Every piece in idMap is in ways, and every piece has nodes.
+export const buildTurnRestrictions = (relations: OsmRelation[], ways: Map<string, { nodes: number[] }>, idMap: Map<number, string[]>): TurnRestriction[] => {
     // the way's first and last node, or null for a way that is not there or is closed
-    const endsOf = (wayId) => {
+    const endsOf = (wayId: number): { pieceIds: string[]; first: number; last: number } | null => {
         const pieceIds = idMap.get(wayId)
         if (!pieceIds?.length) return null
-        const first = ways.get(pieceIds[0]).nodes[0]
-        const last = ways.get(pieceIds.at(-1)).nodes.at(-1)
+        const first = ways.get(pieceIds[0]!)!.nodes[0]!
+        const last = ways.get(pieceIds.at(-1)!)!.nodes.at(-1)!
         return first === last ? null : { pieceIds, first, last }
     }
     // The piece of the way at the node, driven towards the node (arriving)
     // or away from it. null when the way does not end there.
-    const pieceAt = (wayId, node, arriving) => {
+    const pieceAt = (wayId: number, node: number, arriving: boolean): Step | null => {
         const ends = endsOf(wayId)
         if (!ends) return null
-        if (ends.first === node) return [ends.pieceIds[0], !arriving]
-        if (ends.last === node) return [ends.pieceIds.at(-1), arriving]
+        if (ends.first === node) return [ends.pieceIds[0]!, !arriving]
+        if (ends.last === node) return [ends.pieceIds.at(-1)!, arriving]
         return null
     }
     // The pieces of the way, driven from the node at one of its ends to the
     // other: { steps, exit }, or null.
-    const along = (wayId, node) => {
+    const along = (wayId: number, node: number): Line | null => {
         const ends = endsOf(wayId)
         if (!ends) return null
-        if (ends.first === node) return { steps: ends.pieceIds.map((id) => [id, true]), exit: ends.last }
-        if (ends.last === node) return { steps: [...ends.pieceIds].reverse().map((id) => [id, false]), exit: ends.first }
+        if (ends.first === node) return { steps: ends.pieceIds.map((id): Step => [id, true]), exit: ends.last }
+        if (ends.last === node) return { steps: [...ends.pieceIds].reverse().map((id): Step => [id, false]), exit: ends.first }
         return null
     }
     // The via ways as one line from the node: { steps, exit }, or null.
-    const line = (wayIds, node) => {
+    const line = (wayIds: number[], node: number): Line | null => {
         const remaining = [...wayIds]
-        const steps = []
+        const steps: Step[] = []
         while (remaining.length > 0) {
             const next = remaining.map((wayId) => along(wayId, node))
-            const found = next.filter(Boolean)
+            const found = next.filter(Boolean) as Line[]
             if (found.length !== 1) return null // a gap, or a fork
-            remaining.splice(next.indexOf(found[0]), 1)
-            steps.push(...found[0].steps)
-            node = found[0].exit
+            remaining.splice(next.indexOf(found[0]!), 1)
+            steps.push(...found[0]!.steps)
+            node = found[0]!.exit
         }
         return { steps, exit: node }
     }
 
-    const restrictions = []
+    const restrictions: TurnRestriction[] = []
     for (const relation of relations) {
         const restriction = busRestriction(relation.tags ?? {})
         if (!restriction) continue
 
         const members = relation.members ?? []
-        const waysOf = (role) => members.filter((member) => member.role === role && member.type === "way").map((member) => member.ref)
+        const waysOf = (role: string) => members.filter((member) => member.role === role && member.type === "way").map((member) => member.ref)
         const from = waysOf("from")
         const to = waysOf("to")
         const via = members.filter((member) => member.role === "via")
@@ -123,13 +135,13 @@ export const buildTurnRestrictions = (relations, ways, idMap) => {
 
         for (const fromWay of from) {
             // where the from way meets the via, and the way through it
-            let through = null
-            if (viaNodes.length === 1) through = { arrive: pieceAt(fromWay, viaNodes[0], true), steps: [], exit: viaNodes[0] }
+            let through: { arrive: Step | null; steps: Step[]; exit: number } | null = null
+            if (viaNodes.length === 1) through = { arrive: pieceAt(fromWay, viaNodes[0]!, true), steps: [], exit: viaNodes[0]! }
             else {
                 const ends = endsOf(fromWay)
                 const lines = (ends ? [ends.first, ends.last] : []).map((node) => ({ node, line: line(viaWays, node) })).filter((found) => found.line)
                 // one line from one end of the from way, or it is not clear which is meant
-                if (lines.length === 1) through = { arrive: pieceAt(fromWay, lines[0].node, true), ...lines[0].line }
+                if (lines.length === 1) through = { arrive: pieceAt(fromWay, lines[0]!.node, true), ...(lines[0]!.line as Line) }
             }
             if (!through?.arrive) continue
 

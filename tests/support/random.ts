@@ -1,5 +1,5 @@
 // A small seeded random number generator, so that tests are repeatable.
-export const makeRandom = (seed) => {
+export const makeRandom = (seed: number) => {
     let state = seed >>> 0
     const next = () => {
         state = (state + 0x6d2b79f5) >>> 0
@@ -10,7 +10,7 @@ export const makeRandom = (seed) => {
     }
     return {
         next,
-        uniform: (low, high) => low + (high - low) * next(),
-        int: (low, high) => low + Math.floor(next() * (high - low + 1)), // inclusive
+        uniform: (low: number, high: number) => low + (high - low) * next(),
+        int: (low: number, high: number) => low + Math.floor(next() * (high - low + 1)), // inclusive
     }
 }

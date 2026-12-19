@@ -3,7 +3,7 @@
 // change in the session like any other, with undo.
 import { tagEntry } from "./core/history.ts"
 import { STANDARD_KEYS, editRows, summaryRows, tagRows } from "./core/tagRows.ts"
-import { isNeededTag, newKeyProblem, tagChangeProblem, tagValue } from "./engine/tags.js"
+import { isNeededTag, newKeyProblem, tagChangeProblem, tagValue } from "./engine/tags.ts"
 import { session } from "./session.js"
 
 const rowsElement = document.getElementById("edit-tags")

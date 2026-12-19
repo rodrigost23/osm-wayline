@@ -8,7 +8,7 @@ import { createEngine } from "../src/engine/engine.js"
 import { memberStopKind } from "../src/engine/memberStops.js"
 import { buildMembers, keepHiddenMembers } from "../src/engine/relationBuilder.js"
 import { buildStopCollections, stopFromData } from "../src/engine/stops.js"
-import { parseXml } from "../src/engine/xml.js"
+import { parseXml } from "../src/engine/xml.ts"
 import { calcInput } from "./support/calcInput.mjs"
 import { PLATFORM, ROAD, ROUTE_TAGS, SOURCES, at, codes, makeWorld, memberList } from "./support/world.mjs"
 

@@ -24,7 +24,7 @@ export const WARNING_NOT_ROUNDTRIP = "not_roundtrip"
 // The tag roundtrip is neither yes nor no, so the route is not taken for a
 // roundtrip, whatever was meant. Low.
 export const WARNING_ROUNDTRIP_VALUE = "roundtrip_value"
-// The user took off tags that a route should have (see tags.js). Low. Not
+// The user took off tags that a route should have (see tags.ts). Low. Not
 // given for a relation that never had them. extra: their keys.
 export const WARNING_TAGS_REMOVED = "tags_removed"
 export const WARNING_UNCHANGED = "unchanged"
@@ -45,7 +45,7 @@ export const WARNING_RELATION_INVALID = "relation_invalid"
 export const WARNING_RELATION_NOT_UPDATED = "relation_not_updated"
 
 // The route makes a turn that a turn restriction does not allow its vehicles
-// (see turnRestrictions.js). It does so only to reach its end or a member
+// (see turnRestrictions.ts). It does so only to reach its end or a member
 // stop. Low: the route may be right and the restriction wrong, or missing its
 // exception for buses. One warning for each restriction; extra: [the
 // relation's id]; ways: the ids of the ways the route turns into against it;

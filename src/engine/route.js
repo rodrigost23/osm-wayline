@@ -17,7 +17,7 @@
 //   - A roundabout is not driven all the way round.
 //   - The path turns round only on a two-way way, at an end of it where the
 //     map has a turning circle or a turn-round point was chosen (see
-//     turnPoints.js), or by driving round a loop of ways.
+//     turnPoints.ts), or by driving round a loop of ways.
 //   - The path is no longer than MAX_PATH_LENGTH_FACTOR times all the ways.
 // Of those paths the best one is kept: see RANKING. A turn restriction is not
 // a rule: a path may break one, and is ranked lower for it (see turnRules).
@@ -33,7 +33,7 @@
 // (`stopped`). Until then it cannot be interrupted: the page runs it in a
 // worker of its own and stops it by ending that worker (see
 // src/routeSearcher.js).
-import { degrees, haversineDistance, latLngKey, sameLatLng } from "./geo.js"
+import { degrees, haversineDistance, latLngKey, sameLatLng } from "./geo.ts"
 import { bestOf, typedId } from "./stops.js"
 import { sortStopsOnPath } from "./stopsOnPath.js"
 
@@ -127,7 +127,7 @@ export const buildGraph = (ways) => {
         const closed = sameLatLng(way.latLngs[0], last(way.latLngs))
 
         // A way may be turned on at an end where the map has a turning circle,
-        // or where a turn-round point was chosen (see turnPoints.js).
+        // or where a turn-round point was chosen (see turnPoints.ts).
         // A U-turn at an end drives the way back the other way, so only a
         // two-way way may be turned on (https://github.com/watmildon/humPTy-osm/issues/36).
         // uTurnTo: the nodes that are reached that way, by driving this node
@@ -233,7 +233,7 @@ const stopId = (entry) => typedId(bestOf(entry.collection))
 // `only`, by going on to any other node.
 //
 // restrictions: [{ id, kind: "no" or "only", from, via, to }], see
-// turnRestrictions.js. from and to are a way and how it is driven,
+// turnRestrictions.ts. from and to are a way and how it is driven,
 // [way id, forward]; via is a list of them, empty for a restriction with a via
 // node. Only member ways are in the graph. A "no" restriction with a way that
 // is not a member cannot be broken, and is left out. An "only" restriction
@@ -584,7 +584,7 @@ export const stopsOnFirstWay = (found) => new Set(found.visitedStops.filter(([, 
 // id: a node and a way can have the same number.
 // ways: Map of id -> way, the members only.
 // restrictions: the turn restrictions that hold for the route's vehicles (see
-// turnRestrictions.js).
+// turnRestrictions.ts).
 // count: for measuring the search (tests/benchmark), { steps: 0, limit? }. The
 // search adds to steps the paths it looks at, and sets count.stopped when it
 // gives up. limit: another limit than MAX_SEARCH_STEPS.
@@ -648,7 +648,7 @@ export const searchRoute = (ways, startWayId, endWayId, collections, restriction
     }
 
     // A U-turn at the far end of a way (at a turning circle, or a turn-round
-    // point: see turnPoints.js) is a step to a way that starts where this one
+    // point: see turnPoints.ts) is a step to a way that starts where this one
     // was entered. The way is driven back to there, so it is listed again,
     // the other way round (https://github.com/watmildon/humPTy-osm/issues/18).
     const path = []
