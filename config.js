@@ -9,11 +9,12 @@ export const config = {
     // loading, editing and downloading .osc files still work.
     osmClientId: "bDL9SsDUsL-TUsQxvBqbn0hfOdEFF1Ku-3OEeiky2Xg",
 
-    // Used until the visitor sets their own in Settings. Tried in order.
+    // Overpass interpreters, used when the visitor picks Overpass under
+    // "Download from" in Settings, until they set their own there. Tried in order.
     defaultOverpassUrls: ["https://overpass-api.de/api/interpreter"],
 
-    // Postpass interpreter, used when the visitor picks Postpass under
-    // "Download from" in Settings, until they set their own there.
+    // Postpass interpreter, where map data comes from unless the visitor picks
+    // Overpass under "Download from" in Settings, until they set their own there.
     defaultPostpassUrl: "https://postpass.geofabrik.de/api/interpreter",
 
     // Link to the source code of this deployment (the licence, AGPL-3.0, asks

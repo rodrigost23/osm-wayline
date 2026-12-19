@@ -235,11 +235,11 @@
         <div class="modal-body">
           <label class="form-label fw-bold" for="settings-download-source">Download from</label>
           <select class="form-select" id="settings-download-source" name="download-source">
-            <option value="overpass">Overpass</option>
             <option value="postpass">Postpass</option>
+            <option value="overpass">Overpass</option>
           </select>
 
-          <div class="settings-source mt-3" data-source="overpass">
+          <div class="settings-source mt-3 d-none" data-source="overpass">
             <label class="form-label fw-bold" for="settings-overpass-urls">Overpass API endpoints</label>
             <textarea class="form-control font-monospace small" id="settings-overpass-urls" name="overpass-urls"
               rows="3" spellcheck="false" placeholder="https://example.org/api/interpreter"></textarea>
@@ -249,7 +249,7 @@
             </div>
           </div>
 
-          <div class="settings-source mt-3 d-none" data-source="postpass">
+          <div class="settings-source mt-3" data-source="postpass">
             <label class="form-label fw-bold" for="settings-postpass-url">Postpass API endpoint</label>
             <input class="form-control font-monospace small" type="text" id="settings-postpass-url" name="postpass-url"
               spellcheck="false" autocomplete="off">

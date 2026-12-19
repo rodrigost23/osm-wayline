@@ -11,11 +11,11 @@
 // changes, adds and takes off a tag and undoes that, builds the .osc file with the export button of the edit view, then opens the
 // summary and builds it again there. This talks to
 // real servers: the OpenStreetMap API, and for the map data the Postpass
-// server in config.js. It first sets "Download from" to Postpass in Settings,
-// the way a visitor does. Postpass is the default here because it has been
-// the steadier of the two.
+// server in config.js. It leaves "Download from" in Settings as a first-time
+// visitor finds it, which is Postpass, and checks that the data came from there.
 //
-// With --overpass it leaves "Download from" as it is and uses the configured
+// With --overpass it first sets "Download from" to Overpass in Settings, the
+// way a visitor does, and uses the configured
 // Overpass servers: those the development server is given (OVERPASS_URL,
 // OVERPASS_SECONDARY_URL, or the files it reads in the repository root), and
 // otherwise the public one in config.js.
@@ -221,17 +221,18 @@ await waitFor("tutorial opened from the help button, at step 1", `${tutorialShow
 await clickTutorial(".btn-close")
 await waitFor("tutorial closed", tutorialClosed, 5000)
 
-if (usePostpass) {
+if (!usePostpass) {
     // through the Settings dialog, the way a visitor does it
     await evaluate(`
         bootstrap.Modal.getOrCreateInstance(document.getElementById("settings-modal")).show()
         const select = document.querySelector("#settings-form select[name=download-source]")
-        select.value = "postpass"
+        if (select.value !== "postpass") throw new Error("Settings does not show Postpass as the default")
+        select.value = "overpass"
         select.dispatchEvent(new Event("change"))
-        if (document.querySelector("#settings-form [data-source=postpass]").classList.contains("d-none")) throw new Error("the Postpass endpoint field is hidden")
+        if (document.querySelector("#settings-form [data-source=overpass]").classList.contains("d-none")) throw new Error("the Overpass endpoints field is hidden")
         document.querySelector("#settings-form button[type=submit]").click()
     `)
-    await waitFor("Postpass turned on in Settings", `localStorage.getItem("humpty.downloadSource") === "postpass" && !document.querySelector("#settings-modal.show")`, 10000)
+    await waitFor("Overpass turned on in Settings", `localStorage.getItem("humpty.downloadSource") === "overpass" && !document.querySelector("#settings-modal.show")`, 10000)
 }
 
 await send("Page.navigate", { url: `http://127.0.0.1:${serverPort}/?relation=${relationId}&load=1` })

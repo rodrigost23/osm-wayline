@@ -112,8 +112,10 @@ shown, so a route can be opened without knowing its relation id. The page side i
 
 ## Postpass
 
-Overpass is the default. Settings has a "Download from" choice, and a field for a Postpass
-endpoint other than the default. With Postpass selected, loading a relation works like this
+The page downloads from Postpass unless the visitor picks Overpass under "Download from" in
+Settings, which also has a field for a Postpass endpoint other than the default. The engine on its
+own uses Overpass unless `configure` is given `usePostpass: true`. With Postpass, loading a
+relation works like this
 ([postpass.js](../static/js/engine/postpass.js)):
 
 1. The relation and its member ways come from the OpenStreetMap API, which gives the area to

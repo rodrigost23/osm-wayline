@@ -52,12 +52,13 @@ const unusualUrls = (urls) =>
         }
     })
 
-// Where map data is downloaded from: "overpass" (the default) or "postpass".
+// Where map data is downloaded from: "postpass" (the default) or "overpass".
+// The choice is stored either way, so that it stays if the default changes.
 export const getDownloadSource = () => {
     try {
-        return localStorage.getItem(SOURCE_STORAGE_KEY) === "postpass" ? "postpass" : "overpass"
+        return localStorage.getItem(SOURCE_STORAGE_KEY) === "overpass" ? "overpass" : "postpass"
     } catch {
-        return "overpass"
+        return "postpass"
     }
 }
 
@@ -139,8 +140,7 @@ form.addEventListener("submit", async (e) => {
     if (postpassUrls.length > 0) localStorage.setItem(POSTPASS_STORAGE_KEY, postpassUrls[0])
     else localStorage.removeItem(POSTPASS_STORAGE_KEY)
 
-    if (sourceSelect.value === "postpass") localStorage.setItem(SOURCE_STORAGE_KEY, "postpass")
-    else localStorage.removeItem(SOURCE_STORAGE_KEY)
+    localStorage.setItem(SOURCE_STORAGE_KEY, sourceSelect.value === "overpass" ? "overpass" : "postpass")
 
     try {
         await applySettings()
