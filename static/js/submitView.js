@@ -8,7 +8,6 @@ import { showCheckedStops } from "./busStopsLayer.js"
 import { collectionKey, stopKeys, stopKindOf } from "./core/stops.js"
 import { escapeHtml, stopNameHtml, styleStopName } from "./core/text.js"
 import { pinPlacer } from "./core/visibility.js"
-import { SEVERITY_LOW } from "./engine/codes.js"
 import { loginAndReturn } from "./loginReturn.js"
 import { slideTo } from "./map.js"
 import { showMessage } from "./messageBox.js"
@@ -202,14 +201,13 @@ onViewShown((name) => {
 })
 
 // The list stays while a change is being calculated, greyed out: the route
-// that comes next fills it in again, with the checks kept. A route that
-// cannot be finished is never summed up (the edit view shows it instead), so
-// it leaves the list as it was: one cut short by a missing way would take the
-// checks off the stops after the gap, and mark them all new once mended.
+// that comes next fills it in again, with the checks kept. It is shown for any
+// route that was worked out, whatever its warnings and errors: the stops are
+// what those are about. Only a calculation that failed leaves it as it was.
 session.on("route", ({ route }) => {
     routeSummary.classList.toggle("route-summary-stale", !route)
     submitDownloadBtn.disabled = !route
-    if (route && route.warnings.every((warning) => warning.severity === SEVERITY_LOW)) processRouteStops(route)
+    if (route) processRouteStops(route)
     updateUploadButton()
 })
 
