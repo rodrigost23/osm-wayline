@@ -4,8 +4,8 @@
 // back with new IDs. Membership is therefore carried over by position: segment
 // by segment (pairs of consecutive nodes), which do not depend on the cuts.
 import { baseWayId } from "../engine/elementId.ts"
-import type { LatLng } from "../engine/geo.ts"
-import { haversineDistance } from "../engine/geo.ts"
+import type { LatLng, Line } from "../engine/geo.ts"
+import { haversineDistance, lastPoint } from "../engine/geo.ts"
 
 // a position is the engine's [lat, lon]
 export type { LatLng }
@@ -15,7 +15,7 @@ export type WayPiece = {
     id: string
     member: boolean
     nodes: number[]
-    latLngs: LatLng[]
+    latLngs: Line
     connectedTo: string[]
     midpoint: LatLng
     oneway?: number
@@ -171,11 +171,10 @@ export const nodeLatLng = (ways: Ways | null | undefined, nodeId: number): LatLn
 // The end of a piece that is nearer to a position: { node, latLng }.
 export const nearerEnd = (piece: WayPiece, latLng: LatLng): { node: number; latLng: LatLng } => {
     const last = piece.nodes.length - 1
-    // a piece has two nodes at least
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const index = haversineDistance(latLng, piece.latLngs[0]!) <= haversineDistance(latLng, piece.latLngs[last]!) ? 0 : last
+    const lastLatLng = lastPoint(piece.latLngs)
+    const index = haversineDistance(latLng, piece.latLngs[0]) <= haversineDistance(latLng, lastLatLng) ? 0 : last
     // TODO(ts-migration): cast to number, not checked
-    return { node: piece.nodes[index] as number, latLng: piece.latLngs[index] as LatLng }
+    return { node: piece.nodes[index] as number, latLng: index === 0 ? piece.latLngs[0] : lastLatLng }
 }
 
 // Where the start and the end pins go: { start, stop }, positions or null.

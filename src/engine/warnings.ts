@@ -24,7 +24,7 @@ import {
     WARNING_WAYS_BEFORE_START,
     WARNING_WAYS_NOT_USED,
 } from "./codes.ts"
-import { haversineDistance, latLngKey } from "./geo.ts"
+import { haversineDistance, lastPoint, latLngKey } from "./geo.ts"
 import type { LatLng } from "./geo.ts"
 import { relationLabel } from "./parentRelations.ts"
 import { endsWhereItStarts, isRoundtrip } from "./relationBuilder.ts"
@@ -95,7 +95,7 @@ const turnRestrictionWarnings = (
     const turnAt = (id: number): LatLng | null => {
         const from = restrictions.find((restriction) => restriction.id === id && ways.has(restriction.from[0]))?.from
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        return from ? (from[1] ? ways.get(from[0])!.latLngs.at(-1)! : ways.get(from[0])!.latLngs[0]!) : null
+        return from ? (from[1] ? lastPoint(ways.get(from[0])!.latLngs) : ways.get(from[0])!.latLngs[0]) : null
     }
     const collect = (byId: Map<number, string[]>, id: number, wayIds: string[]): void => {
         if (!byId.has(id)) byId.set(id, [])
@@ -116,7 +116,7 @@ const turnRestrictionWarnings = (
     // whether the way can be entered at the point
     const entersAt = (way: RouteWay, point: string): boolean =>
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        (latLngKey(way.latLngs[0]!) === point && way.oneway !== -1) || (latLngKey(way.latLngs.at(-1)!) === point && way.oneway !== 1)
+        (latLngKey(way.latLngs[0]) === point && way.oneway !== -1) || (latLngKey(lastPoint(way.latLngs)) === point && way.oneway !== 1)
 
     const avoidedWays = new Map<number, string[]>()
     for (const { id, kind, from, via, to } of restrictions) {
@@ -163,7 +163,7 @@ const misplacedEnds = (route: BuiltRoute, ways: Map<string, RouteWay>, unusedWay
     // A dead end: a way with an end that no other member shares. (Ways are cut
     // where they meet, so they meet at their ends.)
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const endsOf = (way: RouteWay): string[] => [latLngKey(way.latLngs[0]!), latLngKey(way.latLngs.at(-1)!)]
+    const endsOf = (way: RouteWay): string[] => [latLngKey(way.latLngs[0]), latLngKey(lastPoint(way.latLngs))]
     const waysAtPoint = new Map<string, number>()
     for (const way of ways.values()) for (const key of new Set(endsOf(way))) waysAtPoint.set(key, (waysAtPoint.get(key) ?? 0) + 1)
     const isDeadEnd = (id: string): boolean => {
@@ -324,8 +324,7 @@ const routeGaps = (route: BuiltRoute, ways: Map<string, RouteWay>, endWayId: str
         piece.flatMap((id) => {
             // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const latLngs = ways.get(id)!.latLngs
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            return [[id, latLngs[0]!] as const, [id, latLngs.at(-1)!] as const]
+            return [[id, latLngs[0]] as const, [id, lastPoint(latLngs)] as const]
         })
     const ends = pieces.map(endsOf)
     // the shortest jump from one piece to another: [metres, way in a, way in b, end in a, end in b]

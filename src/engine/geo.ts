@@ -2,6 +2,19 @@
 import { DOWNLOAD_RELATION_GRID_SIZE } from "./config.ts"
 
 export type LatLng = [lat: number, lon: number]
+
+// The points of a way: OpenStreetMap gives every way two nodes or more.
+export type Line = [LatLng, LatLng, ...LatLng[]]
+
+// Whether points make a line: what the download checks once, where a way is made.
+export const isLine = (points: LatLng[]): points is Line => points.length >= 2
+
+// The last point of a line, and the one before it.
+export const lastPoint = (line: Line): LatLng => line.at(-1) ?? line[1]
+export const beforeLastPoint = (line: Line): LatLng => line.at(-2) ?? line[0]
+
+// The same points from the other end.
+export const reversedLine = (line: Line): Line => [lastPoint(line), beforeLastPoint(line), ...line.slice(0, -2).reverse()]
 export type Bbox = { minlat: number; minlon: number; maxlat: number; maxlon: number }
 // a cell of the download grid
 export type Cell = { x: number; y: number }

@@ -2,11 +2,14 @@
 // and its queues.
 import type { QueryResult } from "../../src/core/session.ts"
 import type { StopCollection } from "../../src/core/stops.ts"
+import type { Line } from "../../src/engine/geo.ts"
 import type { LatLng, WayPiece } from "../../src/core/wayPieces.ts"
 
 export const latLngOf = (node: number): LatLng => [47.6 + node * 0.001, -122.4]
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-export const piece = (id: string, nodes: number[], member = false): WayPiece => ({ id, nodes, latLngs: nodes.map(latLngOf), midpoint: latLngOf(nodes[0]!), member, connectedTo: [] })
+// a way's nodes: two or more, as on OpenStreetMap
+type Nodes = [number, number, ...number[]]
+const lineOf = ([first, second, ...rest]: Nodes): Line => [latLngOf(first), latLngOf(second), ...rest.map(latLngOf)]
+export const piece = (id: string, nodes: Nodes, member = false): WayPiece => ({ id, nodes, latLngs: lineOf(nodes), midpoint: latLngOf(nodes[0]), member, connectedTo: [] })
 export const platform = (id: number, member: boolean): StopCollection => ({ platform: { type: "node", id, member, latLng: latLngOf(id), name: `Stop ${id}` }, stop: null })
 
 // A result of the engine's query. Ways 1 to 3 and stops 101 and 102 are on

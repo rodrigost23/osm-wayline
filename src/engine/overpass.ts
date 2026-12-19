@@ -3,7 +3,7 @@
 import { DEFAULT_OVERPASS_API_INTERPRETER, DOWNLOAD_RELATION_GRID_CELL_EXPAND, DOWNLOAD_RELATION_WAY_BB_EXPAND, randomHex } from "./config.ts"
 import { baseWayId, elementId } from "./elementId.ts"
 import { ApiError, HttpStatusError, NetworkError, assert } from "./errors.ts"
-import { bboxContains, bboxFromGridCells, bboxString, cellKey, extendBboxDegrees, extendBboxMeters, gridCells, lengthAndMidpoint } from "./geo.ts"
+import { bboxContains, bboxFromGridCells, bboxString, cellKey, extendBboxDegrees, extendBboxMeters, gridCells, isLine, lengthAndMidpoint } from "./geo.ts"
 import type { Bbox, Cell, LatLng } from "./geo.ts"
 import type { MemberStop } from "./memberStops.ts"
 import type { Request } from "./net.ts"
@@ -697,6 +697,7 @@ export class Overpass {
                 const node = nodesMap.get(nodeId)!
                 return [node.lat, node.lon]
             })
+            if (!isLine(latLngs)) throw new Error("A way needs at least two nodes")
             const [length, midpoint] = lengthAndMidpoint(latLngs)
             ways.set(piece.id, {
                 id: piece.id,

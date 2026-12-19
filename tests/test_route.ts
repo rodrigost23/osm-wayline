@@ -10,7 +10,7 @@ import { sortStopsOnPath } from "../src/engine/stopsOnPath.ts"
 import { relationTurnNodes, withTurnNodes } from "../src/engine/turnPoints.ts"
 import { parseXml } from "../src/engine/xml.ts"
 import type { CalcRoute, MethodModel, MethodResult, RouteSearchInput } from "../src/engine/engine.ts"
-import type { LatLng } from "../src/engine/geo.ts"
+import type { LatLng, Line } from "../src/engine/geo.ts"
 import type { BuiltRoute, RelationMember, RouteStop } from "../src/engine/relationBuilder.ts"
 import type { FoundRoute, Path, RouteWay } from "../src/engine/route.ts"
 import type { Collection, Stop } from "../src/engine/stops.ts"
@@ -2167,7 +2167,7 @@ test("a stop at a junction the route passes twice is served where it is on the k
 })
 
 test("a stop is also next to the ways through its stop position that it is beside, and about as close to", () => {
-    const way = (id: string, latLngs: LatLng[]) => ({ id, latLngs })
+    const way = (id: string, latLngs: Line) => ({ id, latLngs })
     // west into a junction, north from it, and east from it
     const west = way("1", [metres(-100, 0), metres(-5, 0), metres(0, 0)])
     const north = way("2", [metres(0, 0), metres(0, 100)])

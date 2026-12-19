@@ -1,14 +1,14 @@
 // Places stops along ways: which way each stop is next to, how far from it,
 // and on which side.
 import { isLeftHandTraffic } from "./drivingSide.ts"
-import { EARTH_RADIUS, haversineDistance, latLngKey, radiansPair, sameLatLng } from "./geo.ts"
-import type { LatLng } from "./geo.ts"
+import { EARTH_RADIUS, haversineDistance, lastPoint, latLngKey, radiansPair, sameLatLng } from "./geo.ts"
+import type { LatLng, Line } from "./geo.ts"
 import { bestOf } from "./stops.ts"
 import type { Collection } from "./stops.ts"
 import { HaversineIndex } from "./spatial.ts"
 
 // A way the stops are placed along: its id and its coordinates.
-export type PathWay = { id: string; latLngs: LatLng[] }
+export type PathWay = { id: string; latLngs: Line }
 
 // A stop collection placed along a way (see sortStopsOnPath).
 export type StopOnPath = {
@@ -57,7 +57,7 @@ const besideWay = (pointRad: LatLng, way: PathWay): { distance: number; beside: 
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     if (latLngsRad.length < 2) return { distance: haversineDistance(pointRad, latLngsRad[0]!, true), beside: true }
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const closed = sameLatLng(way.latLngs[0]!, way.latLngs.at(-1)!)
+    const closed = sameLatLng(way.latLngs[0], lastPoint(way.latLngs))
     let best = Infinity
     let beside = false
     const last = latLngsRad.length - 2

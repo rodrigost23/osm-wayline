@@ -33,8 +33,8 @@
 // (`stopped`). Until then it cannot be interrupted: the page runs it in a
 // worker of its own and stops it by ending that worker (see
 // src/routeSearcher.ts).
-import { degrees, haversineDistance, latLngKey, sameLatLng } from "./geo.ts"
-import type { LatLng } from "./geo.ts"
+import { beforeLastPoint, degrees, haversineDistance, lastPoint, latLngKey, reversedLine, sameLatLng } from "./geo.ts"
+import type { LatLng, Line } from "./geo.ts"
 import { bestOf, typedId } from "./stops.ts"
 import type { Collection } from "./stops.ts"
 import { sortStopsOnPath } from "./stopsOnPath.ts"
@@ -218,7 +218,7 @@ export const buildGraph = (ways: Map<string, RouteWay>): Graph => {
                 if (!connected) continue // not a member
                 // entered at its first node it is driven forwards, at its last backwards
                 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                if (sameLatLng(latLng, connected.latLngs[0]!) && connected.oneway !== -1) connections.push(graph.get(connectedId)!.start)
+                if (sameLatLng(latLng, connected.latLngs[0]) && connected.oneway !== -1) connections.push(graph.get(connectedId)!.start)
                 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 else if (sameLatLng(latLng, last(connected.latLngs)) && connected.oneway !== 1) connections.push(graph.get(connectedId)!.end)
             }
@@ -228,7 +228,7 @@ export const buildGraph = (ways: Map<string, RouteWay>): Graph => {
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const { start, end } = graph.get(way.id)!
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const closed = sameLatLng(way.latLngs[0]!, last(way.latLngs))
+        const closed = sameLatLng(way.latLngs[0], last(way.latLngs))
 
         // A way may be turned on at an end where the map has a turning circle,
         // or where a turn-round point was chosen (see turnPoints.ts).
@@ -237,7 +237,7 @@ export const buildGraph = (ways: Map<string, RouteWay>): Graph => {
         // uTurnTo: the nodes that are reached that way, by driving this node
         // after the turn.
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        start.connectedTo = connectionsAt(way.latLngs[0]!)
+        start.connectedTo = connectionsAt(way.latLngs[0])
         // U-turn at the start: also connect to ways at the end
         if (way.turn_in_place_start && way.oneway === 0) {
             const beyond = connectionsAt(last(way.latLngs))
@@ -249,7 +249,7 @@ export const buildGraph = (ways: Map<string, RouteWay>): Graph => {
         // U-turn at the end: also connect to ways at the start
         if (way.turn_in_place_end && way.oneway === 0) {
             // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const beyond = connectionsAt(way.latLngs[0]!)
+            const beyond = connectionsAt(way.latLngs[0])
             end.connectedTo.push(...beyond)
             if (!closed) end.uTurnTo = new Set(beyond)
         }
@@ -259,32 +259,26 @@ export const buildGraph = (ways: Map<string, RouteWay>): Graph => {
 }
 
 // The angle in degrees between two connected ways, at the point where they meet.
-export const angleBetweenWays = (latLngs1: LatLng[], latLngs2: LatLng[]): number => {
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const start1 = latLngs1[0]!
-    const end1 = last(latLngs1)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const start2 = latLngs2[0]!
-    const end2 = last(latLngs2)
+export const angleBetweenWays = (latLngs1: Line, latLngs2: Line): number => {
+    const start1 = latLngs1[0]
+    const end1 = lastPoint(latLngs1)
+    const start2 = latLngs2[0]
+    const end2 = lastPoint(latLngs2)
 
     // only the segments next to the meeting point are considered; the angle is
     // at b (https://github.com/watmildon/humPTy-osm/issues/38)
-    // a and c are missing only on a way with a single point
-    let a: LatLng | undefined
+    let a: LatLng
     let b: LatLng
-    let c: LatLng | undefined
-    if (sameLatLng(end1, start2)) [a, b, c] = [latLngs1[latLngs1.length - 2], end1, latLngs2[1]]
-    else if (sameLatLng(end1, end2)) [a, b, c] = [latLngs1[latLngs1.length - 2], end1, latLngs2[latLngs2.length - 2]]
+    let c: LatLng
+    if (sameLatLng(end1, start2)) [a, b, c] = [beforeLastPoint(latLngs1), end1, latLngs2[1]]
+    else if (sameLatLng(end1, end2)) [a, b, c] = [beforeLastPoint(latLngs1), end1, beforeLastPoint(latLngs2)]
     else if (sameLatLng(start1, start2)) [a, b, c] = [latLngs1[1], start1, latLngs2[1]]
-    else if (sameLatLng(start1, end2)) [a, b, c] = [latLngs1[1], start1, latLngs2[latLngs2.length - 2]]
+    else if (sameLatLng(start1, end2)) [a, b, c] = [latLngs1[1], start1, beforeLastPoint(latLngs2)]
     else throw new Error("Ways are not connected")
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const d12 = haversineDistance(a!, b)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const d23 = haversineDistance(b, c!)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const d13 = haversineDistance(a!, c!)
+    const d12 = haversineDistance(a, b)
+    const d23 = haversineDistance(b, c)
+    const d13 = haversineDistance(a, c)
 
     // repeated points: treat as going straight on
     if (!(d12 > 0 && d23 > 0)) return 180
@@ -295,7 +289,7 @@ export const angleBetweenWays = (latLngs1: LatLng[], latLngs2: LatLng[]): number
 }
 
 // A node's points in the order it is driven.
-const inTravelOrder = (node: GraphNode): LatLng[] => (node.isStart ? node.way.latLngs : [...node.way.latLngs].reverse())
+const inTravelOrder = (node: GraphNode): Line => (node.isStart ? node.way.latLngs : reversedLine(node.way.latLngs))
 
 // The ways that can follow a node: [neighbor, how much the path turns to take
 // it, in degrees]. Going straight on is 0, a right-angle turn 90 and going
@@ -311,7 +305,7 @@ export const selectNeighbors = (node: GraphNode): [neighbor: GraphNode, angle: n
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     if (neighbors.length === 1) return [[neighbors[0]!, 0]]
     const driven = inTravelOrder(node)
-    const drivenBack = [...driven].reverse()
+    const drivenBack = reversedLine(driven)
     return neighbors.map((neighbor): [GraphNode, number] => {
         const next = inTravelOrder(neighbor)
         if (node.opposite.uTurnTo?.has(neighbor)) return [neighbor, 180 + 180 - angleBetweenWays(drivenBack, next)]

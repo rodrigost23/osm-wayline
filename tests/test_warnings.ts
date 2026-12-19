@@ -3,7 +3,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import type { LatLng } from "../src/engine/geo.ts"
+import type { LatLng, Line } from "../src/engine/geo.ts"
 import type { BuiltRoute, RelationMember, RouteStop } from "../src/engine/relationBuilder.ts"
 import type { RouteWay } from "../src/engine/route.ts"
 import type { Stop } from "../src/engine/stops.ts"
@@ -11,8 +11,9 @@ import { checkForIssues } from "../src/engine/warnings.ts"
 import type { Warning } from "../src/engine/warnings.ts"
 
 // a way and stops with only what the checks read
+const line: Line = [[47.6, -122.4], [47.6, -122.39]]
 // TODO(ts-migration): cast to RouteWay, not checked
-const way = { id: "1", latLngs: [[47.6, -122.4], [47.6, -122.39]] } as RouteWay
+const way = { id: "1", latLngs: line } as RouteWay
 // TODO(ts-migration): cast to Stop, not checked
 const element = (type: string, id: string, latLng: LatLng): Stop => ({ type, id, name: "Hub", member: true, latLng }) as Stop
 
