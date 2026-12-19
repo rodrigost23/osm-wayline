@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { carryOverMembership, findPiece, nearerEnd, nodeLatLng, piecesForDraft, piecesFromDraft } from "../static/js/core/wayPieces.js"
+import { carryOverMembership, endpointPositions, findPiece, nearerEnd, nodeLatLng, piecesForDraft, piecesFromDraft } from "../static/js/core/wayPieces.js"
 
 // nodes 1..20 in a north-south line, 0.001° (about 111 m) apart
 const latLngOf = (node) => [47.6 + node * 0.001, -122.4]
@@ -155,4 +155,23 @@ test("a node is found on the loaded pieces, and a piece's nearer end from a posi
     assert.deepEqual(nearerEnd(way, latLngOf(5)), { node: 3, latLng: latLngOf(3) })
     assert.deepEqual(nearerEnd(way, latLngOf(7)), { node: 9, latLng: latLngOf(9) })
     assert.deepEqual(nearerEnd(way, latLngOf(3)), { node: 3, latLng: latLngOf(3) })
+})
+
+test("the start and end pins are where the route begins and ends, else at the middle of their ways", () => {
+    // a long last way, as on a tram route (https://github.com/watmildon/humPTy-osm/issues/79)
+    const startWay = { ...piece("100", [1, 2]), midpoint: [1, 1] }
+    const stopWay = { ...piece("200_2_2", [2, 3, 4, 5, 6, 7, 8, 9]), midpoint: [5, 5] }
+    const route = { ways: [{ way: startWay }, { way: stopWay }], latLngs: [2, 1, 3, 4, 5, 6, 7, 8, 9].map(latLngOf) }
+
+    assert.deepEqual(endpointPositions(startWay, stopWay, route), { start: latLngOf(2), stop: latLngOf(9) })
+
+    // no route yet, or none could be calculated
+    assert.deepEqual(endpointPositions(startWay, stopWay, null), { start: [1, 1], stop: [5, 5] })
+
+    // the route shown was calculated before the end was moved
+    const movedStop = { ...piece("300", [9, 10]), midpoint: [9, 9] }
+    assert.deepEqual(endpointPositions(startWay, movedStop, route), { start: latLngOf(2), stop: [9, 9] })
+
+    // no relation open
+    assert.deepEqual(endpointPositions(null, null, null), { start: null, stop: null })
 })

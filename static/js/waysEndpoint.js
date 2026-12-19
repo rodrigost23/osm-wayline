@@ -1,14 +1,29 @@
 // The start, the end and the turn-round points of the route on the map, and
 // the menu on a way that sets them.
 import { endpointEntry, turnEntry } from "./core/history.js"
-import { nearerEnd, nodeLatLng } from "./core/wayPieces.js"
+import { endpointPositions, nearerEnd, nodeLatLng } from "./core/wayPieces.js"
 import { openInOpenStreetMap, openPopup } from "./map.js"
 import { pinSource, showEndpoints, showTurnPoints } from "./mapView.js"
 import { session } from "./session.js"
 
 let closePopup = null
 
-const draw = () => showEndpoints(session.startWay?.midpoint, session.stopWay?.midpoint)
+// The route the pins go by: like its line on the map, the last one stays
+// while a new one is being calculated, so that the pins do not jump back and
+// forth with every change. A pin whose way was moved since does not go by it.
+let shownRoute = null
+
+const draw = () => {
+    const { start, stop } = endpointPositions(session.startWay, session.stopWay, shownRoute)
+    showEndpoints(start, stop)
+}
+
+session.on("route", ({ route, pending }) => {
+    if (route) shownRoute = route
+    else if (!pending) shownRoute = null
+    else return
+    draw()
+})
 
 // A turn-round point is shown where its node is on a loaded way.
 const drawTurnPoints = () => showTurnPoints(session.turnNodes.map((node) => nodeLatLng(session.ways, node)).filter(Boolean))

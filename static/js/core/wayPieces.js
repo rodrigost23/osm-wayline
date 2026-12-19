@@ -143,3 +143,21 @@ export const nearerEnd = (piece, latLng) => {
     const index = haversineDistance(latLng, piece.latLngs[0]) <= haversineDistance(latLng, piece.latLngs[last]) ? 0 : last
     return { node: piece.nodes[index], latLng: piece.latLngs[index] }
 }
+
+// Where the start and the end pins go: { start, stop }, positions or null.
+// With a route that begins on the start way, the start pin is where the route
+// begins, and with one that ends on the end way, the end pin is where it ends.
+// Otherwise a pin is at the middle of its way: before a route is calculated,
+// when the calculation failed, or while the route shown is one calculated
+// before that end was moved. A way can be long (tram tracks meet few other
+// ways), and its middle far from where the route ends
+// (https://github.com/watmildon/humPTy-osm/issues/79).
+// route: { ways: [{ way }], latLngs }, or null.
+export const endpointPositions = (startWay, stopWay, route) => {
+    const routeWays = route?.latLngs?.length > 0 ? (route.ways ?? []) : []
+    const onRoute = (way, routeWay) => way && routeWay && routeWay.way?.id === way.id
+    return {
+        start: onRoute(startWay, routeWays[0]) ? route.latLngs[0] : (startWay?.midpoint ?? null),
+        stop: onRoute(stopWay, routeWays.at(-1)) ? route.latLngs.at(-1) : (stopWay?.midpoint ?? null),
+    }
+}
