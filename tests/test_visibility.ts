@@ -159,3 +159,27 @@ test("a pin on the stop position of a pair needs no circle there, and a lone one
     assert.deepEqual(pairDrawing({ platform: element("way", 1, [1, 1]), stop: null }, [1, 1]), { platform: true, line: null, stopAt: null })
     assert.deepEqual(pairDrawing({ platform: null, stop: element("node", 2, [1, 2]) }, [1, 2]), { platform: false, line: null, stopAt: null })
 })
+
+test("a platform mapped as a way is drawn as its line, and its tether starts at its nearest point", () => {
+    // a platform running north from [1, 1] to [3, 1], and a stop position east of its middle
+    const outline: [number, number][] = [
+        [1, 1],
+        [3, 1],
+    ]
+    const pair: StopCollection = { platform: { ...element("way", 1, [2, 1]), outline }, stop: element("node", 2, [2.5, 1.2]) }
+    const drawing = pairDrawing(pair, [2, 1])
+    assert.deepEqual(drawing.outline, outline)
+    assert.deepEqual(drawing.line?.[1], [2.5, 1.2])
+    // the nearest point is on the platform, level with the stop position, not its middle
+    const from = drawing.line?.[0]
+    assert.ok(from && Math.abs(from[0] - 2.5) < 1e-6 && Math.abs(from[1] - 1) < 1e-9, `starts at ${from}`)
+})
+
+test("a platform way with no stop position is still drawn as its line", () => {
+    const outline: [number, number][] = [
+        [1, 1],
+        [3, 1],
+    ]
+    const drawing = pairDrawing({ platform: { ...element("way", 1, [2, 1]), outline }, stop: null }, [2, 1])
+    assert.deepEqual(drawing, { platform: true, outline, line: null, stopAt: null })
+})

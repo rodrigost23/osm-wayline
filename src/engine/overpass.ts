@@ -746,7 +746,12 @@ export class Overpass {
         const outlines = platformOutlines(elementsEx)
 
         const isMember = (element: Stop | null): boolean => element !== null && memberKeys.has(typedId(element))
-        const stopCollections = buildStopCollections(elementsEx.map(stopFromData), memberKeys, { routeNodeIds, outlines }).filter(
+        // a platform way keeps its outline, which the map draws
+        const withOutline = (stop: Stop): Stop => {
+            const outline = outlines.get(typedId(stop))
+            return outline ? { ...stop, outline } : stop
+        }
+        const stopCollections = buildStopCollections(elementsEx.map(stopFromData).map(withOutline), memberKeys, { routeNodeIds, outlines }).filter(
             // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             (c) => bbs.some((bb) => bboxContains(bb, bestOf(c)!.latLng)) || isMember(c.platform) || isMember(c.stop),
         )

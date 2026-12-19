@@ -880,3 +880,13 @@ test("matching roles give no member warnings", async () => {
     const route = await engine.call("calc_route", calcInput(1, query))
     assert.ok(!codes(route).some((code) => code.startsWith("member_")))
 })
+
+for (const [source, settings] of SOURCES)
+    test(`${source}: a platform mapped as a way comes with its outline, for the map to draw it as a line`, async () => {
+        const members: Member[] = [["node", 101, "platform_entry_only"], ["node", 102, "platform"], ["way", 8, "platform"], ["node", 103, "platform_exit_only"], ...MEMBERS.slice(5)]
+        const definition = street({ members, ways: { 8: { nodes: [80, 81], tags: { highway: "platform", public_transport: "platform", name: "Second" } } } })
+        definition.nodes = { ...NODES, 80: at(3.95, -0.12), 81: at(4.05, -0.12) }
+        const { query } = await load(definition, settings)
+        assert.deepEqual(collectionWith(query, "way/8")?.platform?.outline, [at(3.95, -0.12), at(4.05, -0.12)])
+        assert.equal(collectionWith(query, "node/102")?.platform?.outline, undefined)
+    })

@@ -24,6 +24,8 @@ export type MapStop = {
     warned?: boolean | undefined
     // the pin stands for a platform (see pairDrawing in core/visibility.ts)
     platform?: boolean | undefined
+    // the platform as a line, when it is mapped as a way
+    outline?: LatLng[] | null | undefined
     // from the platform to the stop position it is paired with
     line?: [LatLng, LatLng] | null | undefined
     // where the stop position of a pair is drawn, when the pin is not on it
@@ -73,7 +75,7 @@ const FAR = 9
 const collection = (features: Feature[] = []): FeatureCollection => ({ type: "FeatureCollection", features })
 
 // What the sources hold; set before the map has loaded, it is drawn once it has.
-const data = { ways: collection(), stops: collection(), pairLines: collection(), pairStops: collection(), endpoints: collection(), turns: collection(), gaps: collection() }
+const data = { ways: collection(), stops: collection(), platformWays: collection(), pairLines: collection(), pairStops: collection(), endpoints: collection(), turns: collection(), gaps: collection() }
 let ready = false
 
 // (A source is missing for a moment while a new background is put in; it is
@@ -132,6 +134,12 @@ export const showStops = (stops: MapStop[], kind: StopKind): void => {
             geometry: { type: "Point", coordinates: toLngLat(stop.latLng) },
         })),
     )
+    // each platform mapped as a way, as its line
+    data.platformWays = collection(
+        stops.flatMap((stop, position): Feature[] =>
+            stop.outline ? [{ type: "Feature", properties: { position, member: stop.member }, geometry: { type: "LineString", coordinates: stop.outline.map(toLngLat) } }] : [],
+        ),
+    )
     // the line from each platform to its stop position, and the circle on the stop position
     data.pairLines = collection(
         stops.flatMap((stop, position): Feature[] =>
@@ -145,6 +153,7 @@ export const showStops = (stops: MapStop[], kind: StopKind): void => {
     )
     setHoveredPair(null)
     push("stops")
+    push("platformWays")
     push("pairLines")
     push("pairStops")
 }
@@ -273,7 +282,7 @@ const setHoveredWay = (id: string | null): void => {
 // The pair under the pointer: its pin gets a ring, and its line and circle are drawn in the
 // same colour, so that it can be seen which stop position goes with which platform.
 let hoveredPair: number | null = null
-const PAIR_PARTS = ["stops", "pairLines", "pairStops"] as const
+const PAIR_PARTS = ["stops", "platformWays", "pairLines", "pairStops"] as const
 const setHoveredPair = (position: number | null): void => {
     if (position === hoveredPair) return
     if (ready && hoveredPair !== null) for (const source of PAIR_PARTS) map.removeFeatureState({ source, id: hoveredPair })
@@ -587,6 +596,7 @@ const addOverlay = () => {
     // by position, the stop's place in the list given to showStops, which the pair's line and
     // circle share with its pin (see setHoveredPair)
     map.addSource("stops", { type: "geojson", data: data.stops, promoteId: "position" })
+    map.addSource("platformWays", { type: "geojson", data: data.platformWays, promoteId: "position" })
     map.addSource("pairLines", { type: "geojson", data: data.pairLines, promoteId: "position" })
     map.addSource("pairStops", { type: "geojson", data: data.pairStops, promoteId: "position" })
     map.addSource("endpoints", { type: "geojson", data: data.endpoints })
@@ -659,7 +669,8 @@ const addOverlay = () => {
     })
     // The stops, off the route under those on it, so that a stop on the route is never covered
     // by one that is not. Each side has, from the bottom: the tether from a platform to the stop
-    // position it is paired with, the circle on that stop position, the circle of a stop
+    // position it is paired with, a platform mapped as a way as its line (over the tether, which
+    // starts on it, as in the design), the circle on that stop position, the circle of a stop
     // position on its own, and the platform pins. Those off the route show from
     // UNSELECTED_STOPS_MIN_ZOOM on.
     const isPlatform: ExpressionSpecification = ["boolean", ["get", "platform"], true]
@@ -674,6 +685,15 @@ const addOverlay = () => {
             ...zoom,
             layout: line,
             paint: { "line-color": pairColor(), "line-width": 2, "line-dasharray": [1.5, 1] },
+        })
+        addOverlayLayer({
+            id: `platform-ways-${side}`,
+            type: "line",
+            source: "platformWays",
+            filter: onSide,
+            ...zoom,
+            layout: line,
+            paint: { "line-color": platformWayColor(), "line-width": side === "on" ? 6 : 4 },
         })
         addOverlayLayer({
             id: `pair-stops-${side}`,
@@ -730,6 +750,8 @@ const memberColor = (): ExpressionSpecification => ["case", hover, darken(routeC
 // route calls there, grey when not, and amber under the pointer, as the ring round its pin.
 const PAIR_HOVER = "#ffc107"
 const pairColor = (): ExpressionSpecification => ["case", hover, PAIR_HOVER, isMember, MAP.selected, palette().neutral]
+// a platform mapped as a way: in the colour of the platform pins when the route stops there
+const platformWayColor = (): ExpressionSpecification => ["case", hover, PAIR_HOVER, isMember, platformColour(), palette().neutral]
 // the ring of a stop position on its own: the route's colour when the route stops there
 const stopPositionColor = (): ExpressionSpecification => ["case", hover, PAIR_HOVER, isMember, routeColour(), palette().neutral]
 
@@ -743,6 +765,7 @@ const applyPalette = () => {
     map.setPaintProperty("stops-checked", "circle-stroke-color", palette().checkedRing)
     for (const side of ["off", "on"]) {
         map.setPaintProperty(`pair-lines-${side}`, "line-color", pairColor())
+        map.setPaintProperty(`platform-ways-${side}`, "line-color", platformWayColor())
         map.setPaintProperty(`pair-stops-${side}`, "circle-stroke-color", pairColor())
         map.setPaintProperty(`stop-positions-${side}`, "circle-stroke-color", stopPositionColor())
     }

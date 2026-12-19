@@ -1,6 +1,7 @@
 // Which of the loaded ways and stops are shown on the map. No DOM.
 import type { StopCollection, StopElement } from "./stops.ts"
 import { stopElement, stopKeys } from "./stops.ts"
+import { nearestOnOutline } from "../engine/stops.ts"
 import { stopNameHtml } from "./text.ts"
 import type { LatLng, Ways } from "./wayPieces.ts"
 
@@ -117,7 +118,11 @@ export const visibleStops = (stops: StopCollection[], isNearRoute: (latLng: LatL
 export type PairDrawing = {
     // the pin stands for a platform
     platform: boolean
-    // from the platform to its stop position, for a pair
+    // the platform as the line it is, when it is mapped as a way, as the
+    // design draws it; left out for a platform node or no platform
+    outline?: LatLng[]
+    // from the platform to its stop position, for a pair: from the platform's
+    // nearest point when it is a way, from its middle when it is a node
     line: [LatLng, LatLng] | null
     // where the stop position of a pair is drawn, when the pin is not on it
     stopAt: LatLng | null
@@ -128,9 +133,11 @@ const sameLatLng = (a: LatLng, b: LatLng): boolean => a[0] === b[0] && a[1] === 
 // placedAt: where the collection's pin is, as pinPlacer puts it.
 export const pairDrawing = (collection: StopCollection, placedAt: LatLng): PairDrawing => {
     const { platform, stop } = collection
-    if (!platform || !stop) return { platform: Boolean(platform), line: null, stopAt: null }
+    const outline = platform?.outline && platform.outline.length >= 2 ? platform.outline : null
+    const drawn = outline ? { outline } : {}
+    if (!platform || !stop) return { platform: Boolean(platform), ...drawn, line: null, stopAt: null }
 
-    const from = at(platform)
     const to = at(stop)
-    return { platform: true, line: sameLatLng(from, to) ? null : [from, to], stopAt: sameLatLng(placedAt, to) ? null : to }
+    const from = (outline && nearestOnOutline(to, outline)?.at) ?? at(platform)
+    return { platform: true, ...drawn, line: sameLatLng(from, to) ? null : [from, to], stopAt: sameLatLng(placedAt, to) ? null : to }
 }

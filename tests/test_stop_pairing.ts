@@ -8,7 +8,7 @@ import { createEngine } from "../src/engine/engine.ts"
 import type { LatLng } from "../src/engine/geo.ts"
 import { haversineDistance } from "../src/engine/geo.ts"
 import { buildQuery, platformOutlines, preprocessElements } from "../src/engine/overpass.ts"
-import { buildStopCollections, distanceToOutline, pairingCost, pairingDistance, stopFromData } from "../src/engine/stops.ts"
+import { buildStopCollections, distanceToOutline, nearestOnOutline, pairingCost, pairingDistance, stopFromData } from "../src/engine/stops.ts"
 import type { Collection, PairingHints, Stop } from "../src/engine/stops.ts"
 import type { Tags } from "../src/engine/tags.ts"
 import { PLATFORM, ROAD, ROUTE_TAGS, SOURCES, at, makeWorld } from "./support/world.ts"
@@ -361,4 +361,27 @@ test("a platform way beside a bus stop of the same name is kept, with the stop p
 test("a stop position the relation lists is kept on its own when the platform of its name goes with another", () => {
     const stops = [platform(1), position(2, LAT + 3 * NORTH, LON, "Durham Street"), position(3, LAT - 30 * NORTH, LON, "Durham Street")]
     assert.deepEqual(pairsOf(buildStopCollections(stops, new Set(["node/3"]))), ["-+3", "1+2"])
+})
+
+// ---------- the nearest point of a platform way ----------
+
+test("the nearest point of an outline is on its nearest segment, level with the point", () => {
+    const outline: LatLng[] = [
+        [LAT, LON - 20 * EAST],
+        [LAT, LON + 20 * EAST],
+        [LAT + 20 * NORTH, LON + 20 * EAST],
+    ]
+    const nearest = nearestOnOutline([LAT - 5 * NORTH, LON + 3 * EAST], outline)
+    assert.ok(nearest)
+    assert.ok(Math.abs(nearest.at[0] - LAT) < 1e-9 && Math.abs(nearest.at[1] - (LON + 3 * EAST)) < 1e-9, `at ${nearest.at}`)
+    assert.ok(Math.abs(nearest.distance - 5) < 0.01, `distance ${nearest.distance}`)
+})
+
+test("past the end of an outline the nearest point is its end", () => {
+    const outline: LatLng[] = [
+        [LAT, LON],
+        [LAT, LON + 10 * EAST],
+    ]
+    assert.deepEqual(nearestOnOutline([LAT, LON + 30 * EAST], outline)?.at, [LAT, LON + 10 * EAST])
+    assert.equal(nearestOnOutline([LAT, LON], []), null)
 })

@@ -31,6 +31,8 @@ export type StopElement = {
     groupName?: string
     highway?: string | null
     public_transport?: string
+    // a platform mapped as a way: its points (see engine/stops.ts)
+    outline?: [number, number][] | undefined
 }
 
 // The user's choice of entry and exit at a stop.

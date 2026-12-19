@@ -24,6 +24,9 @@ export type Stop = {
     groupName: string
     highway: string | null
     public_transport: string
+    // a platform mapped as a way: its points, to draw it as the line it is
+    // and to measure to its nearest point (see nearestOnOutline)
+    outline?: LatLng[]
 }
 export type Collection = { platform: Stop | null; stop: Stop | null }
 
@@ -174,25 +177,37 @@ export const OUTLINE_PLATFORM_PENALTY = 3
 // along it and not only one of its corners, in metres. Flat metres around the
 // point itself: a platform is metres long, and across it the ground is flat to
 // well within what the places are mapped to.
-export const distanceToOutline = (point: LatLng, outline: LatLng[]): number => {
+export const distanceToOutline = (point: LatLng, outline: LatLng[]): number => nearestOnOutline(point, outline)?.distance ?? Infinity
+
+// The point of an outline nearest to a point, and how far that is in metres;
+// null for an outline without a point. Worked out on a flat map around the
+// point, which is near enough at the size of a stop.
+export const nearestOnOutline = (point: LatLng, outline: LatLng[]): { at: LatLng; distance: number } | null => {
     const [lat, lon] = point
     const metresPerDegree = 111_111
     const eastScale = metresPerDegree * Math.cos(radians(lat))
     const local = ([cornerLat, cornerLon]: LatLng): [x: number, y: number] => [(cornerLon - lon) * eastScale, (cornerLat - lat) * metresPerDegree]
 
-    let nearest = Infinity
-    for (let i = 0; i + 1 < outline.length; i++) {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const [x1, y1] = local(outline[i]!)
-        const [x2, y2] = local(outline[i + 1]!)
+    // a lone point is its own nearest point
+    const [first, ...rest] = outline
+    if (!first) return null
+    const [x0, y0] = local(first)
+    let best = { at: first, distance: Math.hypot(x0, y0) }
+    let previous = first
+    for (const corner of rest) {
+        const [x1, y1] = local(previous)
+        const [x2, y2] = local(corner)
         const dx = x2 - x1
         const dy = y2 - y1
         const lengthSquared = dx * dx + dy * dy
         // how far along the segment the point's nearest is, 0 at its start and 1 at its end
         const along = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, -(x1 * dx + y1 * dy) / lengthSquared))
-        nearest = Math.min(nearest, Math.hypot(x1 + along * dx, y1 + along * dy))
+        const distance = Math.hypot(x1 + along * dx, y1 + along * dy)
+        if (distance < best.distance)
+            best = { at: [previous[0] + along * (corner[0] - previous[0]), previous[1] + along * (corner[1] - previous[1])], distance }
+        previous = corner
     }
-    return nearest
+    return best
 }
 
 // How far a stop position is from a platform: to its nearest point when its
