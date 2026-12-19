@@ -2028,6 +2028,24 @@
   pointer-events: none;
 }
 
+/* the mark of a stop where passengers only get on or only get off, after its name, as the design has it */
+.stop-role {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-left: 4px;
+  border-radius: var(--bs-border-radius-sm);
+  background: var(--wl-surface-low);
+  color: var(--wl-on-surface-variant);
+}
+
+.stop-role .icon {
+  font-size: 14px;
+}
+
 /* a stop that came into the list while it was there, until it is checked off: its name in the
    warning colour, with a plus after it, as the design has an added stop */
 .route-summary-item-new .stop-name {

@@ -133,6 +133,9 @@ const stopAt = (index: number) => (session.stops?.[index] ? stopElement(session.
 // route, the user's own choice if there is one.
 const entryExitOf = (collection: StopCollection): EntryExitChoice | null => entryExitInEffect(collection, session.route?.members) ?? collection.entryExit ?? null
 
+// The choice in effect at a stop, for the stop list to mark it (see entryExitOf).
+export const entryExitChoiceOf = (collection: StopCollection): EntryExitChoice | null => entryExitOf(collection)
+
 // The stop's number in the stop list (its first pass, for a stop the route passes twice), or
 // null while there is no route or the route does not reach it.
 const routeNumberOf = (collection: StopCollection): number | null => {

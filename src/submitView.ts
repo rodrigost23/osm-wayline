@@ -4,8 +4,10 @@
 import { call, describeErrorHtml } from "./engineClient.ts"
 import { getAccessToken, loginAvailable } from "./auth.ts"
 import { removeDraft } from "./core/drafts.ts"
-import { showCheckedStops, startReplacingMember, stopMenuFor } from "./busStopsLayer.ts"
+import { entryExitChoiceOf, showCheckedStops, startReplacingMember, stopMenuFor } from "./busStopsLayer.ts"
+import { entryExitText } from "./stopPopup.ts"
 import type { StopMenu } from "./stopPopup.ts"
+import type { EntryExitChoice } from "./core/stops.ts"
 import { collectionKey, stopKeys, stopKindOf } from "./core/stops.ts"
 import { removeMemberEntry } from "./core/history.ts"
 import { escapeHtml, memberRowHtml, stopNameHtml, styleStopName } from "./core/text.ts"
@@ -198,6 +200,14 @@ document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") closeListMenu()
 })
 
+// The mark after the name of a stop where passengers only get on or only get off, as the design has
+// it: a login or logout icon (none when they both get on and off).
+const entryExitMarkHtml = (choice: EntryExitChoice | null): string => {
+    if (choice === "entry_only") return `<span class="stop-role" title="${entryExitText(choice)}"><span class="icon" aria-hidden="true">login</span></span>`
+    if (choice === "exit_only") return `<span class="stop-role" title="${entryExitText(choice)}"><span class="icon" aria-hidden="true">logout</span></span>`
+    return ""
+}
+
 // blocked: whether the route has errors, so that its stops may not be all the route's stops
 const processRouteStops = (data: Route, blocked: boolean): void => {
     // the vehicle of the route, as on the map pins
@@ -212,7 +222,8 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
     const places = placesOf(listed)
     const keys = places.map(({ key }) => key)
     const problems = memberProblemsOf(data.warnings)
-    const signature = `${stopKind}|${blocked}|${keys.join("|")}|${problems.map((problem) => `${problem.member.key}@${problem.after}`).join("|")}`
+    const choices = listed.map((collection) => entryExitChoiceOf(collection) ?? "").join(",")
+    const signature = `${stopKind}|${blocked}|${keys.join("|")}|${choices}|${problems.map((problem) => `${problem.member.key}@${problem.after}`).join("|")}`
     if (signature === shownSignature) return
 
     // a stop that was not in the list before, nor held, is marked
@@ -258,7 +269,7 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
         const item = createElementFromHTML(`
         <div class="route-summary-item${index === 0 ? " route-summary-item-first" : ""}${index === listed.length - 1 ? " route-summary-item-last" : ""}${index >= reachedCount ? " route-summary-item-unreached" : ""}" ${index >= reachedCount ? 'title="Not reached by the route"' : ""}>
             <button type="button" class="stop-icon"><span class="stop-number">${index + 1}</span><span class="icon">check</span></button>
-            <div class="stop-name">${styleStopName(stopNameHtml(collection))}</div>
+            <div class="stop-name">${styleStopName(stopNameHtml(collection))}${entryExitMarkHtml(entryExitChoiceOf(collection))}</div>
             <div class="stop-info">${badge(collection.stop, "S", "stop-info-stop", "This stop has a stopping position", "No stopping position")}${badge(collection.platform, "P", "stop-info-platform", "This stop has a platform", "No platform")}${badge(stopArea(collection), "A", "stop-info-area", "This stop is in a stop area", "No stop area")}</div>
         </div>`)
 
