@@ -219,8 +219,8 @@ export class OpenStreetMap {
         if (upload === null) {
             // read after the close, so that it is as late as can be
             // null, when the count cannot be read, is no change: null > 0 is false
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            if ((await this._changesCount(changesetId))! > 0) return succeeded
+            const count = await this._changesCount(changesetId)
+            if (count !== null && count > 0) return succeeded
             return { ok: false, error_code: null, error_message: null, changeset_id: changesetId, uncertain: true, ...leftOpen }
         }
         if (!upload.isSuccess) return { ok: false, error_code: upload.statusCode, error_message: upload.text, changeset_id: changesetId, ...leftOpen }

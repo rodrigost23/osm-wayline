@@ -520,9 +520,13 @@ let loadedPins: LoadedPin[] = []
 
 // Where a pin can be shown from on the page, such as "start": the data: URL it
 // was loaded from, which shows at once; or its file, before it has loaded.
-export const pinSource = (name: string): string =>
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    loadedPins.find(([pin]) => pin === name)?.[1].src ?? PINS.find(([pin]) => pin === name)![1]
+export const pinSource = (name: string): string => {
+    const loaded = loadedPins.find(([pin]) => pin === name)?.[1].src
+    if (loaded !== undefined) return loaded
+    const known = PINS.find(([pin]) => pin === name)
+    if (known === undefined) throw new Error(`there is no pin named ${name}`)
+    return known[1]
+}
 
 // Draws every image for the screen's pixel density now, replacing what there was.
 const drawImages = () => {

@@ -249,8 +249,9 @@ export const sortStopsOnPath = (
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const collectionRad = radiansPair(bestOf(collection)!.latLng)
         // there are coordinates, so there is a closest way
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const { index, distance } = closestWay(collectionRad, tree, coordinates, owners, interpolateThreshold)!
+        const closest = closestWay(collectionRad, tree, coordinates, owners, interpolateThreshold)
+        if (closest === null) throw new Error("no way is close to a stop: there are no ways")
+        const { index, distance } = closest
         result.push(entryAt(collection, collectionRad, index, distance))
 
         const stopWays = collection.platform && collection.stop ? (waysAt.get(latLngKey(collection.stop.latLng)) ?? []) : []

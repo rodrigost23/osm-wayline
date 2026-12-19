@@ -141,8 +141,9 @@ form.addEventListener("submit", async (e) => {
 
     try {
         await applySettings()
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        Modal.getInstance(modalElement)!.hide()
+        const modal = Modal.getInstance(modalElement)
+        if (modal === null) throw new Error("the settings dialog has no modal to hide")
+        modal.hide()
     } catch (error) {
         // TODO(ts-migration): the thrown value is assumed to have this shape, not checked
         errorText.innerText = (error as { detail?: string }).detail ?? String(error)

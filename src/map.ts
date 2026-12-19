@@ -136,8 +136,12 @@ const isLabels = (layer: { type: string }): boolean => layer.type === "symbol"
 // under the background's labels, a pin on top.
 export const addOverlayLayer = (layer: AddLayerObject): void => {
     const firstLabel = isUnderLabels(layer)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        ? map.getLayersOrder().find((id) => isBase(id) && isLabels(map.getLayer(id)!))
+        ? map.getLayersOrder().find((id) => {
+              if (!isBase(id)) return false
+              const layer = map.getLayer(id)
+              if (layer === undefined) throw new Error(`the map lists the layer ${id} but does not have it`)
+              return isLabels(layer)
+          })
         : undefined
     map.addLayer(layer, firstLabel)
 }

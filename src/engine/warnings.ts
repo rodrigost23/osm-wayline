@@ -139,8 +139,9 @@ const turnRestrictionWarnings = (
         } else if (via.length === 0) {
             // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const fromWay = ways.get(from[0])!
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const point = latLngKey(turnAt(id)!)
+            const turn = turnAt(id)
+            if (turn === null) throw new Error(`the from way of restriction ${id} is not a member`)
+            const point = latLngKey(turn)
             // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const others = fromWay.connectedTo.filter((wayId) => wayId !== to[0] && unused.has(wayId) && entersAt(ways.get(wayId)!, point))
             if (others.length > 0) collect(avoidedWays, id, others)
