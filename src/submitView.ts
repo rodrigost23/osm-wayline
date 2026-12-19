@@ -21,11 +21,11 @@ import type { Route, Warning } from "./core/session.ts"
 import type { StopCollection, StopElement } from "./core/stops.ts"
 import type { CalcRoute } from "./engine/engine.ts"
 import type { UnmatchedMember } from "./engine/stops.ts"
+import { byId } from "./elements.ts"
 
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const submitBackBtn = document.querySelector("#view-submit .btn-back") as HTMLButtonElement
-// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
-const routeSummary = document.getElementById("route-summary") as HTMLElement
+const routeSummary = byId("route-summary", HTMLElement)
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const submitUploadBtn = document.querySelector("#view-submit .btn-upload") as HTMLButtonElement
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked

@@ -40,6 +40,7 @@ import { session } from "./session.ts"
 import { focusMemberRow, revealNextStop } from "./submitView.ts"
 import { createElementFromHTML } from "./utils.ts"
 import { currentView, switchView, takeSubmitWish } from "./views.ts"
+import { byId } from "./elements.ts"
 
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const editBackBtn = document.querySelector("#view-edit .btn-back") as HTMLButtonElement
@@ -48,14 +49,10 @@ const editBackBtn = document.querySelector("#view-edit .btn-back") as HTMLButton
 const editStartOverBtn = document.querySelector("#changes-bar .btn-start-over") as HTMLButtonElement
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const editRefreshBtn = document.querySelector("#view-edit .btn-refresh") as HTMLButtonElement
-// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
-const editWarnings = document.getElementById("edit-warnings") as HTMLElement
-// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
-const editRouteProgress = document.getElementById("edit-route-progress") as HTMLElement
-// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
-const editDataAge = document.getElementById("edit-data-age") as HTMLElement
-// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
-const editDraftNotice = document.getElementById("edit-draft-notice") as HTMLElement
+const editWarnings = byId("edit-warnings", HTMLElement)
+const editRouteProgress = byId("edit-route-progress", HTMLElement)
+const editDataAge = byId("edit-data-age", HTMLElement)
+const editDraftNotice = byId("edit-draft-notice", HTMLElement)
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const editFinish = document.querySelector("#view-edit .edit-finish") as HTMLElement
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
@@ -127,8 +124,7 @@ onDraftSaveFailure(() => {
 
 // The dot in the changes bar says whether the changes are kept in this browser: nobody has to
 // sign in to start editing. Green when they are, amber when the browser would not keep them.
-// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
-const draftStatus = document.getElementById("draft-status") as HTMLElement
+const draftStatus = byId("draft-status", HTMLElement)
 const SAVED_TIP = "Saved in this browser: your changes are still here if you reload the page"
 const NOT_SAVED_TIP = "Not saved: this browser would not keep your changes, so reloading the page loses them"
 let saveFailed = false
@@ -174,8 +170,7 @@ const processDataAge = (data: QueryResult) => {
         return
     }
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    document.getElementById("edit-data-age-text")!.innerText = age.text
+    byId("edit-data-age-text", HTMLElement).innerText = age.text
     editDataAge.classList.toggle("d-none", !age.stale)
 }
 
@@ -184,16 +179,16 @@ const processDataAge = (data: QueryResult) => {
 // The stops and the tags are two tabs of the view. The warnings of the route
 // are at the top of the stops, which they are mostly about.
 const tabs = [...document.querySelectorAll<HTMLElement>("#view-edit .view-tab")]
-// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
-const warningCount = document.getElementById("edit-warnings-count") as HTMLElement
+const warningCount = byId("edit-warnings-count", HTMLElement)
 
 const selectTab = (selected: HTMLElement, { focus = false }: { focus?: boolean } = {}) => {
     for (const tab of tabs) {
         const on = tab === selected
         tab.setAttribute("aria-selected", String(on))
         tab.tabIndex = on ? 0 : -1
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        document.getElementById(tab.getAttribute("aria-controls")!)!.classList.toggle("d-none", !on)
+        const panelId = tab.getAttribute("aria-controls")
+        if (panelId === null) throw new Error(`the tab ${tab.id} names no panel`)
+        byId(panelId, HTMLElement).classList.toggle("d-none", !on)
     }
     if (focus) selected.focus()
     // the list can only be scrolled to the next stop while it is shown

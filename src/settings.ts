@@ -2,6 +2,7 @@ import { Modal } from "bootstrap"
 import { config } from "./config.ts"
 import { call } from "./engineClient.ts"
 import { KEY_PREFIX } from "./core/storageKeys.ts"
+import { byId } from "./elements.ts"
 
 const STORAGE_KEY = `${KEY_PREFIX}overpassUrls`
 const SOURCE_STORAGE_KEY = `${KEY_PREFIX}downloadSource`
@@ -63,10 +64,8 @@ export const applySettings = (): Promise<unknown> =>
         website: window.location.origin + window.location.pathname,
     })
 
-// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
-const modalElement = document.getElementById("settings-modal") as HTMLElement
-// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
-const form = document.getElementById("settings-form") as HTMLFormElement
+const modalElement = byId("settings-modal", HTMLElement)
+const form = byId("settings-form", HTMLFormElement)
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const textarea = form.querySelector("textarea[name=overpass-urls]") as HTMLTextAreaElement
 // the cards: their text is in .warning-message

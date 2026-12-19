@@ -9,15 +9,13 @@ import { ROUTES_IN_BOX_MAX_SIDE } from "./engine/config.ts"
 import { loadRelation } from "./loadView.ts"
 import { map } from "./map.ts"
 import { showMessage } from "./messageBox.ts"
+import { byId } from "./elements.ts"
 
 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const findBtn = document.querySelector<HTMLButtonElement>("#find-routes .btn-find-routes")!
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const statusElement = document.getElementById("find-routes-status")!
-// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
-const filterInput = document.getElementById("find-routes-filter") as HTMLInputElement
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const listElement = document.getElementById("find-routes-list")!
+const statusElement = byId("find-routes-status", HTMLElement)
+const filterInput = byId("find-routes-filter", HTMLInputElement)
+const listElement = byId("find-routes-list", HTMLElement)
 
 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const findLabel = findBtn.querySelector<HTMLElement>(".btn-label")!

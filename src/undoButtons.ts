@@ -4,20 +4,19 @@ import { isAnyInView, moveToShow } from "./map.ts"
 import { session } from "./session.ts"
 import type { ResolvedEntry } from "./core/history.ts"
 import { currentView, onViewShown } from "./views.ts"
+import { byId } from "./elements.ts"
 
 // The bar over the map, at the top centre, shown while a relation is open (the edit view and the
 // summary): the buttons to undo and redo, how many changes there are, and the button to
 // discard them (which editView.ts takes care of).
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const bar = document.getElementById("changes-bar")!
+const bar = byId("changes-bar", HTMLElement)
 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const undoBtn = bar.querySelector<HTMLButtonElement>(".btn-undo")!
 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const redoBtn = bar.querySelector<HTMLButtonElement>(".btn-redo")!
 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const discardBtn = bar.querySelector<HTMLButtonElement>(".btn-start-over")!
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const countElement = document.getElementById("changes-count")!
+const countElement = byId("changes-count", HTMLElement)
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
 

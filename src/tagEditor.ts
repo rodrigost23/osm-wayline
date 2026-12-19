@@ -7,23 +7,20 @@ import type { TagRow } from "./core/tagRows.ts"
 import { isNeededTag, newKeyProblem, tagChangeProblem, tagValue } from "./engine/tags.ts"
 import type { TagChanges, Tags } from "./engine/tags.ts"
 import { session } from "./session.ts"
+import { byId } from "./elements.ts"
 
-// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
-const rowsElement = document.getElementById("edit-tags") as HTMLElement
+const rowsElement = byId("edit-tags", HTMLElement)
 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const tableElement = rowsElement.closest("table")!
-// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
-const addRow = document.getElementById("edit-tags-add") as HTMLTableRowElement
+const addRow = byId("edit-tags-add", HTMLTableRowElement)
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const addKey = addRow.querySelector("input[name=tag-key]") as HTMLInputElement
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const addValue = addRow.querySelector("input[name=tag-value]") as HTMLInputElement
 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const addBtn = addRow.querySelector("button")!
-// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
-const problemElement = document.getElementById("edit-tags-problem") as HTMLElement
-// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
-const toggleBtn = document.getElementById("edit-tags-toggle") as HTMLElement
+const problemElement = byId("edit-tags-problem", HTMLElement)
+const toggleBtn = byId("edit-tags-toggle", HTMLElement)
 
 let editing = false
 

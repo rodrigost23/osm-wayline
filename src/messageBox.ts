@@ -1,7 +1,7 @@
 import { Modal } from "bootstrap"
+import { byId } from "./elements.ts"
 
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const messageModalSelector = document.getElementById("message-modal")!
+const messageModalSelector = byId("message-modal", HTMLElement)
 const messageModal = new Modal(messageModalSelector, {})
 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const messageModalHeader = messageModalSelector.querySelector<HTMLElement>(".modal-header")!

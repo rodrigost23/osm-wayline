@@ -8,19 +8,16 @@ import { escapeHtml, formatSavedAt, unsupportedWaysHtml } from "./core/text.ts"
 import { showMessage } from "./messageBox.ts"
 import { session } from "./session.ts"
 import { wantSubmit } from "./views.ts"
+import { byId } from "./elements.ts"
 
-// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
-const loadRelationForm = document.getElementById("load-relation-form") as HTMLFormElement
+const loadRelationForm = byId("load-relation-form", HTMLFormElement)
 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const loadRelationBtn = loadRelationForm.querySelector<HTMLButtonElement>("button[type=submit]")!
 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const relationIdInput = loadRelationForm.querySelector<HTMLInputElement>("input[name=relation-id]")!
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const draftsElement = document.getElementById("drafts")!
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const draftsList = document.getElementById("drafts-list")!
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const engineStatus = document.getElementById("engine-status")!
+const draftsElement = byId("drafts", HTMLElement)
+const draftsList = byId("drafts-list", HTMLElement)
+const engineStatus = byId("engine-status", HTMLElement)
 
 relationIdInput.focus()
 
@@ -43,14 +40,10 @@ export const prefillRelationId = (id: number): void => {
 // Which relation is being opened: in the line under the heading, in the colour of the action
 // (it takes the place of the subtitle, so the heading keeps its size), with the Load button's
 // spinner and a thin progress bar under the heading. The rest of the form waits.
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const openingSub = document.getElementById("load-title-sub")!
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const openingProgress = document.getElementById("load-progress")!
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const findRoutes = document.getElementById("find-routes")!
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const entryLists = document.getElementById("entry-lists")!
+const openingSub = byId("load-title-sub", HTMLElement)
+const openingProgress = byId("load-progress", HTMLElement)
+const findRoutes = byId("find-routes", HTMLElement)
+const entryLists = byId("entry-lists", HTMLElement)
 const defaultSub = openingSub.textContent
 // the row of a list that was clicked, while its relation opens: in the colour of the action, with
 // a spinner, and "Opening…" where it said what else there is to say

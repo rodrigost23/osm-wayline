@@ -5,9 +5,9 @@
 import { Modal } from "bootstrap"
 import { clampStep, markSeen, opensOnLoad, readSeen } from "./core/tutorial.ts"
 import type { StartParams } from "./core/startParams.ts"
+import { byId } from "./elements.ts"
 
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const modalElement = document.getElementById("tutorial-modal")!
+const modalElement = byId("tutorial-modal", HTMLElement)
 const modal = Modal.getOrCreateInstance(modalElement)
 const steps = [...modalElement.querySelectorAll<HTMLElement>(".tutorial-step")]
 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
@@ -91,8 +91,7 @@ modalElement.addEventListener("hidden.bs.modal", () => {
     if (!openedOnLoad) return
     openedOnLoad = false
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const loadView = document.getElementById("view-load")!
+    const loadView = byId("view-load", HTMLElement)
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const relationIdInput = loadView.querySelector<HTMLInputElement>("input[name=relation-id]")!
     if (!loadView.classList.contains("d-none") && !relationIdInput.disabled) relationIdInput.focus()

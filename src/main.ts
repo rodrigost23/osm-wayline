@@ -8,18 +8,12 @@ import { applySettings } from "./settings.ts"
 import { showTutorialOnLoad } from "./tutorial.ts"
 import { readStartParams } from "./core/startParams.ts"
 import { escapeHtml } from "./core/text.ts"
+import { byId } from "./elements.ts"
 
 // The account as OpenStreetMap gives it: the picture is optional.
 type User = {
     display_name: string
     img?: { href?: string } | null
-}
-
-// An element of the page by its id. A missing one is a bug in index.html, so it stops here.
-const byId = (id: string): HTMLElement => {
-    const found = document.getElementById(id)
-    if (!found) throw new Error(`no element with the id ${id}`)
-    return found
 }
 
 // Whether the page comes back from signing in, asked before completeLogin
@@ -36,7 +30,7 @@ const start = readStartParams(window.location.search)
 
 applySettings().catch((error: unknown) => console.error(error))
 
-const userBox = byId("user-box")
+const userBox = byId("user-box", HTMLElement)
 
 // The account chip, at the top right: the picture and name of whoever is
 // signed in, or the app's own, as signing in is only needed to upload. Its
@@ -144,7 +138,7 @@ const renderUser = (user: User | null): void => renderChip({ user })
 
 // The round button beside it: what the old top bar held. The app's own name
 // and tagline, the help, the settings and the source code of this deployment.
-const helpBox = byId("help-box")
+const helpBox = byId("help-box", HTMLElement)
 
 const renderHelp = (): void => {
     const toggle = element("button", "help-button")
