@@ -2016,10 +2016,21 @@
   pointer-events: none;
 }
 
-/* a stop that came into the list while it was there, until it is checked off */
+/* a stop that came into the list while it was there, until it is checked off: its name in the
+   warning colour, with a plus after it, as the design has an added stop */
 .route-summary-item-new .stop-name {
-  background: var(--wl-warning-container);
-  color: var(--wl-on-warning-container);
+  color: var(--wl-warning);
+}
+
+.route-summary-item-new .stop-name::after {
+  content: "asterisk";
+  margin-left: 4px;
+  font-family: "Material Symbols Outlined";
+  font-optical-sizing: none;
+  font-variation-settings: "opsz" 24;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--wl-warning);
 }
 
 /* the hairline above a row (not above the first): from the name to the right edge of the row's
@@ -2045,8 +2056,8 @@
   display: flex;
   align-items: center;
   padding: 8px 0;
-  font-size: .875rem;
-  font-weight: 500;
+  font-size: .8125rem;
+  font-weight: 600;
 }
 
 /* the number on the spine, a tick once checked off. It is the button that checks the stop. */
