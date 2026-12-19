@@ -4,6 +4,7 @@
 import { STOP_KINDS } from "./core/stops.js"
 import { addOverlayLayer, isDarkBackground, map, mapReady, onDarkBackgroundChange, openPopup, toLngLat, UNDER_LABELS } from "./map.js"
 import { darken, platformColour, readableOnColour, routeColour, setRouteColourTag } from "./mapStyle.js"
+import { createRouteFlow } from "./routeFlowLayer.ts"
 
 // The colours that depend on the background: over a dark one, what is drawn
 // dark on a light one would be lost, and is drawn light instead. The route's own colour (its
@@ -28,7 +29,7 @@ const FAR = 9
 const collection = (features = []) => ({ type: "FeatureCollection", features })
 
 // What the sources hold; set before the map has loaded, it is drawn once it has.
-const data = { ways: collection(), stops: collection(), endpoints: collection(), turns: collection(), route: collection() }
+const data = { ways: collection(), stops: collection(), endpoints: collection(), turns: collection() }
 let ready = false
 
 // (A source is missing for a moment while a new background is put in; it is
@@ -100,6 +101,7 @@ export const showTurnPoints = (latLngs) => {
 // The calculated route, drawn as a line of dashes moving along it; null for none.
 export const showRoute = (latLngs) => {
     routePoints = latLngs?.length > 1 ? latLngs.map(toLngLat) : null
+    flow.setRoute(routePoints)
     animateRoute()
 }
 
@@ -224,16 +226,15 @@ const lessThan = (a, b) => {
 
 // --- the moving dashes of the route ---
 
-// White dashes flow along the route, over its line, the way an ant trail does. MapLibre cannot
-// offset a dash pattern, so each frame the dashes are worked out again on the screen: along the
-// route in pixels, so they keep their size whatever the zoom, and drawn as a line of their own.
+// White dashes flow along the route, over its line, the way an ant trail does. The GPU draws them
+// (see routeFlowLayer.ts): the route goes to it once, and each frame only moves the dashes, so
+// they keep their size in pixels whatever the zoom and the map has no data to rebuild.
 // They move a fixed distance per cycle, the cycle taking 1 + 3500 / (3 * zoom) seconds, where the
 // distance is the map's normalised diagonal: the same speed across the map at any zoom.
 const FLOW_DELAY = 3500
 const DASH_PERIOD_PX = 32
-const DASH_ON_PX = 12
-const FLOW_WIDTH = 2.5
-const FLOW_OPACITY = 0.72
+const FLOW_ID = "route-flow"
+const flow = createRouteFlow(FLOW_ID, { color: [1, 1, 1], opacity: 0.72, width: 2.5, dashOn: 12, dashPeriod: DASH_PERIOD_PX })
 
 let routePoints = null // [lng, lat] along the route, or null for none
 let dashPhase = 0
@@ -248,70 +249,17 @@ const flowSpeed = () => {
     return diagonal / (1 + FLOW_DELAY / (3 * zoom))
 }
 
-// the index of the first distance in `cumulative` that is above `distance`
-const firstIndexAbove = (cumulative, distance) => {
-    let low = 0
-    let high = cumulative.length
-    while (low < high) {
-        const mid = (low + high) >> 1
-        if (cumulative[mid] <= distance) low = mid + 1
-        else high = mid
-    }
-    return low
-}
-
-// the point at a distance along the line, between the vertices either side of it
-const pointAt = (points, cumulative, distance) => {
-    const index = Math.min(Math.max(firstIndexAbove(cumulative, distance) - 1, 0), points.length - 2)
-    const span = cumulative[index + 1] - cumulative[index]
-    const t = span > 0 ? (distance - cumulative[index]) / span : 0
-    return {
-        x: points[index].x + (points[index + 1].x - points[index].x) * t,
-        y: points[index].y + (points[index + 1].y - points[index].y) * t,
-    }
-}
-
-const flowDashes = () => {
-    const points = routePoints.map((lngLat) => map.project(lngLat))
-    const cumulative = [0]
-    for (let i = 1; i < points.length; i++) cumulative.push(cumulative[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y))
-    const total = cumulative.at(-1)
-
-    const dashes = []
-    for (let start = dashPhase - DASH_PERIOD_PX; start < total; start += DASH_PERIOD_PX) {
-        const from = Math.max(0, start)
-        const to = Math.min(total, start + DASH_ON_PX)
-        if (to - from < 0.5) continue
-
-        const inside = points.slice(firstIndexAbove(cumulative, from), firstIndexAbove(cumulative, to))
-        const line = [pointAt(points, cumulative, from), ...inside, pointAt(points, cumulative, to)]
-        dashes.push(
-            line.map((point) => {
-                const at = map.unproject([point.x, point.y])
-                return [at.lng, at.lat]
-            }),
-        )
-    }
-    return dashes
-}
-
-const drawFlow = () => {
-    data.route = collection(
-        routePoints?.length > 1 ? [{ type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: flowDashes() } }] : [],
-    )
-    push("route")
-}
-
 const flowFrame = (now) => {
     dashFrame = requestAnimationFrame(flowFrame)
     if (dashLast !== null) dashPhase = (dashPhase + ((now - dashLast) / 1000) * flowSpeed()) % DASH_PERIOD_PX
     dashLast = now
-    drawFlow()
+    flow.setPhase(dashPhase)
+    map.triggerRepaint()
 }
 
 // The dashes stand still for those who ask for less motion, and nothing runs
-// while there is no route or the page cannot be seen. Still, they are drawn
-// again as the map moves, since they are worked out on the screen.
+// while there is no route or the page cannot be seen. Still, the map draws them
+// as it moves, where they are then.
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)")
 const animateRoute = () => {
     const on = ready && routePoints !== null && !reduceMotion.matches && !document.hidden
@@ -322,13 +270,18 @@ const animateRoute = () => {
     if (dashFrame !== null) cancelAnimationFrame(dashFrame)
     dashFrame = null
     dashLast = null
-    drawFlow()
+    if (ready) map.triggerRepaint()
 }
 reduceMotion.addEventListener("change", animateRoute)
 document.addEventListener("visibilitychange", animateRoute)
-map.on("move", () => {
-    if (dashFrame === null && routePoints !== null) drawFlow()
-})
+
+// The dashes' layer, over the route's ways and under the background's labels (see UNDER_LABELS).
+// A custom layer is not part of the style MapLibre keeps, so a new background can leave it out or
+// put it anywhere: it is taken out and added again in its place.
+const addFlowLayer = () => {
+    if (map.getLayer(FLOW_ID)) map.removeLayer(FLOW_ID)
+    addOverlayLayer({ ...flow.layer, metadata: { [UNDER_LABELS]: true } })
+}
 
 // --- images and layers ---
 
@@ -497,14 +450,16 @@ map.on("style.load", () => {
     if (!ready) return
     drawImages()
     if (!map.getSource("ways")) addOverlay()
-    else for (const name of Object.keys(data)) push(name)
+    else {
+        for (const name of Object.keys(data)) push(name)
+        addFlowLayer()
+    }
     applyPalette()
 })
 
 // The sources and layers of everything drawn over the background.
 const addOverlay = () => {
     map.addSource("ways", { type: "geojson", data: data.ways, promoteId: "id" })
-    map.addSource("route", { type: "geojson", data: data.route })
     map.addSource("stops", { type: "geojson", data: data.stops })
     map.addSource("endpoints", { type: "geojson", data: data.endpoints })
     map.addSource("turns", { type: "geojson", data: data.turns })
@@ -556,14 +511,7 @@ const addOverlay = () => {
         },
         paint: { "icon-opacity": ["case", isMember, 1, 0.55] },
     })
-    addOverlayLayer({
-        id: "route-flow",
-        type: "line",
-        ...underLabels,
-        source: "route",
-        layout: line,
-        paint: { "line-color": "#fff", "line-opacity": FLOW_OPACITY, "line-width": FLOW_WIDTH },
-    })
+    addFlowLayer()
     // under the stops: a stop at the same place stays in sight, and is what a click there is for
     addOverlayLayer({ id: "turns", type: "symbol", source: "turns", layout: { ...icon, "icon-image": "turn" } })
     addOverlayLayer({
