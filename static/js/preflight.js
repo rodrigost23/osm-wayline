@@ -14,7 +14,7 @@ export const showStartupProblems = (problems) => {
         const card = document.createElement("div")
         card.className = "warning warning-HIGH"
         card.setAttribute("role", "alert")
-        card.innerHTML = `<span class="icon" aria-hidden="true">error_outline</span><div class="warning-body"><div class="warning-message"><div class="fw-semibold">${PROBLEMS[problem].title}</div>${PROBLEMS[problem].body}</div></div>`
+        card.innerHTML = `<div class="warning-body"><div class="warning-message"><div class="fw-semibold">${PROBLEMS[problem].title}</div>${PROBLEMS[problem].body}</div></div>`
         container.appendChild(card)
     }
     document.body.replaceChildren(container)

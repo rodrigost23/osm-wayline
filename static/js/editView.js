@@ -58,11 +58,6 @@ const showDraftNotice = (alertClass, text, { discardButton = false } = {}) => {
     editDraftNotice.innerHTML = ""
     editDraftNotice.className = `alert notice-card ${alertClass}`
 
-    const icon = document.createElement("span")
-    icon.className = "icon"
-    icon.setAttribute("aria-hidden", "true")
-    icon.textContent = alertClass === "alert-warning" ? "warning" : "info"
-
     const body = document.createElement("div")
     body.className = "notice-message"
     const message = document.createElement("div")
@@ -76,7 +71,7 @@ const showDraftNotice = (alertClass, text, { discardButton = false } = {}) => {
         button.onclick = () => startOver()
         body.appendChild(button)
     }
-    editDraftNotice.append(icon, body)
+    editDraftNotice.append(body)
 }
 
 const hideDraftNotice = () => {
@@ -220,14 +215,9 @@ const removeUnusedWays = (wayIds) => {
 const SEVERITY_TEXT = { [SEVERITY_LOW]: "LOW", [SEVERITY_HIGH]: "HIGH", [SEVERITY_UNCHANGED]: "UNCHANGED" }
 
 // A warning in the list: its message, and the buttons beside it, if any (both HTML).
-const WARNING_ICONS = { LOW: "warning", HIGH: "error_outline", UNCHANGED: "info" }
-
 const warningCard = (severityText, messageHtml, buttonsHtml = "") => {
     const buttons = buttonsHtml ? `<div class="warning-actions">${buttonsHtml}</div>` : ""
-    const icon = `<span class="icon" aria-hidden="true">${WARNING_ICONS[severityText] ?? "warning"}</span>`
-    return createElementFromHTML(
-        `<div class="warning warning-${severityText}">${icon}<div class="warning-body"><div class="warning-message">${messageHtml}</div>${buttons}</div></div>`,
-    )
+    return createElementFromHTML(`<div class="warning warning-${severityText}"><div class="warning-body"><div class="warning-message">${messageHtml}</div>${buttons}</div></div>`)
 }
 
 const SHOW_ME = '<button class="btn primary btn-primary">Show me</button>'

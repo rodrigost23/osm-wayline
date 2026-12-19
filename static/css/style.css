@@ -856,16 +856,24 @@
   --warning-bg: var(--wl-warning-container);
   --warning-fg: var(--wl-on-warning-container);
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--wl-gutter-sm);
   margin: 0;
-  padding: var(--wl-gutter-md) var(--wl-gutter-md) var(--wl-gutter-sm);
-  border: 1px solid color-mix(in srgb, var(--warning-accent) 22%, transparent);
+  padding: var(--wl-gutter-sm) var(--wl-gutter-md);
+  border: 1px solid color-mix(in srgb, var(--warning-accent) 30%, transparent);
   border-radius: 6px;
   background: var(--warning-bg);
   color: var(--warning-fg);
-  font-size: .875rem;
-  line-height: 18px;
+  font-size: .75rem;
+  line-height: 16px;
+}
+
+/* the message and, beside it, its actions: as the design has them, in one row */
+.warning-body:has(> .warning-actions) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wl-gutter-sm);
 }
 
 .warning:not(:last-child) {
@@ -885,6 +893,11 @@
   --warning-accent: var(--wl-error);
   --warning-bg: var(--wl-error-container);
   --warning-fg: var(--wl-on-error-container);
+}
+
+/* the design's blocking error: its actions in the error colour, not the text colour */
+.warning-HIGH .btn {
+  --bs-btn-color: var(--wl-error);
 }
 
 .warning-UNCHANGED {
@@ -921,12 +934,15 @@
   text-decoration: underline;
 }
 
-/* the actions sit under the text, in its column: the main one filled, the others white on the card */
+/* the actions of a card, to the right of its message */
 .warning-actions {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
-  gap: var(--wl-gutter-sm);
-  margin-top: var(--wl-gutter-xs);
+  align-items: center;
+  align-self: center;
+  justify-content: flex-end;
+  gap: var(--wl-gutter-xs);
 }
 
 /* a card that is clicked to show what it is about */
@@ -943,38 +959,45 @@
   outline-offset: 2px;
 }
 
-/* the actions of a card are text in the card's colour, underlined on hover. The first is "Show
-   me", which a click on the card does as well. */
-.warning .btn {
-  --bs-btn-padding-x: var(--wl-gutter-sm);
+/* an action of a card, as the design has it: a small white button with a hairline in the card's
+   colour, its label in the card's text colour. A card is clicked to show its part of the route,
+   so there is no "Show me" button. */
+.warning .btn,
+.notice-card .btn {
+  --bs-btn-padding-x: 10px;
   --bs-btn-padding-y: 0;
-  --bs-btn-font-size: .8125rem;
+  --bs-btn-font-size: .75rem;
   --bs-btn-font-weight: 600;
-  --bs-btn-line-height: 20px;
+  --bs-btn-line-height: 16px;
   --bs-btn-border-radius: 6px;
   --bs-btn-color: var(--warning-fg);
-  --bs-btn-bg: transparent;
-  --bs-btn-border-color: transparent;
+  --bs-btn-bg: var(--wl-surface);
+  --bs-btn-border-width: 1px;
+  --bs-btn-border-color: color-mix(in srgb, var(--warning-accent) 30%, transparent);
+  letter-spacing: .4px;
   --bs-btn-hover-color: var(--warning-fg);
-  --bs-btn-hover-bg: transparent;
-  --bs-btn-hover-border-color: transparent;
+  --bs-btn-hover-bg: color-mix(in srgb, var(--warning-bg) 60%, transparent);
+  --bs-btn-hover-border-color: color-mix(in srgb, var(--warning-accent) 40%, transparent);
   --bs-btn-active-color: var(--warning-fg);
-  --bs-btn-active-bg: transparent;
-  --bs-btn-active-border-color: transparent;
+  --bs-btn-active-bg: var(--warning-bg);
+  --bs-btn-active-border-color: color-mix(in srgb, var(--warning-accent) 40%, transparent);
   --bs-btn-focus-shadow-rgb: 29, 78, 216;
   display: inline-flex;
+  flex: none;
   align-items: center;
   height: 28px;
+  min-height: 28px;
+  max-height: 28px;
   white-space: nowrap;
-  text-decoration: underline;
-  text-decoration-color: transparent;
-  text-underline-offset: 3px;
 }
 
-.warning .btn:hover {
-  text-decoration-color: currentColor;
-}
 
+/* theme.css gives every plain button a 36px minimum; a card's button is 28px, as the design has it */
+.warning .btn:not(.btn-sm):not(.btn-link),
+.notice-card .btn:not(.btn-sm):not(.btn-link) {
+  min-height: 28px;
+  gap: var(--wl-gutter-xs);
+}
 
 /* "Still calculating the route…": the card with its one action beside the text */
 #edit-route-progress {
@@ -991,8 +1014,16 @@
   min-width: 0;
 }
 
+/* the notice's button sits beside its message, as on the card */
+.notice-card .notice-message:has(> .btn) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wl-gutter-sm);
+}
+
 .notice-card .btn {
-  margin-top: var(--wl-gutter-sm);
+  flex: none;
 }
 
 .alert.notice-card.alert-secondary {
