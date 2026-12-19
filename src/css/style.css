@@ -141,6 +141,8 @@
   content: "check";
   flex: none;
   font-family: "Material Symbols Outlined";
+  font-optical-sizing: none;
+  font-variation-settings: "opsz" 24;
   font-size: 18px;
   line-height: 1;
   font-feature-settings: "liga";
@@ -389,15 +391,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
   height: 32px;
-  padding: 0 8px;
+  padding: 0 6px;
   border: 0;
   border-radius: var(--bs-border-radius-sm);
   background: transparent;
   color: var(--wl-on-surface-variant);
   font-size: .8125rem;
-  font-weight: 500;
+  font-weight: 600;
+  line-height: 18px;
   transition-property: color, background-color;
   transition-duration: var(--wl-dur-state);
   transition-timing-function: var(--wl-ease-state);
@@ -616,8 +619,18 @@
 
 #menu .view-header-bar .btn {
   width: 28px;
+  min-height: 28px;
   height: 28px;
   font-size: 1rem;
+}
+
+#menu .view-header-bar .btn .icon {
+  font-size: 16px;
+}
+
+/* the actions for the route sit 2px apart (the bar's own gap is 4px) */
+#menu .view-header-bar .relation-url {
+  margin-right: -2px;
 }
 
 #menu .view-header-id {
@@ -636,7 +649,7 @@
 
 #menu .view-header-title {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--wl-gutter-sm);
   padding: 0 var(--wl-gutter-xs);
 }
@@ -648,7 +661,7 @@
   font-family: var(--wl-font-display);
   font-size: 1rem;
   font-weight: 600;
-  line-height: 22px;
+  line-height: 1.35;
   letter-spacing: 0;
   /* at most two lines: the directions of a route often differ only at the end of the name */
   display: -webkit-box;
@@ -886,47 +899,173 @@
   color: var(--wl-on-surface-variant);
 }
 
+/* a section's heading with its quiet actions to the right, as in Relatify's panels */
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--wl-gutter-sm);
+}
+
+.section-head .section-label {
+  padding: 0;
+  line-height: 18.48px;
+}
+
+.section-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* a text action in a panel: a quiet button that gains a fill on hover, not a link */
+.tags-action {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font-family: var(--wl-font-body);
+  font-size: .75rem;
+  font-weight: 500;
+  letter-spacing: .4px;
+  line-height: 16px;
+  color: var(--wl-primary);
+  transition: background-color .15s ease;
+}
+
+.tags-action-muted {
+  color: var(--wl-on-surface-variant);
+}
+
+.tags-action:hover {
+  background: var(--wl-surface-container);
+}
+
+.tags-action:focus-visible {
+  outline: 2px solid var(--wl-primary);
+  outline-offset: 1px;
+}
+
+/* the tags as Relatify draws them: one bordered block, a shaded key column, and values that
+   are plain fields until focused */
 .table-tags {
-  font-size: .9em;
+  --bs-table-bg: transparent;
+  --bs-table-border-color: var(--wl-outline-variant);
+  margin-bottom: var(--wl-gutter-sm) !important;
+  border: 1px solid var(--wl-outline-variant);
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: var(--bs-border-radius);
+  overflow: hidden;
+  background: var(--wl-surface);
+  font-size: .8125rem;
+  /* the key column is as wide as Relatify's, whatever the keys are */
+  table-layout: fixed;
+  width: 100%;
+}
+
+.table-tags > :not(caption) > * > * {
+  padding: 0;
+  border-width: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.table-tags tr + tr > * {
+  border-top: 1px solid var(--wl-outline-variant);
+}
+
+.table-tags td {
+  vertical-align: middle;
 }
 
 .table-tags .key {
-  min-width: 9em;
-  font-family: monospace;
-  font-weight: bold;
-  color: #333;
-}
-
-.table-tags .key,
-.table-tags .value {
+  width: 92px;
+  padding: 0 var(--wl-gutter-md) !important;
+  border-right: 1px solid var(--wl-outline-variant);
+  background-color: var(--wl-surface-low) !important;
+  font-family: var(--bs-font-monospace);
+  font-size: .75rem;
+  font-weight: 400;
+  color: var(--wl-on-surface-variant);
   overflow-wrap: anywhere;
-  vertical-align: middle;
-}
-
-/* editing the tags: see tagEditor.ts */
-.table-tags .form-control {
-  min-width: 8em;
-  padding: 1px 5px;
-  min-height: 0;
-  font-size: 1em;
 }
 
 .table-tags .tag-button {
-  width: 1px;
+  width: 36px;
+  border-left: 1px solid var(--wl-outline-variant);
   text-align: center;
-  vertical-align: middle;
 }
 
 .table-tags .tag-button .btn {
-  padding: 3px;
-  font-size: 1.15rem;
+  padding: 0 var(--wl-gutter-sm) !important;
+  font-size: 1rem;
   line-height: 1;
-  color: #212529;
+  color: var(--wl-on-surface-variant);
   text-decoration: none;
 }
 
 .table-tags .tag-button .btn:hover {
-  background-color: #dee2e6;
+  color: var(--wl-on-surface);
+}
+
+/* editing the tags: see tagEditor.ts */
+.table-tags input,
+.table-tags select {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 var(--wl-gutter-md);
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--wl-on-surface);
+  font-family: var(--wl-font-body);
+  font-size: .8125rem;
+  line-height: 1.5;
+}
+
+.table-tags .key input {
+  padding: 0;
+  font-family: var(--bs-font-monospace);
+  font-size: .75rem;
+  color: var(--wl-on-surface-variant);
+}
+
+.table-tags select {
+  padding-right: 2rem;
+  background-position: right .75rem center;
+}
+
+.table-tags .value-line {
+  display: flex;
+  align-items: center;
+}
+
+/* a colour's preview sits in the same inset as the text of the other values, 8px before its own */
+.table-tags .swatch {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-left: var(--wl-gutter-md);
+  border: 1px solid color-mix(in srgb, var(--wl-outline) 30%, transparent);
+  border-radius: 3px;
+}
+
+.table-tags .swatch:not(.d-none) ~ input {
+  padding-left: var(--wl-gutter-sm);
+}
+
+/* focus is a ring inside the cell, so it is never clipped by the block */
+.table-tags input:focus,
+.table-tags select:focus {
+  outline: 0;
+  background-color: var(--wl-surface);
+  box-shadow: inset 0 0 0 2px var(--wl-primary);
+}
+
+.table-tags .value {
+  overflow-wrap: anywhere;
 }
 
 /* in view also when the table is taller than the panel */
@@ -940,36 +1079,25 @@
 
 .table-tags .original {
   font-size: .85em;
-  color: #777;
+  color: var(--wl-on-surface-variant);
 }
 
-/* while editing: the standard tags stand out, the other tags are plain, and
-   those that cannot be taken off are greyed */
-.table-tags .tag-standard:not(:has(+ .tag-standard)) > td {
-  border-bottom: 2px solid #868e96;
+/* a tag that cannot be taken off is dimmed, as Relatify's locked tags */
+.table-tags .tag-needed {
+  opacity: .75;
 }
 
-.table-tags .tag-other .key,
-.table-tags .tag-needed .key {
-  font-weight: normal;
+.table-tags .tag-needed input,
+.table-tags .tag-needed select {
+  color: var(--wl-on-surface-variant);
 }
 
-.table-tags .tag-needed > td {
-  background-color: #f1f3f5;
-}
-
-.table-tags .tag-needed .key,
-.table-tags .tag-needed .form-control:not(:focus) {
-  color: #868e96;
-}
-
-.table-tags .tag-needed .form-control:not(:hover, :focus) {
-  background-color: transparent;
-  border-color: transparent;
-}
-
-.table-tags .tag-changed > td {
-  background-color: #fff3cd;
+/* a changed tag's key and value are the primary colour */
+.table-tags .tag-changed .key,
+.table-tags .tag-changed .key input,
+.table-tags .tag-changed .value input,
+.table-tags .tag-changed .value select {
+  color: var(--wl-primary);
 }
 
 /* a standard tag that the relation does not have: a field to fill in */
@@ -1897,6 +2025,10 @@ body.uploading {
 
 .icon {
   font-family: "Material Symbols Outlined";
+  /* the font's optical size is fixed, as in Relatify, not picked from the size of the icon:
+     otherwise the strokes change with the size */
+  font-optical-sizing: none;
+  font-variation-settings: "opsz" 24;
   font-weight: normal;
   font-style: normal;
   font-size: 1.25em;
@@ -1933,6 +2065,8 @@ body.uploading {
 .maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon::before,
 .maplibregl-ctrl-geolocate .maplibregl-ctrl-icon::before {
   font-family: "Material Symbols Outlined";
+  font-optical-sizing: none;
+  font-variation-settings: "opsz" 24;
   font-size: 20px;
   line-height: 1;
   font-feature-settings: "liga";
@@ -2254,6 +2388,8 @@ body.uploading {
   content: "chevron_right";
   flex: none;
   font-family: "Material Symbols Outlined";
+  font-optical-sizing: none;
+  font-variation-settings: "opsz" 24;
   font-size: 18px;
   line-height: 1;
   font-feature-settings: "liga";

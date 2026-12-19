@@ -237,7 +237,7 @@ test("while editing, the standard tags come first, those that cannot be taken of
     const rows = tagRows({ ...tags, colour: "red" }, tags)
     assert.deepEqual(
         editRows(rows, tags).map((row) => row.key),
-        ["name", "ref", "operator", "network", "from", "to", "via", "colour", "public_transport:version", "route", "type"],
+        ["name", "ref", "from", "via", "to", "network", "operator", "colour", "roundtrip", "public_transport:version", "route", "type"],
     )
     assert.equal(isNeededTag(tags, "name"), false)
     assert.equal(isNeededTag(tags, "disused:route"), false, "a tag that is not there")

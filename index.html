@@ -167,7 +167,14 @@
             </div>
 
             <div id="edit-panel-tags" role="tabpanel" aria-labelledby="edit-tab-tags" class="d-none">
-              <table class="table table-sm table-bordered table-tags mb-2">
+              <div class="section-head">
+                <span class="section-label">Relation tags</span>
+                <div class="section-actions">
+                  <button type="button" class="tags-action tags-action-muted" id="edit-tags-show-all"><span class="label">Show all tags</span></button>
+                  <button type="button" class="tags-action" id="edit-tags-toggle">+ Add tag</button>
+                </div>
+              </div>
+              <table class="table table-sm table-tags">
                 <tbody id="edit-tags">
                   <tr id="edit-tags-add" class="d-none">
                     <td class="key"><input class="form-control form-control-sm" type="text" name="tag-key" placeholder="new key"
@@ -179,8 +186,6 @@
                 </tbody>
               </table>
               <div class="small text-danger mb-1 d-none" id="edit-tags-problem" role="alert"></div>
-              <button type="button" class="btn btn-sm btn-outline-secondary w-100" id="edit-tags-toggle"><span class="icon"
-                  aria-hidden="true">edit</span> <span class="label">Edit tags</span></button>
             </div>
           </div>
           <!-- outside the tabs: the review is possible from either -->

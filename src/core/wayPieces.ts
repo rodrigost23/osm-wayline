@@ -180,7 +180,8 @@ export const nearerEnd = (piece: WayPiece, latLng: LatLng): { node: number; latL
 // Where the start and the end pins go: { start, stop }, positions or null.
 // With a route that begins on the start way, the start pin is where the route
 // begins, and with one that ends on the end way, the end pin is where it ends.
-// Otherwise a pin is at the middle of its way: before a route is calculated,
+// Otherwise a pin is at the edge of its way (its first point for the start,
+// its last for the end): before a route is calculated,
 // when the calculation failed, or while the route shown is one calculated
 // before that end was moved. A way can be long (tram tracks meet few other
 // ways), and its middle far from where the route ends
@@ -200,8 +201,8 @@ export const endpointPositions = (
     const points = route?.latLngs as LatLng[]
     return {
         // TODO(ts-migration): cast to LatLng, not checked
-        start: onRoute(startWay, routeWays[0]) ? (points[0] as LatLng) : (startWay?.midpoint ?? null),
+        start: onRoute(startWay, routeWays[0]) ? (points[0] as LatLng) : (startWay ? (startWay.latLngs[0] as LatLng) : null),
         // TODO(ts-migration): cast to LatLng, not checked
-        stop: onRoute(stopWay, routeWays.at(-1)) ? (points.at(-1) as LatLng) : (stopWay?.midpoint ?? null),
+        stop: onRoute(stopWay, routeWays.at(-1)) ? (points.at(-1) as LatLng) : (stopWay ? lastPoint(stopWay.latLngs) : null),
     }
 }

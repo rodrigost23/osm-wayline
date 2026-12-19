@@ -10,9 +10,10 @@ export type TagRow = { key: string; value: string | null; original: string | nul
 const INTERESTING_KEYS = ["fixme", "note", "ref", "from", "via", "to", "network", "operator", "roundtrip"]
 
 // The tags that every route is asked for while the tags are being edited, in
-// this order: the fields that iD and Rapid show for a bus, trolleybus or tram
-// route (the presets type/route/* of @openstreetmap/id-tagging-schema).
-export const STANDARD_KEYS = ["name", "ref", "operator", "network", "from", "to", "via"]
+// this order, as Relatify's relation panel lists them: the fields that iD and
+// Rapid show for a bus, trolleybus or tram route (the presets type/route/* of
+// @openstreetmap/id-tagging-schema), and the colour and roundtrip.
+export const STANDARD_KEYS = ["name", "ref", "from", "via", "to", "network", "operator", "colour", "roundtrip"]
 
 // Every tag, in the order the relation has them, then those the user added:
 // [{ key, value, original }]. value: as it is now; original: as it is on
