@@ -1,7 +1,15 @@
 // Everything that is drawn on the map, and the clicks on it. The modules that
 // hold the data (waysLayer.js, busStopsLayer.js, waysEndpoint.js) say what to
 // show; nothing here decides anything about the route.
-import { map, mapReady, openPopup, toLngLat } from "./map.js"
+import { addOverlayLayer, isDarkBackground, map, mapReady, onDarkBackgroundChange, openPopup, toLngLat, UNDER_LABELS } from "./map.js"
+
+// The colours that depend on the background: over a dark one, what is drawn
+// dark on a light one would be lost, and is drawn light instead.
+const PALETTES = {
+    light: { other: "#444", otherHover: "#000", otherArrow: "#000", memberHover: "darkred", checkedRing: "#1b1b1b" },
+    dark: { other: "#c8c8c8", otherHover: "#fff", otherArrow: "#fff", memberHover: "#ffa07a", checkedRing: "#f2f2f2" },
+}
+const palette = () => (isDarkBackground() ? PALETTES.dark : PALETTES.light)
 
 const MEMBER_WIDTH = 7
 const OTHER_WIDTH = 5
@@ -19,8 +27,10 @@ const collection = (features = []) => ({ type: "FeatureCollection", features })
 const data = { ways: collection(), stops: collection(), endpoints: collection(), turns: collection(), route: collection() }
 let ready = false
 
+// (A source is missing for a moment while a new background is put in; it is
+// added again with this data then.)
 const push = (name) => {
-    if (ready) map.getSource(name).setData(data[name])
+    if (ready) map.getSource(name)?.setData(data[name])
 }
 
 // --- what to show ---
@@ -330,9 +340,9 @@ const PINS = [
 ]
 
 // [image name, colour]
-const ARROWS = [
+const arrows = () => [
     ["arrow-member", "darkred"],
-    ["arrow-other", "#000"],
+    ["arrow-other", palette().otherArrow],
 ]
 
 // [image name, loaded SVG, width in pixels], of the pins that could be loaded
@@ -347,7 +357,7 @@ export const pinSource = (name) =>
 const drawImages = () => {
     const density = window.devicePixelRatio || 1
     const images = [
-        ...ARROWS.map(([name, color]) => [name, ...arrowImage(color, density)]),
+        ...arrows().map(([name, color]) => [name, ...arrowImage(color, density)]),
         ...loadedPins.map(([name, image, size]) => [name, ...svgImage(image, size, density)]),
     ]
     for (const [name, data, options] of images) {
@@ -384,7 +394,26 @@ mapReady.then(async () => {
     loadedPins = pins.filter(Boolean)
     drawImages()
     redrawOnDensityChange()
+    addOverlay()
 
+    ready = true
+    animateRoute()
+})
+
+// A new background (see showBaseLayer in map.js) mostly keeps what is drawn
+// over it. When MapLibre builds the whole style again instead, the images are
+// lost, and so may be the sources and layers: they are put back, with what
+// they showed.
+map.on("style.load", () => {
+    if (!ready) return
+    drawImages()
+    if (!map.getSource("ways")) addOverlay()
+    else for (const name of Object.keys(data)) push(name)
+    applyPalette()
+})
+
+// The sources and layers of everything drawn over the background.
+const addOverlay = () => {
     map.addSource("ways", { type: "geojson", data: data.ways, promoteId: "id" })
     map.addSource("route", { type: "geojson", data: data.route })
     map.addSource("stops", { type: "geojson", data: data.stops })
@@ -393,33 +422,38 @@ mapReady.then(async () => {
 
     const line = { "line-cap": "round", "line-join": "round" }
     const icon = { "icon-allow-overlap": true, "icon-ignore-placement": true }
+    // the ways and the route go under the background's labels (see UNDER_LABELS)
+    const underLabels = { metadata: { [UNDER_LABELS]: true } }
 
-    map.addLayer({
+    addOverlayLayer({
         id: "ways-other",
         type: "line",
+        ...underLabels,
         source: "ways",
         filter: ["!", isMember],
         layout: line,
         paint: {
-            "line-color": ["case", hover, "#000", "#444"],
+            "line-color": otherColor(),
             "line-width": ["case", hover, OTHER_WIDTH + HOVER_EXTRA_WIDTH, OTHER_WIDTH],
             "line-opacity": 0.55,
         },
     })
-    map.addLayer({
+    addOverlayLayer({
         id: "ways-member",
         type: "line",
+        ...underLabels,
         source: "ways",
         filter: isMember,
         layout: line,
         paint: {
-            "line-color": ["case", hover, "darkred", "orangered"],
+            "line-color": memberColor(),
             "line-width": ["case", hover, MEMBER_WIDTH + HOVER_EXTRA_WIDTH, MEMBER_WIDTH],
         },
     })
-    map.addLayer({
+    addOverlayLayer({
         id: "ways-arrows",
         type: "symbol",
+        ...underLabels,
         source: "ways",
         filter: ["!=", ["get", "oneway"], 0],
         layout: {
@@ -435,9 +469,10 @@ mapReady.then(async () => {
     })
     // all on one source with the same layout, so they share one set of tiles
     for (let step = 0; step < DASH_STEPS; step++)
-        map.addLayer({
+        addOverlayLayer({
             id: routeLayer(step),
             type: "line",
+            ...underLabels,
             source: "route",
             paint: {
                 "line-color": "#fff",
@@ -449,8 +484,8 @@ mapReady.then(async () => {
             },
         })
     // under the stops: a stop at the same place stays in sight, and is what a click there is for
-    map.addLayer({ id: "turns", type: "symbol", source: "turns", layout: { ...icon, "icon-image": "turn" } })
-    map.addLayer({
+    addOverlayLayer({ id: "turns", type: "symbol", source: "turns", layout: { ...icon, "icon-image": "turn" } })
+    addOverlayLayer({
         id: "stops-off",
         type: "symbol",
         source: "stops",
@@ -458,8 +493,8 @@ mapReady.then(async () => {
         layout: { ...icon, "icon-image": ["get", "icon"] },
         paint: { "icon-opacity": 0.8 },
     })
-    map.addLayer({ id: "stops-on", type: "symbol", source: "stops", filter: isMember, layout: { ...icon, "icon-image": ["get", "icon"] } })
-    map.addLayer({ id: "endpoints", type: "symbol", source: "endpoints", layout: { ...icon, "icon-image": ["get", "icon"] } })
+    addOverlayLayer({ id: "stops-on", type: "symbol", source: "stops", filter: isMember, layout: { ...icon, "icon-image": ["get", "icon"] } })
+    addOverlayLayer({ id: "endpoints", type: "symbol", source: "endpoints", layout: { ...icon, "icon-image": ["get", "icon"] } })
     // over all the pins, rings round the stops: dark round one checked off in
     // the summary, amber (further out, when both) round one that a warning
     // names, with dark edges to stand out from the yellow and orange of the
@@ -470,10 +505,21 @@ mapReady.then(async () => {
     const isWarned = ["boolean", ["get", "warned"], false]
     const ring = (color, width) => ({ "circle-opacity": 0, "circle-stroke-width": width, "circle-stroke-color": color })
     const warnedRadius = ["case", isChecked, 18, 15]
-    map.addLayer({ id: "stops-warned-edge", type: "circle", source: "stops", filter: isWarned, paint: { ...ring("#1b1b1b", 5), "circle-radius": warnedRadius } })
-    map.addLayer({ id: "stops-warned", type: "circle", source: "stops", filter: isWarned, paint: { ...ring("#ffb000", 3), "circle-radius": warnedRadius } })
-    map.addLayer({ id: "stops-checked", type: "circle", source: "stops", filter: isChecked, paint: { ...ring("#1b1b1b", 3), "circle-radius": 14.5 } })
+    addOverlayLayer({ id: "stops-warned-edge", type: "circle", source: "stops", filter: isWarned, paint: { ...ring("#1b1b1b", 5), "circle-radius": warnedRadius } })
+    addOverlayLayer({ id: "stops-warned", type: "circle", source: "stops", filter: isWarned, paint: { ...ring("#ffb000", 3), "circle-radius": warnedRadius } })
+    addOverlayLayer({ id: "stops-checked", type: "circle", source: "stops", filter: isChecked, paint: { ...ring(palette().checkedRing, 3), "circle-radius": 14.5 } })
+}
 
-    ready = true
-    animateRoute()
-})
+const otherColor = () => ["case", hover, palette().otherHover, palette().other]
+const memberColor = () => ["case", hover, palette().memberHover, "orangered"]
+
+// Gives the overlay the colours for the background. (While MapLibre builds a
+// new style its layers are missing, and "style.load" calls this once they are back.)
+const applyPalette = () => {
+    if (!ready || !map.getLayer("ways-other")) return
+    drawImages()
+    map.setPaintProperty("ways-other", "line-color", otherColor())
+    map.setPaintProperty("ways-member", "line-color", memberColor())
+    map.setPaintProperty("stops-checked", "circle-stroke-color", palette().checkedRing)
+}
+onDarkBackgroundChange(applyPalette)

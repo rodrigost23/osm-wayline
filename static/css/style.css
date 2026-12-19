@@ -38,7 +38,46 @@
   white-space: nowrap;
 }
 
-.maplibregl-ctrl-group select {
+/* the map layers button, and the panel it opens to its left */
+.layer-control {
+  position: relative;
+}
+
+.layer-control > button {
+  border-radius: inherit;
+}
+
+.layer-control > button.active {
+  background-color: rgba(0, 0, 0, .1);
+}
+
+.layer-panel {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 8px);
+  padding: 8px 12px;
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, .1);
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.layer-panel legend {
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: #6c757d;
+}
+
+.layer-panel .form-check {
+  display: block;
+  margin-bottom: 2px;
+  cursor: pointer;
+}
+
+.layer-panel .form-check-input {
   cursor: pointer;
 }
 
@@ -77,12 +116,6 @@
   background: white;
   border-radius: 3px;
   border: 1px solid #ccc;
-
-  opacity: 0.85;
-}
-
-#menu:hover {
-  opacity: 1;
 }
 
 #menu .view {
@@ -682,15 +715,18 @@ body.uploading {
 }
 
 /* Dark pictures rather than masks, which the browser leaves as they are: the
-   dialogs' close button and the OpenStreetMap logo. Dark on a light theme,
+   dialogs' close button, the OpenStreetMap logo and the layers icon. Dark on a light theme,
    also where the logo is otherwise light, and light on a dark one. */
 @media (forced-colors: active) {
-  img[src$="/openstreetmap.svg"] { filter: none; }
+  img[src$="/openstreetmap.svg"],
+  img[src$="/layers.svg"] { filter: none; }
+  .layer-panel { border: 1px solid CanvasText; }
 }
 
 @media (forced-colors: active) and (prefers-color-scheme: dark) {
   .btn-close,
-  img[src$="/openstreetmap.svg"] { filter: invert(1); }
+  img[src$="/openstreetmap.svg"],
+  img[src$="/layers.svg"] { filter: invert(1); }
 }
 
 .notice-warning::before {

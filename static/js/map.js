@@ -5,6 +5,8 @@
 import * as maplibregl from "../maplibre/maplibre-gl.mjs"
 import { initialMapView, readMapHash } from "./core/mapHash.js"
 import { KEY_PREFIX } from "./core/storageKeys.js"
+import { escapeHtml } from "./core/text.js"
+import { showMessage } from "./messageBox.js"
 import { showStartupProblems } from "./preflight.js"
 import { createElementFromHTML } from "./utils.js"
 
@@ -35,12 +37,40 @@ const [defaultLat, defaultLng, defaultZoom] = initialMapView(window.location.has
 
 // --- base layers ---
 
-const attribution = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+const osmAttribution = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+
+// The backgrounds to choose from: raster tiles, or a vector style, whose
+// style.json is fetched when it is first chosen. The keys are what is saved
+// in storage, so they stay as they are; the label is what the layer chooser
+// shows. attribution: the credit of a vector style's tiles, where the style
+// lacks one that the tile server asks for. dark: a dark background, over
+// which the page draws in lighter colours (see mapView.js).
 const baseLayers = {
-    OpenStreetMap: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-    "OpenStreetMap DE": "https://tile.openstreetmap.de/{z}/{x}/{y}.png",
+    OpenStreetMap: { label: "OpenStreetMap (standard)", tiles: "https://tile.openstreetmap.org/{z}/{x}/{y}.png" },
+    "OpenStreetMap DE": { label: "OpenStreetMap (German style)", tiles: "https://tile.openstreetmap.de/{z}/{x}/{y}.png" },
+    // the vector layer of openstreetmap.org ("Shortbread"), and a dark style
+    // on the same tiles; both from the OSMF's vector tile server
+    "OpenStreetMap vector": {
+        label: "OpenStreetMap vector (Shortbread)",
+        style: "https://vector.openstreetmap.org/styles/svwd/svwd03style.json",
+    },
+    "OpenStreetMap vector dark": {
+        label: "OpenStreetMap vector, dark (Eclipse)",
+        style: "https://vector.openstreetmap.org/styles/shortbread/eclipse.json",
+        dark: true,
+    },
+    // https://tiles.openstreetmap.us/usage-policy/ asks for "Tiles by OSM US"
+    Americana: {
+        label: "OSM US Americana",
+        style: "https://americanamap.org/style.json",
+        attribution: {
+            openmaptiles:
+                'Tiles by <a href="https://tiles.openstreetmap.us/">OSM US</a> <a href="https://openmaptiles.org/">&copy; OpenMapTiles</a> ' +
+                osmAttribution,
+        },
+    },
 }
-const baseLayerId = (name) => `base ${name}`
+const DEFAULT_BASE_LAYER = "OpenStreetMap"
 
 const savedBaseLayer = (() => {
     try {
@@ -49,7 +79,118 @@ const savedBaseLayer = (() => {
         return null
     }
 })()
-let selectedBaseLayer = savedBaseLayer in baseLayers ? savedBaseLayer : "OpenStreetMap"
+let selectedBaseLayer = savedBaseLayer in baseLayers ? savedBaseLayer : DEFAULT_BASE_LAYER
+
+// The sources and layers of the background carry this in front of their ids,
+// so that they cannot clash with what the page draws over it, and are told
+// apart from it when the background changes.
+const BASE_PREFIX = "base:"
+const isBase = (id) => id.startsWith(BASE_PREFIX)
+
+// What the page draws goes in two parts. Its lines go under the labels of a
+// vector background, so that the street names can be read over the route
+// (https://github.com/watmildon/humPTy-osm/issues/24); its pins go over
+// everything. The labels of a raster background are in its pictures, and stay
+// under both. A layer of the page with this in its metadata is one of the lines.
+export const UNDER_LABELS = "humpty:under-labels"
+const isUnderLabels = (layer) => Boolean(layer.metadata?.[UNDER_LABELS])
+// the labels of a background: its symbol layers, which also have its icons
+const isLabels = (layer) => layer.type === "symbol"
+
+// Adds a layer of the page, in its part (see UNDER_LABELS): one of the lines
+// under the background's labels, a pin on top.
+export const addOverlayLayer = (layer) => {
+    const firstLabel = isUnderLabels(layer)
+        ? map.getLayersOrder().find((id) => isBase(id) && isLabels(map.getLayer(id)))
+        : undefined
+    map.addLayer(layer, firstLabel)
+}
+
+const rasterStyle = (url) => ({
+    version: 8,
+    sources: { tiles: { type: "raster", tiles: [url], tileSize: 256, maxzoom: MAX_TILE_ZOOM, attribution: osmAttribution } },
+    layers: [{ id: "tiles", type: "raster", source: "tiles" }],
+})
+
+// The style of a background as it goes into the map: ids prefixed, credits
+// added, and without a view of its own (the map stays where it is).
+const asBaseStyle = ({ center, zoom, bearing, pitch, ...style }, attribution = {}) => ({
+    ...style,
+    sources: Object.fromEntries(
+        Object.entries(style.sources).map(([id, source]) => [
+            BASE_PREFIX + id,
+            id in attribution ? { ...source, attribution: attribution[id] } : source,
+        ]),
+    ),
+    layers: style.layers.map((layer) => ({ ...layer, id: BASE_PREFIX + layer.id, ...(layer.source && { source: BASE_PREFIX + layer.source }) })),
+})
+
+// url -> promise of the style.json; one that failed is fetched again next time
+const fetchedStyles = new Map()
+const fetchStyle = (url) => {
+    if (!fetchedStyles.has(url)) {
+        const style = fetch(url).then(
+            async (response) => {
+                if (!response.ok) throw new Error(`Its map style could not be downloaded (HTTP ${response.status}).`)
+                return response.json()
+            },
+            () => {
+                throw new Error("Its map style could not be downloaded: the server cannot be reached.")
+            },
+        )
+        style.catch(() => fetchedStyles.delete(url))
+        fetchedStyles.set(url, style)
+    }
+    return fetchedStyles.get(url)
+}
+
+const baseStyle = async (name) => {
+    const { tiles, style, attribution } = baseLayers[name]
+    return asBaseStyle(tiles ? rasterStyle(tiles) : await fetchStyle(style), attribution)
+}
+
+// Whether the background shown is dark, and who to tell when that changes.
+let darkBackground = false
+const darkBackgroundListeners = []
+export const isDarkBackground = () => darkBackground
+export const onDarkBackgroundChange = (listener) => darkBackgroundListeners.push(listener)
+
+// Puts a background under what the page draws on the map. Resolves to false
+// when another was asked for while this one was being fetched; rejects when
+// its style cannot be fetched.
+let baseRequest = 0
+const showBaseLayer = async (name) => {
+    const request = ++baseRequest
+    const [style] = await Promise.all([baseStyle(name), emptyStyleLoaded])
+    if (request !== baseRequest) return false
+    // MapLibre changes the style in place where it can, and otherwise builds
+    // it again; either way, what the page drew on the old one goes in again,
+    // in its two parts (see UNDER_LABELS). The labels of the background all
+    // move over the rest of it, which they are mostly over anyway, so that
+    // none of its roads cover the route.
+    // (mapView.js also draws it again after a rebuild: see "style.load".)
+    map.setStyle(style, {
+        transformStyle: (previous, next) => {
+            const page = (previous?.layers ?? []).filter((layer) => !isBase(layer.id))
+            return {
+                ...next,
+                sources: { ...next.sources, ...Object.fromEntries(Object.entries(previous?.sources ?? {}).filter(([id]) => !isBase(id))) },
+                layers: [
+                    ...next.layers.filter((layer) => !isLabels(layer)),
+                    ...page.filter(isUnderLabels),
+                    ...next.layers.filter(isLabels),
+                    ...page.filter((layer) => !isUnderLabels(layer)),
+                ],
+            }
+        },
+    })
+    const dark = Boolean(baseLayers[name].dark)
+    if (dark !== darkBackground) {
+        darkBackground = dark
+        for (const listener of darkBackgroundListeners) listener(dark)
+    }
+    return true
+}
 
 // MapLibre fails here when it cannot draw (see core/capabilities.js): the page
 // then says why, where it would otherwise stay blank.
@@ -64,21 +205,8 @@ const createMap = (options) => {
 
 export const map = createMap({
     container: "map",
-    style: {
-        version: 8,
-        sources: Object.fromEntries(
-            Object.entries(baseLayers).map(([name, url]) => [
-                baseLayerId(name),
-                { type: "raster", tiles: [url], tileSize: 256, maxzoom: MAX_TILE_ZOOM, attribution },
-            ]),
-        ),
-        layers: Object.keys(baseLayers).map((name) => ({
-            id: baseLayerId(name),
-            type: "raster",
-            source: baseLayerId(name),
-            layout: { visibility: name === selectedBaseLayer ? "visible" : "none" },
-        })),
-    },
+    // empty: the background is put in once it is ready (see showBaseLayer)
+    style: { version: 8, sources: {}, layers: [] },
     center: [defaultLng, defaultLat],
     zoom: defaultZoom - OSM_ZOOM_OFFSET,
     maxZoom: MAX_TILE_ZOOM + 2 - OSM_ZOOM_OFFSET,
@@ -103,6 +231,18 @@ export const map = createMap({
 
 map.touchZoomRotate.disableRotation()
 map.keyboard.disableRotation()
+
+// The empty style the map starts with. A new one given before it has loaded
+// makes MapLibre build the style twice, and say so.
+const emptyStyleLoaded = new Promise((resolve) => map.once("style.load", resolve))
+
+// Americana draws its road shields and some of its icons in code of its own,
+// which the page does not have, so they are left out. Their images are named
+// by what they show, over several lines; the page's own never are.
+// They are given an empty image, without which MapLibre warns of each.
+map.setMissingStyleImageResolver((id) => {
+    if (id.includes("\n") && !map.hasImage(id)) map.addImage(id, { width: 1, height: 1, data: new Uint8Array(4) })
+})
 
 // Resolves when layers can be added.
 export const mapReady = new Promise((resolve) => map.once("load", resolve))
@@ -201,29 +341,103 @@ const control = (element) => ({
     onRemove: () => element.remove(),
 })
 
-// base layer
-const layerSelect = createElementFromHTML(`
-    <div class="maplibregl-ctrl maplibregl-ctrl-group">
-        <select class="form-select form-select-sm border-0" title="Background map" aria-label="Background map"></select>
+// map layers: a button with the layers icon, which opens a panel beside it to
+// choose the background. The panel stays open while choosing, so that the
+// backgrounds can be compared, and closes from the button, Escape or a click
+// elsewhere.
+const layerControl = createElementFromHTML(`
+    <div class="maplibregl-ctrl maplibregl-ctrl-group layer-control">
+        <button type="button" title="Map layers" aria-label="Map layers" aria-expanded="false" aria-controls="layer-panel">
+            <img src="static/img/icons/layers.svg" height="20" alt="">
+        </button>
+        <div id="layer-panel" class="layer-panel d-none">
+            <fieldset>
+                <legend>Background</legend>
+            </fieldset>
+        </div>
     </div>`)
-for (const name of Object.keys(baseLayers)) {
-    const option = document.createElement("option")
-    option.value = name
-    option.innerText = name
-    option.selected = name === selectedBaseLayer
-    layerSelect.firstElementChild.appendChild(option)
+const layerButton = layerControl.querySelector("button")
+const layerPanel = layerControl.querySelector(".layer-panel")
+const backgroundList = layerPanel.querySelector("fieldset")
+
+for (const [name, { label }] of Object.entries(baseLayers)) {
+    const choice = createElementFromHTML(`
+        <label class="form-check">
+            <input class="form-check-input" type="radio" name="base-layer">
+            <span class="form-check-label"></span>
+        </label>`)
+    const input = choice.querySelector("input")
+    input.value = name
+    input.checked = name === selectedBaseLayer
+    choice.querySelector("span").textContent = label
+    backgroundList.appendChild(choice)
 }
-layerSelect.firstElementChild.onchange = (e) => {
-    selectedBaseLayer = e.target.value
+
+const checkBackground = (name) => {
+    for (const input of backgroundList.querySelectorAll("input")) input.checked = input.value === name
+}
+
+const saveBackground = (name) => {
     try {
-        localStorage.setItem("baseLayer", selectedBaseLayer)
+        localStorage.setItem("baseLayer", name)
     } catch {
         // storage is full or turned off: the default layer is shown next time
     }
-    for (const name of Object.keys(baseLayers))
-        map.setLayoutProperty(baseLayerId(name), "visibility", name === selectedBaseLayer ? "visible" : "none")
 }
-map.addControl(control(layerSelect), "top-right")
+
+const backgroundFailed = (name, error) =>
+    showMessage(
+        "warning",
+        "The background map could not be loaded",
+        `<p>${escapeHtml(baseLayers[name].label)}: ${escapeHtml(String(error?.message ?? error))}</p>` +
+            `<p class="mb-0">${escapeHtml(baseLayers[selectedBaseLayer].label)} is shown instead.</p>`,
+    )
+
+// The background changes once its style has arrived. One that cannot be
+// fetched leaves the one before.
+backgroundList.onchange = async (e) => {
+    const name = e.target.value
+    try {
+        if (!(await showBaseLayer(name))) return
+    } catch (error) {
+        checkBackground(selectedBaseLayer)
+        backgroundFailed(name, error)
+        return
+    }
+    selectedBaseLayer = name
+    saveBackground(name)
+}
+
+// The background chosen last time, or the default when that cannot be fetched now.
+showBaseLayer(selectedBaseLayer).catch((error) => {
+    const failed = selectedBaseLayer
+    selectedBaseLayer = DEFAULT_BASE_LAYER
+    checkBackground(selectedBaseLayer)
+    showBaseLayer(selectedBaseLayer)
+    backgroundFailed(failed, error)
+})
+
+const setLayerPanelOpen = (open) => {
+    layerPanel.classList.toggle("d-none", !open)
+    layerButton.setAttribute("aria-expanded", String(open))
+    layerButton.classList.toggle("active", open)
+}
+const isLayerPanelOpen = () => !layerPanel.classList.contains("d-none")
+
+layerButton.onclick = () => {
+    setLayerPanelOpen(!isLayerPanelOpen())
+    if (isLayerPanelOpen()) backgroundList.querySelector("input:checked")?.focus()
+}
+document.addEventListener("pointerdown", (e) => {
+    if (isLayerPanelOpen() && !layerControl.contains(e.target)) setLayerPanelOpen(false)
+})
+layerControl.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !isLayerPanelOpen()) return
+    e.stopPropagation()
+    setLayerPanelOpen(false)
+    layerButton.focus()
+})
+map.addControl(control(layerControl), "top-right")
 
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right")
 
