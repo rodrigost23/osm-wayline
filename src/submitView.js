@@ -8,6 +8,7 @@ import { showCheckedStops } from "./busStopsLayer.js"
 import { collectionKey, stopKeys, stopKindOf } from "./core/stops.js"
 import { escapeHtml, stopNameHtml, styleStopName } from "./core/text.js"
 import { pinPlacer } from "./core/visibility.js"
+import { SEVERITY_LOW } from "./engine/codes.js"
 import { loginAndReturn } from "./loginReturn.js"
 import { slideTo } from "./map.js"
 import { showMessage } from "./messageBox.js"
@@ -44,6 +45,11 @@ let shownKeys = null
 let shownSignature = null
 let shownCollections = []
 
+// The stops that left the list while the route had errors, by the same keys. Such a route can be
+// cut short, by a missing way, and leave out the stops after the gap; they keep their checks and
+// marks, and are not new when the gap is mended. A route without errors settles the list.
+let heldKeys = new Set()
+
 const placeKeys = (busStops) => {
     const passes = new Map()
     return busStops.map((collection) => {
@@ -60,11 +66,13 @@ const forgetChecks = () => {
     shownKeys = null
     shownSignature = null
     shownCollections = []
+    heldKeys = new Set()
     routeSummary.innerHTML = ""
     showCheckedOnMap()
 }
 
-const processRouteStops = (data) => {
+// complete: whether the route has no errors, so that its stops are all the route's stops
+const processRouteStops = (data, complete) => {
     // the vehicle of the route, as on the map pins
     const stopKind = stopKindOf(session.tags)
 
@@ -72,14 +80,22 @@ const processRouteStops = (data) => {
     const signature = `${stopKind}|${keys.join("|")}`
     if (signature === shownSignature) return
 
-    // a stop that was not in the list before is marked
+    // a stop that was not in the list before, nor held, is marked
     const previousKeys = shownKeys === null ? null : new Set(shownKeys)
-    const added = previousKeys === null ? [] : keys.filter((key) => !previousKeys.has(key))
+    const added = previousKeys === null ? [] : keys.filter((key) => !previousKeys.has(key) && !heldKeys.has(key))
 
-    // a stop taken off the route loses its check and its mark: one put back
-    // (or added again elsewhere) is to be checked again
-    checked = new Set(keys.filter((key) => checked.has(key)))
-    marked = new Set([...keys.filter((key) => marked.has(key)), ...added])
+    if (complete) {
+        // a stop taken off the route loses its check and its mark: one put back
+        // (or added again elsewhere) is to be checked again
+        checked = new Set(keys.filter((key) => checked.has(key)))
+        marked = new Set([...keys.filter((key) => marked.has(key)), ...added])
+        heldKeys = new Set()
+    } else {
+        // a stop that left the list is held, with its check and its mark, until the route has no errors
+        const shown = new Set(keys)
+        heldKeys = new Set([...heldKeys, ...(previousKeys ?? [])].filter((key) => !shown.has(key)))
+        marked = new Set([...marked, ...added])
+    }
 
     // the list is built again in place: where it was scrolled to stays
     const scrollTop = summaryScroller.scrollTop
@@ -204,10 +220,12 @@ onViewShown((name) => {
 // that comes next fills it in again, with the checks kept. It is shown for any
 // route that was worked out, whatever its warnings and errors: the stops are
 // what those are about. Only a calculation that failed leaves it as it was.
+// A route with errors can be cut short, so the stops it leaves out are held
+// (see heldKeys) rather than taken off the list's checks.
 session.on("route", ({ route }) => {
     routeSummary.classList.toggle("route-summary-stale", !route)
     submitDownloadBtn.disabled = !route
-    if (route) processRouteStops(route)
+    if (route) processRouteStops(route, route.warnings.every((warning) => warning.severity === SEVERITY_LOW))
     updateUploadButton()
 })
 

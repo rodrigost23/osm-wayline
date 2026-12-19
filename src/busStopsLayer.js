@@ -3,7 +3,7 @@
 import RBush from "rbush"
 import { clearBusStopsPopup, entryExitText, markEntryExit, showContextMenu } from "./stopPopup.js"
 import { entryExitEntry, stopEntry } from "./core/history.js"
-import { entryExitInEffect, isStopMember, stopElement, stopKeys, stopKindOf } from "./core/stops.js"
+import { collectionKey, entryExitInEffect, isStopMember, stopElement, stopKeys, stopKindOf } from "./core/stops.js"
 import { routeRefsHtml, stopLabel } from "./core/text.js"
 import { memberSegmentBoxes, visibleStops } from "./core/visibility.js"
 import { WARNING_STOPS_FAR_AWAY, WARNING_STOPS_NOT_REACHED } from "./engine/codes.js"
@@ -102,6 +102,14 @@ const stopAt = (index) => (session.stops?.[index] ? stopElement(session.stops[in
 // route, the user's own choice if there is one.
 const entryExitOf = (collection) => entryExitInEffect(collection, session.route?.members) ?? collection.entryExit ?? null
 
+// The stop's number in the stop list (its first pass, for a stop the route passes twice), or
+// null while there is no route or the route does not reach it.
+const routeNumberOf = (collection) => {
+    const key = collectionKey(collection)
+    const index = session.route?.busStops.findIndex((other) => collectionKey(other) === key) ?? -1
+    return index === -1 ? null : index + 1
+}
+
 // the stop whose popup offers the choices, while it may be open
 let choicesFor = null
 
@@ -140,6 +148,6 @@ setMapHandlers({
               }
             : null
         choicesFor = entryExit ? index : null
-        showContextMenu(latLng, stop, entryExit, entryExit ? index + 1 : null)
+        showContextMenu(latLng, stop, entryExit, entryExit ? routeNumberOf(collection) : null)
     },
 })
