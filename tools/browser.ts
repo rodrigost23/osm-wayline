@@ -5,7 +5,7 @@ import { existsSync } from "node:fs"
 
 export const findBrowser = () => {
     const path = [
-        process.env.BROWSER_PATH,
+        process.env["BROWSER_PATH"],
         "C:/Program Files/Google/Chrome/Application/chrome.exe",
         "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
         "/usr/bin/google-chrome",

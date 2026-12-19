@@ -1,7 +1,7 @@
 // Takes docs/editor.webp, the picture of the editor in the README: opens a
 // relation in headless Chrome or Edge and waits for its route.
 //
-//   node tools/build-screenshot.mjs [output path]
+//   node tools/build-screenshot.ts [output path]
 //
 // Take it again when the page has changed. It shows the relation as it is on
 // OpenStreetMap that day, so look at the picture before using it: RELATION and
@@ -16,7 +16,7 @@ import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
-import { findBrowser } from "./browser.mjs"
+import { findBrowser } from "./browser.ts"
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
 const OUT = resolve(process.argv[2] ?? join(ROOT, "docs/editor.webp"))
@@ -33,7 +33,7 @@ const QUALITY = 88
 const SERVER_PORT = 8766
 const DEBUG_PORT = 9334
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const work = mkdtempSync(join(tmpdir(), "humpty-screenshot-"))
 const browserPath = findBrowser()
 const server = spawn(process.execPath, [join(ROOT, "node_modules/vite/bin/vite.js"), "--port", String(SERVER_PORT), "--strictPort"], { cwd: ROOT, stdio: "ignore" })
@@ -44,12 +44,12 @@ const browser = spawn(
 )
 
 const take = async () => {
-    let target = null
+    let target: { type: string; webSocketDebuggerUrl: string } | null | undefined = null
     for (let attempt = 0; attempt < 50 && !target; attempt++) {
         await sleep(200)
         try {
             const targets = await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`)).json()
-            target = targets.find((t) => t.type === "page")
+            target = targets.find((t: { type: string }) => t.type === "page")
         } catch {}
     }
     if (!target) throw new Error("could not connect to the browser")
@@ -60,27 +60,32 @@ const take = async () => {
         socket.onerror = () => reject(new Error("could not connect to the browser"))
     })
     let nextId = 1
-    const waiting = new Map()
+    // What the browser's DevTools protocol answers to a call.
+    type Answer = { id: number; result?: any; error?: { message: string } }
+    const waiting = new Map<number, (answer: Answer) => void>()
     socket.onmessage = (event) => {
-        const message = JSON.parse(event.data)
+        // TODO(ts-migration): the browser's answers are assumed to have this shape, not checked
+        const message: Answer = JSON.parse(event.data)
         waiting.get(message.id)?.(message)
         waiting.delete(message.id)
     }
-    const send = async (method, params = {}) => {
+    // What a call gives back is not typed, so each caller assumes its shape.
+    // TODO(ts-migration): the result is not typed, not checked
+    const send = async (method: string, params: object = {}): Promise<any> => {
         const id = nextId++
-        const answer = new Promise((resolve) => waiting.set(id, resolve))
+        const answer = new Promise<Answer>((resolve) => waiting.set(id, resolve))
         socket.send(JSON.stringify({ id, method, params }))
         const { result, error } = await answer
         if (error) throw new Error(`${method}: ${error.message}`)
         return result
     }
-    const evaluate = async (expression) => {
+    const evaluate = async (expression: string) => {
         const { result, exceptionDetails } = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })
         if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text)
         return result.value
     }
     // Waits until the expression is true; stops at once when the page shows an error.
-    const waitFor = async (what, expression, timeout = 180000) => {
+    const waitFor = async (what: string, expression: string, timeout = 180000) => {
         const start = Date.now()
         while (!(await evaluate(expression))) {
             const message = await evaluate(`document.querySelector("#message-modal.show")?.innerText ?? ""`)
@@ -112,7 +117,8 @@ const take = async () => {
 try {
     await take()
 } catch (error) {
-    console.error(`FAIL: ${error.message}`)
+    // TODO(ts-migration): cast to Error, not checked
+    console.error(`FAIL: ${(error as Error).message}`)
     process.exitCode = 1
 } finally {
     browser.kill()

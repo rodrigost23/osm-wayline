@@ -2,7 +2,7 @@
 // the syntax, the imports and what they export. `npm test` only loads the
 // modules that run under Node, so the rest is checked here.
 //
-//   node tools/check.mjs
+//   node tools/check.ts
 //
 // 1. The layers hold: the engine imports nothing outside itself, core imports
 //    only core and the engine, and every module of both loads under Node.
@@ -12,18 +12,17 @@
 // eslint-plugin-boundaries) once the code is TypeScript, then delete this file.
 // The layers are defined by folder names here, so a move of the code means a
 // change in this file too.
-import { spawnSync } from "node:child_process"
 import { readFileSync, readdirSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
-const rel = (path) => relative(ROOT, path).replaceAll("\\", "/")
+const rel = (path: string) => relative(ROOT, path).replaceAll("\\", "/")
 
 // recordings and test output, which are not in the repository (see .gitignore)
-const IGNORED = (path) => rel(path).startsWith("tests/out/") || rel(path).startsWith("tests/fixtures/")
+const IGNORED = (path: string) => rel(path).startsWith("tests/out/") || rel(path).startsWith("tests/fixtures/")
 
-const scripts = (dir, extensions) =>
+const scripts = (dir: string, extensions: string[]) =>
     readdirSync(join(ROOT, dir), { recursive: true, withFileTypes: true })
         .filter((entry) => entry.isFile() && extensions.some((extension) => entry.name.endsWith(extension)))
         .map((entry) => join(entry.parentPath, entry.name))
@@ -33,32 +32,39 @@ const scripts = (dir, extensions) =>
 // the page's modules, in JavaScript and in TypeScript; main.ts is the entry point, which nothing imports
 const pageModules = scripts("src", [".js", ".ts"])
 
-const layerOf = (path) => {
+// The part of the code a module belongs to.
+type Layer = "engine" | "core" | "page"
+
+const layerOf = (path: string): Layer => {
     const name = rel(path)
     if (name.startsWith("src/engine/")) return "engine"
     if (name.startsWith("src/core/")) return "core"
     return "page"
 }
 
-const problems = []
-const problem = (path, message) => problems.push(`${rel(path)}: ${message}`)
+const problems: string[] = []
+const problem = (path: string, message: string) => problems.push(`${rel(path)}: ${message}`)
 
 // comments out; good enough for this code, which has no "//" inside strings
 // other than in addresses
-const withoutComments = (source) => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1")
+const withoutComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1")
 
 // the relative specifiers a module imports, statically, dynamically or as a worker
-const importsOf = (source) => {
-    const specs = []
-    for (const match of source.matchAll(/^\s*(?:import|export)\s+[^"';]*?\s+from\s+["']([^"']+)["']/gm)) specs.push({ spec: match[1], worker: false })
-    for (const match of source.matchAll(/^\s*import\s+["']([^"']+)["']/gm)) specs.push({ spec: match[1], worker: false })
-    for (const match of source.matchAll(/import\(\s*["']([^"']+)["']\s*\)/g)) specs.push({ spec: match[1], worker: false })
+const importsOf = (source: string) => {
+    const specs: { spec: string; worker: boolean }[] = []
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+    for (const match of source.matchAll(/^\s*(?:import|export)\s+[^"';]*?\s+from\s+["']([^"']+)["']/gm)) specs.push({ spec: match[1]!, worker: false })
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+    for (const match of source.matchAll(/^\s*import\s+["']([^"']+)["']/gm)) specs.push({ spec: match[1]!, worker: false })
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+    for (const match of source.matchAll(/import\(\s*["']([^"']+)["']\s*\)/g)) specs.push({ spec: match[1]!, worker: false })
     // a worker is started from a file as well, which runs apart from the page
-    for (const match of source.matchAll(/new\s+URL\(\s*["']([^"']+)["']\s*,\s*import\.meta\.url\s*\)/g)) specs.push({ spec: match[1], worker: true })
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+    for (const match of source.matchAll(/new\s+URL\(\s*["']([^"']+)["']\s*,\s*import\.meta\.url\s*\)/g)) specs.push({ spec: match[1]!, worker: true })
     return specs
 }
 
-const edges = new Map(pageModules.map((path) => [path, []]))
+const edges = new Map(pageModules.map((path): [string, string[]] => [path, []]))
 
 for (const path of pageModules) {
     for (const { spec, worker } of importsOf(withoutComments(readFileSync(path, "utf8")))) {
@@ -91,15 +97,15 @@ for (const path of pageModules.filter((path) => layerOf(path) !== "page")) {
 // --- 2. cycles ---
 
 // strongly connected components (Tarjan); those of more than one module are cycles
-const cycles = []
+const cycles: string[][] = []
 {
     let counter = 0
-    const index = new Map()
-    const low = new Map()
-    const stack = []
+    const index = new Map<string, number>()
+    const low = new Map<string, number>()
+    const stack: string[] = []
     const onStack = new Set()
 
-    const visit = (node) => {
+    const visit = (node: string) => {
         index.set(node, counter)
         low.set(node, counter)
         counter++
@@ -114,7 +120,7 @@ const cycles = []
         }
 
         if (low.get(node) === index.get(node)) {
-            const component = []
+            const component: string[] = []
             let member
             do {
                 member = stack.pop()

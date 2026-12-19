@@ -3,9 +3,9 @@
 ```sh
 npm test                                  # everything below, under Node
 npm run check                             # layering and import cycles of the page's scripts
-npm run typecheck                         # TypeScript: syntax, imports and exports of every script, and all of the TypeScript
-node tests/browser_smoke.ts              # the whole page in headless Chrome or Edge, downloading with Postpass
-node tests/browser_smoke.ts --overpass   # the same, downloading with Overpass
+npm run typecheck                         # TypeScript, with the strict settings of tsconfig.json
+node tests/browser_smoke.ts               # the whole page in headless Chrome or Edge, downloading with Postpass
+node tests/browser_smoke.ts --overpass    # the same, downloading with Overpass
 ```
 
 `npm test`, `npm run check` and `npm run typecheck` run on GitHub for every push and pull request, on Node 24.
@@ -31,18 +31,16 @@ are of these kinds:
 ## The check
 
 `npm run check` covers what the tests cannot reach. The tests only load the modules that run
-under Node, so the check holds the layers of the page's JavaScript (`src/`) apart: `engine/`
+under Node, so the check holds the layers of the page's code (`src/`) apart: `engine/`
 imports nothing outside itself, `core/` only itself and the engine, both must load without a
-page, and no modules may import each other in a circle. Files already in TypeScript are not in
-it yet.
+page, and no modules may import each other in a circle.
 
 ## The typecheck
 
-`npm run typecheck` runs TypeScript twice. `tsconfig.strict.json` lists the files already in
-TypeScript, and any error in them fails. `tsconfig.json` takes in every script, with the
-JavaScript checked loosely: there only an error in syntax, an import of a file that does not
-exist, or of something the file does not export fails, as the check did before. The rest of
-the JavaScript's errors are counted and left for the move to TypeScript.
+`npm run typecheck` runs TypeScript on `tsconfig.json`, which covers the page's code, the tests,
+the tools and `vite.config.ts` with strict settings. Any error fails. Each type cast and non-null
+assertion left from the move to TypeScript is marked `TODO(ts-migration)`, to be checked and
+removed.
 
 ## The browser smoke test
 
@@ -76,7 +74,7 @@ Next to each map, `*-after.osm` is the same map after the engine has run every c
 route shortened as its `_test_edit` says, the change applied, unchanged cases included. Objects the
 change touched are tagged `_test_change=modified` or `created`, and a route that got warnings about
 other relations `_test_warnings` (`A relation_invalid`: the relation labelled A). Open both in JOSM
-to review a case. `node tools/build-after-maps.mjs` writes them again; run it after changing a map or
+to review a case. `node tools/build-after-maps.ts` writes them again; run it after changing a map or
 what the engine does with one, and review the difference. `test_restrictions.ts` fails while they
 are out of date.
 

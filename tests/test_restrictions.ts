@@ -220,6 +220,6 @@ for (const url of TEST_MAPS) {
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     test(`${name!.replace(/\.osm$/, "-after.osm")} is what the engine makes of ${name}`, async () => {
         const stored = readFileSync(afterUrl(url), "utf8").replace(/\r\n/g, "\n")
-        assert.equal(stored, await buildAfterMap(url), "out of date: run node tools/build-after-maps.mjs and review the difference")
+        assert.equal(stored, await buildAfterMap(url), "out of date: run node tools/build-after-maps.ts and review the difference")
     })
 }

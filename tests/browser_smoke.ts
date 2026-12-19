@@ -17,7 +17,7 @@
 // With --overpass it first sets "Download from" to Overpass in Settings, the
 // way a visitor does, and uses the configured
 // Overpass servers: those the development server is given (OVERPASS_URL,
-// OVERPASS_SECONDARY_URL, or the files vite.config.js reads in the repository root), and
+// OVERPASS_SECONDARY_URL, or the files vite.config.ts reads in the repository root), and
 // otherwise the public one in src/config.ts.
 //
 // SMOKE_SERVER_PORT and SMOKE_DEBUG_PORT change the two local ports it uses.
@@ -27,7 +27,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { findBrowser } from "../tools/browser.mjs"
+import { findBrowser } from "../tools/browser.ts"
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..")
 const args = process.argv.slice(2).filter((arg) => !arg.startsWith("--"))

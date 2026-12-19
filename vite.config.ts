@@ -14,7 +14,7 @@ const root = dirname(fileURLToPath(import.meta.url))
 // OVERPASS_PRIMARY_URL, then .overpass-url in this folder; followed by
 // OVERPASS_SECONDARY_URL, then .overpass-secondary-url. These URLs can be
 // secret, so they are never logged.
-const readTrimmed = (path) => {
+const readTrimmed = (path: string) => {
     try {
         return readFileSync(path, "utf8").trim() || null
     } catch {
@@ -24,8 +24,8 @@ const readTrimmed = (path) => {
 
 const privateOverpassUrls = () =>
     [
-        process.env.OVERPASS_URL || process.env.OVERPASS_PRIMARY_URL || readTrimmed(join(root, ".overpass-url")),
-        process.env.OVERPASS_SECONDARY_URL || readTrimmed(join(root, ".overpass-secondary-url")),
+        process.env["OVERPASS_URL"] || process.env["OVERPASS_PRIMARY_URL"] || readTrimmed(join(root, ".overpass-url")),
+        process.env["OVERPASS_SECONDARY_URL"] || readTrimmed(join(root, ".overpass-secondary-url")),
     ].filter((url) => url && /^https?:\/\//.test(url))
 
 const privateEndpoints = {
@@ -35,11 +35,11 @@ const privateEndpoints = {
         const count = privateOverpassUrls().length
         if (count > 0) console.log(`Using ${count} private Overpass endpoint(s) from local configuration`)
     },
-    transform(code, id) {
+    transform(code: string, id: string) {
         if (id !== join(root, "src/config.ts")) return null
         const urls = privateOverpassUrls()
         if (urls.length === 0) return null
-        return `${code}\n// added by vite.config.js\nconfig.defaultOverpassUrls.unshift(...${JSON.stringify(urls)})\n`
+        return `${code}\n// added by vite.config.ts\nconfig.defaultOverpassUrls.unshift(...${JSON.stringify(urls)})\n`
     },
 }
 
@@ -52,11 +52,13 @@ const copiedFiles = {
         const out = join(root, "dist")
         mkdirSync(join(out, "licenses"), { recursive: true })
         cpSync(join(root, "LICENSE"), join(out, "LICENSE"))
+        // TODO(ts-migration): cast to [from: string, to: string][], not checked
         for (const [from, to] of [
             ["node_modules/maplibre-gl/LICENSE.txt", "licenses/maplibre-gl.txt"],
             ["node_modules/bootstrap/LICENSE", "licenses/bootstrap.txt"],
             ["node_modules/rbush/LICENSE", "licenses/rbush.txt"],
-        ])
+        // TODO(ts-migration): cast to [from: string, to: string][], not checked
+        ] as [from: string, to: string][])
             if (existsSync(join(root, from))) cpSync(join(root, from), join(out, to))
     },
 }

@@ -72,7 +72,7 @@ it:
 | The relation's tags and the user's changes to them: what a tag can be changed to, what a new key may look like, and that only changed tags are touched on upload | [tags.ts](../src/engine/tags.ts) |
 | How the ways a route uses are cut for upload | [cutWays.ts](../src/engine/cutWays.ts) |
 | The other relations of a way that is cut | [parentRelations.ts](../src/engine/parentRelations.ts) |
-| Which side of the road traffic keeps to | [drivingSide.ts](../src/engine/drivingSide.ts), with the outlines in [leftHandTraffic.ts](../src/engine/leftHandTraffic.ts) made by [tools/build-left-hand-traffic.mjs](../tools/build-left-hand-traffic.mjs) |
+| Which side of the road traffic keeps to | [drivingSide.ts](../src/engine/drivingSide.ts), with the outlines in [leftHandTraffic.ts](../src/engine/leftHandTraffic.ts) made by [tools/build-left-hand-traffic.ts](../tools/build-left-hand-traffic.ts) |
 | The checks on a calculated route, and the codes of warnings and errors | [warnings.ts](../src/engine/warnings.ts), [codes.ts](../src/engine/codes.ts) |
 
 ## Finding routes in view

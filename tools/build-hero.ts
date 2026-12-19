@@ -3,8 +3,8 @@
 // logo on a brick wall, with a street map for a shell and a route that stitches
 // its crack.
 //
-//   node tools/build-hero.mjs [output path]
-//   node tools/build-hero.mjs --sticker <output path, .png>
+//   node tools/build-hero.ts [output path]
+//   node tools/build-hero.ts --sticker <output path, .png>
 //
 // With --sticker it draws only the egg, upright on a transparent background with
 // a white border to cut along: a PNG of 2220 x 2940, and beside it the same as
@@ -38,13 +38,13 @@ import { tmpdir } from "node:os"
 import { dirname, extname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
-import { findBrowser } from "./browser.mjs"
+import { findBrowser } from "./browser.ts"
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
 const STICKER = process.argv.includes("--sticker")
 const outPath = process.argv.slice(2).find((arg) => !arg.startsWith("--"))
 if (STICKER && extname(outPath ?? "") !== ".png") {
-    console.error("usage: node tools/build-hero.mjs --sticker <output path, .png>")
+    console.error("usage: node tools/build-hero.ts --sticker <output path, .png>")
     process.exit(2)
 }
 const OUT = resolve(outPath ?? join(ROOT, "public/img/hero.png"))
@@ -56,7 +56,7 @@ const WALL_TOP = 532
 
 const NAME = `Hum<tspan fill="#b5462f">PT</tspan>y-osm`
 const TAGLINE = `Put <tspan class="pt">P</tspan>ublic <tspan class="pt">T</tspan>ransport routes back together`
-const VEHICLES = [
+const VEHICLES: [name: string, label: string][] = [
     ["bus", "Bus"],
     ["trolleybus", "Trolleybus"],
     ["tram", "Tram"],
@@ -79,15 +79,19 @@ const STREETS_Y = [-34, 52, 112, 170, 228, 286, 344, 402, 470]
 
 // Blocks of more than one cell, and parks: [column, row, columns, rows, park].
 // Every other cell is a block of its own.
-const BLOCKS = [
+// A block: [column, row, columns, rows, park]; a point of the grid: [x, y].
+type Block = [column: number, row: number, columns: number, rows: number, park?: boolean]
+type Point = [x: number, y: number]
+
+const BLOCKS: Block[] = [
     [1, 0, 1, 2], [2, 1, 2, 1], [4, 1, 2, 1], [4, 2, 2, 1, true], [4, 3, 1, 1, true],
     [5, 3, 1, 2], [0, 3, 2, 2, true], [3, 2, 1, 2], [2, 4, 2, 1], [4, 4, 1, 2],
     [0, 5, 2, 1], [2, 5, 1, 2], [3, 6, 2, 1], [0, 6, 1, 2], [3, 7, 2, 1],
 ]
 
 // From corner to corner, each at the end of a straight part.
-const ROUTE = [[225, 402], [166, 402], [166, 112], [284, 112], [284, 344], [343, 344], [343, 199]]
-const STOPS = [[166, 325], [166, 150], [225, 112], [284, 165], [313, 344]]
+const ROUTE: Point[] = [[225, 402], [166, 402], [166, 112], [284, 112], [284, 344], [343, 344], [343, 199]]
+const STOPS: Point[] = [[166, 325], [166, 150], [225, 112], [284, 165], [313, 344]]
 
 // --- the egg: "egg_with_crack" from Pinhead (https://pinhead.ink, CC0), as in
 // public/img/favicon/icon.svg, in its own units, EGG_UNIT to one of the map ---
@@ -103,7 +107,9 @@ const EGG_UPPER =
 const EGG_LOWER =
     "M2.44 5.9L3.48 5.99L3.41 9.22L7.16 7.7L7.81 10.12L10.72 9.34L12.48 10.91L12.72 11.14C12.13 13.28 10.53 15 7.5 15C3.5 15 2 12 2 9C2 8.14 2.12 7.23 2.33 6.34L2.44 5.9Z"
 // the right side of the outline, as [x values, y values] of its two curves
-const EGG_SIDE = [
+// the four control values of a curve along one axis
+type Curve = [number, number, number, number]
+const EGG_SIDE: [xs: Curve, ys: Curve][] = [
     [[7.5, 10.5, 13, 13], [0, 0, 5, 9]],
     [[13, 13, 11.5, 7.5], [9, 12, 15, 15]],
 ]
@@ -133,48 +139,53 @@ const drawBricks = () => {
 
 // --- bending the grid round the egg ---
 
-const bezier = (p, t) => (1 - t) ** 3 * p[0] + 3 * (1 - t) ** 2 * t * p[1] + 3 * (1 - t) * t * t * p[2] + t ** 3 * p[3]
+const bezier = (p: Curve, t: number) => (1 - t) ** 3 * p[0] + 3 * (1 - t) ** 2 * t * p[1] + 3 * (1 - t) * t * t * p[2] + t ** 3 * p[3]
 
-const side = []
+const side: [y: number, halfWidth: number][] = []
 for (const [xs, ys] of EGG_SIDE) {
     for (let t = 0; t <= 1; t += 0.005) side.push([bezier(ys, t) * EGG_UNIT, (bezier(xs, t) - 7.5) * EGG_UNIT])
 }
-const halfWidth = (y) => {
+const halfWidth = (y: number) => {
     const next = side.findIndex(([sideY]) => sideY >= y)
-    if (next === 0) return side[0][1]
-    if (next === -1) return side.at(-1)[1]
-    const [[y1, w1], [y2, w2]] = [side[next - 1], side[next]]
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+    if (next === 0) return side[0]![1]
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+    if (next === -1) return side.at(-1)![1]
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+    const [[y1, w1], [y2, w2]] = [side[next - 1]!, side[next]!]
     return w1 + ((w2 - w1) * (y - y1)) / (y2 - y1)
 }
 
 // Streets that go up follow the shell like meridians, streets across sag like
 // parallels.
-const wrap = ([x, y]) => {
+const wrap = ([x, y]: Point): Point => {
     const across = (x - 225) / 165
     const narrowing = 0.4 + 0.6 * (halfWidth(Math.max(0, Math.min(450, y))) / 165)
     return [225 + (x - 225) * narrowing, y + 16 * (1 - across * across) - 8]
 }
 
 // a path through the points, bent: each straight part in short steps
-const bentPath = (points, close = "") => {
-    const bent = [wrap(points[0])]
+const bentPath = (points: Point[], close = "") => {
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+    const bent = [wrap(points[0]!)]
     for (let i = 1; i < points.length; i++) {
-        const [[x1, y1], [x2, y2]] = [points[i - 1], points[i]]
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+        const [[x1, y1], [x2, y2]] = [points[i - 1]!, points[i]!]
         const steps = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 4))
         for (let k = 1; k <= steps; k++) bent.push(wrap([x1 + ((x2 - x1) * k) / steps, y1 + ((y2 - y1) * k) / steps]))
     }
     return "M" + bent.map((point) => point.map((c) => c.toFixed(2)).join(" ")).join("L") + close
 }
-const bentBox = (x, y, w, h) => bentPath([[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]], "Z")
+const bentBox = (x: number, y: number, w: number, h: number) => bentPath([[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]], "Z")
 
 // --- blocks, streets and buildings ---
 
 const COLUMNS = STREETS_X.length - 1
 const ROWS = STREETS_Y.length - 1
 
-const blocks = []
-const blockOf = new Map() // "column,row" -> its block
-const addBlock = (block) => {
+const blocks: Block[] = []
+const blockOf = new Map<string, Block>() // "column,row" -> its block
+const addBlock = (block: Block) => {
     const [column, row, columns, rows] = block
     for (let c = column; c < column + columns; c++) {
         for (let r = row; r < row + rows; r++) {
@@ -191,24 +202,27 @@ for (let c = 0; c < COLUMNS; c++) {
 
 // A street runs wherever the cells on its two sides are in different blocks.
 // -> its parts, one cell long: [from, to]
-const streets = []
+const streets: [from: Point, to: Point][] = []
 for (let c = 0; c <= COLUMNS; c++) {
     for (let r = 0; r < ROWS; r++) {
         if (c === 0 || c === COLUMNS || blockOf.get(`${c - 1},${r}`) !== blockOf.get(`${c},${r}`))
-            streets.push([[STREETS_X[c], STREETS_Y[r]], [STREETS_X[c], STREETS_Y[r + 1]]])
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+            streets.push([[STREETS_X[c]!, STREETS_Y[r]!], [STREETS_X[c]!, STREETS_Y[r + 1]!]])
     }
 }
 for (let r = 0; r <= ROWS; r++) {
     for (let c = 0; c < COLUMNS; c++) {
         if (r === 0 || r === ROWS || blockOf.get(`${c},${r - 1}`) !== blockOf.get(`${c},${r}`))
-            streets.push([[STREETS_X[c], STREETS_Y[r]], [STREETS_X[c + 1], STREETS_Y[r]]])
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+            streets.push([[STREETS_X[c]!, STREETS_Y[r]!], [STREETS_X[c + 1]!, STREETS_Y[r]!]])
     }
 }
 
 // The route and the stops are on streets: looked at every unit of the way.
-const onStreet = (x, y) => streets.some(([[x1, y1], [x2, y2]]) => x >= x1 && x <= x2 && y >= y1 && y <= y2)
+const onStreet = (x: number, y: number) => streets.some(([[x1, y1], [x2, y2]]) => x >= x1 && x <= x2 && y >= y1 && y <= y2)
 for (let i = 1; i < ROUTE.length; i++) {
-    const [[x1, y1], [x2, y2]] = [ROUTE[i - 1], ROUTE[i]]
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+    const [[x1, y1], [x2, y2]] = [ROUTE[i - 1]!, ROUTE[i]!]
     const length = Math.abs(x2 - x1) + Math.abs(y2 - y1)
     for (let k = 0; k <= length; k++) {
         const [x, y] = [x1 + ((x2 - x1) * k) / length, y1 + ((y2 - y1) * k) / length]
@@ -221,8 +235,10 @@ const drawMap = () => {
     let parks = ""
     let buildings = ""
     for (const [column, row, columns, rows, park] of blocks) {
-        const [x, y] = [STREETS_X[column], STREETS_Y[row]]
-        const [w, h] = [STREETS_X[column + columns] - x, STREETS_Y[row + rows] - y]
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+        const [x, y] = [STREETS_X[column]!, STREETS_Y[row]!]
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+        const [w, h] = [STREETS_X[column + columns]! - x, STREETS_Y[row + rows]! - y]
         if (park) {
             parks += bentBox(x, y, w, h)
             continue
@@ -256,22 +272,23 @@ const drawMap = () => {
 
 // --- pins: the page's own ---
 
-const readPin = (name) => {
+const readPin = (name: string) => {
     const source = readFileSync(join(ROOT, `public/img/pins/${name}.svg`), "utf8")
     return {
-        size: Number(source.match(/viewBox="0 0 (\d+)/)[1]),
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+        size: Number(source.match(/viewBox="0 0 (\d+)/)![1]),
         shapes: source.replace(/<!--[\s\S]*?-->/g, "").replace(/^[\s\S]*?<svg[^>]*>/, "").replace("</svg>", ""),
     }
 }
 
 // on the egg, at a point of the grid, upright when the egg leans by tilt degrees
-const pinOnMap = (name, point, size, { tilt, shadows }) => {
+const pinOnMap = (name: string, point: Point, size: number, { tilt, shadows }: { tilt: number; shadows: boolean }) => {
     const [x, y] = wrap(point)
     const pin = readPin(name)
     return `<g transform="rotate(${-tilt} ${x} ${y}) translate(${x - size / 2} ${y - size / 2}) scale(${size / pin.size})"${shadows ? ' filter="url(#pin-shadow)"' : ""}>${pin.shapes}</g>`
 }
 
-const drawVehicle = ([name, label]) => {
+const drawVehicle = ([name, label]: [string, string]) => {
     const pin = readPin(`stop_${name}_on`)
     return `<div><svg width="44" height="44" viewBox="0 0 ${pin.size} ${pin.size}"><g filter="url(#pin-shadow)">${pin.shapes}</g></svg>${label}</div>`
 }
@@ -291,7 +308,8 @@ const EGG_DEFS = `
 // The egg, 450 high, in units of the map. border: how far the white round it
 // reaches. outline: the width of a dark line round the shell, or 0. shadows:
 // whether the egg and its pins cast any.
-const drawEgg = ({ tilt, border, outline, shadows }) => `
+// TODO(ts-migration): the route's first and last points, for the start and finish pins, are asserted to exist, not checked
+const drawEgg = ({ tilt, border, outline, shadows }: { tilt: number; border: number; outline: number; shadows: boolean }) => `
     <path transform="scale(${EGG_UNIT})" d="${EGG_OUTLINE}" fill="#7c2f1e" stroke="#fff" stroke-width="${(2 * border) / EGG_UNIT}" stroke-linejoin="round"${shadows ? ' filter="url(#egg-shadow)"' : ""}/>${outline ? `
     <!-- over the inner half of the border, so that the crack reaches the outline -->
     <path transform="scale(${EGG_UNIT})" d="${EGG_OUTLINE}" fill="#7c2f1e"/>` : ""}
@@ -309,7 +327,7 @@ const drawEgg = ({ tilt, border, outline, shadows }) => `
       <path d="${route}" stroke="#fff" stroke-opacity=".75" stroke-width="4.5" stroke-dasharray="13 12"/>
     </g>
     ${STOPS.map((stop) => pinOnMap("stop_bus_on", stop, 32, { tilt, shadows })).join("")}
-    ${pinOnMap("start", ROUTE[0], 38, { tilt, shadows })}${pinOnMap("finish", ROUTE.at(-1), 38, { tilt, shadows })}`
+    ${pinOnMap("start", ROUTE[0]!, 38, { tilt, shadows })}${pinOnMap("finish", ROUTE.at(-1)!, 38, { tilt, shadows })}`
 
 const drawHero = () => `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}">
 <defs>${EGG_DEFS}

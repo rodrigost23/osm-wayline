@@ -3,7 +3,7 @@
 // map itself. See docs/TESTING.md. Run it after changing a test map or what the
 // engine does with one; tests/test_restrictions.ts fails while they differ.
 //
-//   node tools/build-after-maps.mjs
+//   node tools/build-after-maps.ts
 import { writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { TEST_MAPS, afterUrl, buildAfterMap } from "../tests/support/testMaps.ts"
