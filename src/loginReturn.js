@@ -10,7 +10,7 @@ export const loginAndReturn = ({ toSummary = false } = {}) => {
     if (session.relationId !== null) {
         saveCurrentDraft()
         const url = new URL(window.location.href)
-        url.searchParams.set("relation", session.relationId)
+        url.searchParams.set("relation", String(session.relationId))
         url.searchParams.set("load", "1")
         if (toSummary) url.searchParams.set("upload", "1")
         window.history.replaceState(null, "", url)

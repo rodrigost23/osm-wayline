@@ -1,6 +1,6 @@
 // The ways on the map: draws those of the session, and turns clicks on them
 // into changes.
-import { waysEntry } from "./core/history.js"
+import { waysEntry } from "./core/history.ts"
 import { visibleWayIds } from "./core/visibility.ts"
 import { fitToBounds } from "./map.js"
 import { tagValue } from "./engine/tags.js"

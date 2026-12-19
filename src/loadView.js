@@ -1,6 +1,6 @@
 // The load view: the form that opens a relation, and the list of unsaved changes.
 import { call, describeError, onEngineStatus } from "./engineClient.js"
-import { listDrafts, loadDraft, relationIdOfDraftKey, removeDraft } from "./core/drafts.js"
+import { listDrafts, loadDraft, relationIdOfDraftKey, removeDraft } from "./core/drafts.ts"
 import { escapeHtml, formatSavedAt, unsupportedWaysHtml } from "./core/text.ts"
 import { showMessage } from "./messageBox.js"
 import { session } from "./session.js"

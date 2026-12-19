@@ -13,7 +13,7 @@
 //              from a draft; endpointsMoved: the start or the end changed
 //   clear    the relation was closed
 //   edit     a change by the user was applied, undone or redone
-//            { changes }   as returned by resolveEntry (history.js)
+//            { changes }   as returned by resolveEntry (history.ts)
 //   route    the calculated route changed
 //            { route, error, pending }   route is null when there is none;
 //            error is set when the calculation failed; pending says that the
@@ -34,62 +34,130 @@
 import { buildCalcInput } from "../engine/calcInput.js"
 import { splitsWays } from "../engine/relationBuilder.js"
 import { applyTagChanges, effectiveTagChanges, nameOrRefOf } from "../engine/tags.js"
-import { createHistory, isEmptyEntry, resolveEntry } from "./history.js"
+import type { NewDraft } from "./drafts.ts"
+import type { Direction, HistoryEntry, ResolvedEntry, SavedHistory } from "./history.ts"
+import { createHistory, isEmptyEntry, resolveEntry } from "./history.ts"
+import type { StopCollection } from "./stops.ts"
 import { entryExitChoices, setEntryExitChoices, setStopMembers, stopMemberKeys } from "./stops.ts"
+import type { WayPiece, Ways } from "./wayPieces.ts"
 import { carryOverMembership, findPiece, piecesForDraft, piecesFromDraft } from "./wayPieces.ts"
 
+// The engine's answers are not typed yet: these name the parts the session
+// reads or sets, and leave the others open.
+
+// A warning about a route (see engine/issues.js).
+export type Warning = { severity: number; [part: string]: any }
+
+// A route as calc_route gives it (see engine/engine.js). Its line, ways,
+// stops and members are named, but not typed until the engine is.
+export type Route = {
+    warnings: Warning[]
+    relationCheck?: "pending" | "done" | "failed"
+    relationCheckError?: CallError
+    latLngs?: any
+    ways?: any
+    busStops?: any
+    members?: any
+    tagChanges?: Record<string, string | null>
+    [part: string]: any
+}
+
+// A map cell, as the engine gives and takes them (see engine/overpass.js).
+export type Cell = unknown
+
+// Which map cells were downloaded: the cells of each query, in one session of
+// the map server's (see engine/overpass.js).
+export type DownloadHistory = { session: string; history: Cell[][] }
+
+// A result of the engine's query (see engine/engine.js).
+export type QueryResult = {
+    relationVersion?: number | null
+    fetchMerge?: boolean
+    nameOrRef?: string | null
+    tags: Record<string, string>
+    ways: Ways
+    startWay?: WayPiece | null | undefined
+    stopWay?: WayPiece | null | undefined
+    busStops: StopCollection[]
+    restrictions?: unknown[] | null
+    turnNodes?: unknown
+    downloadHistory: DownloadHistory | null
+    // the map cells to download when a way is added to the route, by way ID
+    downloadTriggers: Record<string, Cell[]> | null
+    [part: string]: any
+}
+
+// What a failed engine call rejects with: an ApiError (see engineClient.js),
+// or another error, as when the worker could not be started.
+export type CallError = Error & { code?: string | null }
+
+// Runs an engine method (see engineClient.js). What it gives is not typed yet.
+export type EngineCall = (method: string, model: object, options?: { signal?: AbortSignal | null }) => Promise<any>
+
+// The session's events and what each listener is given (see above).
+export type SessionEvents = {
+    load: { data: QueryResult; draft: NewDraft | null; merge: boolean; endpointsMoved: boolean }
+    clear: Record<string, never>
+    edit: { changes: ResolvedEntry }
+    route: { route: Route | null; error: CallError | null; pending: boolean }
+    history: Record<string, never>
+}
+
+type Listener<E extends keyof SessionEvents> = (detail: SessionEvents[E]) => void
+
 // The turn-round points of a query result or a draft, or null where it has none.
-const turnNodesOf = (list) => (Array.isArray(list) ? list.filter(Number.isSafeInteger) : null)
+const turnNodesOf = (list: unknown): number[] | null => (Array.isArray(list) ? list.filter(Number.isSafeInteger) : null)
 
 // The changes to the tags in a draft, or none where they cannot be read.
-const tagChangesOf = (changes) =>
+const tagChangesOf = (changes: unknown): [string, string | null][] =>
     typeof changes === "object" && changes !== null && !Array.isArray(changes)
         ? Object.entries(changes).filter(([, value]) => value === null || typeof value === "string")
         : []
 
 // What a draft keeps of the entry and exit choices: nothing when there are
 // none, so that a draft without them is as it was before they were added.
-const entryExitDraft = (stops) => {
+const entryExitDraft = (stops: StopCollection[] | null) => {
     const choices = entryExitChoices(stops)
     return Object.keys(choices).length > 0 ? { entryExit: choices } : {}
 }
 
 export const createSession = () => {
-    const listeners = new Map()
+    const listeners = new Map<keyof SessionEvents, Set<Listener<any>>>()
 
-    const emit = (event, detail = {}) => {
+    // clear and history come with nothing to tell
+    const emit = <E extends keyof SessionEvents>(event: E, detail = {} as SessionEvents[E]) => {
         for (const listener of [...(listeners.get(event) ?? [])]) listener(detail)
     }
 
     // the relation
-    let relationId = null
-    let relationTags = null // as on OpenStreetMap, by the last result
-    let tagChanges = new Map() // the user's changes to them: key -> value, or null for a tag taken off
-    let tags = null // the first with the second made
+    let relationId: number | null = null
+    let relationTags: Record<string, string> | null = null // as on OpenStreetMap, by the last result
+    let tagChanges = new Map<string, string | null>() // the user's changes to them: key -> value, or null for a tag taken off
+    let tags: Record<string, string> | null = null // the first with the second made
     let nameOrRef = ""
-    let baseVersion = null // the relation version the changes started from
+    let baseVersion: number | null = null // the relation version the changes started from
     let edited = false
 
     // the map data, with the user's choices: `member` on ways and stops
-    let ways = null // { id: way }
-    let stops = null // [collection], see stops.ts
-    let startWay = null
-    let stopWay = null
+    let ways: Ways | null = null // { id: way }
+    let stops: StopCollection[] | null = null // [collection], see stops.ts
+    let startWay: WayPiece | null = null
+    let stopWay: WayPiece | null = null
     // the turn restrictions on the loaded ways (see engine/turnRestrictions.js)
-    let restrictions = []
+    let restrictions: unknown[] = []
     // The turn-round points: the nodes where the route may turn round and
     // drive back the way it came (see engine/turnPoints.js). A choice of the
     // user's, as `member` is: those the relation says, with what the user
     // changed.
-    let turnNodes = new Set()
-    let relationTurnNodes = [] // those the relation says, by the last result
+    let turnNodes = new Set<number>()
+    let relationTurnNodes: number[] = [] // those the relation says, by the last result
 
     // which map cells were downloaded, and which to download when a way is added
-    let downloadHistory = null
-    let downloadTriggers = null
+    let downloadHistory: DownloadHistory | null = null
+    let downloadTriggers: QueryResult["downloadTriggers"] = null
 
     // the route calculated from the above
-    let route = null
+    let route: Route | null = null
 
     let revision = 0
     let epoch = 0
@@ -107,12 +175,12 @@ export const createSession = () => {
 
     // What the route was calculated from has changed: the route goes. Called
     // before the change itself is announced.
-    const dropRoute = (pending) => {
+    const dropRoute = (pending: boolean) => {
         route = null
         emit("route", { route: null, error: null, pending })
     }
 
-    const apply = (entry, direction) => {
+    const apply = (entry: HistoryEntry, direction: Direction): ResolvedEntry | null => {
         if (!ways || !stops) return null
 
         const changes = resolveEntry(entry, direction, { ways, stops, startWay, stopWay, turnNodes: [...turnNodes], tagChanges: Object.fromEntries(tagChanges) })
@@ -121,17 +189,17 @@ export const createSession = () => {
         if (changes.stop) stopWay = changes.stop
 
         for (const [index, member] of changes.stops) {
-            const collection = stops[index]
+            const collection = stops[index]!
             if (collection.platform) collection.platform.member = member
             if (collection.stop) collection.stop.member = member
         }
 
         for (const [index, choice] of changes.entryExit ?? []) {
-            if (choice === null) delete stops[index].entryExit
-            else stops[index].entryExit = choice
+            if (choice === null) delete stops[index]!.entryExit
+            else stops[index]!.entryExit = choice
         }
 
-        for (const [id, member] of changes.ways) ways[id].member = member
+        for (const [id, member] of changes.ways) ways[id]!.member = member
 
         for (const [node, turn] of changes.turnNodes ?? []) {
             if (turn) turnNodes.add(node)
@@ -153,10 +221,10 @@ export const createSession = () => {
 
     return {
         // Returns a function that removes the listener again.
-        on(event, listener) {
+        on<E extends keyof SessionEvents>(event: E, listener: Listener<E>): () => void {
             if (!listeners.has(event)) listeners.set(event, new Set())
-            listeners.get(event).add(listener)
-            return () => listeners.get(event).delete(listener)
+            listeners.get(event)!.add(listener)
+            return () => listeners.get(event)!.delete(listener)
         },
 
         get relationId() {
@@ -216,14 +284,14 @@ export const createSession = () => {
         },
 
         // The relation that is being loaded. Its data follows with load().
-        open(id) {
+        open(id: number) {
             epoch++
             relationId = id
         },
 
         // Takes in a result of the engine's query.
         //
-        // With a draft (see drafts.js), the user's choices saved in it replace
+        // With a draft (see drafts.ts), the user's choices saved in it replace
         // those in data. Without one, a result that adds to what is loaded
         // (data.fetchMerge: more map, or the same map downloaded again) keeps
         // the choices made so far, and any other result is the relation as it
@@ -235,7 +303,7 @@ export const createSession = () => {
         // More map does not move that version on. rebase: true does: for a
         // refresh that the user asked for, to carry on from the relation as
         // it is now.
-        load(data, draft = null, { rebase = false } = {}) {
+        load(data: QueryResult, draft: NewDraft | null = null, { rebase = false }: { rebase?: boolean } = {}) {
             const merge = Boolean(data.fetchMerge) && !draft
 
             if (draft) {
@@ -260,14 +328,14 @@ export const createSession = () => {
             // moves to the new piece covering most of it, and when there is
             // none (the way was deleted on OpenStreetMap), to where the
             // relation starts or ends there.
-            const loaded = (way) => (way ? (data.ways[way.id] ?? way) : null)
+            const loaded = (way: WayPiece | null | undefined) => (way ? (data.ways[way.id] ?? way) : null)
             const before = [startWay?.id, stopWay?.id]
             if (draft) {
-                const savedPiece = (id) => (id ? findPiece({ id, nodes: draft.nodes?.[id] }, data.ways) : null)
+                const savedPiece = (id: string | null | undefined) => (id ? findPiece({ id, nodes: draft.nodes?.[id] }, data.ways) : null)
                 startWay = savedPiece(draft.startWay) ?? loaded(data.startWay)
                 stopWay = savedPiece(draft.stopWay) ?? loaded(data.stopWay)
             } else if (merge) {
-                const carried = (way) => (way ? (data.ways[way.id] ?? findPiece(way, data.ways)) : null)
+                const carried = (way: WayPiece | null) => (way ? (data.ways[way.id] ?? findPiece(way, data.ways)) : null)
                 startWay = carried(startWay) ?? loaded(data.startWay)
                 stopWay = carried(stopWay) ?? loaded(data.stopWay)
             } else {
@@ -345,9 +413,9 @@ export const createSession = () => {
             emit("clear")
         },
 
-        // A new change by the user (an entry from history.js). Returns what
+        // A new change by the user (an entry from history.ts). Returns what
         // changed (see resolveEntry), or null when nothing was done.
-        commit(entry) {
+        commit(entry: HistoryEntry) {
             if (isEmptyEntry(entry)) return null
             history.push(entry)
             return apply(entry, "redo")
@@ -388,7 +456,7 @@ export const createSession = () => {
         //
         // A route that splits ways gets relationCheck "pending" until
         // setRelationCheck: its warnings are not complete before.
-        setRoute(forRevision, newRoute, error = null) {
+        setRoute(forRevision: number, newRoute: Route | null, error: CallError | null = null): boolean {
             if (forRevision !== revision) return false
             route = newRoute
             if (route && splitsWays(route)) route.relationCheck = "pending"
@@ -401,14 +469,15 @@ export const createSession = () => {
         // "done", with the warnings added, or "failed", with relationCheckError.
         // Returns false, and changes nothing, when it is not for the route
         // there is now.
-        setRelationCheck(forRevision, warnings, error = null) {
+        // warnings: given when there is no error
+        setRelationCheck(forRevision: number, warnings: Warning[] | null, error: CallError | null = null): boolean {
             if (forRevision !== revision || route?.relationCheck !== "pending") return false
             if (error) {
                 route.relationCheck = "failed"
                 route.relationCheckError = error
             } else {
                 route.relationCheck = "done"
-                route.warnings = [...route.warnings, ...warnings].sort((a, b) => b.severity - a.severity)
+                route.warnings = [...route.warnings, ...(warnings as Warning[])].sort((a, b) => b.severity - a.severity)
             }
             emit("route", { route, error: null, pending: false })
             return true
@@ -417,7 +486,7 @@ export const createSession = () => {
         // What a draft keeps: the user's choices, not the map data. null when
         // there is nothing to keep. history: what can be undone, which a
         // draft can also do without.
-        toDraft() {
+        toDraft(): { draft: NewDraft; history: SavedHistory } | null {
             if (!edited || relationId === null || !ways) return null
 
             // The turn-round points, when the user changed them: without a
@@ -446,3 +515,5 @@ export const createSession = () => {
         },
     }
 }
+
+export type Session = ReturnType<typeof createSession>

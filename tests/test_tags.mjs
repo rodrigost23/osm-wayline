@@ -4,14 +4,14 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { createHistory, isEmptyEntry, tagEntry, waysEntry } from "../src/core/history.js"
-import { createSession } from "../src/core/session.js"
+import { createHistory, isEmptyEntry, tagEntry, waysEntry } from "../src/core/history.ts"
+import { createSession } from "../src/core/session.ts"
 import { editRows, summaryRows, tagRows } from "../src/core/tagRows.ts"
 import { createEngine } from "../src/engine/engine.js"
 import { applyTagChanges, effectiveTagChanges, isNeededTag, newKeyProblem, tagChangeProblem, tagValue } from "../src/engine/tags.js"
 import { parseXml } from "../src/engine/xml.js"
 import { calcInput } from "./support/calcInput.mjs"
-import { result } from "./support/session_data.mjs"
+import { result } from "./support/session_data.ts"
 import { PLATFORM, ROAD, ROUTE_TAGS, codes, makeWorld } from "./support/world.mjs"
 
 const TAGS = { ...ROUTE_TAGS, from: "A", to: "B" }
@@ -101,7 +101,7 @@ const set = (session, key, value) => session.commit(tagEntry(`Set ${key}`, key, 
 test("the user's changes are in the session's tags and go to the calculation, with undo and redo", () => {
     const session = opened()
     const names = []
-    for (const event of ["route", "edit"]) session.on(event, () => names.push(event))
+    for (const event of /** @type {const} */ (["route", "edit"])) session.on(event, () => names.push(event))
     assert.equal("tagChanges" in session.calcInput(), false, "nothing changed yet")
 
     assert.deepEqual(set(session, "to", "C").tags, [["to", { value: "C" }]])

@@ -471,7 +471,7 @@ if (state.canFinish) {
 
         await evaluate(`(async () => {
             const { session } = await import("/src/session.js")
-            const { stopEntry } = await import("/src/core/history.js")
+            const { stopEntry } = await import("/src/core/history.ts")
             const { collectionKey } = await import("/src/core/stops.ts")
             const key = collectionKey(session.route.busStops[1])
             const collection = session.stops.find((c) => collectionKey(c) === key)
@@ -505,7 +505,7 @@ if (state.canFinish) {
         // its checks, and is where it was scrolled to.
         const gap = await evaluate(`(async () => {
             const { session } = await import("/src/session.js")
-            const { waysEntry } = await import("/src/core/history.js")
+            const { waysEntry } = await import("/src/core/history.ts")
             const way = Object.values(session.ways).find((w) => w.member && w.id !== session.startWay.id && w.id !== session.stopWay.id)
             if (!way) return false
             session.commit(waysEntry("Remove smoke test way", [way], false))

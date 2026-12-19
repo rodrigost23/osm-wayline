@@ -5,7 +5,7 @@
 // runs, and when the user gives up on it (cancel()). The most recent request
 // waits until the running one has ended; older waiting requests are dropped.
 // Each request carries the session's revision, and the session takes the
-// result only if nothing has changed since (see session.js).
+// result only if nothing has changed since (see session.ts).
 //
 // A route that splits ways is shown at once; the other relations of those
 // ways are checked after it (check_split_relations), outside the queue, and
@@ -14,17 +14,21 @@
 // call(method, model, { signal }) -> promise: runs an engine method (see
 // engineClient.js). Aborting the signal makes a running calculation fail.
 
-export const createRouteQueue = ({ session, call }) => {
-    let waiting = null // { revision, input }
-    let running = false
-    let controller = null // of the running calculation
+import type { CallError, EngineCall, Route, Session } from "./session.ts"
 
-    const checkSplitRelations = async (revision, relationId, route) => {
+type CalcInput = NonNullable<ReturnType<Session["calcInput"]>>
+
+export const createRouteQueue = ({ session, call }: { session: Session; call: EngineCall }) => {
+    let waiting: { revision: number; input: CalcInput } | null = null
+    let running = false
+    let controller: AbortController | null = null // of the running calculation
+
+    const checkSplitRelations = async (revision: number, relationId: CalcInput["relationId"], route: Route) => {
         try {
             const { warnings } = await call("check_split_relations", { relationId, route })
             session.setRelationCheck(revision, warnings)
         } catch (error) {
-            session.setRelationCheck(revision, null, error)
+            session.setRelationCheck(revision, null, error as CallError)
         }
     }
 
@@ -40,7 +44,7 @@ export const createRouteQueue = ({ session, call }) => {
             const route = await call("calc_route", input, { signal: controller.signal })
             if (session.setRoute(revision, route) && route?.relationCheck === "pending") checkSplitRelations(revision, input.relationId, route)
         } catch (error) {
-            session.setRoute(revision, null, error)
+            session.setRoute(revision, null, error as CallError)
         } finally {
             running = false
             controller = null

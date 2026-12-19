@@ -1,10 +1,10 @@
-// The background made for editing routes (core/routeStyle.js): a style that
+// The background made for editing routes (core/routeStyle.ts): a style that
 // only asks the tiles and the font server for what they have. MapLibre checks
 // the rest when the page loads it.
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { routeStyle } from "../src/core/routeStyle.js"
+import { routeStyle } from "../src/core/routeStyle.ts"
 
 // the layers of the Shortbread schema 1.1 (https://shortbread-tiles.org/schema/1.1/)
 const SHORTBREAD_LAYERS = new Set([
@@ -40,9 +40,9 @@ const SHORTBREAD_LAYERS = new Set([
 const FONTS = new Set(["noto_sans_regular", "noto_sans_bold"])
 
 // both versions: light and dark
-const STYLES = [routeStyle(), routeStyle({ dark: true })]
+const STYLES = [routeStyle(), routeStyle({ dark: true })] as const
 
-const fontsOf = (value) => (Array.isArray(value) ? value.flat(Infinity).filter((item) => typeof item === "string" && item.includes("_")) : [])
+const fontsOf = (value: unknown) => (Array.isArray(value) ? value.flat(Infinity).filter((item) => typeof item === "string" && item.includes("_")) : [])
 
 test("every layer has an id of its own", () => {
     for (const style of STYLES) {
@@ -55,8 +55,8 @@ test("the layers read only the source and the layers of the tiles", () => {
     for (const style of STYLES)
         for (const layer of style.layers) {
             if (layer.type === "background") continue
-            assert.ok(layer.source in style.sources, layer.id)
-            assert.ok(SHORTBREAD_LAYERS.has(layer["source-layer"]), `${layer.id}: ${layer["source-layer"]}`)
+            assert.ok(layer.source! in style.sources, layer.id)
+            assert.ok(SHORTBREAD_LAYERS.has(layer["source-layer"]!), `${layer.id}: ${layer["source-layer"]}`)
         }
 })
 

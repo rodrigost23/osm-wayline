@@ -1,6 +1,6 @@
 // The line of the calculated route on the map, its start, its end and its
 // turn-round points, and the menu on a way that sets them.
-import { endpointEntry, turnEntry } from "./core/history.js"
+import { endpointEntry, turnEntry } from "./core/history.ts"
 import { menuDivider, menuHtml, menuItem, setMenuHeading } from "./mapMenu.js"
 import { endpointPositions, nearerEnd, nodeLatLng } from "./core/wayPieces.ts"
 import { baseWayId } from "./engine/elementId.js"

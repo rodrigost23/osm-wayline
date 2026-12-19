@@ -44,7 +44,7 @@ const updateBar = () => {
     updateCount()
 }
 
-for (const event of ["history", "edit", "load", "clear"]) session.on(event, updateBar)
+for (const event of /** @type {const} */ (["history", "edit", "load", "clear"])) session.on(event, updateBar)
 onViewShown(updateBar)
 updateBar()
 

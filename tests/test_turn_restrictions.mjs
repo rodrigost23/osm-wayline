@@ -5,7 +5,7 @@
 // https://github.com/watmildon/humPTy-osm/issues/65.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { createSession } from "../src/core/session.js"
+import { createSession } from "../src/core/session.ts"
 import { createEngine } from "../src/engine/engine.js"
 import { makeRequest } from "../src/engine/net.js"
 import { buildQuery } from "../src/engine/overpass.js"

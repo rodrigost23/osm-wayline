@@ -3,8 +3,8 @@
 // buttons to leave it, start over, refresh and finish. Its tags are in
 // tagEditor.js.
 import { describeError } from "./engineClient.js"
-import { removeDraft } from "./core/drafts.js"
-import { endpointEntry, waysEntry } from "./core/history.js"
+import { removeDraft } from "./core/drafts.ts"
+import { endpointEntry, waysEntry } from "./core/history.ts"
 import { describeDataAge, escapeHtml, formatSavedAt, hiddenMembersHtml } from "./core/text.ts"
 import { pinPlacer } from "./core/visibility.ts"
 import {
@@ -125,7 +125,7 @@ function showDraftStatus() {
     draftStatus.setAttribute("aria-label", tip)
 }
 
-for (const event of ["edit", "load"]) session.on(event, showDraftStatus)
+for (const event of /** @type {const} */ (["edit", "load"])) session.on(event, showDraftStatus)
 session.on("clear", () => {
     saveFailed = false
     showDraftStatus()

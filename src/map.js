@@ -6,7 +6,7 @@ import * as maplibregl from "maplibre-gl"
 // MapLibre looks for its worker next to its own script, which a bundle moves; this says where it is.
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url"
 import { initialMapView, readMapHash } from "./core/mapHash.ts"
-import { routeStyle } from "./core/routeStyle.js"
+import { routeStyle } from "./core/routeStyle.ts"
 import { KEY_PREFIX } from "./core/storageKeys.ts"
 import { escapeHtml } from "./core/text.ts"
 import { showMessage } from "./messageBox.js"
@@ -44,7 +44,7 @@ const osmAttribution = '&copy; <a href="https://www.openstreetmap.org/copyright"
 // lacks one that the tile server asks for. dark: a dark background, over
 // which the page draws in lighter colours (see mapView.js).
 const baseLayers = {
-    // made for editing routes, on the OSMF's vector tiles (see core/routeStyle.js)
+    // made for editing routes, on the OSMF's vector tiles (see core/routeStyle.ts)
     "Route editing": { label: "Route editing (OSM vector)", build: routeStyle },
     "Route editing dark": { label: "Route editing, dark (OSM vector)", build: () => routeStyle({ dark: true }), dark: true },
     OpenStreetMap: { label: "OpenStreetMap (standard)", tiles: "https://tile.openstreetmap.org/{z}/{x}/{y}.png" },

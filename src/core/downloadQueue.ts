@@ -11,27 +11,41 @@
 // A refresh that fails is reported to whoever asked for it.
 //
 // An answer for a relation that has been closed in the meantime is dropped
-// (see "epoch" in session.js).
+// (see "epoch" in session.ts).
 //
 // call(method, model) -> promise: runs an engine method (see engineClient.js).
 // schedule(fn, milliseconds): as setTimeout.
 // onBusy(busy): called when downloads start, and when none is left.
 // onError(error): called for each failed download, before it is tried again.
 
+import type { CallError, Cell, EngineCall, QueryResult, Session } from "./session.ts"
+
+export type DownloadQueueOptions = {
+    session: Session
+    call: EngineCall
+    schedule?: (fn: () => void, milliseconds: number) => unknown
+    onBusy?: (busy: boolean) => void
+    onError?: (error: CallError) => void
+}
+
+// What a query came to: { data }, { error } or { stale: true }.
+type Answer = { data?: QueryResult; error?: CallError; stale?: true }
+
 export const MIN_RETRY_INTERVAL = 1000
 export const MAX_RETRY_INTERVAL = 30000
 
-export const createDownloadQueue = ({ session, call, schedule = (fn, ms) => setTimeout(fn, ms), onBusy = () => {}, onError = () => {} }) => {
+export const createDownloadQueue = ({ session, call, schedule = (fn, ms) => setTimeout(fn, ms), onBusy = () => {}, onError = () => {} }: DownloadQueueOptions) => {
     let epoch = session.epoch
-    let waitingCells = [] // to download next
-    let downloadingCells = [] // being downloaded, or waiting to be tried again
-    let refreshes = [] // { resolve, reject } of the refreshes asked for
+    let waitingCells: Cell[] = [] // to download next
+    let downloadingCells: Cell[] = [] // being downloaded, or waiting to be tried again
+    let refreshes: { resolve: (done: boolean) => void; reject: (error: CallError) => void }[] = [] // of the refreshes asked for
     let running = false
     let waitingToRetry = false
     let retryInterval = MIN_RETRY_INTERVAL
     let busy = false
 
-    const cellKey = (cell) => JSON.stringify(cell)
+    // cells are compared by their JSON
+    const cellKey = (cell: Cell): string => JSON.stringify(cell)
 
     const reportBusy = () => {
         const now = downloadingCells.length > 0 || waitingCells.length > 0
@@ -57,7 +71,7 @@ export const createDownloadQueue = ({ session, call, schedule = (fn, ms) => setT
     }
 
     // -> { data } | { error } | { stale: true }
-    const query = async (model) => {
+        const query = async (model: object): Promise<Answer> => {
         const startedIn = session.epoch
         running = true
 
@@ -65,7 +79,7 @@ export const createDownloadQueue = ({ session, call, schedule = (fn, ms) => setT
             const data = await call("query", { relationId: session.relationId, downloadHistory: session.downloadHistory, ...model })
             return startedIn === session.epoch ? { data } : { stale: true }
         } catch (error) {
-            return startedIn === session.epoch ? { error } : { stale: true }
+            return startedIn === session.epoch ? { error: error as CallError } : { stale: true }
         } finally {
             running = false
         }
@@ -81,7 +95,7 @@ export const createDownloadQueue = ({ session, call, schedule = (fn, ms) => setT
         else if (answer.error) for (const { reject } of asked) reject(answer.error)
         else {
             // asked for by the user: the changes carry on from the relation as it is now
-            session.load(answer.data, null, { rebase: true })
+            session.load(answer.data as QueryResult, null, { rebase: true })
             for (const { resolve } of asked) resolve(true)
         }
 
@@ -116,7 +130,7 @@ export const createDownloadQueue = ({ session, call, schedule = (fn, ms) => setT
 
         retryInterval = MIN_RETRY_INTERVAL
         downloadingCells = []
-        session.load(answer.data)
+        session.load(answer.data as QueryResult)
         reportBusy()
         next()
     }
@@ -143,7 +157,7 @@ export const createDownloadQueue = ({ session, call, schedule = (fn, ms) => setT
     }
 
     // Asks for the given map cells, leaving out those already asked for.
-    const request = (cells) => {
+    const request = (cells: Cell[]) => {
         followSession()
 
         const known = new Set([...waitingCells, ...downloadingCells].map(cellKey))
@@ -173,7 +187,7 @@ export const createDownloadQueue = ({ session, call, schedule = (fn, ms) => setT
             followSession()
             if (session.relationId === null) return Promise.resolve(false)
 
-            const result = new Promise((resolve, reject) => refreshes.push({ resolve, reject }))
+            const result = new Promise<boolean>((resolve, reject) => refreshes.push({ resolve, reject }))
             next()
             return result
         },

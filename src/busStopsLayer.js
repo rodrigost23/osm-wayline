@@ -2,7 +2,7 @@
 // into changes.
 import RBush from "rbush"
 import { clearBusStopsPopup, entryExitText, markEntryExit, showContextMenu } from "./stopPopup.js"
-import { entryExitEntry, stopEntry } from "./core/history.js"
+import { entryExitEntry, stopEntry } from "./core/history.ts"
 import { collectionKey, entryExitInEffect, isStopMember, stopElement, stopKeys, stopKindOf } from "./core/stops.ts"
 import { routeRefsHtml, stopLabel } from "./core/text.ts"
 import { memberSegmentBoxes, visibleStops } from "./core/visibility.ts"

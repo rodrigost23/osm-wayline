@@ -1,7 +1,7 @@
-// Unsaved changes (see core/drafts.js). Once the user changes something, every
+// Unsaved changes (see core/drafts.ts). Once the user changes something, every
 // change is saved as a draft until it is uploaded or discarded. Each relation
 // has its own draft; two tabs with the same relation open share one.
-import { relationIdOfDraftKey, saveDraft } from "./core/drafts.js"
+import { relationIdOfDraftKey, saveDraft } from "./core/drafts.ts"
 import { session } from "./session.js"
 
 let saveFailed = false

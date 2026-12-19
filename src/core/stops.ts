@@ -36,11 +36,11 @@ export type StopElement = {
 // The user's choice of entry and exit at a stop.
 export type EntryExitChoice = "entry_and_exit" | "entry_only" | "exit_only"
 
-// entryExit: the user's choice, which a draft can hold in a form that is no longer read
+// entryExit: the user's choice, if any
 export type StopCollection = {
-    platform?: StopElement | null
-    stop?: StopElement | null
-    entryExit?: string | null
+    platform?: StopElement | null | undefined
+    stop?: StopElement | null | undefined
+    entryExit?: EntryExitChoice | null
 }
 
 // A member of a relation, as the engine gives a route's members.
@@ -69,8 +69,8 @@ export const findCollection = (stops: StopCollection[], key: string): number => 
 
 export const isStopMember = (collection: StopCollection): boolean => stopElement(collection)?.member === true
 
-// The keys of the collections on the route.
-export const stopMemberKeys = (stops: StopCollection[] | null | undefined): (string | null)[] => (stops ?? []).filter(isStopMember).map(collectionKey)
+// The keys of the collections on the route. One on the route has an element, so a key.
+export const stopMemberKeys = (stops: StopCollection[] | null | undefined): string[] => (stops ?? []).filter(isStopMember).map(collectionKey) as string[]
 
 // Makes exactly the collections that the given keys stand for members,
 // platform and stop position alike.

@@ -18,6 +18,23 @@ const TILES = "https://vector.openstreetmap.org/shortbread_v1/{z}/{x}/{y}.mvt"
 const GLYPHS = "https://vector.openstreetmap.org/styles/shortbread/fonts/{fontstack}/{range}.pbf"
 const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 
+// A MapLibre expression, and a layer, as this file builds them.
+type Expression = unknown[]
+export type Layer = {
+    id: string
+    type: string
+    source?: string
+    "source-layer"?: string
+    minzoom?: number
+    filter?: Expression
+    layout?: Record<string, unknown>
+    paint?: Record<string, unknown>
+}
+// [[zoom, pixels], ...]; the pixels may be an expression
+type ZoomStops<Value = number> = [zoom: number, value: Value][]
+// in a tunnel, on the ground or on a bridge
+type Structure = "tunnel" | "ground" | "bridge"
+
 const SOURCE = "shortbread"
 const REGULAR = ["noto_sans_regular"]
 const BOLD = ["noto_sans_bold"]
@@ -75,9 +92,11 @@ const LIGHT = {
     stationLabel: "#7a4f9a",
 }
 
+type Colours = typeof LIGHT
+
 // Dark: roads lighter than the ground, with dark edges; the main roads in
 // dull ochre, still apart from the orange route.
-const DARK = {
+const DARK: Colours = {
     land: "#1f2124",
     urban: "#232529",
     industrial: "#25262a",
@@ -125,19 +144,21 @@ const DARK = {
     stationLabel: "#c99be2",
 }
 
-const kindIn = (...kinds) => ["in", ["get", "kind"], ["literal", kinds]]
-const is = (field) => ["==", ["get", field], true]
-const isNot = (field) => ["!=", ["get", field], true]
+const kindIn = (...kinds: string[]): Expression => ["in", ["get", "kind"], ["literal", kinds]]
+const is = (field: string): Expression => ["==", ["get", field], true]
+const isNot = (field: string): Expression => ["!=", ["get", field], true]
 
 // A width that grows with the zoom: [[zoom, pixels], ...].
-const byZoom = (stops) => ["interpolate", ["exponential", 1.5], ["zoom"], ...stops.flat()]
-const linear = (stops) => ["interpolate", ["linear"], ["zoom"], ...stops.flat()]
+const byZoom = (stops: ZoomStops<number | Expression>): Expression => ["interpolate", ["exponential", 1.5], ["zoom"], ...stops.flat()]
+const linear = (stops: ZoomStops): Expression => ["interpolate", ["linear"], ["zoom"], ...stops.flat()]
 // the casing round a road: its width and some on each side
-const casingStops = (stops) => stops.map(([zoom, width]) => [zoom, width + (zoom < 13 ? 0.8 : zoom < 15 ? 1.5 : 2.5)])
+const casingStops = (stops: ZoomStops): ZoomStops => stops.map(([zoom, width]) => [zoom, width + (zoom < 13 ? 0.8 : zoom < 15 ? 1.5 : 2.5)])
+
+type Road = { id: string; kinds: string[]; fill: string; casing: string; minzoom: number; widths: ZoomStops }
 
 // The roads, least first: a later class is drawn over an earlier one where
 // they meet. widths: [[zoom, pixels]] of the fill.
-const roads = (c) => [
+const roads = (c: Colours): Road[] => [
     {
         id: "service",
         kinds: ["service"],
@@ -261,13 +282,13 @@ const RAIL_KINDS = ["rail", "narrow_gauge", "funicular", "monorail", "subway"]
 // Roads, paths and railways in one of the three structures: in a tunnel, on
 // the ground or on a bridge, each drawn over the one before. Casings first,
 // so that where roads meet their fills join.
-const streetLayers = (c) => (structure) => {
-    const filter = (more) => {
+const streetLayers = (c: Colours) => (structure: Structure) => {
+    const filter = (more: Expression) => {
         const where = structure === "tunnel" ? is("tunnel") : structure === "bridge" ? is("bridge") : ["all", isNot("tunnel"), isNot("bridge")]
         return ["all", where, more]
     }
     const tunnel = structure === "tunnel"
-    const layers = []
+    const layers: Layer[] = []
 
     layers.push({
         id: `${structure}-paths`,
@@ -418,7 +439,7 @@ const WOOD_KINDS = ["forest", "wood"]
 const URBAN_KINDS = ["residential", "commercial", "retail"]
 const INDUSTRIAL_KINDS = ["industrial", "railway", "brownfield", "landfill", "quarry", "construction"]
 
-const groundLayers = (c) => [
+const groundLayers = (c: Colours): Layer[] => [
     { id: "background", type: "background", paint: { "background-color": c.land } },
     {
         id: "ocean",
@@ -519,7 +540,7 @@ const groundLayers = (c) => [
 ]
 
 // the stops in the tiles: highway=bus_stop and railway=tram_stop
-const stopLayers = (c) => [
+const stopLayers = (c: Colours): Layer[] => [
     {
         id: "stops",
         type: "circle",
@@ -545,7 +566,7 @@ const stopLayers = (c) => [
 
 // The labels, last: names of streets over the roads; then those of the
 // stops, stations and places.
-const labelLayers = (c) => [
+const labelLayers = (c: Colours): Layer[] => [
     {
         id: "water-labels",
         type: "symbol",
@@ -661,6 +682,6 @@ export const routeStyle = ({ dark = false } = {}) => {
         sources: {
             [SOURCE]: { type: "vector", tiles: [TILES], minzoom: 0, maxzoom: 14, attribution: ATTRIBUTION },
         },
-        layers: [...groundLayers(c), ...["tunnel", "ground", "bridge"].flatMap(streetLayers(c)), ...stopLayers(c), ...labelLayers(c)],
+        layers: [...groundLayers(c), ...(["tunnel", "ground", "bridge"] as const).flatMap(streetLayers(c)), ...stopLayers(c), ...labelLayers(c)],
     }
 }

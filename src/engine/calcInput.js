@@ -39,6 +39,11 @@ const pieceBase = (id) => (id.indexOf("_") > 0 ? baseWayId(id) : null)
 //
 // tags: the relation's tags, with the user's changes made. tagChanges: those
 // changes (see tags.js); without any, the input does not mention them.
+/**
+ * The engine is not typed yet: this says what the page passes, so that the
+ * empty lists given by default are not read as lists of nothing.
+ * @param {{ relationId: number | null, ways: Record<string, any>, busStops: any[], startWay: string, stopWay: string, tags: Record<string, string> | null, restrictions?: any[], turnNodes?: number[], tagChanges?: Record<string, string | null> }} input
+ */
 export const buildCalcInput = ({ relationId, ways, busStops, startWay, stopWay, tags, restrictions = [], turnNodes = [], tagChanges = {} }) => {
     const selected = {}
     const memberBases = new Set()

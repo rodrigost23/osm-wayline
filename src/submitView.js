@@ -3,7 +3,7 @@
 // where the route is uploaded or downloaded as a file.
 import { call, describeErrorHtml } from "./engineClient.js"
 import { getAccessToken, loginAvailable } from "./auth.js"
-import { removeDraft } from "./core/drafts.js"
+import { removeDraft } from "./core/drafts.ts"
 import { showCheckedStops } from "./busStopsLayer.js"
 import { collectionKey, stopKeys, stopKindOf } from "./core/stops.ts"
 import { escapeHtml, stopNameHtml, styleStopName } from "./core/text.ts"

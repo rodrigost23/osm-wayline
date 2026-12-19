@@ -16,7 +16,7 @@ import {
     stopKeys,
     stopMemberKeys,
 } from "../src/core/stops.ts"
-import type { RouteMember, StopCollection, StopElement } from "../src/core/stops.ts"
+import type { EntryExitChoice, RouteMember, StopCollection, StopElement } from "../src/core/stops.ts"
 
 const platform = (id: number, member: boolean, type = "node"): StopElement => ({ type, id, member })
 const position = (id: number, member: boolean): StopElement => ({ type: "node", id, member })
@@ -207,7 +207,8 @@ test("the entry and exit choices are remembered by collection key, and found aga
         { platform: platform(1, true, "way"), stop: position(2, true), entryExit: "entry_only" },
         { platform: platform(3, false), stop: null, entryExit: "exit_only" },
         { platform: platform(4, true), stop: null },
-        { platform: null, stop: position(5, true), entryExit: "sometimes" },
+        // a choice the page never makes, so the type does not allow it
+        { platform: null, stop: position(5, true), entryExit: "sometimes" as EntryExitChoice },
     ]
     // also for a stop off the route, and not an unreadable one
     const choices = entryExitChoices(stops)

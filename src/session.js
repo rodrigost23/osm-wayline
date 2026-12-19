@@ -1,4 +1,4 @@
-// The page's one editing session (see core/session.js).
-import { createSession } from "./core/session.js"
+// The page's one editing session (see core/session.ts).
+import { createSession } from "./core/session.ts"
 
 export const session = createSession()
