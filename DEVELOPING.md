@@ -29,8 +29,8 @@ in front of the defaults (see the comment in [vite.config.js](vite.config.js)).
 npm test                                  # everything below, under Node
 npm run check                             # layering and import cycles of the page's scripts
 npm run typecheck                         # TypeScript: syntax, imports and exports of every script, and all of the TypeScript
-node tests/browser_smoke.mjs              # the whole page in headless Chrome or Edge, downloading with Postpass
-node tests/browser_smoke.mjs --overpass   # the same, downloading with Overpass
+node tests/browser_smoke.ts              # the whole page in headless Chrome or Edge, downloading with Postpass
+node tests/browser_smoke.ts --overpass   # the same, downloading with Overpass
 ```
 
 `npm test`, `npm run check`, `npm run typecheck` and `npm run build` run on GitHub for every push and pull request, on Node 24. The
@@ -127,7 +127,7 @@ What the engine does in each case is described in the code, next to the code tha
 | `tools/build-left-hand-traffic.mjs` | Makes the outlines of the places that drive on the left; its comment says how |
 | `tools/build-hero.mjs` | Draws the picture at the top of the README and in link previews, `public/img/hero.png`; its comment says how to change it, such as adding a route type. With `--sticker` it draws only the egg, for printing |
 | `tools/build-screenshot.mjs` | Takes the README's picture of the editor, `docs/editor.webp`. Run it again when the page looks different |
-| `tools/browser.mjs` | Finds Chrome or Edge for the two above and for `tests/browser_smoke.mjs` |
+| `tools/browser.mjs` | Finds Chrome or Edge for the two above and for `tests/browser_smoke.ts` |
 | `.github/workflows/ci.yml` | Runs the tests, the checks and the build on GitHub for every push |
 
 ## Third-party code

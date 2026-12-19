@@ -4,8 +4,8 @@
 npm test                                  # everything below, under Node
 npm run check                             # layering and import cycles of the page's scripts
 npm run typecheck                         # TypeScript: syntax, imports and exports of every script, and all of the TypeScript
-node tests/browser_smoke.mjs              # the whole page in headless Chrome or Edge, downloading with Postpass
-node tests/browser_smoke.mjs --overpass   # the same, downloading with Overpass
+node tests/browser_smoke.ts              # the whole page in headless Chrome or Edge, downloading with Postpass
+node tests/browser_smoke.ts --overpass   # the same, downloading with Overpass
 ```
 
 `npm test`, `npm run check` and `npm run typecheck` run on GitHub for every push and pull request, on Node 24.
@@ -46,7 +46,7 @@ the JavaScript's errors are counted and left for the move to TypeScript.
 
 ## The browser smoke test
 
-`tests/browser_smoke.mjs` runs the whole page in headless Chrome or Edge, starting with the
+`tests/browser_smoke.ts` runs the whole page in headless Chrome or Edge, starting with the
 tutorial a first-time visitor sees. It talks to real
 servers, so it is run by hand: the OpenStreetMap API, and for the map data the Postpass server
 in `src/config.ts`, which has been the steadier choice. With

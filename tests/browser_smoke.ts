@@ -1,7 +1,7 @@
 // End-to-end smoke test in a real browser (headless Chrome or Edge), using the
 // DevTools protocol directly so that no test framework is needed.
 //
-//   node tests/browser_smoke.mjs [--overpass] [relation id] [screenshot path]
+//   node tests/browser_smoke.ts [--overpass] [relation id] [screenshot path]
 //
 // It starts the development server and first opens the page as a first-time
 // visitor: the tutorial opens by itself, is gone through step by step and
@@ -34,12 +34,12 @@ const args = process.argv.slice(2).filter((arg) => !arg.startsWith("--"))
 const usePostpass = !process.argv.includes("--overpass")
 const relationId = args[0] ?? "4748655"
 const screenshotPath = args[1]
-const serverPort = Number(process.env.SMOKE_SERVER_PORT ?? 8765)
-const debugPort = Number(process.env.SMOKE_DEBUG_PORT ?? 9333)
+const serverPort = Number(process.env["SMOKE_SERVER_PORT"] ?? 8765)
+const debugPort = Number(process.env["SMOKE_DEBUG_PORT"] ?? 9333)
 
 const browserPath = findBrowser()
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const profileDir = mkdtempSync(join(tmpdir(), "humpty-smoke-"))
 
 const server = spawn(process.execPath, [join(root, "node_modules/vite/bin/vite.js"), "--port", String(serverPort), "--strictPort"], { cwd: root, stdio: "ignore" })
@@ -66,62 +66,79 @@ const cleanup = async () => {
     } catch {}
 }
 
-const fail = async (message) => {
+const fail = async (message: string) => {
     console.error(`FAIL: ${message}`)
     await cleanup()
     process.exit(1)
 }
 
+// What the browser's DevTools protocol sends: a reply to a call (with an id),
+// or an event (with a method and its params).
+type CdpReply = {
+    id?: number
+    result?: { exceptionDetails?: { exception?: { description?: string } }; result?: { value?: unknown }; data?: string }
+    method?: string
+    params?: { type: string; args: { value?: unknown; description?: string }[]; exceptionDetails: { exception?: { description?: string }; text: string } }
+}
+type DebugTarget = { type: string; webSocketDebuggerUrl: string }
+
 // connect to the page
-let target = null
+let target: DebugTarget | null | undefined = null
 for (let attempt = 0; attempt < 50 && !target; attempt++) {
     await sleep(200)
     try {
         const targets = await (await fetch(`http://127.0.0.1:${debugPort}/json/list`)).json()
-        target = targets.find((t) => t.type === "page")
+        target = targets.find((t: DebugTarget) => t.type === "page")
     } catch {}
 }
 if (!target) await fail("could not connect to the browser")
 
-const socket = new WebSocket(target.webSocketDebuggerUrl)
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+const socket = new WebSocket(target!.webSocketDebuggerUrl)
 await new Promise((resolve, reject) => {
     socket.onopen = resolve
     socket.onerror = reject
 })
 
 let nextId = 1
-const waiting = new Map()
-const consoleLines = []
-const pageErrors = []
+const waiting = new Map<number, (reply: CdpReply) => void>()
+const consoleLines: string[] = []
+const pageErrors: string[] = []
 
 socket.onmessage = (event) => {
-    const message = JSON.parse(event.data)
+    // TODO(ts-migration): the browser's messages are assumed to have this shape, not checked
+    const message: CdpReply = JSON.parse(event.data)
     if (message.id) {
         waiting.get(message.id)?.(message)
         waiting.delete(message.id)
     } else if (message.method === "Runtime.consoleAPICalled") {
-        const text = message.params.args.map((a) => a.value ?? a.description ?? "").join(" ")
-        consoleLines.push(`[${message.params.type}] ${text}`)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+        const text = message.params!.args.map((a) => a.value ?? a.description ?? "").join(" ")
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+        consoleLines.push(`[${message.params!.type}] ${text}`)
     } else if (message.method === "Runtime.exceptionThrown") {
-        const details = message.params.exceptionDetails
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+        const details = message.params!.exceptionDetails
         pageErrors.push(details.exception?.description ?? details.text)
     }
 }
 
-const send = (method, params = {}) =>
-    new Promise((resolve) => {
+const send = (method: string, params: object = {}) =>
+    new Promise<CdpReply>((resolve) => {
         const id = nextId++
         waiting.set(id, resolve)
         socket.send(JSON.stringify({ id, method, params }))
     })
 
-const evaluate = async (expression) => {
+// What a script on the page gives back: any value that JSON can carry.
+// TODO(ts-migration): the value is not typed, so each caller assumes its shape, not checked
+const evaluate = async (expression: string): Promise<any> => {
     const reply = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })
     if (reply.result?.exceptionDetails) throw new Error(reply.result.exceptionDetails.exception?.description)
     return reply.result?.result?.value
 }
 
-const waitFor = async (description, expression, timeoutMs) => {
+const waitFor = async (description: string, expression: string, timeoutMs: number) => {
     const started = Date.now()
     while (Date.now() - started < timeoutMs) {
         if (await evaluate(expression)) {
@@ -140,11 +157,11 @@ const waitFor = async (description, expression, timeoutMs) => {
 }
 
 // false while the page is still loading and the element does not exist yet
-const visible = (selector) =>
+const visible = (selector: string) =>
     `(document.querySelector(${JSON.stringify(selector)})?.classList.contains("d-none") === false)`
 
 // false while the page is still loading, and while the button is disabled
-const enabled = (selector) => `(document.querySelector(${JSON.stringify(selector)})?.disabled === false)`
+const enabled = (selector: string) => `(document.querySelector(${JSON.stringify(selector)})?.disabled === false)`
 
 process.on("uncaughtException", async (error) => {
     console.error(error)
@@ -170,11 +187,11 @@ const tutorialShown = `(document.querySelector("#tutorial-modal.show")?.contains
 const tutorialClosed = `(!document.querySelector("#tutorial-modal.show") && !document.body.classList.contains("modal-open"))`
 const tutorialDots = `[...document.querySelectorAll("#tutorial-modal .tutorial-dot")]`
 // step: 1..5; only that one is shown, and of the five dots only its dot is marked
-const tutorialAt = (step) =>
+const tutorialAt = (step: number) =>
     `(${tutorialSteps}.length === 5 && ${tutorialSteps}.filter((s) => !s.hidden).length === 1 && !${tutorialSteps}[${step - 1}].hidden` +
     ` && ${tutorialDots}.length === 5 && ${tutorialDots}.filter((d) => d.hasAttribute("aria-current")).length === 1 && ${tutorialDots}[${step - 1}].hasAttribute("aria-current")` +
     ` && document.querySelector("#tutorial-modal .tutorial-indicator").innerText === "Step ${step} of 5")`
-const clickTutorial = (selector) => evaluate(`document.querySelector(${JSON.stringify(`#tutorial-modal ${selector}`)}).click()`)
+const clickTutorial = (selector: string) => evaluate(`document.querySelector(${JSON.stringify(`#tutorial-modal ${selector}`)}).click()`)
 
 await send("Page.navigate", { url: `http://127.0.0.1:${serverPort}/` })
 await waitFor("tutorial opened on a first visit, at step 1 of 5", `${tutorialShown} && ${tutorialAt(1)}`, 30000)
@@ -263,7 +280,8 @@ if (usePostpass !== state.dataAge.includes("Postpass"))
 if (screenshotPath) {
     await sleep(1500) // let map tiles arrive
     const shot = await send("Page.captureScreenshot", { format: "png" })
-    writeFileSync(screenshotPath, Buffer.from(shot.result.data, "base64"))
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+    writeFileSync(screenshotPath, Buffer.from(shot.result!.data!, "base64"))
     console.log(`     screenshot saved`)
 }
 
@@ -275,14 +293,14 @@ if (state.canFinish !== (state.blockingWarnings === 0))
 // A stop's entry and exit: right-click a stop in the middle of the route, and
 // its popup marks the choice in effect; picking another changes the stop's
 // role in the route, and undo takes it back.
-const roleScript = (collectionKey) => `(async () => {
+const roleScript = (collectionKey: string) => `(async () => {
     const { session } = await import("/src/session.ts")
     const { collectionKey } = await import("/src/core/stops.ts")
     const collection = session.route?.busStops.find((c) => collectionKey(c) === ${JSON.stringify(collectionKey)})
     const element = collection && (collection.platform ?? collection.stop)
     return element ? session.route.members.find((m) => m.type === element.type && m.id === element.id)?.role ?? null : null
 })()`
-const rightClickStop = async (point) => {
+const rightClickStop = async (point: { x: number; y: number }) => {
     for (const type of ["mouseMoved", "mousePressed", "mouseReleased"])
         await send("Input.dispatchMouseEvent", { type, x: point.x, y: point.y, button: type === "mouseMoved" ? "none" : "right", clickCount: 1 })
     await waitFor("stop popup with the entry and exit choices", `document.querySelectorAll("button[data-choice]").length === 3`, 5000)
@@ -305,7 +323,7 @@ const stopTarget = JSON.parse(
 )
 const roleBefore = await evaluate(roleScript(stopTarget.key))
 const shownBefore = await rightClickStop(stopTarget)
-const inEffect = (role) => (role?.endsWith("_entry_only") ? "entry_only" : role?.endsWith("_exit_only") ? "exit_only" : "entry_and_exit")
+const inEffect = (role: string | null) => (role?.endsWith("_entry_only") ? "entry_only" : role?.endsWith("_exit_only") ? "exit_only" : "entry_and_exit")
 console.log(`     stop ${stopTarget.key}: role "${roleBefore}", popup marks ${shownBefore}`)
 if (shownBefore !== inEffect(roleBefore)) await fail(`the popup marks ${shownBefore} for a stop with the role ${roleBefore}`)
 const picked = shownBefore === "exit_only" ? "entry_only" : "exit_only"
@@ -351,8 +369,8 @@ const tagState = `(async () => {
 await evaluate(`document.getElementById("edit-tab-tags").click()`)
 const tagsNow = async () => JSON.parse(await evaluate(tagState))
 const clickToggle = () => evaluate(`document.getElementById("edit-tags-toggle").click()`)
-const rowOf = (key) => `[...document.querySelectorAll("#edit-tags tr")].find((tr) => tr.querySelector(".key")?.innerText === ${JSON.stringify(key)})`
-const typeInto = async (element, text) => {
+const rowOf = (key: string) => `[...document.querySelectorAll("#edit-tags tr")].find((tr) => tr.querySelector(".key")?.innerText === ${JSON.stringify(key)})`
+const typeInto = async (element: string, text: string) => {
     await evaluate(`{ const input = ${element}; input.focus(); input.select() }`)
     await send("Input.insertText", { text })
 }
@@ -403,7 +421,8 @@ if (JSON.stringify(tags.changes) !== JSON.stringify({ name: "Smoke <b>test</b>",
 if (!tags.problem.includes("type")) await fail(`changing the tag type says "${tags.problem}"`)
 if (screenshotPath) {
     const shot = await send("Page.captureScreenshot", { format: "png" })
-    writeFileSync(screenshotPath.replace(/(\.\w+)?$/, "-tags$1"), Buffer.from(shot.result.data, "base64"))
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+    writeFileSync(screenshotPath.replace(/(\.\w+)?$/, "-tags$1"), Buffer.from(shot.result!.data!, "base64"))
 }
 const editTitle = await evaluate(`document.querySelector("#view-edit .route-title").innerText`)
 if (editTitle !== "Smoke <b>test</b>") await fail(`with the name changed, the title is "${editTitle}"`)
@@ -416,7 +435,7 @@ if (Object.keys((await tagsNow()).changes).length !== 0) await fail("undo left c
 await waitFor("route calculated with the tags put back", `(async () => { const { route } = (await import("/src/session.ts")).session; return Boolean(route) && !route.tagChanges && route.relationCheck !== "pending" })()`, 60000)
 
 // Clicks a download button and checks the file it builds.
-const downloadOsc = async (description, selector) => {
+const downloadOsc = async (description: string, selector: string) => {
     await evaluate(`window.__osc = null; document.querySelector(${JSON.stringify(selector)}).click()`)
     await waitFor(description, `window.__osc !== null`, 60000)
     const osc = await evaluate(`window.__osc`)
@@ -497,7 +516,7 @@ if (state.canFinish) {
         if (restored.names.join("|") !== before.names.join("|")) await fail("undo did not put the stop back in its place")
         if (restored.checked.slice(0, 4).join() !== "true,false,true,false")
             await fail(`after undo the checks are ${JSON.stringify(restored.checked.slice(0, 4))}, expected the stop put back unchecked`)
-        if (restored.fresh.join() !== before.names.map((_, i) => i === 1).join()) await fail(`the stop put back is not marked as new: ${JSON.stringify(restored.fresh)}`)
+        if (restored.fresh.join() !== before.names.map((_: unknown, i: number) => i === 1).join()) await fail(`the stop put back is not marked as new: ${JSON.stringify(restored.fresh)}`)
         console.log(`     checks kept through removing and restoring a stop`)
 
         // A way taken off the middle of the route leaves a gap: the route
@@ -590,7 +609,7 @@ await waitFor(
 await send("Page.navigate", { url: `http://127.0.0.1:${serverPort}/` })
 await waitFor("page opened again", `document.readyState === "complete" && document.querySelector(".maplibregl-canvas") !== null`, 30000)
 const reopened = JSON.parse(await evaluate(`(async () => { const c = (await import("/src/map.ts")).map.getCenter(); return JSON.stringify([c.lat, c.lng]) })()`))
-console.log(`     reopened at ${reopened.map((x) => x.toFixed(4)).join(", ")}`)
+console.log(`     reopened at ${reopened.map((x: number) => x.toFixed(4)).join(", ")}`)
 if (Math.abs(reopened[0] - HERE.latitude) > 0.01 || Math.abs(reopened[1] - HERE.longitude) > 0.01)
     await fail(`the map did not open where it was left: ${reopened}`)
 
