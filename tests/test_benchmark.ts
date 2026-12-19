@@ -38,9 +38,11 @@ const street = (wayMembers = [10, 11, 12], ways: WorldMap["ways"] = {}): WorldMa
 // The relation's way members as a path, on the map as the engine loads it.
 const walkOf = async (definition: WorldMap) => {
     const query = await createEngine({ transport: makeWorld(definition).transport }).call("query", { relationId: 1 })
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const members = definition.relations[1]!.members.map(([type, ref, role]) => ({ type, ref, role }))
     return mappedWalk(query.ways, members)
 }
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const steps = (walk: MappedWalk["walk"]) => walk!.map(([wayId, forward]) => `${wayId}${forward ? "+" : "-"}`)
 
 test("way members in the order they are driven are a path", async () => {
@@ -59,6 +61,7 @@ test("a way that the editor cuts into pieces is its pieces, in the order driven"
     definition.nodes[9] = at(-1)
     assert.deepEqual(steps((await walkOf(definition)).walk), ["11+", "10_1_2+", "10_2_2+", "12+"])
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     definition.relations[1]!.members = [["way", 12, ""], ["way", 10, ""], ["way", 11, ""]]
     assert.deepEqual(steps((await walkOf(definition)).walk), ["12-", "10_2_2-", "10_1_2-", "11-"])
 })
@@ -152,13 +155,16 @@ test("measuring with extra ways selected", async () => {
     const result = await measureRelation(1, makeWorld(definition).transport)
 
     assert.equal(result.path, "same")
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(result.extra!.ways, 1)
     // which outcome is for the search to decide: one search with the way, and
     // the same search again for "all"
+    // TODO(ts-migration): cast to [[string, number], ...[string, number][]], not checked; a value is asserted not to be null or undefined, not checked
     const [[outcome, count], ...others] = Object.entries(result.extra!.one!) as [[string, number], ...[string, number][]]
     assert.equal(count, 1)
     assert.deepEqual(others, [])
     assert.ok(["unchanged", "alternative", "loop", "other"].includes(outcome), outcome)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(result.extra!.all, { outcome, steps: result.extra!.oneSteps })
 })
 
@@ -212,6 +218,7 @@ test("comparing two runs lists the relations that differ", () => {
         stopList: "same",
         extra: { ways: 2, one: { loop: 2 }, oneSteps: 600, all: { outcome: "loop", steps: 700 } },
         ...overrides,
+    // TODO(ts-migration): cast to Result, not checked
     }) as Result
     const before: Run = { limit: 1000, extraLimit: 100, results: { 1: result(), 2: result({ id: 2, name: "Bus 2" }), 3: result({ id: 3, name: "" }) } }
 

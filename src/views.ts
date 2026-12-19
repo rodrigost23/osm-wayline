@@ -57,8 +57,10 @@ const showRouteName = () => {
     const text = name || (tags["from"] && tags["to"] ? `${tags["from"]} → ${tags["to"]}` : `Relation ${session.relationId}`)
 
     for (const title of routeTitles) {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         title.querySelector<HTMLElement>(".route-name")!.innerText = text
         // a long name is cut off
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         title.querySelector<HTMLElement>(".route-title")!.title = text
 
         // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked

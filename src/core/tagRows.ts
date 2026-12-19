@@ -20,6 +20,7 @@ export const STANDARD_KEYS = ["name", "ref", "operator", "network", "from", "to"
 // keeps its row, with the value null.
 export const tagRows = (relationTags: Tags, tags: Tags): TagRow[] => {
     const keys = new Set([...Object.keys(relationTags), ...Object.keys(tags)])
+    // TODO(ts-migration): cast to string, not checked
     const valueIn = (from: Tags, key: string) => (Object.hasOwn(from, key) ? (from[key] as string) : null)
     return [...keys].map((key) => ({ key, value: valueIn(tags, key), original: valueIn(relationTags, key) }))
 }

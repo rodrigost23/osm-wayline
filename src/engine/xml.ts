@@ -47,6 +47,7 @@ export const parseXml = (
 
     while (position < text.length) {
         const open = text.indexOf("<", position)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const top = stack[stack.length - 1]!
 
         const chunk = (open === -1 ? text.slice(position) : text.slice(position, open)).trim()
@@ -91,7 +92,9 @@ export const parseXml = (
             ATTRIBUTE.lastIndex = nameEnd
             for (let match; (match = ATTRIBUTE.exec(inner)); ) {
                 // the name, and the value in one of the two quotes
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 const value = decode((match[2] ?? match[3])!)
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 element[`@${match[1]}`] = convertAttribute ? convertAttribute(match[1]!, value) : value
             }
         }
@@ -100,6 +103,7 @@ export const parseXml = (
         if (!selfClosing) stack.push({ name, element })
     }
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     if (stack.length !== 1) throw new Error(`Invalid XML: <${stack[stack.length - 1]!.name}> is not closed`)
     return document
 }
@@ -132,6 +136,7 @@ export const buildXml = (document: Record<string, unknown>, { pretty = false }: 
         let text: string | null = null
         const children: [string, unknown][] = []
         // an object by now
+        // TODO(ts-migration): cast to object, not checked
         for (const [key, item] of Object.entries(value as object)) {
             if (key === "#text") text = toText(item)
             else if (key[0] === "@") attributes += ` ${key.slice(1)}=${quoteAttribute(toText(item))}`
@@ -150,6 +155,7 @@ export const buildXml = (document: Record<string, unknown>, { pretty = false }: 
     const roots = Object.entries(document)
     if (roots.length !== 1) throw new Error("Document must have exactly one root.")
     // one root, as checked above
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     emit(roots[0]![0], roots[0]![1], 0)
     return out.join("")
 }

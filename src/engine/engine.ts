@@ -99,11 +99,15 @@ const findStartStopWays = (
     const endpointId = (wayId: number): string | null => {
         const pieceIds = idMap.get(wayId) ?? []
         if (pieceIds.length === 0) return null
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         if (pieceIds.length === 1) return pieceIds[0]!
 
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         for (const pieceId of [pieceIds[0]!, pieceIds.at(-1)!])
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             if (ways.get(pieceId)!.connectedTo.filter((id) => ways.get(id)!.member).length <= 1) return pieceId
 
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         return pieceIds[pieceIds.length >> 1]!
     }
 
@@ -113,9 +117,11 @@ const findStartStopWays = (
     for (const id of [...memberIds].reverse()) if ((stopId = endpointId(id)) !== null) break
 
     // there are ways
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     startId ??= ways.keys().next().value!
     stopId ??= startId
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     return [ways.get(startId)!, ways.get(stopId)!]
 }
 
@@ -167,6 +173,7 @@ const describeNetworkError = (e: NetworkError): [message: string, code: string |
             " and that it is served over https when this page is."
     if (e.service === "Postpass") message += " If you set a custom Postpass endpoint, check the URL and that it allows cross-origin requests."
 
+    // TODO(ts-migration): cast to Record<string, string>, not checked
     const code = ({ Overpass: ERROR_OVERPASS_UNREACHABLE, Postpass: ERROR_POSTPASS_UNREACHABLE } as Record<string, string>)[e.service] ?? null
     return [message, code]
 }
@@ -182,6 +189,7 @@ const describeError = (error: unknown): ErrorDescription => {
     if (error instanceof HttpStatusError) return described(error.statusCode, ...describeHttpError(error))
     if (error instanceof NetworkError) return described(0, ...describeNetworkError(error))
     if (error instanceof AssertionError) return described(400, error.message)
+    // TODO(ts-migration): the thrown value is assumed to have this shape, not checked
     return described(500, `${(error as Error | null)?.name ?? "Error"}: ${(error as Error | null)?.message ?? error}`)
 }
 
@@ -206,6 +214,7 @@ const waysNotLoaded = async (
     read: Map<number, any>,
 ): Promise<{ id: number; kind: string | null }[]> => {
     const loaded = new Set([...loadedWays.keys()].map(baseWayId))
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const shownAsStops = new Set(busStops.flatMap((c) => [c.platform, c.stop]).filter((e) => e?.type === "way").map((e) => String(e!.id)))
     const missing = [...memberWays].filter((id) => !loaded.has(String(id)) && !shownAsStops.has(String(id)))
     if (missing.length === 0) return []
@@ -216,6 +225,7 @@ const waysNotLoaded = async (
         if (unread.length > 0) for (const [id, way] of await osm.fetchElements("ways", unread)) found.set(id, way)
     } catch (error) {
         // only what they are is missing then: they are still listed
+        // TODO(ts-migration): the thrown value is assumed to have this shape, not checked
         console.warn(`Could not read the ways the route cannot use: ${(error as Error | null)?.name ?? error}`)
     }
     return missing.map((id) => ({ id, kind: found.has(id) ? kindOfWay(found.get(id).tags) : null }))
@@ -415,6 +425,7 @@ export const createEngine = ({
             }
             way = withTurnNodes(way, turnNodes)
             // with its length and midpoint
+            // TODO(ts-migration): cast to RouteWay, not checked
             if (way.member) members.set(way.id, way as RouteWay)
             given.push(way)
         }
@@ -435,7 +446,9 @@ export const createEngine = ({
         // for it, so that it is listed once, with the other half the user
         // chose. Left out here, before everything else, so that the search,
         // the route, its warnings and its members all go by the same stops.
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const inPairs = new Set(model.busStops.filter((c) => c.platform && c.stop).flatMap((c) => [typedId(c.platform!), typedId(c.stop!)]))
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const collections = model.busStops.filter((c) => (c.platform && c.stop) || !(c.platform ?? c.stop) || !inPairs.has(typedId((c.platform ?? c.stop)!)))
 
         const restrictions = model.restrictions
@@ -465,6 +478,7 @@ export const createEngine = ({
 
         // the page gives the relation's tags; the tag changes, members and
         // warnings are added below
+        // TODO(ts-migration): the session's route type is looser than the engine's CalcRoute, so it is cast
         const route = finalizeRoute(found, members, collections, model.tags as Tags) as CalcRoute
         if (Object.keys(tagChanges).length > 0) route.tagChanges = tagChanges
 
@@ -573,6 +587,7 @@ export const createEngine = ({
     const call = <M extends keyof Methods>(method: M, model: Parameters<Methods[M]>[0], options?: CallOptions): ReturnType<Methods[M]> => {
         if (!Object.hasOwn(methods, method)) throw new Error(`Unknown method: ${method}`)
         // each method with its own model
+        // TODO(ts-migration): cast to Method, not checked
         return (methods[method] as Method)(model, options) as ReturnType<Methods[M]>
     }
 

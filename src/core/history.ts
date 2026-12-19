@@ -78,6 +78,7 @@ const pieceRef = (way: PieceRef | null | undefined): PieceRef | null => (way ? {
 
 // Where a stop is: a collection that an entry finds has an element, and the
 // engine gives every element its position.
+// TODO(ts-migration): cast to LatLng, not checked; a value is asserted not to be null or undefined, not checked
 const placeOf = (collection: StopCollection): LatLng => (collection.platform ?? collection.stop)!.latLng as LatLng
 
 // --- entries ---
@@ -91,12 +92,14 @@ export const waysEntry = (label: string, pieces: WayPiece[], member: boolean): H
 // The user only changes a stop that has an element, so it has a key.
 export const stopEntry = (label: string, collection: StopCollection, member: boolean): HistoryEntry => ({
     label,
+    // TODO(ts-migration): cast to string, not checked
     stops: isMember(collection) === member ? [] : [{ key: collectionKey(collection) as string, before: !member, after: member }],
 })
 
 // The stop gets the given entry and exit choice (see stops.ts).
 export const entryExitEntry = (label: string, collection: StopCollection, choice: EntryExitChoice | null): HistoryEntry => {
     const before = collection.entryExit ?? null
+    // TODO(ts-migration): cast to string, not checked
     return { label, entryExit: before === choice ? [] : [{ key: collectionKey(collection) as string, before, after: choice }] }
 }
 
@@ -108,6 +111,7 @@ export const endpointEntry = (label: string, which: "start" | "stop", before: Pi
 // longer may. marked: whether it may so far.
 export const turnEntry = (label: string, node: number, turn: boolean, marked: boolean): HistoryEntry => ({ label, turnNodes: marked === turn ? [] : [{ node, before: !turn, after: turn }] })
 
+// TODO(ts-migration): cast to string | null, not checked
 const tagChange = (changes: Record<string, string | null>, key: string): TagChange => (Object.hasOwn(changes, key) ? { value: changes[key] as string | null } : null)
 
 const sameTagChange = (a: TagChange, b: TagChange): boolean => a === b || (a !== null && b !== null && a.value === b.value)
@@ -156,6 +160,7 @@ export const resolveEntry = (entry: HistoryEntry, direction: Direction, state: H
         const current = which === "start" ? state.startWay : state.stopWay
         if (!piece || piece.id === current?.id) continue
         result[which] = piece
+        // TODO(ts-migration): cast to LatLng, not checked
         result.points.push(piece.midpoint ?? (piece.latLngs[0] as LatLng))
     }
 
@@ -166,6 +171,7 @@ export const resolveEntry = (entry: HistoryEntry, direction: Direction, state: H
     for (const item of entry.ways ?? []) for (const piece of findPieces(item, state.ways)) members.set(piece.id, item[side])
     for (const [id, member] of members) {
         // found on the loaded ways above
+        // TODO(ts-migration): cast to WayPiece, not checked
         const piece = state.ways[id] as WayPiece
         if (piece.member === member || (!member && endpointIds.has(id))) continue
         result.ways.push([id, member])
@@ -176,8 +182,10 @@ export const resolveEntry = (entry: HistoryEntry, direction: Direction, state: H
     // by now (see stops.ts)
     for (const item of entry.stops ?? []) {
         const index = findCollection(state.stops, item.key)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         if (index === -1 || isMember(state.stops[index]!) === item[side]) continue
         result.stops.push([index, item[side]])
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         result.points.push(placeOf(state.stops[index]!))
     }
 
@@ -187,8 +195,11 @@ export const resolveEntry = (entry: HistoryEntry, direction: Direction, state: H
     const otherSide = direction === "undo" ? "after" : "before"
     for (const item of entry.entryExit ?? []) {
         for (const index of findEntryExitCollections(state.stops, item.key, item[otherSide])) {
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             if ((state.stops[index]!.entryExit ?? null) === item[side]) continue
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             result.entryExit!.push([index, item[side]])
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             result.points.push(placeOf(state.stops[index]!))
         }
     }
@@ -199,6 +210,7 @@ export const resolveEntry = (entry: HistoryEntry, direction: Direction, state: H
     const marked = new Set(state.turnNodes ?? [])
     for (const item of entry.turnNodes ?? []) {
         if (marked.has(item.node) === item[side]) continue
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         result.turnNodes!.push([item.node, item[side]])
         const latLng = nodeLatLng(state.ways, item.node)
         if (latLng) result.points.push(latLng)
@@ -206,6 +218,7 @@ export const resolveEntry = (entry: HistoryEntry, direction: Direction, state: H
 
     if (entry.tags?.length) result.tags = []
     for (const item of entry.tags ?? [])
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         if (!sameTagChange(tagChange(state.tagChanges ?? {}, item.key), item[side])) result.tags!.push([item.key, item[side]])
 
     return result

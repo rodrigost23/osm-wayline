@@ -46,12 +46,17 @@ test("loading a relation calculates its route", async () => {
     const { session, calls, routes } = withRouteQueue()
 
     assert.equal(calls.length, 1)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(calls[0]!.method, "calc_route")
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(calls[0]!.model.relationId, 5)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(Object.keys(calls[0]!.model.ways), ["1", "2", "3"])
     assert.equal(session.route, null, "no route until the answer is there")
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const route = routeOf(calls[0]!.model)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[0]!.resolve(route)
     await settle()
 
@@ -61,20 +66,25 @@ test("loading a relation calculates its route", async () => {
 
 test("after a change there is no route until the new one is calculated", async () => {
     const { session, calls, queue } = withRouteQueue()
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[0]!.resolve(routeOf(calls[0]!.model))
     await settle()
     assert.notEqual(session.route, null)
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     session.commit(waysEntry("Add way", [session.ways!["4"]!], true))
 
     assert.equal(session.route, null, "the route of the ways before the change cannot be finished or uploaded")
     assert.equal(queue.busy, true)
     assert.equal(calls.length, 2)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(Object.keys(calls[1]!.model.ways), ["1", "2", "3", "4"])
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[1]!.resolve(routeOf(calls[1]!.model))
     await settle()
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(session.route!.ways, ["1", "2", "3", "4"])
     assert.equal(queue.busy, false)
 })
@@ -83,41 +93,52 @@ test("a calculation that was running during a change is not taken", async () => 
     const { session, calls } = withRouteQueue()
 
     // the first calculation is still running
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     session.commit(waysEntry("Add way", [session.ways!["4"]!], true))
     assert.equal(calls.length, 1, "one calculation at a time")
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[0]!.resolve(routeOf(calls[0]!.model))
     await settle()
 
     assert.equal(session.route, null, "it was the route of the ways before the change")
     assert.equal(calls.length, 2, "and the calculation for the change starts")
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[1]!.resolve(routeOf(calls[1]!.model))
     await settle()
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(session.route!.ways, ["1", "2", "3", "4"])
 })
 
 test("of the changes made during a calculation only the last one is calculated", async () => {
     const { session, calls } = withRouteQueue()
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     session.commit(waysEntry("Add way", [session.ways!["4"]!], true))
     session.undo()
     session.redo()
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     session.commit(waysEntry("Remove way", [session.ways!["2"]!], false))
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[0]!.resolve(routeOf(calls[0]!.model))
     await settle()
 
     assert.equal(calls.length, 2)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(Object.keys(calls[1]!.model.ways), ["1", "3", "4"])
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[1]!.resolve(routeOf(calls[1]!.model))
     await settle()
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(session.route!.ways, ["1", "3", "4"])
 })
 
 test("starting over: neither the running nor the waiting calculation of the discarded changes is taken", async () => {
     const { session, calls } = withRouteQueue()
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     session.commit(waysEntry("Add way", [session.ways!["4"]!], true)) // waits behind the first
 
     // Start over: the same relation is closed and loaded again
@@ -126,31 +147,39 @@ test("starting over: neither the running nor the waiting calculation of the disc
     assert.equal(calls.length, 1, "nothing is calculated for a closed relation")
     session.load(result())
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[0]!.resolve(routeOf(calls[0]!.model))
     await settle()
 
     assert.equal(session.route, null, "the same relation id, but the answer is from before")
     assert.equal(calls.length, 2)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(Object.keys(calls[1]!.model.ways), ["1", "2", "3"], "the waiting request with way 4 was dropped, not sent")
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[1]!.resolve(routeOf(calls[1]!.model))
     await settle()
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(session.route!.ways, ["1", "2", "3"])
 })
 
 test("a waiting calculation is not sent for the relation that is opened next", async () => {
     const { session, calls } = withRouteQueue()
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     session.commit(waysEntry("Add way", [session.ways!["4"]!], true)) // waits behind the first
 
     session.clear()
     session.open(6)
     session.load(result({ pieces: [piece("50", [50, 51], true)], stops: [], start: "50", stop: "50" }))
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[0]!.resolve(routeOf(calls[0]!.model))
     await settle()
 
     assert.equal(calls.length, 2)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(calls[1]!.model.relationId, 6)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(Object.keys(calls[1]!.model.ways), ["50"])
 })
 
@@ -158,6 +187,7 @@ test("a calculation that fails leaves no route and says why", async () => {
     const { session, calls, routes } = withRouteQueue()
     const error = new Error("Route calculation timed out")
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[0]!.reject(error)
     await settle()
 
@@ -165,15 +195,18 @@ test("a calculation that fails leaves no route and says why", async () => {
     assert.deepEqual(routes.at(-1), { route: null, error, pending: false })
 
     // and the next change is calculated as usual
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     session.commit(waysEntry("Add way", [session.ways!["4"]!], true))
     assert.equal(calls.length, 2)
 })
 
 test("a failure of a calculation that is no longer wanted is not reported", async () => {
     const { session, calls, routes } = withRouteQueue()
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     session.commit(waysEntry("Add way", [session.ways!["4"]!], true))
     routes.length = 0
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[0]!.reject(new Error("timed out"))
     await settle()
 
@@ -185,20 +218,26 @@ const cancelled = () => Object.assign(new Error("Route calculation was cancelled
 
 test("a change stops the calculation that is running, and the next one starts when it has ended", async () => {
     const { session, calls, routes } = withRouteQueue()
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(calls[0]!.signal!.aborted, false)
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     session.commit(waysEntry("Add way", [session.ways!["4"]!], true))
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(calls[0]!.signal!.aborted, true)
     assert.equal(calls.length, 1, "one at a time")
     routes.length = 0
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[0]!.reject(cancelled())
     await settle()
 
     assert.deepEqual(routes, [], "stopping it is not a failure to report")
     assert.equal(calls.length, 2)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(calls[1]!.signal!.aborted, false)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(Object.keys(calls[1]!.model.ways), ["1", "2", "3", "4"])
 })
 
@@ -207,6 +246,7 @@ test("closing the relation stops the calculation that is running", async () => {
 
     session.clear()
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(calls[0]!.signal!.aborted, true)
 })
 
@@ -215,8 +255,10 @@ test("the user can stop a calculation, which leaves no route and says so", async
 
     queue.cancel()
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(calls[0]!.signal!.aborted, true)
     const error = cancelled()
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[0]!.reject(error)
     await settle()
 
@@ -228,8 +270,10 @@ test("the user can stop a calculation, which leaves no route and says so", async
     queue.cancel()
 
     // and the next change is calculated as usual
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     session.commit(waysEntry("Add way", [session.ways!["4"]!], true))
     assert.equal(calls.length, 2)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(calls[1]!.signal!.aborted, false)
 })
 
@@ -259,7 +303,9 @@ const RELATION_WARNING = { severity: 1, code: "relation_invalid", message: "brok
 
 test("a route that splits ways is shown at once, and its warnings follow when the relations are checked", async () => {
     const { session, calls, routes } = withRouteQueue()
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const route = splittingRouteOf(calls[0]!.model)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[0]!.resolve(route)
     await settle()
 
@@ -267,10 +313,14 @@ test("a route that splits ways is shown at once, and its warnings follow when th
     assert.equal(session.route, route)
     assert.equal(route.relationCheck, "pending")
     assert.equal(calls.length, 2)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(calls[1]!.method, "check_split_relations")
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(calls[1]!.model.relationId, 5)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(calls[1]!.model.route.members, route.members)
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[1]!.resolve({ warnings: [RELATION_WARNING] })
     await settle()
     assert.equal(route.relationCheck, "done")
@@ -280,25 +330,34 @@ test("a route that splits ways is shown at once, and its warnings follow when th
 
 test("a route that splits no way is not checked", async () => {
     const { session, calls } = withRouteQueue()
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[0]!.resolve(routeOf(calls[0]!.model))
     await settle()
     assert.equal(calls.length, 1)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(session.route!.relationCheck, undefined)
 })
 
 test("the check of a route that has changed since is not taken", async () => {
     const { session, calls } = withRouteQueue()
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const first = splittingRouteOf(calls[0]!.model)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[0]!.resolve(first)
     await settle()
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(calls[1]!.method, "check_split_relations")
 
     // a change, and its route, before the check answers
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     session.commit(waysEntry("Add way", [session.ways!["4"]!], true))
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const second = routeOf(calls[2]!.model)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[2]!.resolve(second)
     await settle()
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[1]!.resolve({ warnings: [RELATION_WARNING] })
     await settle()
     assert.equal(session.route, second)
@@ -308,13 +367,17 @@ test("the check of a route that has changed since is not taken", async () => {
 
 test("a check that fails is recorded on the route, with its error", async () => {
     const { session, calls } = withRouteQueue()
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[0]!.resolve(splittingRouteOf(calls[0]!.model))
     await settle()
 
     const error = new Error("unreachable")
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[1]!.reject(error)
     await settle()
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(session.route!.relationCheck, "failed")
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(session.route!.relationCheckError, error)
 })
 
@@ -351,8 +414,10 @@ const withDownloadQueue = () => {
     })
     session.open(5)
     session.load(mapData(["0,0"]))
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const add = (id: string) => session.commit(waysEntry("Add way", [session.ways![id]!], true))
     const answer = async (index: number) => {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         engine.calls[index]!.resolve(answerOf(engine.calls[index]!.model))
         await settle()
     }
@@ -365,14 +430,18 @@ test("adding a way downloads the map around it and keeps the change", async () =
     add("4")
 
     assert.equal(calls.length, 1)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(calls[0]!.method, "query")
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(calls[0]!.model, { relationId: 5, downloadHistory: { session: "s", history: [["0,0"]] }, downloadTargets: [CELL_A] })
     assert.deepEqual(busy, [true])
     assert.equal(queue.busy, true)
 
     await answer(0)
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(session.downloadHistory!.history, [["0,0", "1,1"]])
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(session.ways!["4"]!.member, true, "the added way is still on the route")
     assert.equal(session.undoLabel, "Add way")
     assert.deepEqual(busy, [true, false])
@@ -381,6 +450,7 @@ test("adding a way downloads the map around it and keeps the change", async () =
 test("a way that asks for nothing downloads nothing", () => {
     const { session, calls, busy } = withDownloadQueue()
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     session.commit(waysEntry("Remove way", [session.ways!["2"]!], false))
     session.undo()
 
@@ -397,6 +467,7 @@ test("a cell is asked for once, however many ways want it", async () => {
     await answer(0)
 
     assert.equal(calls.length, 2)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(calls[1]!.model.downloadTargets, [CELL_B])
 })
 
@@ -411,7 +482,9 @@ test("what is asked for during a download waits, and is asked with the cells tha
     await answer(0)
 
     assert.equal(calls.length, 2)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(calls[1]!.model.downloadTargets, [CELL_C, CELL_B])
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(calls[1]!.model.downloadHistory.history, [["0,0", "1,1"]])
     assert.deepEqual(busy, [true], "busy all the while")
 
@@ -425,13 +498,17 @@ test("a download that fails is tried again, after a wait that doubles up to a li
 
     const waits = []
     for (let attempt = 0; attempt < 7; attempt++) {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         calls.at(-1)!.reject(new Error("429"))
         await settle()
 
         assert.equal(calls.length, attempt + 1, "nothing is sent while waiting")
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         waits.push(timers.at(-1)!.milliseconds)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         timers.at(-1)!.fn()
         assert.equal(calls.length, attempt + 2)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         assert.deepEqual(calls.at(-1)!.model.downloadTargets, [CELL_A], "the same cells again")
     }
 
@@ -442,27 +519,34 @@ test("a download that fails is tried again, after a wait that doubles up to a li
     assert.deepEqual(busy, [true], "the download is still under way")
 
     await answer(calls.length - 1)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(session.downloadHistory!.history, [["0,0", "1,1"]])
     assert.deepEqual(busy, [true, false])
 
     // after a success the wait starts short again
     add("6")
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls.at(-1)!.reject(new Error("429"))
     await settle()
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(timers.at(-1)!.milliseconds, MIN_RETRY_INTERVAL)
 })
 
 test("a refresh downloads the loaded map again and keeps the changes", async () => {
     const { session, queue, calls, busy } = withDownloadQueue()
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     session.commit(waysEntry("Remove way", [session.ways!["2"]!], false))
 
     const refreshed = queue.refresh()
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(calls[0]!.model, { relationId: 5, downloadHistory: { session: "s", history: [["0,0"]] }, downloadTargets: [], reload: true })
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[0]!.resolve(mapData(["0,0"], { fetchMerge: true, relationVersion: 8 }))
     assert.equal(await refreshed, true)
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(session.ways!["2"]!.member, false)
     assert.equal(session.undoLabel, "Remove way")
     assert.equal(session.baseVersion, 8, "and they are now changes to the relation as it is")
@@ -480,13 +564,18 @@ test("a refresh asked for during a download waits for it, and refreshes what it 
 
     // the user goes on in the new area in the meantime
     assert.equal(calls.length, 2)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(calls[1]!.model.downloadHistory.history, [["0,0", "1,1"]], "built from the cells there are now, not from those when it was asked for")
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(calls[1]!.model.reload, true)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(calls[1]!.model.downloadTargets, [])
 
     await answer(1)
     assert.equal(await refreshed, true)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(session.downloadHistory!.history, [["0,0", "1,1"]])
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(session.ways!["4"]!.member, true)
 })
 
@@ -496,35 +585,43 @@ test("a download asked for during a refresh waits for it, and adds to the refres
     const refreshed = queue.refresh()
     add("4")
     assert.equal(calls.length, 1, "the download is not sent while the refresh runs")
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(calls[0]!.model.reload, true)
 
     await answer(0)
     assert.equal(await refreshed, true)
 
     assert.equal(calls.length, 2)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(calls[1]!.model.downloadTargets, [CELL_A])
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(calls[1]!.model.reload, undefined)
 
     await answer(1)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(session.downloadHistory!.history, [["0,0", "1,1"]])
 })
 
 test("a refresh goes ahead of a download that is waiting to be tried again", async () => {
     const { queue, calls, timers, add, answer } = withDownloadQueue()
     add("4")
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[0]!.reject(new Error("429"))
     await settle()
 
     const refreshed = queue.refresh()
     assert.equal(calls.length, 2)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(calls[1]!.model.reload, true)
 
     await answer(1)
     assert.equal(await refreshed, true)
     assert.equal(calls.length, 2, "the download still waits for its time")
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     timers[0]!.fn()
     assert.equal(calls.length, 3)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(calls[2]!.model.downloadTargets, [CELL_A])
 })
 
@@ -534,11 +631,13 @@ test("a refresh that fails says so, and downloads go on", async () => {
     const refreshed = queue.refresh()
     add("4")
     const error = new Error("Overpass is overloaded")
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[0]!.reject(error)
 
     await assert.rejects(refreshed, error)
     await settle()
     assert.equal(calls.length, 2)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(calls[1]!.model.downloadTargets, [CELL_A])
 })
 
@@ -569,6 +668,7 @@ test("answers for a relation that was closed are dropped", async () => {
     session.clear()
     assert.deepEqual(busy, [true, false], "nothing is being downloaded for a closed relation")
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[0]!.resolve(answerOf(calls[0]!.model))
     await settle()
 
@@ -587,15 +687,19 @@ test("a download of the relation that was open before does not reach the one ope
     session.open(5)
     session.load(mapData(["0,0"]))
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[0]!.resolve(answerOf(calls[0]!.model))
     await settle()
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(session.downloadHistory!.history, [["0,0"]], "the same relation id, but the answer is from before")
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(session.ways!["4"]!.member, false)
 
     // and the new one downloads as usual
     add("6")
     assert.equal(calls.length, 2)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(calls[1]!.model.downloadTargets, [CELL_C])
 })
 
@@ -606,6 +710,7 @@ test("a refresh of a relation that is closed meanwhile resolves to false", async
     const waiting = queue.refresh() // asked again while the first runs
     session.clear()
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[0]!.resolve(answerOf(calls[0]!.model))
     assert.deepEqual([await running, await waiting], [false, false])
     assert.equal(session.ways, null)
@@ -616,12 +721,14 @@ test("a refresh of a relation that is closed meanwhile resolves to false", async
 test("a download waiting to be tried again is forgotten when the relation is closed", async () => {
     const { session, calls, timers, busy, add } = withDownloadQueue()
     add("4")
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     calls[0]!.reject(new Error("429"))
     await settle()
 
     session.clear()
     session.open(5)
     session.load(mapData(["0,0"]))
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     timers[0]!.fn()
 
     assert.equal(calls.length, 1)

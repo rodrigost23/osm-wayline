@@ -10,6 +10,7 @@ import { session } from "./session.ts"
 
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const rowsElement = document.getElementById("edit-tags") as HTMLElement
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const tableElement = rowsElement.closest("table")!
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const addRow = document.getElementById("edit-tags-add") as HTMLTableRowElement
@@ -17,6 +18,7 @@ const addRow = document.getElementById("edit-tags-add") as HTMLTableRowElement
 const addKey = addRow.querySelector("input[name=tag-key]") as HTMLInputElement
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const addValue = addRow.querySelector("input[name=tag-value]") as HTMLInputElement
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const addBtn = addRow.querySelector("button")!
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const problemElement = document.getElementById("edit-tags-problem") as HTMLElement
@@ -35,10 +37,12 @@ const showProblem = (problem: string | null): void => {
 
 // Gives the tag a value, or takes it off (null). Returns whether it could.
 const setTag = (key: string, value: string | null): boolean => {
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const problem = tagChangeProblem(session.tags!, key, value)
     showProblem(problem)
     if (problem) return false
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const verb = value === null ? "Remove" : tagValue(session.tags!, key) === null ? "Add" : "Change"
     // TODO(ts-migration): tagEntry wants relation tags that are not null, which the session type does not promise
     session.commit(tagEntry(`${verb} tag ${key}`, key, value, session as { relationTags: Tags; tagChanges: TagChanges }))
@@ -88,12 +92,14 @@ const createRow = (key: string): RowView => {
         else input.value = value
     }
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     button.onclick = () => setTag(key, tagValue(session.tags!, key) === null ? tagValue(session.relationTags!, key) : null)
 
     let shown: string | null = null // the value in the input, so that what is being typed is left alone
     const update = ({ value, original: before }: TagRow): void => {
         const empty = value === null && before === null // a field to fill in
         const removed = value === null && !empty
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const needed = editing && isNeededTag(session.tags!, key)
         row.className = empty ? "tag-empty" : removed ? "tag-removed" : value !== before ? "tag-changed" : ""
         // while editing, the standard tags stand out, and those to leave alone are greyed
@@ -127,7 +133,9 @@ let shownRows: Map<string, RowView> = new Map() // key -> { row, update }
 
 // Rows that stay are kept, not made again: one of them may have the focus.
 const render = () => {
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const all = session.tags ? tagRows(session.relationTags!, session.tags) : []
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const rows = editing ? editRows(all, session.tags!) : summaryRows(all)
     const before = shownRows
     shownRows = new Map<string, RowView>(rows.map(({ key }) => [key, before.get(key) ?? createRow(key)]))
@@ -137,8 +145,11 @@ const render = () => {
     // it keeps the focus.
     const wanted: Element[] = []
     for (const row of rows) {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         if (editing && isNeededTag(session.tags!, row.key) && !wanted.includes(addRow)) wanted.push(addRow)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         shownRows.get(row.key)!.update(row)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         wanted.push(shownRows.get(row.key)!.row)
     }
 
@@ -149,7 +160,9 @@ const render = () => {
 
     tableElement.classList.toggle("d-none", !editing && rows.length === 0)
     addRow.classList.toggle("d-none", !editing)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     toggleBtn.querySelector<HTMLElement>(".label")!.innerText = editing ? "Done" : "Edit tags"
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     toggleBtn.querySelector(".icon")!.textContent = editing ? "check" : "edit"
 }
 
@@ -212,6 +225,7 @@ session.on("load", ({ merge }) => {
 })
 
 session.on("edit", ({ changes }) => {
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     if (changes.tags?.length! > 0) render()
 })
 

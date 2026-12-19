@@ -8,6 +8,7 @@ import { STOP_NEAR_WAY_METERS, memberSegmentBoxes, pinPlacer, visibleStops, visi
 import type { LatLng, WayPiece, Ways } from "../src/core/wayPieces.ts"
 
 // a test way has only what these functions read: no nodes or midpoint
+// TODO(ts-migration): cast to WayPiece, not checked
 const way = (id: string, member: boolean, connectedTo: string[] = [], latLngs: LatLng[] = []) => ({ id, member, connectedTo, latLngs }) as WayPiece
 const waysOf = (...list: WayPiece[]): Ways => Object.fromEntries(list.map((w) => [w.id, w]))
 

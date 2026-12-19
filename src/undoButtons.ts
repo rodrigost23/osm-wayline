@@ -8,10 +8,15 @@ import { currentView, onViewShown } from "./views.ts"
 // The bar over the map, at the top centre, shown while a relation is open (the edit view and the
 // summary): the buttons to undo and redo, how many changes there are, and the button to
 // discard them (which editView.ts takes care of).
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const bar = document.getElementById("changes-bar")!
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const undoBtn = bar.querySelector<HTMLButtonElement>(".btn-undo")!
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const redoBtn = bar.querySelector<HTMLButtonElement>(".btn-redo")!
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const discardBtn = bar.querySelector<HTMLButtonElement>(".btn-start-over")!
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const countElement = document.getElementById("changes-count")!
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
@@ -34,6 +39,7 @@ const updateButtons = () => {
 const updateCount = () => {
     const { edited, undoCount } = session
     const text = !edited ? "No changes" : undoCount === 0 ? "Edited" : undoCount === 1 ? "1 change" : `${undoCount} changes`
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     countElement.querySelector(".changes-bar-text")!.textContent = text
     countElement.classList.toggle("changes-bar-count-edited", edited)
     discardBtn.disabled = !edited

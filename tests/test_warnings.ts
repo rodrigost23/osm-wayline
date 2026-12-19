@@ -11,12 +11,15 @@ import { checkForIssues } from "../src/engine/warnings.ts"
 import type { Warning } from "../src/engine/warnings.ts"
 
 // a way and stops with only what the checks read
+// TODO(ts-migration): cast to RouteWay, not checked
 const way = { id: "1", latLngs: [[47.6, -122.4], [47.6, -122.39]] } as RouteWay
+// TODO(ts-migration): cast to Stop, not checked
 const element = (type: string, id: string, latLng: LatLng): Stop => ({ type, id, name: "Hub", member: true, latLng }) as Stop
 
 // what checkForIssues is given for a route along the one way, serving the given stops
 const check = (sent: RouteStop[], reached: RouteStop[]): Warning[] => {
     // driven forwards: the way has no reversed_latLngs
+    // TODO(ts-migration): cast to unknown as BuiltRoute & {, not checked
     const route = { ways: [{ way }], busStops: reached, latLngs: way.latLngs, members: [{ id: "1", type: "way", role: "" }], tags: { type: "route", route: "tram" } } as unknown as BuiltRoute & {
         members: RelationMember[]
     }
@@ -30,6 +33,7 @@ test("a stop that the route does not pass is named in the warning", () => {
     const elsewhere = { platform: element("node", "12", [47.6001, -122.394]), stop: null }
 
     assert.equal(notReached(check([here, there, elsewhere], [here, there, elsewhere])), undefined)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(notReached(check([here, there, elsewhere], [here, elsewhere]))!.extra, ["node/11"])
 })
 
@@ -42,6 +46,7 @@ test("of two stops with the same platform, the one not reached is named though t
 
     const warning = notReached(check([other, east, west], [other, west]))
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(warning!.extra, ["way/20"], "there is something to show: the platform they share")
 })
 
@@ -49,8 +54,11 @@ test("a stop is named with its type: a node and a way can have the same number",
     const node = { platform: element("node", "40", [47.6001, -122.398]), stop: null }
     const way = { platform: element("way", "40", [47.6001, -122.394]), stop: null }
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(notReached(check([node, way], [node]))!.extra, ["way/40"])
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(notReached(check([node, way], [way]))!.extra, ["node/40"])
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual([...notReached(check([node, way], []))!.extra].sort(), ["node/40", "way/40"])
 })
 
@@ -62,6 +70,7 @@ test("a stop that is in the route as its platform alone counts as reached", () =
 
     const warning = notReached(check([pair, lone, missed], [{ platform: pair.platform, stop: null }, lone]))
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(warning!.extra, ["node/11"])
 })
 

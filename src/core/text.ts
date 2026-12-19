@@ -33,12 +33,14 @@ const UNNAMED: Record<string, string> = { platform: "Unnamed platform", stop_pos
 // position's. Returns HTML.
 export const stopNameHtml = (collection: NamedCollection): string => {
     // the engine gives every element a name, "" when it has none
+    // TODO(ts-migration): cast to string, not checked
     const displayName = (stop: NamedElement | null | undefined) => (stop ? (stop.name as string) : "")
     const platformName = displayName(collection.platform)
     const stopName = displayName(collection.stop)
     const longestDisplayName = platformName.length >= stopName.length ? platformName : stopName
     if (longestDisplayName) return escapeHtml(longestDisplayName)
     const kind = (collection.platform ?? collection.stop)?.public_transport
+    // TODO(ts-migration): cast to PropertyKey, not checked
     return `<i>${Object.hasOwn(UNNAMED, kind as PropertyKey) ? UNNAMED[kind as string] : "Unnamed"}</i>`
 }
 
@@ -135,6 +137,7 @@ export type EngineError = {
 
 // An error of the engine ({ status, detail, code }) as text for the user.
 export const describeEngineError = ({ status, detail, code }: EngineError): string => {
+    // TODO(ts-migration): cast to string, not checked
     const advice = ERROR_ADVICE[code as string]
     return `${detail}${advice ? ` ${advice}` : ""}${status ? ` (${status})` : ""}`
 }
@@ -145,6 +148,7 @@ export const describeEngineError = ({ status, detail, code }: EngineError): stri
 export const describeEngineErrorHtml = (error: EngineError): string => {
     const text = escapeHtml(describeEngineError(error))
     const { type, id } = error.element ?? {}
+    // TODO(ts-migration): cast to number, not checked
     if (!ELEMENT_TYPES.includes(type) || !Number.isSafeInteger(id) || (id as number) <= 0) return text
 
     const url = `https://www.openstreetmap.org/${type}/${id}/history`

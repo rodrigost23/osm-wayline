@@ -24,6 +24,7 @@ export const menuHtml = (ariaLabel: string, items: string): string =>
 
 // set through the DOM, so a name from OSM is never parsed as HTML
 export function setMenuHeading(root: ParentNode, text: string | null | undefined): void {
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const heading = root.querySelector(".map-menu-heading")!
     if (text) heading.textContent = text
     else heading.remove()

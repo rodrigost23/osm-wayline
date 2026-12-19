@@ -91,6 +91,7 @@ const restrictionValues = (tags: Tags): Set<string> => {
     const values = new Set<string>()
     for (const [key, value] of Object.entries(tags)) {
         if (key !== "restriction" && !key.startsWith("restriction:")) continue
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         if (key.endsWith(":conditional")) for (const m of value.matchAll(/(?:^|;)\s*([a-z_]+)\s*@/g)) values.add(m[1]!)
         else for (const part of value.split(";")) values.add(part.trim())
     }
@@ -101,6 +102,7 @@ const invalid = (problem: string): Problem => ({ problem, invalid: true })
 const unsupported = (problem: string): Problem => ({ problem, invalid: false })
 
 // a way has nodes
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const ends = (nodes: number[]): [number, number] => [nodes[0]!, nodes.at(-1)!]
 const hasEnd = (nodes: number[], nodeId: Id | null | undefined): boolean => nodes[0] === nodeId || nodes.at(-1) === nodeId
 const isClosed = (nodes: number[]): boolean => nodes.length > 1 && nodes[0] === nodes.at(-1)
@@ -114,6 +116,7 @@ type LineEntry = { ref: Id; entry: number; exit: number }
 // null. The nodes of every way are known.
 const lineOfWays = (refs: Id[], nodesOf: NodesOf): { line: LineEntry[]; first: number; last: number } | null => {
     const count = new Map<number, number>()
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     for (const ref of refs) for (const node of ends(nodesOf(ref)!)) count.set(node, (count.get(node) ?? 0) + 1)
     if ([...count.values()].some((c) => c > 2)) return null
     const loose = [...count].filter(([, c]) => c === 1).map(([node]) => node)
@@ -121,16 +124,22 @@ const lineOfWays = (refs: Id[], nodesOf: NodesOf): { line: LineEntry[]; first: n
 
     const remaining = new Set(refs.map((_, i) => i))
     const line: LineEntry[] = []
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     let at = loose[0]!
     while (remaining.size > 0) {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const i = [...remaining].find((k) => hasEnd(nodesOf(refs[k]!)!, at))
         if (i === undefined) return null
         remaining.delete(i)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const nodes = nodesOf(refs[i]!)!
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const exit = nodes[0] === at ? nodes.at(-1)! : nodes[0]!
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         line.push({ ref: refs[i]!, entry: at, exit })
         at = exit
     }
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     return { line, first: loose[0]!, last: at }
 }
 
@@ -146,6 +155,7 @@ const checkRelation = (kind: Kind, tags: Tags, members: Member[], nodesOf: Nodes
     const byRole = new Map<string, Member[]>()
     for (const member of members) {
         if (!byRole.has(member.role)) byRole.set(member.role, [])
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         byRole.get(member.role)!.push(member)
     }
     const role = (name: string) => byRole.get(name) ?? []
@@ -159,6 +169,7 @@ const checkRelation = (kind: Kind, tags: Tags, members: Member[], nodesOf: Nodes
         for (const member of members) {
             if (member.role === "via") return unsupported("via ways in a destination sign are not supported")
             if (!(member.role in allowed)) return invalid(`${describe(member)} has the role "${member.role}"`)
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             if (!allowed[member.role]!.includes(member.type)) return invalid(`${describe(member)} cannot have the role "${member.role}"`)
         }
         if (role("to").length !== 1) return invalid(`it has ${role("to").length} "to" members, not one`)
@@ -167,9 +178,11 @@ const checkRelation = (kind: Kind, tags: Tags, members: Member[], nodesOf: Nodes
             if (role("from").length === 0) return invalid("it has neither an intersection node nor a from member")
             return unsupported("it has no intersection node")
         }
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const node = role("intersection")[0]!.ref
         for (const member of [...role("from"), ...role("to")]) {
             if (member.type !== "way") continue
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const nodes = nodesOf(member.ref)!
             if (isClosed(nodes)) return unsupported(`the ${member.role} way ${member.ref} is closed`)
             if (!hasEnd(nodes, node)) return unsupported(`the ${member.role} way ${member.ref} does not start or end at the intersection node`)
@@ -183,6 +196,7 @@ const checkRelation = (kind: Kind, tags: Tags, members: Member[], nodesOf: Nodes
     const allowed: Record<string, string[]> = { from: ["way"], via: ["node", "way"], to: ["way"], ...(restriction ? { location_hint: ["node"] } : {}) }
     for (const member of members) {
         if (!(member.role in allowed)) return invalid(`${describe(member)} has the role "${member.role}"`)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         if (!allowed[member.role]!.includes(member.type)) return invalid(`${describe(member)} cannot have the role "${member.role}"`)
     }
 
@@ -207,12 +221,15 @@ const checkRelation = (kind: Kind, tags: Tags, members: Member[], nodesOf: Nodes
 
     // A closed way (a roundabout) that starts at the junction is valid, but
     // which of its pieces is meant is not clear: not supported.
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const closedMember = (members: Member[]) => members.find((member) => isClosed(nodesOf(member.ref)!))
     const closedProblem = (member: Member) => unsupported(`the ${member.role} way ${member.ref} is closed (a roundabout?): it should be split at the junction`)
 
     if (viaNodes.length === 1) {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const node = viaNodes[0]!.ref
         for (const member of [...from, ...to]) {
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             if (!hasEnd(nodesOf(member.ref)!, node)) return invalid(`the ${member.role} way ${member.ref} does not start or end at the via node`)
         }
         const closed = closedMember([...from, ...to])
@@ -230,6 +247,7 @@ const checkRelation = (kind: Kind, tags: Tags, members: Member[], nodesOf: Nodes
 
     // which end of the line do the from ways meet, and which the to ways?
     const endOf = (member: Member): number | null => {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const nodes = nodesOf(member.ref)!
         const atFirst = hasEnd(nodes, found.first)
         const atLast = hasEnd(nodes, found.last)
@@ -260,11 +278,14 @@ export const updateMembers = (kind: Kind, tags: Tags, members: Member[], nodesOf
     const checked = checkRelation(kind, tags, members, nodesOf)
     if (checked.problem) return checked
     // a problem is never empty text
+    // TODO(ts-migration): cast to { junction: Junction }, not checked
     const { junction } = checked as { junction: Junction }
 
     // the one piece of a way that starts or ends at the node
     const pieceAt = (wayId: Id, node: Id | null | undefined): Piece | null => {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const found = pieces.get(wayId)!.filter((piece) => hasEnd(piece.nodes, node))
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         return found.length === 1 ? found[0]! : null
     }
 
@@ -276,11 +297,14 @@ export const updateMembers = (kind: Kind, tags: Tags, members: Member[], nodesOf
             continue
         }
         changed = true
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const wayPieces = pieces.get(member.ref)!
 
         if (member.role === "via") {
             // all pieces, in the direction of travel: a via way is on the line
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const step = junction.line!.find((entry) => entry.ref === member.ref)!
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const ordered = wayPieces[0]!.nodes[0] === step.entry ? wayPieces : wayPieces.toReversed()
             for (const piece of ordered) result.push({ ...member, ref: piece.id })
             continue
@@ -293,6 +317,7 @@ export const updateMembers = (kind: Kind, tags: Tags, members: Member[], nodesOf
     }
 
     if (!changed) return { members }
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const same = result.length === members.length && result.every((m, i) => m.ref === members[i]!.ref && m.role === members[i]!.role && m.type === members[i]!.type)
     return { members: same ? members : result }
 }

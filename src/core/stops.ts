@@ -70,6 +70,7 @@ export const findCollection = (stops: StopCollection[], key: string): number => 
 export const isStopMember = (collection: StopCollection): boolean => stopElement(collection)?.member === true
 
 // The keys of the collections on the route. One on the route has an element, so a key.
+// TODO(ts-migration): cast to string[], not checked
 export const stopMemberKeys = (stops: StopCollection[] | null | undefined): string[] => (stops ?? []).filter(isStopMember).map(collectionKey) as string[]
 
 // Makes exactly the collections that the given keys stand for members,
@@ -105,11 +106,13 @@ export const setStopMembers = (stops: StopCollection[], memberKeys: Iterable<str
 // route, and never to a collection that is remembered itself or already has a
 // choice. Otherwise the choice is dropped.
 
+// TODO(ts-migration): cast to readonly unknown[], not checked
 export const isEntryExitChoice = (choice: unknown): choice is EntryExitChoice => (ENTRY_EXIT_CHOICES as readonly unknown[]).includes(choice)
 
 // { collection key: choice } of the collections that have one.
 export const entryExitChoices = (stops: StopCollection[] | null | undefined): Record<string, EntryExitChoice> =>
     Object.fromEntries(
+        // TODO(ts-migration): cast to EntryExitChoice, not checked
         (stops ?? []).filter((collection) => isEntryExitChoice(collection.entryExit)).map((collection) => [collectionKey(collection), collection.entryExit as EntryExitChoice]),
     )
 
@@ -170,6 +173,7 @@ export const entryExitInEffect = (collection: StopCollection, routeMembers: Rout
     const roles = (routeMembers ?? []).filter((m) => keys.has(`${m.type},${m.id}`)).map((m) => ROLE_FORM.exec(m.role))
     if (roles.length === 0 || roles.some((match) => !match)) return null
     // every role matched, as checked above; the pattern only allows these choices
+    // TODO(ts-migration): cast to RegExpExecArray, not checked
     const choices = new Set(roles.map((match) => ((match as RegExpExecArray)[2] ? (match as RegExpExecArray)[2]?.slice(1) : "entry_and_exit") as EntryExitChoice))
     return choices.size === 1 ? ([...choices][0] ?? null) : null
 }
@@ -183,6 +187,8 @@ export type StopKind = (typeof STOP_KINDS)[number]
 // The vehicle that the stops of a route show, by its tags (route=bus,
 // trolleybus or tram): one of STOP_KINDS, and a bus for any other or none.
 export const stopKindOf = (tags: Record<string, string> | null | undefined): StopKind => {
+    // TODO(ts-migration): cast to string, not checked
     const vehicle = tags?.[tags["type"] as string]
+    // TODO(ts-migration): cast to readonly unknown[], not checked
     return (STOP_KINDS as readonly unknown[]).includes(vehicle) ? (vehicle as StopKind) : "bus"
 }

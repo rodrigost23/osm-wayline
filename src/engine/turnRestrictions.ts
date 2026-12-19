@@ -77,7 +77,9 @@ export const buildTurnRestrictions = (relations: OsmRelation[], ways: Map<string
     const endsOf = (wayId: number): { pieceIds: string[]; first: number; last: number } | null => {
         const pieceIds = idMap.get(wayId)
         if (!pieceIds?.length) return null
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const first = ways.get(pieceIds[0]!)!.nodes[0]!
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const last = ways.get(pieceIds.at(-1)!)!.nodes.at(-1)!
         return first === last ? null : { pieceIds, first, last }
     }
@@ -86,7 +88,9 @@ export const buildTurnRestrictions = (relations: OsmRelation[], ways: Map<string
     const pieceAt = (wayId: number, node: number, arriving: boolean): Step | null => {
         const ends = endsOf(wayId)
         if (!ends) return null
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         if (ends.first === node) return [ends.pieceIds[0]!, !arriving]
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         if (ends.last === node) return [ends.pieceIds.at(-1)!, arriving]
         return null
     }
@@ -105,10 +109,14 @@ export const buildTurnRestrictions = (relations: OsmRelation[], ways: Map<string
         const steps: Step[] = []
         while (remaining.length > 0) {
             const next = remaining.map((wayId) => along(wayId, node))
+            // TODO(ts-migration): cast to Line[], not checked
             const found = next.filter(Boolean) as Line[]
             if (found.length !== 1) return null // a gap, or a fork
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             remaining.splice(next.indexOf(found[0]!), 1)
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             steps.push(...found[0]!.steps)
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             node = found[0]!.exit
         }
         return { steps, exit: node }
@@ -136,11 +144,13 @@ export const buildTurnRestrictions = (relations: OsmRelation[], ways: Map<string
         for (const fromWay of from) {
             // where the from way meets the via, and the way through it
             let through: { arrive: Step | null; steps: Step[]; exit: number } | null = null
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             if (viaNodes.length === 1) through = { arrive: pieceAt(fromWay, viaNodes[0]!, true), steps: [], exit: viaNodes[0]! }
             else {
                 const ends = endsOf(fromWay)
                 const lines = (ends ? [ends.first, ends.last] : []).map((node) => ({ node, line: line(viaWays, node) })).filter((found) => found.line)
                 // one line from one end of the from way, or it is not clear which is meant
+                // TODO(ts-migration): cast to Line, not checked; a value is asserted not to be null or undefined, not checked
                 if (lines.length === 1) through = { arrive: pieceAt(fromWay, lines[0]!.node, true), ...(lines[0]!.line as Line) }
             }
             if (!through?.arrive) continue

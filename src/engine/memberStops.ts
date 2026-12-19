@@ -58,9 +58,11 @@ export const fetchMemberStops = async (osm: OpenStreetMap, relation: Pick<OsmRel
 
     const wanted: Record<"node" | "way" | "relation", number[]> = { node: [], way: [], relation: [] }
     for (const [key] of roles) {
+        // TODO(ts-migration): cast to [string, string], not checked
         const [type, ref] = key.split("/") as [string, string]
         const id = Number(ref)
         if (!(type in wanted) || (type === "way" && roadIds.has(id))) continue
+        // TODO(ts-migration): cast to keyof typeof wanted, not checked
         wanted[type as keyof typeof wanted].push(id)
     }
 
@@ -88,6 +90,7 @@ export const fetchMemberStops = async (osm: OpenStreetMap, relation: Pick<OsmRel
         if (node) add(node, [node.lat, node.lon])
     }
     for (const [i, r] of stopRelations.entries()) add(r, center((fulls[i] ?? []).filter((e) => e.type === "node")))
+    // TODO(ts-migration): cast to ApiNode[], not checked
     for (const way of stopWays) add(way, center((way.nodes ?? []).map((n) => nodes.get(n)).filter(Boolean) as ApiNode[]))
     return result
 }

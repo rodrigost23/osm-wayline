@@ -195,6 +195,7 @@ const isRoad = (way: { id: number; tags?: Tags; nodes?: number[] }, routeType: s
     if (routeType === "bus")
         return "highway" in tags && !("footway" in tags) && (isRoutable(tags, routeType) || (memberWays.has(way.id) && isRoutableMember(tags, routeType)))
     // includes() is false for a way with no railway tag
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     if (routeType === "tram") return TRAM_TRACK.includes(tags["railway"]!)
     throw new Error(`Unsupported route type '${routeType}'`)
 }
@@ -301,6 +302,7 @@ export class Postpass extends Overpass {
         let parts: Bbox[][]
         // with one box, bbs[0] is it
         if (bbs.length > 1) parts = [bbs.slice(0, Math.ceil(bbs.length / 2)), bbs.slice(Math.ceil(bbs.length / 2))]
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         else if (Math.max(bbs[0]!.maxlon - bbs[0]!.minlon, bbs[0]!.maxlat - bbs[0]!.minlat) > SMALLEST_BOX) parts = halveBox(bbs[0]!).map((bb) => [bb])
         else {
             this.log(`[POSTPASS] More ${what} in one small box than a query returns, some are left out`)
@@ -338,6 +340,7 @@ export class Postpass extends Overpass {
         const roadIds = new Set<number>((await this._sql(buildRoadsSql(cellBbs, routeType, memberWays))).map((row) => row.osm_id))
         const candidateIds: Record<ElementType, Set<number>> = { node: new Set(), way: new Set(), relation: new Set() }
         // the osm_type of the rows is N, W or R
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         for (const row of await this._sql(buildStopsSql(cellBbsExpanded))) candidateIds[TYPES[row.osm_type]!].add(row.osm_id)
         const stopAreaIds = await this._stopAreaIds(cellBbsExpanded)
         // turn restrictions are for buses (see turnRestrictions.ts)
@@ -358,6 +361,7 @@ export class Postpass extends Overpass {
         const stopRefs = new Set<number>()
         for (const relation of stopAreas)
             for (const m of relation.members) {
+                // TODO(ts-migration): cast to ElementType, not checked
                 if (m.role === "platform") platformRefs[m.type as ElementType]?.add(m.ref)
                 if (m.role === "stop" && m.type === "node") stopRefs.add(m.ref)
             }

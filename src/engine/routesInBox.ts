@@ -82,6 +82,7 @@ export const summarizeRoutes = (
             to: text(tags["to"]),
             colour: text(tags["colour"]),
             // a route that can be edited has a type
+            // TODO(ts-migration): cast to string, not checked
             vehicle: text(tags[tags["type"] as string]),
             network: text(tags["network"]),
             operator: text(tags["operator"]),

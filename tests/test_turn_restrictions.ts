@@ -170,6 +170,7 @@ const junction = (
         16: { nodes: [2, 4], tags: { ...ROAD, oneway: "yes" } },
     },
     relations: {
+        // TODO(ts-migration): cast to Member, not checked
         1: { tags: ROUTE_TAGS, members: [...(stopOnSideStreet ? [["node", 103, "platform"] as Member] : []), ...wayMembers.map((id): Member => ["way", id, ""])] },
         50: { tags: { type: "restriction", ...restrictionTags }, members: [["way", 11, "from"], ["node", 3, "via"], ["way", 12, "to"]] },
     },
@@ -220,11 +221,13 @@ test("with a way that is allowed, the route takes that one", async () => {
 
     assert.deepEqual(wayIds(route), ["10", "16", "14"])
     assert.deepEqual(turnWarnings(route), [])
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(route.warnings.find((w) => w.code === "ways_not_used")!.extra, ["11", "13"])
 })
 
 test("without the restriction, the same selection goes by the longer way that covers more", async () => {
     const definition = junction([10, 11, 13, 16, 14])
+    // TODO(ts-migration): cast to Partial<WorldMap["relations"]>, not checked
     delete (definition.relations as Partial<WorldMap["relations"]>)[50]
     const { engine, query } = await load(definition)
     const route = await engine.call("calc_route", calcInput(1, query))
@@ -240,6 +243,7 @@ test("a member stop is a reason to make the turn", async () => {
 
     assert.deepEqual(wayIds(route), ["10", "11", "13", "14"])
     assert.deepEqual(
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         route.busStops.map((c) => c.platform!.name),
         ["Side Street"],
     )
@@ -255,6 +259,7 @@ test("a restriction that keeps the route from a selected way is named with it", 
     const route = await engine.call("calc_route", calcInput(1, query))
 
     assert.deepEqual(wayIds(route), ["10", "11", "12"])
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(route.warnings.find((w) => w.code === "ways_not_used")!.extra, ["13"])
     assert.deepEqual(turnWarnings(route), [
         {
@@ -288,7 +293,9 @@ test("the editing session keeps the restrictions with the map, and gives them to
     const { query } = await load(junction([10, 11, 13, 14]))
     const session = createSession()
     session.open(1)
+    // TODO(ts-migration): the engine's query result does not match QueryResult in core, so it is cast
     session.load(query as unknown as QueryResult)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(session.calcInput()!.restrictions, query.restrictions)
     session.clear()
     assert.equal(session.calcInput(), null)
@@ -331,6 +338,7 @@ test("a restriction with a via way is broken by the whole way through it", async
     // onto the crossing and the other way from there is another turn: not this restriction
     const definition = dividedRoad()
     definition.ways[22] = { nodes: [5, 6], tags: { ...ROAD, oneway: "yes" } }
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     definition.relations[1]!.members = [20, 24, 22].map((id): Member => ["way", id, ""])
     const other = await load(definition)
     const allowed = await other.engine.call("calc_route", calcInput(1, other.query))
@@ -352,6 +360,7 @@ test("the search says where the path breaks a restriction", async () => {
 })
 
 test("choosing between two paths: stops, then restrictions, then the ways covered", () => {
+    // TODO(ts-migration): cast to Path, not checked
     const path = (overrides: Partial<Record<keyof Path, unknown>>) => ({ path: [1], stopsCount: 0, almostStopsCount: 0, length: 100, completeLength: 100, angleSum: 0, broken: 0, drivenAgain: 0, ...overrides }) as Path
     const base = path({})
 
@@ -403,12 +412,15 @@ test("when the limit is reached, the area is asked for in parts", async () => {
     ]
     const queries: number[][][] = []
     const transport = async (_method: string, _url: string, body: string | null) => {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const sql = new URLSearchParams(body!).get("data")
+        // TODO(ts-migration): cast to [number, number, number, number], not checked; a value is asserted not to be null or undefined, not checked
         const boxes = [...sql!.matchAll(/ST_MakeEnvelope\(([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+),4326\)/g)].map((m) => m.slice(1, 5).map(Number) as [number, number, number, number])
         queries.push(boxes)
         const inside = points.filter(([lon, lat]) => boxes.some(([minlon, minlat, maxlon, maxlat]) => minlon <= lon && lon <= maxlon && minlat <= lat && lat <= maxlat))
         return { status: 200, text: JSON.stringify({ result: inside.slice(0, RESTRICTIONS_LIMIT).map(([, , id]) => ({ osm_id: id })) }) }
     }
+    // TODO(ts-migration): cast to unknown as OpenStreetMap, not checked
     const postpass = new Postpass(makeRequest(transport), null as unknown as OpenStreetMap)
     postpass.setUrl(POSTPASS_URL)
 

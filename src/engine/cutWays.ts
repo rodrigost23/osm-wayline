@@ -73,6 +73,7 @@ const stretchesOf = (path: PathEntry[]): Stretch[] => {
                 continue
             }
         }
+        // TODO(ts-migration): cast to number, not checked
         current = { wayId: part.id, count: part.maxNum as number, first: part.extraNum, last: part.extraNum, backwards }
         stretches.push(current)
     }
@@ -87,6 +88,7 @@ const cutsOf = (stretches: Stretch[]): Map<number, { count: number; bounds: numb
     for (const stretch of stretches) {
         if (stretch.id !== undefined) continue
         if (!cuts.has(stretch.wayId)) cuts.set(stretch.wayId, { count: stretch.count, points: new Set([0, stretch.count]) })
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const { points } = cuts.get(stretch.wayId)!
         points.add(Math.min(stretch.first, stretch.last) - 1)
         points.add(Math.max(stretch.first, stretch.last))
@@ -109,6 +111,7 @@ export const cutMemberIds = (path: PathEntry[]): string[] => {
             result.push(stretch.id)
             continue
         }
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const { bounds } = cuts.get(stretch.wayId)!
         if (bounds.length === 2) {
             result.push(String(stretch.wayId))
@@ -159,9 +162,11 @@ export const cutForUpload = (route: { ways: PathEntry[]; extraWaysToUpdate?: Edi
         const numbered = new Map<number, string>()
         const total = bounds.length - 1
         for (let k = 1; k <= total; k++) {
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const held = editorIds.slice(bounds[k - 1]!, bounds[k]!)
             const id = elementId(wayId, k, total)
             // every one is there, as checked above
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             pieces.set(id, { id, nodes: joinedNodes(held.map((editorId) => editorPieces.get(editorId)!)) })
             numbered.set(k, id)
             for (const editorId of held) pieceOf.set(editorId, id)

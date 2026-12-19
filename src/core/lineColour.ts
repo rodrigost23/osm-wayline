@@ -10,6 +10,7 @@ export const lineColour = (value: string | null | undefined): string | null => {
 export const textOn = (colour: string): string => {
     const hex = colour.length === 4 ? [...colour.slice(1)].map((digit) => digit + digit).join("") : colour.slice(1)
     // three offsets, so three channels
+    // TODO(ts-migration): cast to [number, number, number], not checked
     const [red, green, blue] = [0, 2, 4].map((at) => Number.parseInt(hex.slice(at, at + 2), 16) / 255) as [number, number, number]
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.55 ? "#0f172a" : "#ffffff"
 }

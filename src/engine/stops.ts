@@ -124,17 +124,20 @@ const assign = (primary: Stop[], elements: Stop[], allowElementReuse: boolean): 
             if (!allowElementReuse) return none()
             // the closest element to each primary
             const tree = new HaversineIndex(elements.map((e) => radiansPair(e.latLng)))
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             return primary.map((p) => elements[tree.nearest(radiansPair(p.latLng))[1]]!)
         }
 
         // minimize the total distance between each primary and its element
         const distances = primary.map((p) => elements.map((e) => haversineDistance(p.latLng, e.latLng)))
         const [, columns] = linearSumAssignment(distances)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         return columns.map((j) => elements[j]!)
     }
 
     if (elements.length === 1) {
         if (!allowElementReuse && primary.length > 1) return none()
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         return primary.map(() => elements[0]!)
     }
 
@@ -164,6 +167,7 @@ export const buildStopCollections = (stops: Stop[], memberKeys: Set<string> = ne
         // group by name in area
         const nameGroups = new Map<string, Stop[]>()
         for (const index of component) {
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const stop = stops[index]!
             const group = nameGroups.get(stop.groupName)
             if (group) group.push(stop)
@@ -173,6 +177,7 @@ export const buildStopCollections = (stops: Stop[], memberKeys: Set<string> = ne
         // discard unnamed if in area with named; never discard platforms, or
         // the relation's own stops
         if (nameGroups.size > 1 && nameGroups.has("")) {
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const unnamed = nameGroups.get("")!.filter((s) => s.public_transport === PLATFORM || memberKeys.has(typedId(s)))
             if (unnamed.length > 0) nameGroups.set("", unnamed)
             else nameGroups.delete("")
@@ -196,6 +201,7 @@ export const buildStopCollections = (stops: Stop[], memberKeys: Set<string> = ne
                 const total = matches.slice(0, 5).reduce((sum, t) => sum + t[1], 0)
                 // stable: otherwise as extract orders them
                 // false sorts before true
+                // TODO(ts-migration): cast to unknown as number, not checked
                 matches.sort((a, b) => b[1] - a[1] || (reordered(key, a[0]) as unknown as number) - (reordered(key, b[0]) as unknown as number))
                 return [key, matches.slice(0, 5), total]
             })
@@ -204,6 +210,7 @@ export const buildStopCollections = (stops: Stop[], memberKeys: Set<string> = ne
 
             for (const [expandKey, matches] of expandData) {
                 const expandNumbers = extractNumbers(expandKey)
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 const expandGroup = nameGroups.get(expandKey)!
                 const expandKinds = new Set(expandGroup.map((s) => s.public_transport))
                 let expanded = false
@@ -229,6 +236,7 @@ export const buildStopCollections = (stops: Stop[], memberKeys: Set<string> = ne
 
                 for (const [targetKey] of matches) {
                     if (!canExpandInto(targetKey) || (inOrderToo && reordered(expandKey, targetKey))) continue
+                    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                     nameGroups.get(targetKey)!.push(...expandGroup)
                     expanded = true
                 }
@@ -262,6 +270,7 @@ export const buildStopCollections = (stops: Stop[], memberKeys: Set<string> = ne
                     if (y.public_transport === x.public_transport) continue
                     const yKey = groupOf.get(y)
                     // two unnamed ones: the pair once
+                    // TODO(ts-migration): cast to string, not checked; a value is asserted not to be null or undefined, not checked
                     if (yKey === "" ? typedId(y) < typedId(x) : kindsOf.get(yKey as string)!.has(x.public_transport)) continue
                     const distance = haversineDistance(x.latLng, y.latLng)
                     if (distance <= BUS_COLLECTION_SEARCH_AREA) candidates.push([distance, x, y])
@@ -291,6 +300,7 @@ export const buildStopCollections = (stops: Stop[], memberKeys: Set<string> = ne
         // every one of them can be chosen
         // (https://github.com/watmildon/humPTy-osm/issues/20).
         if (nameGroups.has("")) {
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const unnamed = nameGroups.get("")!.sort((a, b) => compareStrings(typedId(a), typedId(b)))
             nameGroups.delete("")
             const others = unnamed.filter((s) => !memberKeys.has(typedId(s)))
@@ -325,12 +335,15 @@ export const buildStopCollections = (stops: Stop[], memberKeys: Set<string> = ne
 
             if (platformsExplicit.length > 0) {
                 const assigned = assign(platformsExplicit, stopPositions, true)
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 for (const [i, platform] of platformsExplicit.entries()) collections.push({ platform, stop: assigned[i]! })
             } else if (stopsExplicit.length > 0) {
                 const assigned = assign(stopsExplicit, platforms, false)
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 for (const [i, stop] of stopsExplicit.entries()) collections.push({ platform: assigned[i]!, stop })
             } else if (platformsImplicit.length > 0 && stopsImplicit.length > 0) {
                 const assigned = assign(platformsImplicit, stopPositions, true)
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 for (const [i, platform] of platformsImplicit.entries()) collections.push({ platform, stop: assigned[i]! })
             } else if (platformsImplicit.length > 0) {
                 for (const platform of platformsImplicit) collections.push({ platform, stop: null })
@@ -373,13 +386,16 @@ export const assignMembers = (collections: Collection[], relation: { members: Os
             // as a member too. When it does not, there is no telling.
             const meant = result.flatMap((c, j) => (c.platform && typedId(c.platform) === key && c.stop && memberKeys.has(typedId(c.stop)) ? [j] : []))
             if (meant.length !== 1) continue
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             i = meant[0]!
         }
 
         if (i !== -1) {
             // a collection with this platform
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const collection = result[i]!
             result[i] = {
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 platform: { ...collection.platform!, member: true },
                 stop: collection.stop ? { ...collection.stop, member: true } : null,
             }
@@ -396,6 +412,7 @@ export const assignMembers = (collections: Collection[], relation: { members: Os
         if (stopUse.get(key) !== 1) continue
 
         const i = result.findIndex((c) => !c.platform && c.stop && typedId(c.stop) === key)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         if (i !== -1) result[i] = { platform: null, stop: { ...result[i]!.stop!, member: true } }
     }
 
@@ -412,6 +429,7 @@ export const assignMembers = (collections: Collection[], relation: { members: Os
 // are, off the route. Returns new collections.
 export const addUnplacedMembers = (collections: Collection[], relation: { members: OsmMember[] }): Collection[] => {
     const memberKeys = new Set(relation.members.map(memberKey))
+    // TODO(ts-migration): cast to Stop[], not checked
     const elementsOf = (collection: Collection) => [collection.platform, collection.stop].filter(Boolean) as Stop[]
 
     const placed = new Set<string>()

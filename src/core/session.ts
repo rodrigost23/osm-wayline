@@ -126,6 +126,7 @@ export const createSession = () => {
     const listeners = new Map<keyof SessionEvents, Set<Listener<any>>>()
 
     // clear and history come with nothing to tell
+    // TODO(ts-migration): cast to SessionEvents[E], not checked
     const emit = <E extends keyof SessionEvents>(event: E, detail = {} as SessionEvents[E]) => {
         for (const listener of [...(listeners.get(event) ?? [])]) listener(detail)
     }
@@ -168,11 +169,13 @@ export const createSession = () => {
     const currentTagChanges = () => effectiveTagChanges(relationTags ?? {}, Object.fromEntries(tagChanges))
     // called once a relation's tags are loaded
     const updateTags = () => {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         tags = applyTagChanges(relationTags!, currentTagChanges())
     }
     // There are changes only to the tags of a loaded relation.
     const currentName = () => {
         const changes = currentTagChanges()
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         return Object.hasOwn(changes, "name") || Object.hasOwn(changes, "ref") ? nameOrRefOf(tags!) : nameOrRef
     }
 
@@ -192,16 +195,20 @@ export const createSession = () => {
         if (changes.stop) stopWay = changes.stop
 
         for (const [index, member] of changes.stops) {
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const collection = stops[index]!
             if (collection.platform) collection.platform.member = member
             if (collection.stop) collection.stop.member = member
         }
 
         for (const [index, choice] of changes.entryExit ?? []) {
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             if (choice === null) delete stops[index]!.entryExit
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             else stops[index]!.entryExit = choice
         }
 
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         for (const [id, member] of changes.ways) ways[id]!.member = member
 
         for (const [node, turn] of changes.turnNodes ?? []) {
@@ -226,7 +233,9 @@ export const createSession = () => {
         // Returns a function that removes the listener again.
         on<E extends keyof SessionEvents>(event: E, listener: Listener<E>): () => void {
             if (!listeners.has(event)) listeners.set(event, new Set())
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             listeners.get(event)!.add(listener)
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             return () => listeners.get(event)!.delete(listener)
         },
 
@@ -480,6 +489,7 @@ export const createSession = () => {
                 route.relationCheckError = error
             } else {
                 route.relationCheck = "done"
+                // TODO(ts-migration): cast to Warning[], not checked
                 route.warnings = [...route.warnings, ...(warnings as Warning[])].sort((a, b) => b.severity - a.severity)
             }
             emit("route", { route, error: null, pending: false })

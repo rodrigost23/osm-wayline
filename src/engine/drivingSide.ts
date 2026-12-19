@@ -9,6 +9,7 @@ import { LEFT_HAND_TRAFFIC } from "./leftHandTraffic.ts"
 const crossings = (ring: number[], lon: number, lat: number): number => {
     let count = 0
     for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const [lonI, latI, lonJ, latJ] = [ring[i]!, ring[i + 1]!, ring[j]!, ring[j + 1]!]
         if (latI > lat !== latJ > lat && lon < ((lonJ - lonI) * (lat - latI)) / (latJ - latI) + lonI) count++
     }

@@ -223,7 +223,9 @@ export const isRoutable = (tags: Tags, routeType: string): boolean => {
     if (routeType !== "bus") throw new Error(`Unsupported route type '${routeType}'`)
 
     // has() is false for a way with no highway tag
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const highwayValid = ROUTABLE_HIGHWAY.has(tags["highway"]!)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const highwayDesignatedValid = ROUTABLE_HIGHWAY_DESIGNATED.has(tags["highway"]!)
 
     let accessDesignated = false
@@ -232,7 +234,9 @@ export const isRoutable = (tags: Tags, routeType: string): boolean => {
     if ("bus:conditional" in tags) accessDesignated = accessValid = true
     else if ("bus" in tags) accessDesignated = accessValid = tags["bus"] !== "no"
     else if ("psv" in tags) accessDesignated = accessValid = tags["psv"] !== "no"
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     else if ("motor_vehicle" in tags) accessValid = !NO_ACCESS.has(tags["motor_vehicle"]!)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     else if ("access" in tags) accessValid = !NO_ACCESS.has(tags["access"]!)
 
     const noAreaValid = (tags["area"] ?? "no") === "no"
@@ -248,6 +252,7 @@ export const isRoutableMember = (tags: Tags, routeType: string): boolean => {
     if (routeType === "tram") return true
     if (routeType !== "bus") throw new Error(`Unsupported route type '${routeType}'`)
     // has() is false for a way with no highway tag
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     return (ROUTABLE_HIGHWAY.has(tags["highway"]!) || ROUTABLE_HIGHWAY_DESIGNATED.has(tags["highway"]!)) && (tags["area"] ?? "no") === "no"
 }
 
@@ -267,7 +272,9 @@ const PREFERRED_DIRECTIONS: Record<string, number> = { forward: 1, backward: -1 
 export const onewayOf = (tags: Tags, routeType = "bus"): number => {
     const keys = ONEWAY_KEYS[routeType]
     if (!keys) throw new Error(`Unsupported route type '${routeType}'`)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     for (const key of keys) if (key in tags) return ONEWAY_VALUES[tags[key]!] ?? 0
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     if (routeType === "tram" && "railway:preferred_direction" in tags) return PREFERRED_DIRECTIONS[tags["railway:preferred_direction"]!] ?? 0
     return tags["junction"] === "roundabout" ? 1 : 0
 }
@@ -306,6 +313,7 @@ const splitWayOnIntersection = (way: WayElement, nodeCounts: Map<number, number>
     for (const node of way.nodes) {
         current.push(node)
         // every node of the ways is counted
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         if (nodeCounts.get(node)! > 1 && current.length > 1) {
             segments.push(current)
             current = [node]
@@ -342,7 +350,9 @@ const organizeWays = (
                 ...way,
                 id: id,
                 nodes: segment,
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 turnInPlaceStart: turnInPlaceNodes.has(segment[0]!),
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 turnInPlaceEnd: turnInPlaceNodes.has(segment[segment.length - 1]!),
             })
             pieceIds.push(id)
@@ -352,11 +362,14 @@ const organizeWays = (
 
     for (const piece of pieces) {
         for (const node of piece.nodes) {
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             if (nodeCounts.get(node)! <= 1) continue
             let others = nodeToPieces.get(node)
             if (!others) nodeToPieces.set(node, (others = new Set<string>()))
             for (const other of others) {
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 connectedTo.get(piece.id)!.add(other)
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 connectedTo.get(other)!.add(piece.id)
             }
             others.add(piece.id)
@@ -380,6 +393,7 @@ const preprocessElements = <E extends { type: string; id: number; center?: { lat
 export const optimizeCellsAndGetBbs = (cells: Cell[]): [Bbox[], Bbox[]] => {
     const merge = (sorted: CellBounds[]): CellBounds[] => {
         const result: CellBounds[] = []
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         let current = sorted[0]!
         for (const next of sorted.slice(1)) {
             if (current[2] + 1 === next[0] && current[1] === next[1] && current[3] === next[3]) {
@@ -556,10 +570,12 @@ export class Overpass {
             const elements = await this._downloadCells(downloadHistory.session, cellBbs, cellBbsExpanded, routeType, memberWays)
             // copies: the downloaded lists stay in the cache
             if (allElements === null) allElements = elements.map((list) => [...list])
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             else for (const [i, list] of elements.entries()) allElements[i]!.push(...list)
         }
 
         // the history is not empty
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         return [allElements!, allBbs]
     }
 
@@ -622,13 +638,20 @@ export class Overpass {
         const [elementsSplit, bbs] = await this._queryRelationHistory(relationId, downloadHistory, routeType, memberWays)
 
         // the lists of buildQuery, which are there
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const maybeRoadElements: WayElement[] = preprocessElements(elementsSplit[0]!)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const nodeElements: NodeElement[] = preprocessElements(elementsSplit[1]!)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const turnInPlaceElements: NodeElement[] = preprocessElements(elementsSplit[2]!)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const stopElements: StopElement[] = elementsSplit[3]!
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const stopAreaRelations: RelationElement[] = elementsSplit[4]!
         // copies: their tags are changed below
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const stopAreaPlatformElements: StopElement[] = elementsSplit[5]!.map((e) => ({ ...e }))
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const stopAreaStopPositionElements: StopElement[] = elementsSplit[6]!.map((e) => ({ ...e }))
 
         mergeRelationsTags(stopAreaRelations, stopAreaPlatformElements, "platform", "platform")
@@ -646,6 +669,7 @@ export class Overpass {
         for (const piece of pieces) {
             const latLngs = piece.nodes.map((nodeId): LatLng => {
                 // the nodes of the ways are downloaded
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 const node = nodesMap.get(nodeId)!
                 return [node.lat, node.lon]
             })
@@ -657,6 +681,7 @@ export class Overpass {
                 roundabout: isRoundabout(piece.tags),
                 nodes: piece.nodes,
                 latLngs: latLngs,
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 connectedTo: [...connectedTo.get(piece.id)!],
                 turn_in_place_start: piece.turnInPlaceStart,
                 turn_in_place_end: piece.turnInPlaceEnd,
@@ -689,6 +714,7 @@ export class Overpass {
 
         const isMember = (element: Stop | null): boolean => element !== null && memberKeys.has(typedId(element))
         const stopCollections = buildStopCollections(elementsEx.map(stopFromData), memberKeys).filter(
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             (c) => bbs.some((bb) => bboxContains(bb, bestOf(c)!.latLng)) || isMember(c.platform) || isMember(c.stop),
         )
 
@@ -752,6 +778,7 @@ export class Overpass {
         const relations = new Map<number, XmlParent[]>()
         const ways: Parents["ways"] = new Map()
         for (const wayId of wayIds) {
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const entry = entries.get(wayId)!
             if (entry.relations.length > 0) relations.set(wayId, entry.relations)
             for (const [id, way] of entry.ways) ways.set(id, way)
@@ -787,10 +814,12 @@ const relationAsXml = (element: JsonElement): XmlRelationIn => {
         "@user": element.user,
         member: members.length > 0 ? members : undefined,
         tag: tags.length > 0 ? tags : undefined,
+    // TODO(ts-migration): cast to XmlRelationIn, not checked
     }) as XmlRelationIn
 }
 
 const wayAsXml = (element: JsonElement): XmlWay =>
+    // TODO(ts-migration): cast to XmlWay, not checked
     withoutUndefined({ "@id": element.id, nd: element.nodes?.length ? element.nodes.map((ref) => ({ "@ref": ref })) : undefined }) as XmlWay
 
 // The relations of the given ways, by way, and the ways they have. A relation
@@ -805,9 +834,12 @@ export const collectParents = (relations: XmlRelationIn[], ways: XmlWay[], wayId
         for (const member of relation.member) {
             if (member["@type"] !== "way" || !wayIds.has(member["@ref"])) continue
             // the refs of Overpass's JSON are numbers
+            // TODO(ts-migration): cast to number, not checked
             let found = byWay.get(member["@ref"] as number)
+            // TODO(ts-migration): cast to number, not checked
             if (!found) byWay.set(member["@ref"] as number, (found = new Map<number, XmlParent>()))
             // it has a member list now
+            // TODO(ts-migration): cast to XmlParent, not checked
             found.set(relation["@id"], relation as XmlParent) // unique relations
         }
     }

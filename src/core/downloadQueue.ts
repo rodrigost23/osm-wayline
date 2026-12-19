@@ -79,6 +79,7 @@ export const createDownloadQueue = ({ session, call, schedule = (fn, ms) => setT
             const data = await call("query", { relationId: session.relationId, downloadHistory: session.downloadHistory, ...model })
             return startedIn === session.epoch ? { data } : { stale: true }
         } catch (error) {
+            // TODO(ts-migration): cast to CallError, not checked
             return startedIn === session.epoch ? { error: error as CallError } : { stale: true }
         } finally {
             running = false
@@ -95,6 +96,7 @@ export const createDownloadQueue = ({ session, call, schedule = (fn, ms) => setT
         else if (answer.error) for (const { reject } of asked) reject(answer.error)
         else {
             // asked for by the user: the changes carry on from the relation as it is now
+            // TODO(ts-migration): the engine's query result does not match QueryResult in core, so it is cast
             session.load(answer.data as QueryResult, null, { rebase: true })
             for (const { resolve } of asked) resolve(true)
         }
@@ -130,6 +132,7 @@ export const createDownloadQueue = ({ session, call, schedule = (fn, ms) => setT
 
         retryInterval = MIN_RETRY_INTERVAL
         downloadingCells = []
+        // TODO(ts-migration): the engine's query result does not match QueryResult in core, so it is cast
         session.load(answer.data as QueryResult)
         reportBusy()
         next()

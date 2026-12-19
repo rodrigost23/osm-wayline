@@ -125,6 +125,7 @@ export const showEndpoints = (start: LatLng | null, stop: LatLng | null): void =
             ] as [LatLng | null, string][]
         )
             .filter(([latLng]) => latLng)
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             .map(([latLng, icon]) => ({ type: "Feature", properties: { icon }, geometry: { type: "Point", coordinates: toLngLat(latLng!) } })),
     )
     push("endpoints")
@@ -138,7 +139,7 @@ export const showTurnPoints = (latLngs: LatLng[]): void => {
 
 // The calculated route, drawn as a line of dashes moving along it; null for none.
 export const showRoute = (latLngs: LatLng[] | null): void => {
-    // TODO(ts-migration): cast to LngLat[], not checked
+    // TODO(ts-migration): cast to LngLat[], not checked; a value is asserted not to be null or undefined, not checked
     routePoints = latLngs?.length! > 1 ? (latLngs!.map(toLngLat) as LngLat[]) : null
     flow.setRoute(routePoints)
     animateRoute()
@@ -175,6 +176,7 @@ const distanceToWay = (point: Point, way: MapWay): number => {
     // TODO(ts-migration): cast to LngLat, not checked
     const pixels = way.latLngs.map((latLng) => map.project(toLngLat(latLng) as LngLat))
     let best = Number.POSITIVE_INFINITY
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     for (let i = 0; i + 1 < pixels.length; i++) best = Math.min(best, distanceToSegment(point, pixels[i]!, pixels[i + 1]!))
     return best
 }
@@ -184,6 +186,7 @@ const pick = (point: Point): Target => {
     if (!ready) return null
 
     const stops = map.queryRenderedFeatures(point, { layers: ["stops-on", "stops-off"] })
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     if (stops.length > 0) return { stop: shownStops[stops[0]!.properties["position"]] }
 
     const reach = MEMBER_WIDTH / 2 + FAR
@@ -261,6 +264,7 @@ map.on("contextmenu", (e) => {
 // Rank arrays compare element by element.
 // (JavaScript compares arrays as strings, so this is done by hand.)
 const lessThan = (a: number[], b: number[]): boolean => {
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i]! < b[i]!
     return false
 }
@@ -342,6 +346,7 @@ const imageCanvas = (size: number, density: number): [HTMLCanvasElement, number]
 // An arrowhead pointing right (along the line), size pixels long.
 const arrowImage = (color: string, density: number, size: number = 12): [ImageData, { pixelRatio: number }] => {
     const [canvas, scale] = imageCanvas(size, density)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const context = canvas.getContext("2d")!
     context.scale(scale, scale)
     context.fillStyle = color
@@ -394,7 +399,7 @@ const pinTexts = new Map<string, string>() // name -> the file's text, of the pi
 // Draws the pins of the route's stops again in the current colour.
 const recolourPins = async (): Promise<void> => {
     loadedPins = await Promise.all(
-        // TODO(ts-migration): cast to LoadedPin, not checked
+        // TODO(ts-migration): cast to LoadedPin, not checked; a value is asserted not to be null or undefined, not checked
         loadedPins.map(async (pin) => (pinTexts.has(pin[0]) ? ([pin[0], await imageOfSvg(colouredPin(pinTexts.get(pin[0])!), pin[0]), ...pin.slice(2)] as LoadedPin) : pin)),
     ).catch((error) => {
         console.error(error)
@@ -406,6 +411,7 @@ const recolourPins = async (): Promise<void> => {
 // A loaded SVG file as a square image, size pixels wide.
 const svgImage = (image: HTMLImageElement, size: number, density: number): [ImageData, { pixelRatio: number }] => {
     const [canvas, scale] = imageCanvas(size, density)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const context = canvas.getContext("2d")!
     context.drawImage(image, 0, 0, canvas.width, canvas.height)
     return [context.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: scale }]
@@ -434,6 +440,7 @@ let loadedPins: LoadedPin[] = []
 // Where a pin can be shown from on the page, such as "start": the data: URL it
 // was loaded from, which shows at once; or its file, before it has loaded.
 export const pinSource = (name: string): string =>
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     loadedPins.find(([pin]) => pin === name)?.[1].src ?? PINS.find(([pin]) => pin === name)![1]
 
 // Draws every image for the screen's pixel density now, replacing what there was.

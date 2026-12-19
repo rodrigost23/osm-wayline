@@ -75,6 +75,7 @@ export const relationIdOfDraftKey = (key: unknown): number | null => {
 const parse = (text: string | null): Draft | null => {
     try {
         // null, for no draft, parses as null
+        // TODO(ts-migration): cast to string, not checked
         const draft = JSON.parse(text as string)
         if (draft?.format !== FORMAT || !Number.isInteger(draft.relationId)) return null
         if (typeof draft.ways !== "object" || draft.ways === null || !Array.isArray(draft.stops)) return null

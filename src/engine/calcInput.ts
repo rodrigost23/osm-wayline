@@ -87,6 +87,7 @@ export const buildCalcInput = <Way extends InputWay, C extends InputCollection>(
     }
 
     // the first and the last way are loaded
+    // TODO(ts-migration): cast to Way, not checked
     for (const id of [startWay, stopWay]) if (!selected[id]) selected[id] = ways[id] as Way
 
     return {
@@ -98,6 +99,7 @@ export const buildCalcInput = <Way extends InputWay, C extends InputCollection>(
         tags: tags,
         loaded: {
             ways: [...new Set(Object.keys(ways).map((id) => pieceBase(id) ?? id))],
+            // TODO(ts-migration): cast to InputElement[], not checked
             stops: [...new Set((busStops.flatMap((c) => [c.platform, c.stop]).filter(Boolean) as InputElement[]).map(typedId))],
         },
         restrictions: restrictions.filter((restriction) => ways[restriction.from[0]]?.member || restriction.from[0] === startWay || restriction.from[0] === stopWay),

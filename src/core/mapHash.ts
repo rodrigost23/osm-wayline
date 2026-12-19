@@ -15,6 +15,7 @@ export const readMapHash = (hash: string): MapView | null => {
     if (match === null) return null
 
     // the pattern has three groups, and a match fills all of them
+    // TODO(ts-migration): cast to unknown as [string, string, string, string], not checked
     const [, zoom, lat, lng] = match as unknown as [string, string, string, string]
     const view: MapView = [Number.parseFloat(lat), Number.parseFloat(lng), Number.parseInt(zoom, 10)]
     return Math.abs(view[0]) <= 90 && Math.abs(view[1]) <= 180 ? view : null

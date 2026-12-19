@@ -139,6 +139,7 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
             <div class="stop-info">${badge(collection.stop, "S", "stop-info-stop", "This stop has a stopping position", "No stopping position")}${badge(collection.platform, "P", "stop-info-platform", "This stop has a platform", "No platform")}</div>
         </div>`)
 
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         routeSummary.appendChild(item!)
     }
 
@@ -149,6 +150,7 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
 
     summaryScroller.scrollTop = scrollTop
     // a stop just added in the summary is brought into view
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     if (added.length > 0) reveal(itemAt(keys.indexOf(added[0]!)))
 
     // Clicking the icon of a stop that is not checked checks it off, and every
@@ -157,9 +159,11 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
     // and only its own. Clicking anywhere else on the stop (but its links)
     // moves the map to it.
     for (const [index, item] of Array.from(routeSummary.querySelectorAll<HTMLElement>(".route-summary-item")).entries()) {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         item.querySelector<HTMLButtonElement>(".stop-icon")!.onclick = (e) => {
             e.stopPropagation()
 
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const key = keys[index]!
             if (checked.has(key)) checked = new Set([...checked].filter((other) => other !== key))
             else checked = new Set([...checked, ...keys.slice(0, index + 1)])
@@ -174,6 +178,7 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
             // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
             if ((e.target as Element).closest("a")) return
             // where its pin is, placed among all the stops as on the map
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             slideTo(pinPlacer(session.stops!)(data.busStops[index]), 17)
         }
     }
@@ -183,8 +188,10 @@ const itemAt = (index: number): HTMLElement | null => routeSummary.querySelector
 
 const showChecks = () => {
     for (const [index, item] of routeSummary.querySelectorAll(".route-summary-item").entries()) {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const isChecked = checked.has(shownKeys![index]!)
         item.classList.toggle("route-summary-item-checked", isChecked)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         item.classList.toggle("route-summary-item-new", marked.has(shownKeys![index]!))
 
         // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
@@ -206,6 +213,7 @@ const showCheckedOnMap = () => {
         return
     }
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const unchecked = new Set(shownCollections.filter((_, index) => !checked.has(shownKeys![index]!)).map(collectionKey))
     const done = shownCollections.filter((collection) => !unchecked.has(collectionKey(collection)))
     showCheckedStops(new Set(done.flatMap(stopKeys)))
@@ -268,6 +276,7 @@ let uploading = false
 
 // A route can be uploaded once it is calculated and the other relations of
 // the ways it splits are checked.
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const routeReady = () => Boolean(session.route) && session.route!.relationCheck !== "pending"
 
 // Uploading needs an OpenStreetMap login; everything else works without one.
@@ -308,9 +317,11 @@ submitUploadBtn.onclick = () => {
     setUploading(true)
 
     call("upload_osm", {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         relationId: uploadRelationId!,
         // TODO(ts-migration): the session's route type is looser than the engine's CalcRoute, so it is cast
         route: session.route as CalcRoute,
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         tags: session.tags!,
         relationVersion: session.baseVersion,
         accessToken: getAccessToken(),
@@ -340,6 +351,7 @@ submitUploadBtn.onclick = () => {
                 "Upload successful",
                 `The changeset ${changesetLink} has been uploaded.<br><br><i>Something broke? Use <a href="https://revert.monicz.dev/?changesets=${changesetId}" target="_blank">this tool</a> to revert it.</i>${leftOpen}`,
             )
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             removeDraft(uploadRelationId!)
             // only the relation that was uploaded is closed
             if (session.epoch === uploadEpoch) session.clear()
@@ -359,6 +371,7 @@ const setUploading = (value: boolean): void => {
     uploading = value
     pageElement.inert = value
     document.body.classList.toggle("uploading", value)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     submitUploadBtn.querySelector(".spinner-border")!.classList.toggle("d-none", !value)
     if (value) window.addEventListener("beforeunload", warnBeforeLeaving)
     else window.removeEventListener("beforeunload", warnBeforeLeaving)

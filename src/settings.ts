@@ -111,7 +111,9 @@ modalElement.addEventListener("show.bs.modal", () => {
     postpassInput.value = getCustomPostpassUrl()
     postpassInput.placeholder = config.defaultPostpassUrl
     errorElement.classList.add("d-none")
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     form.querySelector<HTMLElement>("[data-default=overpass]")!.innerText = config.defaultOverpassUrls.join("\n")
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     form.querySelector<HTMLElement>("[data-default=postpass]")!.innerText = config.defaultPostpassUrl
     updateSource()
 })
@@ -132,6 +134,7 @@ form.addEventListener("submit", async (e) => {
     if (urls.length > 0) localStorage.setItem(STORAGE_KEY, urls.join("\n"))
     else localStorage.removeItem(STORAGE_KEY)
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     if (postpassUrls.length > 0) localStorage.setItem(POSTPASS_STORAGE_KEY, postpassUrls[0]!)
     else localStorage.removeItem(POSTPASS_STORAGE_KEY)
 

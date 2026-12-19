@@ -15,8 +15,10 @@ export type RouteType = "bus" | "tram"
 export const getRouteType = (tags: Tags): RouteType | null => {
     if (tags["public_transport:version"] !== "2") return null
     const type = tags["type"]
+    // TODO(ts-migration): cast to unknown[], not checked
     if (!(["route", "disused:route", "was:route"] as unknown[]).includes(type)) return null
     // one of those three, as checked above
+    // TODO(ts-migration): cast to string, not checked
     const specifier = tags[type as string]
     if (specifier === "trolleybus") return "bus"
     return specifier === "bus" || specifier === "tram" ? specifier : null
@@ -30,6 +32,7 @@ export const nameOrRefOf = (tags: Tags): string => (tags["name"] ?? tags["ref"] 
 
 // The value of a tag, or null without it. Keys are anyone's: "constructor" is
 // not a tag of every relation.
+// TODO(ts-migration): cast to string, not checked
 export const tagValue = (tags: Tags, key: string): string | null => (Object.hasOwn(tags, key) ? (tags[key] as string) : null)
 
 // The tags with the changes made: changed ones keep their place, new ones come last.

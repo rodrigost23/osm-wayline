@@ -26,7 +26,9 @@ export const haveFixtures = () => RELATIONS.every(([relationId]) => existsSync(f
 const pickTruncation = (calcResult: MethodResult<"calc_route">): [string, Set<string>] | null => {
     const path = calcResult.ways.map((w) => w.way.id)
     for (let k = Math.floor((path.length * 2) / 3); k < path.length - 1; k++) {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const current = path[k]!
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const following = path[k + 1]!
         if (!current.includes("_") || current.split("_")[0] !== following.split("_")[0]) continue
         const kept = new Set(path.slice(0, k + 1))
@@ -38,6 +40,7 @@ const pickTruncation = (calcResult: MethodResult<"calc_route">): [string, Set<st
 
 const pickMergeTargets = (queryResult: MethodResult<"query">) => {
     const ids = Object.keys(queryResult.downloadTriggers).sort()
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     return ids.length > 0 ? queryResult.downloadTriggers[ids[0]!] : null
 }
 

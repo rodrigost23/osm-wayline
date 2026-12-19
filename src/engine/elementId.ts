@@ -6,12 +6,14 @@ export const elementId = (value: string | number, extraNum: number | null = null
     assert((extraNum === null) === (maxNum === null))
     if (extraNum === null) return String(value)
     // both are given, as checked above
+    // TODO(ts-migration): cast to number, not checked
     assert(extraNum >= 1 && extraNum <= (maxNum as number))
     return `${value}_${extraNum}_${maxNum}`
 }
 
 // The OSM id of a piece or a whole way, as a string: "123_2_5" -> "123". The
 // split always gives a first part.
+// TODO(ts-migration): cast to string, not checked
 export const baseWayId = (id: string | number): string => String(id).split("_")[0] as string
 
 // -> { id, extraNum, maxNum } with numbers, the last two null for a whole object

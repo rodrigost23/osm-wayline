@@ -113,7 +113,7 @@ const baseLayers: Record<BaseLayerName, BaseLayer> = {
 const DEFAULT_BASE_LAYER: BaseLayerName = "Route editing"
 
 const savedBaseLayer = localStorage.getItem("baseLayer")
-// TODO(ts-migration): cast to BaseLayerName, not checked
+// TODO(ts-migration): cast to BaseLayerName, not checked; a value is asserted not to be null or undefined, not checked
 let selectedBaseLayer: BaseLayerName = savedBaseLayer! in baseLayers ? (savedBaseLayer as BaseLayerName) : DEFAULT_BASE_LAYER
 
 // The sources and layers of the background carry this in front of their ids,
@@ -137,6 +137,7 @@ const isLabels = (layer: { type: string }): boolean => layer.type === "symbol"
 // under the background's labels, a pin on top.
 export const addOverlayLayer = (layer: AddLayerObject): void => {
     const firstLabel = isUnderLabels(layer)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         ? map.getLayersOrder().find((id) => isBase(id) && isLabels(map.getLayer(id)!))
         : undefined
     map.addLayer(layer, firstLabel)
@@ -177,11 +178,13 @@ const fetchStyle = (url: string): Promise<StyleJson> => {
         style.catch(() => fetchedStyles.delete(url))
         fetchedStyles.set(url, style)
     }
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     return fetchedStyles.get(url)!
 }
 
 const baseStyle = async (name: BaseLayerName) => {
     const { tiles, style, build, attribution } = baseLayers[name]
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     return asBaseStyle(tiles ? rasterStyle(tiles) : build ? build() : await fetchStyle(style!), attribution)
 }
 
@@ -359,6 +362,7 @@ export const fitToBounds = (bounds: Bbox): void => {
         ],
         { padding: 20 },
     )
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     if (camera) map.jumpTo({ center: camera.center!, zoom: Math.floor(camera.zoom!) })
 }
 
@@ -402,10 +406,11 @@ const layerControl = createElementFromHTML(`
                 <legend>Background</legend>
             </fieldset>
         </div>
-    </div>`) as HTMLElement // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+    </div>`) as HTMLElement // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked; a value is asserted not to be null or undefined, not checked
 const layerButton = layerControl.querySelector("button")!
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const layerPanel = layerControl.querySelector(".layer-panel") as HTMLElement
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const backgroundList = layerPanel.querySelector("fieldset")!
 
 for (const [name, { label }] of Object.entries(baseLayers)) {
@@ -413,10 +418,11 @@ for (const [name, { label }] of Object.entries(baseLayers)) {
         <label class="form-check">
             <input class="form-check-input" type="radio" name="base-layer">
             <span class="form-check-label"></span>
-        </label>`) as HTMLElement // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+        </label>`) as HTMLElement // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked; a value is asserted not to be null or undefined, not checked
     const input = choice.querySelector("input")!
     input.value = name
     input.checked = name === selectedBaseLayer
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     choice.querySelector("span")!.textContent = label
     backgroundList.appendChild(choice)
 }

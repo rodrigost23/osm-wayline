@@ -93,10 +93,12 @@ const turnRestrictionWarnings = (
     // where the from way of the restriction ends
     const turnAt = (id: number): LatLng | null => {
         const from = restrictions.find((restriction) => restriction.id === id && ways.has(restriction.from[0]))?.from
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         return from ? (from[1] ? ways.get(from[0])!.latLngs.at(-1)! : ways.get(from[0])!.latLngs[0]!) : null
     }
     const collect = (byId: Map<number, string[]>, id: number, wayIds: string[]): void => {
         if (!byId.has(id)) byId.set(id, [])
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         for (const wayId of wayIds) if (!byId.get(id)!.includes(wayId)) byId.get(id)!.push(wayId)
     }
 
@@ -112,6 +114,7 @@ const turnRestrictionWarnings = (
     }
     // whether the way can be entered at the point
     const entersAt = (way: RouteWay, point: string): boolean =>
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         (latLngKey(way.latLngs[0]!) === point && way.oneway !== -1) || (latLngKey(way.latLngs.at(-1)!) === point && way.oneway !== 1)
 
     const avoidedWays = new Map<number, string[]>()
@@ -121,8 +124,11 @@ const turnRestrictionWarnings = (
             const way = ways.get(to[0])
             if (way && unused.has(way.id) && way.oneway !== (to[1] ? -1 : 1)) collect(avoidedWays, id, [way.id])
         } else if (via.length === 0) {
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const fromWay = ways.get(from[0])!
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const point = latLngKey(turnAt(id)!)
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const others = fromWay.connectedTo.filter((wayId) => wayId !== to[0] && unused.has(wayId) && entersAt(ways.get(wayId)!, point))
             if (others.length > 0) collect(avoidedWays, id, others)
         }
@@ -155,6 +161,7 @@ const misplacedEnds = (route: BuiltRoute, ways: Map<string, RouteWay>, unusedWay
 
     // A dead end: a way with an end that no other member shares. (Ways are cut
     // where they meet, so they meet at their ends.)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const endsOf = (way: RouteWay): string[] => [latLngKey(way.latLngs[0]!), latLngKey(way.latLngs.at(-1)!)]
     const waysAtPoint = new Map<string, number>()
     for (const way of ways.values()) for (const key of new Set(endsOf(way))) waysAtPoint.set(key, (waysAtPoint.get(key) ?? 0) + 1)
@@ -173,6 +180,7 @@ const misplacedEnds = (route: BuiltRoute, ways: Map<string, RouteWay>, unusedWay
         const queue = [id]
         grouped.add(id)
         while (queue.length > 0) {
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const current = queue.shift()!
             group.push(current)
             for (const next of memberNeighbors(current))
@@ -201,6 +209,7 @@ const misplacedEnds = (route: BuiltRoute, ways: Map<string, RouteWay>, unusedWay
         let found: string | null = null
         while (queue.length > 0) {
             const deadEnds = queue.filter(isDeadEnd)
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             if (deadEnds.length > 0) found = deadEnds[0]!
             const next: string[] = []
             for (const id of queue)
@@ -214,8 +223,10 @@ const misplacedEnds = (route: BuiltRoute, ways: Map<string, RouteWay>, unusedWay
         return found
     }
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const startWayId = routeIds[0]!
     const endReached = routeIds.includes(endWayId)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const lengthOf = (group: string[]): number => group.reduce((sum, id) => sum + (ways.get(id)!.length ?? 0), 0)
 
     // One of each at most, from the longest group down: two places to end
@@ -226,14 +237,17 @@ const misplacedEnds = (route: BuiltRoute, ways: Map<string, RouteWay>, unusedWay
     for (const group of [...groups].sort((a, b) => lengthOf(b) - lengthOf(a))) {
         if (afterEnd && beforeStart) break
         if (!group.some(isDeadEnd)) continue
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const indexes = routeIds.map((_, i) => i).filter((i) => memberNeighbors(routeIds[i]!).some((id) => group.includes(id)))
         if (indexes.length === 0) continue
 
         // the ways of the group where it meets the route way at index i
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const meeting = (i: number): string[] => group.filter((id) => memberNeighbors(routeIds[i]!).includes(id))
         const extra = (deadEnd: string): string[] => [deadEnd, ...group.filter((id) => id !== deadEnd)]
 
         const lastIndex = Math.max(...indexes)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const fromEnd = total - startsAt[lastIndex]! - (route.ways[lastIndex]!.way.length ?? 0)
         if (!afterEnd && endReached && !isDeadEnd(endWayId) && fromEnd <= NEAR_ROUTE_END) {
             const deadEnd = farthestDeadEnd(group, meeting(lastIndex))
@@ -244,12 +258,14 @@ const misplacedEnds = (route: BuiltRoute, ways: Map<string, RouteWay>, unusedWay
         }
 
         const firstIndex = Math.min(...indexes)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         if (!beforeStart && !isDeadEnd(startWayId) && startsAt[firstIndex]! <= NEAR_ROUTE_END) {
             const deadEnd = farthestDeadEnd(group, meeting(firstIndex))
             if (deadEnd !== null && deadEnd !== endWayId)
                 beforeStart = { code: WARNING_WAYS_BEFORE_START, message: "Some ways come before the start", extra: extra(deadEnd) }
         }
     }
+    // TODO(ts-migration): cast to MisplacedEnd[], not checked
     return [afterEnd, beforeStart].filter(Boolean) as MisplacedEnd[]
 }
 
@@ -280,7 +296,9 @@ export const checkForIssues = (
     const routeWayIds = new Set(route.ways.map((routeWay) => routeWay.way.id))
 
     // with no ways driven out and back the comparison is false
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     if (search.doubledBack?.length! > 0)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         warnings.push(warning(SEVERITY_LOW, WARNING_DOUBLED_BACK, "The route drives some ways out and back without reaching a stop in between", search.doubledBack!))
 
     let unusedWayIds = [...ways.keys()].filter((id) => !routeWayIds.has(id))
@@ -307,6 +325,7 @@ export const checkForIssues = (
                 SEVERITY_LOW,
                 WARNING_STOPS_FAR_AWAY,
                 "Some stops are far away",
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 farAway.map((entry) => typedId(bestOf(entry.collection)!)),
             ),
         )
@@ -321,6 +340,7 @@ export const checkForIssues = (
     // warning names them so ("node/104"), as the stops far away are named.
     const countByElement = (list: Collection[]): Map<string, number> => {
         const counts = new Map<string, number>()
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         for (const c of list) counts.set(typedId(bestOf(c)!), (counts.get(typedId(bestOf(c)!)) ?? 0) + 1)
         return counts
     }
@@ -353,6 +373,7 @@ export const checkForIssues = (
         })
 
     const sameMember = (a: RelationMember, b: RelationMember): boolean => a.id === b.id && a.type === b.type && a.role === b.role
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     if (!route.tagChanges && route.members.length === relationMembers.length && route.members.every((member, i) => sameMember(member, relationMembers[i]!)))
         warnings.push(warning(SEVERITY_UNCHANGED, WARNING_UNCHANGED, "The route is unchanged"))
 

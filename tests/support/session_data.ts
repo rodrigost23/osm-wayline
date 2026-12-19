@@ -5,6 +5,7 @@ import type { StopCollection } from "../../src/core/stops.ts"
 import type { LatLng, WayPiece } from "../../src/core/wayPieces.ts"
 
 export const latLngOf = (node: number): LatLng => [47.6 + node * 0.001, -122.4]
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 export const piece = (id: string, nodes: number[], member = false): WayPiece => ({ id, nodes, latLngs: nodes.map(latLngOf), midpoint: latLngOf(nodes[0]!), member, connectedTo: [] })
 export const platform = (id: number, member: boolean): StopCollection => ({ platform: { type: "node", id, member, latLng: latLngOf(id), name: `Stop ${id}` }, stop: null })
 

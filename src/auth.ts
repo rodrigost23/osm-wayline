@@ -86,6 +86,7 @@ export const completeLogin = async (): Promise<string | null> => {
             headers: { "Content-Type": "application/x-www-form-urlencoded" },
             body: new URLSearchParams({
                 grant_type: "authorization_code",
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 code: params.get("code")!,
                 redirect_uri: redirectUri(),
                 client_id: config.osmClientId,

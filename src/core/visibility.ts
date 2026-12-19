@@ -5,6 +5,7 @@ import { stopNameHtml } from "./text.ts"
 import type { LatLng, Ways } from "./wayPieces.ts"
 
 // The engine gives every stop element its position.
+// TODO(ts-migration): cast to LatLng, not checked
 const at = (element: StopElement): LatLng => element.latLng as LatLng
 
 // A stop that is not on the route is shown when it is this close to a way
@@ -43,7 +44,9 @@ export const memberSegmentBoxes = (ways: Ways, maxDistanceMeters: number = STOP_
         if (!way.member) continue
 
         for (let i = 0; i < way.latLngs.length - 1; i++) {
+            // TODO(ts-migration): cast to LatLng, not checked
             const start = way.latLngs[i] as LatLng
+            // TODO(ts-migration): cast to LatLng, not checked
             const end = way.latLngs[i + 1] as LatLng
 
             boxes.push({
@@ -72,8 +75,10 @@ export const pinPlacer = (stops: StopCollection[]): ((collection: StopCollection
     return (collection) => {
         const { platform, stop } = collection
         // a collection always has one of the two
+        // TODO(ts-migration): core's stop types and the engine's disagree (ids are numbers in one, text in the other), so they are cast
         if (!platform || !stop) return at(stopElement(collection) as StopElement)
 
+        // TODO(ts-migration): cast to [string, string], not checked
         const [platformKey, stopKey] = stopKeys(collection) as [string, string]
         if (uses.get(platformKey) === 1) return at(platform)
         if (uses.get(stopKey) === 1) return at(stop)

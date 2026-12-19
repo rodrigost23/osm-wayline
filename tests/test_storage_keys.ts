@@ -8,7 +8,9 @@ import { fakeStorage } from "./support/storage.ts"
 const local = fakeStorage({ "relatify.osmAccessToken": "token", baseLayer: "OpenStreetMap" })
 const session = fakeStorage({ "relatify.oauthPending": "{}" })
 // the fake has what the module uses of a Storage, not all of it
+// TODO(ts-migration): cast to unknown as Storage, not checked
 globalThis.localStorage = local as unknown as Storage
+// TODO(ts-migration): cast to unknown as Storage, not checked
 globalThis.sessionStorage = session as unknown as Storage
 const { KEY_PREFIX, moveOldKeys } = await import("../src/core/storageKeys.ts")
 

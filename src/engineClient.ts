@@ -37,6 +37,7 @@ worker.onmessage = (e) => {
         return
     }
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const { resolve, reject } = pending.get(message.id)!
     pending.delete(message.id)
 

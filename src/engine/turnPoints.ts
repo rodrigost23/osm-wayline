@@ -34,10 +34,12 @@ export const WAY_ROLES = ["", "forward", "backward", "route"]
 export const relationTurnNodes = (relation: OsmRelation, ways: Map<string, { nodes: number[] }>, idMap: Map<number, string[]>): number[] => {
     const refs = relation.members.filter((m) => m.type === "way" && WAY_ROLES.includes(m.role)).map((m) => m.ref)
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const nodesOf = (ref: number) => (idMap.get(ref) ?? []).flatMap((pieceId) => ways.get(pieceId)!.nodes)
     // the end of the way that the other way does not touch, or null; nodes is not empty
     const farEnd = (nodes: number[], other: number[]): number | null => {
         const touching = new Set(other)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const [first, last] = [nodes[0]!, nodes.at(-1)!]
         if (touching.has(first) === touching.has(last)) return null
         return touching.has(first) ? last : first
@@ -47,6 +49,7 @@ export const relationTurnNodes = (relation: OsmRelation, ways: Map<string, { nod
     for (let i = 0; i + 1 < refs.length; i++) {
         if (refs[i] !== refs[i + 1]) continue
 
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const nodes = nodesOf(refs[i]!)
         if (nodes.length > 0 && nodes[0] !== nodes.at(-1)) {
             const neighbor = i > 0 ? refs[i - 1] : refs[i + 2]
@@ -64,7 +67,9 @@ export const relationTurnNodes = (relation: OsmRelation, ways: Map<string, { nod
 // A way has two nodes at least.
 export const withTurnNodes = <Way extends { nodes?: number[]; turn_in_place_start?: boolean | undefined; turn_in_place_end?: boolean | undefined }>(way: Way, turnNodes: Set<number>): Way => {
     if (turnNodes.size === 0 || !way.nodes) return way
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const start = turnNodes.has(way.nodes[0]!)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const end = turnNodes.has(way.nodes.at(-1)!)
     if ((!start || way.turn_in_place_start) && (!end || way.turn_in_place_end)) return way
     return { ...way, turn_in_place_start: way.turn_in_place_start || start, turn_in_place_end: way.turn_in_place_end || end }

@@ -7,8 +7,10 @@ import { addUnplacedMembers, assignMembers } from "../src/engine/stops.ts"
 import type { Collection, Stop } from "../src/engine/stops.ts"
 
 // an element has only what these functions read
+// TODO(ts-migration): cast to Stop, not checked
 const element = (type: string, id: number) => ({ type, id: String(id), member: null, name: "Hub", latLng: [47.6, -122.4] }) as Stop
 const relationWith = (...members: [type: string, ref: number, role: string][]) => ({ members: members.map(([type, ref, role]) => ({ type, ref, role })) })
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const onRoute = (collections: Collection[]) => collections.map((c) => Boolean((c.platform ?? c.stop)!.member))
 
 test("a collection is on the route when the relation has its platform", () => {
@@ -20,7 +22,9 @@ test("a collection is on the route when the relation has its platform", () => {
     const marked = assignMembers(collections, relationWith(["node", 1, "platform"], ["way", 4, "platform"]))
 
     assert.deepEqual(onRoute(marked), [true, false, true])
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(marked[0]!.stop!.member, true, "the stop position that goes with the platform too")
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(collections[0]!.platform!.member, null, "the collections given are left as they were")
 })
 
@@ -46,7 +50,9 @@ test("of two collections with the same platform, the one whose stop position the
     const marked = assignMembers(island(), relationWith(["node", 12, "stop"], ["way", 10, "platform"], ["node", 20, "platform"]))
 
     assert.deepEqual(onRoute(marked), [false, true, true])
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(marked[1]!.stop!.member, true)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(marked[0]!.stop!.member, null)
 })
 
@@ -78,6 +84,7 @@ test("two platforms with the same two stop positions: each goes with the stop po
 
 const elementWith = (type: string, id: number, publicTransport: string): Stop => ({ ...element(type, id), public_transport: publicTransport })
 const describe = (collections: Collection[]) =>
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     collections.map((c) => `${c.platform ? `${c.platform.type}/${c.platform.id}` : "-"}+${c.stop ? `${c.stop.type}/${c.stop.id}` : "-"}${(c.platform ?? c.stop)!.member ? " on" : ""}`)
 
 test("a platform between two tracks, listed without a stop position, gets a collection of its own on the route", () => {
@@ -90,6 +97,7 @@ test("a platform between two tracks, listed without a stop position, gets a coll
     const placed = addUnplacedMembers(assignMembers(collections, relation), relation)
 
     assert.deepEqual(describe(placed), ["way/10+node/11", "way/10+node/12", "way/10+- on"])
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(placed[2]!.platform!.member, true)
     assert.equal(platform.member, null, "the collections given are left as they were")
 })

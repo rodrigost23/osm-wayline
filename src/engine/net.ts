@@ -71,6 +71,7 @@ export const makeRequest =
             result = await transport(method, url, body, headers, timeout)
         } catch (error) {
             // Never include the error text verbatim: it may contain the URL.
+            // TODO(ts-migration): the thrown value is assumed to have this shape, not checked
             throw new NetworkError(service, (error as Error | null)?.name || "Error")
         }
         return new Response(service, result.status, result.text)

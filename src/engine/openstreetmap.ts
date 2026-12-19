@@ -30,6 +30,7 @@ export const gatherLimited = async <T>(calls: (() => Promise<T>)[]): Promise<T[]
     const worker = async () => {
         while (next < calls.length) {
             const i = next++
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             results[i] = await calls[i]!()
         }
     }
@@ -221,6 +222,7 @@ export class OpenStreetMap {
         if (upload === null) {
             // read after the close, so that it is as late as can be
             // null, when the count cannot be read, is no change: null > 0 is false
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             if ((await this._changesCount(changesetId))! > 0) return succeeded
             return { ok: false, error_code: null, error_message: null, changeset_id: changesetId, uncertain: true, ...leftOpen }
         }

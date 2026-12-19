@@ -27,6 +27,7 @@ const fakeWindow = ({ context = {}, local = storage, session = storage }: Fake =
         get sessionStorage() {
             return typeof session === "function" ? session() : session
         },
+    // TODO(ts-migration): cast to unknown as CapabilityWindow, not checked
     }) as unknown as CapabilityWindow
 
 test("a browser with all it needs", () => {

@@ -7,13 +7,19 @@ import { Modal } from "bootstrap"
 import { clampStep, markSeen, opensOnLoad, readSeen } from "./core/tutorial.ts"
 import type { StartParams } from "./core/startParams.ts"
 
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const modalElement = document.getElementById("tutorial-modal")!
 const modal = Modal.getOrCreateInstance(modalElement)
 const steps = [...modalElement.querySelectorAll<HTMLElement>(".tutorial-step")]
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const dotsElement = modalElement.querySelector(".tutorial-dots")!
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const indicator = modalElement.querySelector<HTMLElement>(".tutorial-indicator")!
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const backButton = modalElement.querySelector<HTMLButtonElement>(".tutorial-back")!
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const nextButton = modalElement.querySelector<HTMLButtonElement>(".tutorial-next")!
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const nextIcon = nextButton.querySelector(".icon")!
 
 let current = 0
@@ -86,7 +92,9 @@ modalElement.addEventListener("hidden.bs.modal", () => {
     if (!openedOnLoad) return
     openedOnLoad = false
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const loadView = document.getElementById("view-load")!
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const relationIdInput = loadView.querySelector<HTMLInputElement>("input[name=relation-id]")!
     if (!loadView.classList.contains("d-none") && !relationIdInput.disabled) relationIdInput.focus()
 })

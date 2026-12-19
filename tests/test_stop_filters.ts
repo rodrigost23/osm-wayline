@@ -91,6 +91,7 @@ type DropLast<T extends unknown[]> = T extends [...infer Rest, unknown] ? Rest :
 test("a stop without a name of its own keeps the name of its stop area", async () => {
     const [lat, lon] = at(0)
     const node = (id: number, tags?: Tags) => ({ type: "node", id, lat, lon, tags })
+    // TODO(ts-migration): cast to Overpass & WithoutMemberWays, not checked
     const source = new Overpass(async () => assert.fail("no request is expected")) as Overpass & WithoutMemberWays
     source._queryRelationHistory = async () => [
         [
@@ -107,6 +108,7 @@ test("a stop without a name of its own keeps the name of its stop area", async (
     ]
     const { stopCollections } = await source._queryRelation(1, null, [{ x: 0, y: 0 }], "bus", async () => [])
     assert.deepEqual(
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         stopCollections.map((c) => c.stop!.name),
         ["Area"],
     )

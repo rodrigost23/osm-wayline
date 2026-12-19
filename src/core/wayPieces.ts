@@ -36,11 +36,13 @@ const segmentKey = (base: string | undefined, a: number, b: number): string => (
 const segmentKeys = (id: string, nodes: number[]): string[] => {
     const base = baseWayId(id)
     const keys: string[] = []
+    // TODO(ts-migration): cast to number, not checked
     for (let i = 0; i + 1 < nodes.length; i++) keys.push(segmentKey(base, nodes[i] as number, nodes[i + 1] as number))
     return keys
 }
 
 // zero-length segments (repeated nodes) still count a little; i is a segment of the piece
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const segmentLength = (piece: WayPiece, i: number): number => Math.max(haversineDistance(piece.latLngs[i]!, piece.latLngs[i + 1]!), 0.01)
 
 // Sets way.member on every piece in ways (as loaded: { id: piece }) from the
@@ -160,6 +162,7 @@ export const findPieces = (previous: PreviousPiece, ways: Ways): WayPiece[] => {
 export const nodeLatLng = (ways: Ways | null | undefined, nodeId: number): LatLng | null => {
     for (const piece of Object.values(ways ?? {})) {
         const index = piece.nodes?.indexOf(nodeId) ?? -1
+        // TODO(ts-migration): cast to LatLng, not checked
         if (index !== -1) return piece.latLngs[index] as LatLng
     }
     return null
@@ -169,7 +172,9 @@ export const nodeLatLng = (ways: Ways | null | undefined, nodeId: number): LatLn
 export const nearerEnd = (piece: WayPiece, latLng: LatLng): { node: number; latLng: LatLng } => {
     const last = piece.nodes.length - 1
     // a piece has two nodes at least
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const index = haversineDistance(latLng, piece.latLngs[0]!) <= haversineDistance(latLng, piece.latLngs[last]!) ? 0 : last
+    // TODO(ts-migration): cast to number, not checked
     return { node: piece.nodes[index] as number, latLng: piece.latLngs[index] as LatLng }
 }
 
@@ -192,9 +197,12 @@ export const endpointPositions = (
     const routeWays = (route?.latLngs?.length ?? 0) > 0 ? (route?.ways ?? []) : []
     const onRoute = (way: WayPiece | null | undefined, routeWay: RouteWay | undefined) => Boolean(way && routeWay && routeWay.way?.id === way.id)
     // a route way is there only when the route has points, so these are there too
+    // TODO(ts-migration): cast to LatLng[], not checked
     const points = route?.latLngs as LatLng[]
     return {
+        // TODO(ts-migration): cast to LatLng, not checked
         start: onRoute(startWay, routeWays[0]) ? (points[0] as LatLng) : (startWay?.midpoint ?? null),
+        // TODO(ts-migration): cast to LatLng, not checked
         stop: onRoute(stopWay, routeWays.at(-1)) ? (points.at(-1) as LatLng) : (stopWay?.midpoint ?? null),
     }
 }

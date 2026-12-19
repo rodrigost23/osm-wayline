@@ -10,12 +10,16 @@ import { loadRelation } from "./loadView.ts"
 import { map } from "./map.ts"
 import { showMessage } from "./messageBox.ts"
 
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const findBtn = document.querySelector<HTMLButtonElement>("#find-routes .btn-find-routes")!
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const statusElement = document.getElementById("find-routes-status")!
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const filterInput = document.getElementById("find-routes-filter") as HTMLInputElement
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const listElement = document.getElementById("find-routes-list")!
 
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const findLabel = findBtn.querySelector<HTMLElement>(".btn-label")!
 const FIND_LABEL = findLabel.innerText
 
@@ -85,10 +89,13 @@ const routeButton = (route: FoundRoute, content: HTMLElement[], className: strin
 }
 
 const render = () => {
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const shown = filterGroups(groups!, filterInput.value)
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     statusElement.innerText = describeFound(groups!, shown, truncated)
     statusElement.classList.remove("d-none")
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     filterInput.classList.toggle("d-none", groups!.length === 0)
     listElement.classList.toggle("d-none", shown.length === 0)
     listElement.innerHTML = ""
@@ -98,6 +105,7 @@ const render = () => {
 
         // a line with one route: the route itself
         if (group.masterId === null) {
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const route = group.routes[0]!
             listElement.appendChild(routeButton(route, rowContent(group, routeTitle(route), about.join(" · ")), "route-line"))
             continue
@@ -111,6 +119,7 @@ const render = () => {
 
         const summary = document.createElement("summary")
         summary.className = "route-row route-line"
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         summary.append(...rowContent(group, group.name || routeTitle(group.routes[0]!), [...about, `${group.routes.length} routes`].join(" · ")))
         line.appendChild(summary)
 

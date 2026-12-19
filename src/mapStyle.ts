@@ -20,6 +20,7 @@ let colourTag: string | null = null
 // Sets the colour tag the map goes by (the relation's, with the changes made), or null for none.
 // Returns whether it changed what the map is drawn in.
 export const setRouteColourTag = (value: string | null | undefined): boolean => {
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const next = HEX_COLOUR.test(value?.trim() ?? "") ? value!.trim() : null
     if (next === colourTag) return false
     colourTag = next
@@ -47,6 +48,7 @@ export function darken(colour: string, factor: number = 0.52): string {
     const match = HEX_COLOUR.exec(colour)
     if (!match) return colour
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     let hex = match[1]!
     if (hex.length === 3) hex = [...hex].map((c) => c + c).join("")
 

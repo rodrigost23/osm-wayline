@@ -1,11 +1,16 @@
 // @ts-expect-error TODO(ts-migration): bootstrap ships no type declarations and @types/bootstrap is not installed
 import { Modal } from "bootstrap"
 
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const messageModalSelector = document.getElementById("message-modal")!
 const messageModal = new Modal(messageModalSelector, {})
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const messageModalHeader = messageModalSelector.querySelector<HTMLElement>(".modal-header")!
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const messageModalTitle = messageModalSelector.querySelector<HTMLElement>(".modal-title")!
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const messageModalBody = messageModalSelector.querySelector<HTMLElement>(".modal-body")!
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const messageModalFooter = messageModalSelector.querySelector<HTMLElement>(".modal-footer")!
 
 // The symbol in front of the title, by state (the same marks as the cards on the route).

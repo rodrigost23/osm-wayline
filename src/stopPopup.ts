@@ -78,6 +78,7 @@ export function showContextMenu(latLng: LatLng, stop: Pick<StopElement, "type" |
     setMenuHeading(closePopup.element, heading)
 
     const content = closePopup.element
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const openOsmButton = content.querySelector<HTMLButtonElement>("#bs-open-osm")!
 
     openOsmButton.onclick = () => {
@@ -90,8 +91,10 @@ export function showContextMenu(latLng: LatLng, stop: Pick<StopElement, "type" |
         button.onclick = () => {
             // TODO(ts-migration): cast to EntryExitChoice, not checked
             const choice = button.dataset["choice"] as EntryExitChoice
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const changed = choice !== entryExit!.choice
             clearBusStopsPopup()
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             if (changed) entryExit!.choose(choice)
         }
     }

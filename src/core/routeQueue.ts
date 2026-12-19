@@ -28,6 +28,7 @@ export const createRouteQueue = ({ session, call }: { session: Session; call: En
             const { warnings } = await call("check_split_relations", { relationId, route })
             session.setRelationCheck(revision, warnings)
         } catch (error) {
+            // TODO(ts-migration): cast to CallError, not checked
             session.setRelationCheck(revision, null, error as CallError)
         }
     }
@@ -44,6 +45,7 @@ export const createRouteQueue = ({ session, call }: { session: Session; call: En
             const route = await call("calc_route", input, { signal: controller.signal })
             if (session.setRoute(revision, route) && route?.relationCheck === "pending") checkSplitRelations(revision, input.relationId, route)
         } catch (error) {
+            // TODO(ts-migration): cast to CallError, not checked
             session.setRoute(revision, null, error as CallError)
         } finally {
             running = false

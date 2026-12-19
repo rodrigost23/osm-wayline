@@ -13,9 +13,11 @@ const lcsLength = (s1: string[], s2: string[]): number => {
     let previous: number[] = new Array(s2.length + 1).fill(0)
     for (const c1 of s1) {
         const current = [0]
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         for (let j = 0; j < s2.length; j++) current.push(c1 === s2[j] ? previous[j]! + 1 : Math.max(previous[j + 1]!, current[j]!))
         previous = current
     }
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     return previous[s2.length]!
 }
 

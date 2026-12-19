@@ -5,6 +5,7 @@
 export const linearSumAssignment = (cost: number[][]): [rows: number[], columns: number[]] => {
     const n = cost.length
     if (n === 0) return [[], []]
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const m = cost[0]!.length
     if (n > m) throw new Error("linearSumAssignment requires rows <= columns")
 
@@ -22,11 +23,13 @@ export const linearSumAssignment = (cost: number[][]): [rows: number[], columns:
         do {
             used[j0] = true
             const i0 = match[j0]
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const row = cost[i0 - 1]!
             let delta = Infinity
             let j1 = 0
             for (let j = 1; j <= m; j++) {
                 if (used[j]) continue
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 const cur = row[j - 1]! - u[i0] - v[j]
                 if (cur < minv[j]) {
                     minv[j] = cur

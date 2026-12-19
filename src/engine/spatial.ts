@@ -71,7 +71,9 @@ export class HaversineIndex {
 
         const scan = (indices: Iterable<number>) => {
             for (const i of indices) {
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 const p = points[i]!
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 const a = hav(lat, cosLat, lon, p[0], cos[i]!, p[1])
                 if (a < bestA || (a === bestA && i > bestI)) {
                     bestA = a
@@ -147,7 +149,9 @@ export class HaversineIndex {
 
         const result: [distance: number, index: number][] = []
         for (const i of candidates) {
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const p = points[i]!
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const d = havToAngle(hav(lat, cosLat, lon, p[0], cos[i]!, p[1]))
             if (d <= radiusRad) result.push([d, i])
         }
@@ -164,7 +168,9 @@ export const connectedComponents = (n: number, groups: number[][]): number[][] =
     for (const group of groups)
         for (const [position, i] of group.entries())
             for (const j of group.slice(position + 1)) {
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 adjacency[i]!.add(j)
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 adjacency[j]!.add(i)
             }
 
@@ -174,6 +180,7 @@ export const connectedComponents = (n: number, groups: number[][]): number[][] =
         if (visited[source]) continue
         // breadth first
         const seen = new Set([source])
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         for (const v of seen) for (const w of adjacency[v]!) seen.add(w)
         for (const i of seen) visited[i] = true
         components.push([...seen].sort((a, b) => a - b))

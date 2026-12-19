@@ -48,6 +48,7 @@ session.on("clear", () => {
 })
 
 session.on("edit", ({ changes }) => {
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     if (changes.turnNodes?.length! > 0) {
         clearPopup()
         drawTurnPoints()
@@ -74,6 +75,7 @@ export function showContextMenu(latLng: LatLng, way: WayPiece): void {
     if (!way.member) {
         closePopup = openPopup(latLng, menuHtml("Way actions", inspectItem), { className: "popup-menu" })
         setMenuHeading(closePopup.element, `way ${baseWayId(way.id)}`)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         closePopup.element.querySelector<HTMLButtonElement>("#ep-open-osm")!.onclick = () => inspect(way)
         return
     }
@@ -104,9 +106,13 @@ export function showContextMenu(latLng: LatLng, way: WayPiece): void {
 
     // scoped to this popup, not the document, as the menus of the map are closed and opened again
     const content = closePopup.element
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const setStartButton = content.querySelector<HTMLButtonElement>("#ep-set-start")!
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const setStopButton = content.querySelector<HTMLButtonElement>("#ep-set-stop")!
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const setTurnButton = content.querySelector<HTMLButtonElement>("#ep-set-turn")!
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const openOsmButton = content.querySelector<HTMLButtonElement>("#ep-open-osm")!
 
     setStartButton.onclick = () => {

@@ -83,6 +83,7 @@ const transport = async (method: string, url: string, body: string | null, heade
     if (url === POSTPASS) {
         if (postpassResponse === "unreachable") throw new TypeError(`cannot connect to ${url}`)
         if (postpassResponse !== null) return postpassResponse
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const sql = new URLSearchParams(body!).get("data")!
         let rows
         if (sql.includes("planet_osm_rels")) rows = [{ osm_id: 50 }, { osm_id: 51 }]
@@ -97,6 +98,7 @@ const transport = async (method: string, url: string, body: string | null, heade
     const path = parsed.pathname.replace(/^\/api/, "")
 
     if (path === "/0.6/relation/1/full.json") {
+        // TODO(ts-migration): cast to keyof typeof NODES, not checked
         const nodes = WAYS[10].nodes.map((i) => ({ type: "node", id: i, ...NODES[i as keyof typeof NODES] }))
         return { status: 200, text: JSON.stringify({ elements: [...nodes, WAYS[10], RELATIONS[1]] }) }
     }
@@ -107,8 +109,10 @@ const transport = async (method: string, url: string, body: string | null, heade
         ["relations", RELATIONS],
         ["ways", WAYS],
         ["nodes", NODES],
+    // TODO(ts-migration): cast to [string, Record<number, object>][], not checked
     ] as [string, Record<number, object>][]) {
         if (path !== `/0.6/${kind}.json`) continue
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const ids = parsed.searchParams.get(kind)!.split(",").map(Number)
         if (ids.some((i) => !(i in known) || (kind === "ways" && unknownWayIds.has(i)))) return { status: 404, text: "" }
         return { status: 200, text: JSON.stringify({ elements: ids.map((i) => ({ type: kind.slice(0, -1), id: i, ...known[i] })) }) }
@@ -141,18 +145,27 @@ test("a query downloads the current objects", async () => {
 
     // 12 is no longer a road and 13 was deleted
     assert.deepEqual(Object.keys(result.ways).sort(), ["10", "11"])
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(result.ways["10"]!.member, true)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(result.ways["11"]!.member, false)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(result.ways["10"]!.latLngs[0], [47.6001, -122.3301])
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(result.ways["10"]!.connectedTo, ["11"])
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(result.ways["10"]!.turn_in_place_end, true)
 
     // 202 has no name; 203 gets its name and kind from the stop area; 204's relation is not a stop area now
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const stops = new Map(stopsOf(result).map((stop) => [`${stop!.type}/${stop!.id}`, stop]))
     assert.deepEqual([...stops.keys()].sort(), ["node/200", "node/201", "node/202", "node/203", "way/20"])
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(stops.get("node/203")!.name, "Area Stop")
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(stops.get("node/203")!.public_transport, "platform")
     // a way is placed at the center of its bounding box
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(stops.get("way/20")!.latLng, [47.6002, -122.3302])
 })
 
@@ -162,12 +175,16 @@ test("Postpass is only asked for ids", async () => {
     // roads, stops, stop areas, turn restrictions
     assert.equal(sent.length, 4)
     for (const { body, headers } of sent) {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const form = new URLSearchParams(body!)
         assert.equal(form.get("options[geojson]"), "false")
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         assert.match(form.get("data")!, /^(WITH c AS \()?SELECT (osm_type, )?osm_id FROM /)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         assert.ok(!form.get("data")!.split(" FROM ")[0]!.includes("geom,"))
         // anything but a plain form post would need a preflight request, which the server does not answer
         assert.deepEqual(Object.keys(headers), ["Content-Type"])
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         assert.ok(headers["Content-Type"]!.startsWith("application/x-www-form-urlencoded"))
     }
 })
@@ -181,6 +198,7 @@ test("an unknown id does not fail the download", async () => {
 test("downloaded cells are reused when more are added", async () => {
     const first = await engine.call("query", { relationId: 1 })
     const before = postpassRequests().length
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const cell = first.downloadHistory.history[0]![0]!
     const merged = await engine.call("query", {
         relationId: 1,
@@ -197,7 +215,9 @@ test("switching back to Overpass", async () => {
     await engine.call("configure", { overpassUrls: ["https://overpass.example/api/interpreter"], usePostpass: false })
     const result = await engine.dispatch("query", { relationId: 1 })
     // the fake network refuses anything that is not Postpass or OpenStreetMap
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(result.error!.status, 0)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.ok(result.error!.detail.includes("Could not reach Overpass"))
     assert.deepEqual(postpassRequests(), [])
 })
@@ -209,22 +229,29 @@ test("errors are explained without URLs", async () => {
         [{ status: 200, text: "<html>not json</html>" }, 502, "overloaded or unavailable (502)"],
         [{ status: 200, text: '{"error":"no result"}' }, 502, "overloaded or unavailable (502)"],
         ["unreachable", 0, "Could not reach Postpass"],
+    // TODO(ts-migration): cast to [{ status: number; text: string } | "unreachable", number, string][], not checked
     ] as [{ status: number; text: string } | "unreachable", number, string][]
     for (const [response, status, expected] of cases) {
         engine.clearCaches()
         postpassResponse = response
         const { error } = await engine.dispatch("query", { relationId: 1 })
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         assert.equal(error!.status, status)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         assert.ok(error!.detail.includes(expected), error!.detail)
         // which error it is: the page adds how to turn Postpass off
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         assert.match(error!.code!, /^postpass_(rejected|unavailable|unreachable)$/)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         assert.ok(!error!.detail.includes("Settings"), error!.detail)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         assert.ok(!error!.detail.includes("example"), error!.detail)
     }
 })
 
 test("an invalid Postpass URL is rejected", async () => {
     const result = await engine.dispatch("configure", { usePostpass: true, postpassUrl: "ftp://pp.example/api" })
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(result.error!.status, 400)
 })
 
@@ -234,15 +261,18 @@ test("parents come from OpenStreetMap", async () => {
 
     // relation 2 has a single member: splitting the way would leave it with only the first piece
     assert.deepEqual(
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         parents.relations.get(10)!.map((r) => r["@id"]),
         [1, 2],
     )
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const relation = parents.relations.get(10)![0]!
     assert.equal(relation["@version"], 3)
     assert.ok(!("@visible" in relation))
     assert.deepEqual(relation.member[1], { "@type": "way", "@ref": 10, "@role": "" })
     // only the way next to it in the relation is needed
     assert.deepEqual([...parents.ways.keys()], [9])
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(parents.ways.get(9)!.nd, [{ "@ref": 99 }, { "@ref": 100 }])
 
     assert.deepEqual(
@@ -255,6 +285,7 @@ test("parents: every way of a restriction is fetched, to check it", async () => 
     requests = []
     const parents = await engine.source().queryParents([30])
     assert.deepEqual(
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         parents.relations.get(30)!.map((r) => r["@id"]),
         [60],
     )
@@ -275,6 +306,7 @@ test("parents are kept for each way: ways asked for before are not downloaded ag
     )
     assert.deepEqual([...parents.relations.keys()], [10, 30])
     assert.deepEqual(
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         parents.relations.get(30)!.map((r) => r["@id"]),
         [60],
     )
@@ -323,7 +355,9 @@ test("each branch of the stop area query is limited and says which it is", () =>
     const branches = sql.split(" UNION ALL ")
     assert.equal(branches.length, 2)
     for (const [i, type] of ["N", "W"].entries()) {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         assert.ok(branches[i]!.includes(`'${type}' AS via`), branches[i])
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         assert.ok(branches[i]!.endsWith(`LIMIT ${STOP_AREA_LIMIT})`), branches[i])
     }
 })
@@ -334,7 +368,9 @@ type Area = [number, number, number, string]
 const stopAreaServer = (areas: Area[]) => {
     const queries: number[][][] = []
     const transport = async (_method: string, _url: string, body: string | null) => {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const sql = new URLSearchParams(body!).get("data")!
+        // TODO(ts-migration): cast to [number, number, number, number], not checked
         const boxes = [...sql.matchAll(/ST_MakeEnvelope\(([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+),4326\)/g)].map((m) => m.slice(1, 5).map(Number) as [number, number, number, number])
         queries.push(boxes)
         const inside = areas.filter(([lon, lat]) => boxes.some(([minlon, minlat, maxlon, maxlat]) => minlon <= lon && lon <= maxlon && minlat <= lat && lat <= maxlat))
@@ -347,6 +383,7 @@ const stopAreaServer = (areas: Area[]) => {
         return { status: 200, text: JSON.stringify({ result: rows }) }
     }
     const logged: string[] = []
+    // TODO(ts-migration): cast to unknown as OpenStreetMap, not checked
     const postpass = new Postpass(makeRequest(transport), null as unknown as OpenStreetMap, { log: (message) => logged.push(message) })
     postpass.setUrl(POSTPASS)
     return { postpass, queries, logged }

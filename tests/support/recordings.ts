@@ -22,11 +22,13 @@ const overpassKey = (query: string): string => `overpass:${createHash("sha256").
 
 const osmKey = (method: string, url: string): string => {
     const { pathname, searchParams } = new URL(url)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const parts = [...searchParams].map(([k, v]) => [k, v.split(",").sort().join(",")]).sort((a, b) => (a[0]! < b[0]! ? -1 : 1))
     return `osm:${method} ${pathname.replace(/^\/api/, "")}?${parts.map(([k, v]) => `${k}=${v}`).join("&")}`
 }
 
 export const requestKey = (method: string, url: string, body: string | null): string => {
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     if (body?.startsWith("data=")) return overpassKey(new URLSearchParams(body).get("data")!)
     return osmKey(method, url)
 }
@@ -49,6 +51,7 @@ export const replayTransport =
     async (method, url, body) => {
     const key = requestKey(method, url, body)
     if (!(key in fixture)) throw new Error(`No recorded response for ${key.slice(0, 80)}`)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     return { status: 200, text: fixture[key]! }
 }
 
@@ -80,4 +83,5 @@ export const overpassUrls = (): string[] =>
         process.env["OVERPASS_URL"] || process.env["OVERPASS_PRIMARY_URL"] || readTrimmed(join(ROOT, ".overpass-url")),
         process.env["OVERPASS_SECONDARY_URL"] || readTrimmed(join(ROOT, ".overpass-secondary-url")),
         ...PUBLIC_OVERPASS,
+    // TODO(ts-migration): cast to string[], not checked
     ].filter(Boolean) as string[]

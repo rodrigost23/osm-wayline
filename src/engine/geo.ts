@@ -34,7 +34,9 @@ export const lengthAndMidpoint = (latLngs: LatLng[]): [length: number, midpoint:
     const distances: number[] = []
     let total = 0
     for (let i = 0; i + 1 < latLngs.length; i++) {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         distances.push(haversineDistance(latLngs[i]!, latLngs[i + 1]!))
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         total += distances[i]!
     }
 
@@ -44,7 +46,9 @@ export const lengthAndMidpoint = (latLngs: LatLng[]): [length: number, midpoint:
         accumulated += distance
         if (accumulated >= half) {
             const ratio = distance > 0 ? 1 - (accumulated - half) / distance : 0
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const [lat1, lon1] = latLngs[i]!
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const [lat2, lon2] = latLngs[i + 1]!
             return [total, [lat1 + (lat2 - lat1) * ratio, lon1 + (lon2 - lon1) * ratio]]
         }

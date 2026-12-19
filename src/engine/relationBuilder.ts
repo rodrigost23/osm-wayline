@@ -59,12 +59,15 @@ export const getRelationMembers = (relation: { members: OsmMember[] }): Relation
 export const isRoundtrip = (route: { tags: Tags }): boolean => (route.tags["roundtrip"] ?? "no") === "yes"
 
 // The path ends at the very point where it starts.
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 export const endsWhereItStarts = (route: { latLngs: LatLng[] }): boolean => route.latLngs.length > 0 && latLngKey(route.latLngs[0]!) === latLngKey(route.latLngs.at(-1)!)
 
 // The path's last way is its first way, driven the same way round.
 const drivesFirstWayAgain = (route: Pick<BuiltRoute, "ways">): boolean => {
     // there is a first and a last way where they are compared
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const first = route.ways[0]!
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const last = route.ways.at(-1)!
     return route.ways.length > 1 && first.way.id === last.way.id && first.reversed_latLngs === last.reversed_latLngs
 }
@@ -73,8 +76,11 @@ const drivesFirstWayAgain = (route: Pick<BuiltRoute, "ways">): boolean => {
 // they were given to calc_route (collections): the route leaves out a stop
 // position that it does not pass over, but the relation may list it.
 const givenStopKeys = (collections: RouteStop[]) => (collection: RouteStop): Set<string> => {
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const best = typedId(bestOf(collection)!)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const given = collections.findLast((c) => typedId(bestOf(c)!) === best) ?? collection
+    // TODO(ts-migration): cast to Stop[], not checked
     return new Set(([collection.stop, collection.platform, given.stop, given.platform].filter(Boolean) as Stop[]).map(typedId))
 }
 
@@ -103,9 +109,12 @@ const repeatedStop = (route: BuiltRoute, relationMembers: RelationMember[], firs
     // stop at both ends, so there only the first stop can be listed twice.
     const again = drivesFirstWayAgain(route)
     const ends: [which: "first" | "last", collection: RouteStop][] = again
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         ? [["first", stops[0]!]]
         : [
+              // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
               ["last", stops.at(-1)!],
+              // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
               ["first", stops[0]!],
           ]
     const listed = listedStops(relationMembers)
@@ -114,7 +123,9 @@ const repeatedStop = (route: BuiltRoute, relationMembers: RelationMember[], firs
             const keys = keysOf(collection)
             const ofThisStop = listed.filter((k) => keys.has(k))
             if (
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 keys.has(listed[0]!) &&
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 keys.has(listed.at(-1)!) &&
                 ofThisStop.length < listed.length &&
                 new Set(ofThisStop).size < ofThisStop.length
@@ -129,6 +140,7 @@ const repeatedStop = (route: BuiltRoute, relationMembers: RelationMember[], firs
     // the route starts and ends.
     if (again) {
         // by type and id: a node and a way can have the same number
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const onFirstWay = stops.filter((collection) => firstWayStopIds.has(typedId(bestOf(collection)!)))
         if (onFirstWay.length === 1 && onFirstWay[0] === stops[0]) return "first"
     }
@@ -220,6 +232,7 @@ export const buildMembers = (
         suffix: string,
         { choice, wasFirst, wasLast, atFront, atEnd }: { choice: string | undefined; wasFirst: boolean; wasLast: boolean; atFront: boolean; atEnd: boolean },
     ): RelationMember => {
+        // TODO(ts-migration): cast to PropertyKey, not checked
         if (Object.hasOwn(CHOICE_SUFFIXES, choice as PropertyKey)) return { id: stop.id, type: stop.type, role: kind + CHOICE_SUFFIXES[choice as string] }
 
         let role = kind + suffix
@@ -236,7 +249,9 @@ export const buildMembers = (
     // a roundtrip that starts and ends at one stop lists it at both ends
     const repeated = roundtrip ? repeatedStop(route, relationMembers, firstWayStopIds, collections) : null
     const order = [...route.busStops]
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     if (repeated === "last") order.unshift(route.busStops.at(-1)!)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     if (repeated === "first") order.push(route.busStops[0]!)
 
     // each stop's members, in the order stop position, platform
@@ -288,6 +303,7 @@ export const keepHiddenMembers = (members: RelationMember[], relationMembers: Re
         const isPiece = member.type === "way" && splitElementId(member.id).extraNum !== null
         const key = member.type === "way" ? `way/${splitElementId(member.id).id}` : typedId(member)
         // the same piece again directly after itself: the route turned round
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         if (isPiece && previous?.isPiece && previous.key === key && member.id !== members[index - 1]!.id) {
             ends.set(previous.occurrence, index)
             continue
@@ -311,8 +327,10 @@ export const keepHiddenMembers = (members: RelationMember[], relationMembers: Re
             continue
         }
         const anchor = before.findLast((occurrence) => ends.has(occurrence))
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const index = anchor === undefined ? -1 : ends.get(anchor)!
         if (!after.has(index)) after.set(index, [])
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         after.get(index)!.push({ id: member.id, type: member.type, role: member.role })
     }
 
@@ -329,6 +347,7 @@ const stripMetadata = (element: Record<string, unknown>, includeChangesetId: boo
     else delete element["@changeset"]
 }
 
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const hasEndNode = (way: WayWithNodes, nodeId: number): boolean => way.nd[0]!["@ref"] === nodeId || way.nd[way.nd.length - 1]!["@ref"] === nodeId
 
 // Updates the other relations of the split ways, as parentRelations.ts
@@ -349,9 +368,12 @@ const updateRelationsAfterSplit = (
     const kinds = new Map<number, Kind | null>() // relation id -> its kind, once it has been looked at
 
     // the pieces of each split way, in order, with the ids they get
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const orderedPieces = (wayId: number): string[] => [...piecesByWay.get(wayId)!].sort((a, b) => a[0] - b[0]).map(([, id]) => id)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const pieceLists = new Map<number | string, Piece[]>(splitWays.map((wayId) => [wayId, orderedPieces(wayId).map((id) => ({ id: uniqueIds.get(id) ?? id, nodes: wayById.get(id)!.nodes }))]))
     const nodesOf = (wayId: number | string): number[] | null => {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         if (pieceLists.has(wayId)) return joinedNodes(pieceLists.get(wayId)!)
         const way = parents.ways.get(wayId)
         return way?.nd?.length ? way.nd.map((nd) => Number(nd["@ref"])) : null
@@ -363,10 +385,12 @@ const updateRelationsAfterSplit = (
         // a problem, or the members
         const updated: Partial<Problem> & { members?: Member[] } = updateMembers(kind, tags, members, nodesOf, pieceLists)
         if (updated.problem) {
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             problems.push({ relation, tags, problem: updated.problem, invalid: updated.invalid! })
             return
         }
         if (updated.members === members) return
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         relation.member = updated.members!.map((m) => ({ "@type": m.type, "@ref": m.ref, "@role": m.role }))
         result.set(relation["@id"], relation)
     }
@@ -394,10 +418,12 @@ const updateRelationsAfterSplit = (
                 const entry = members[index]
                 if (!entry || entry["@type"] !== "way") return null
                 const way = parents.ways.get(nativeIds.get(entry["@ref"]) ?? entry["@ref"])
+                // TODO(ts-migration): cast to WayWithNodes, not checked
                 return way?.nd?.length ? (way as WayWithNodes) : null
             }
 
             for (let memberIndex = 0; memberIndex < members.length; ) {
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 const member = members[memberIndex]!
                 if (!(member["@ref"] === wayId && member["@type"] === "way")) {
                     memberIndex += 1
@@ -406,7 +432,9 @@ const updateRelationsAfterSplit = (
 
                 const role = member["@role"]
                 const ordered = [...pieces]
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 let firstNode = wayById.get(ordered[0]!)!.nodes[0]!
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 let lastNode = wayById.get(ordered[ordered.length - 1]!)!.nodes.at(-1)!
 
                 const beforeWay = neighbourWay(memberIndex - 1)
@@ -431,7 +459,9 @@ const updateRelationsAfterSplit = (
                 // covered before. A circular way goes round once, from where
                 // ringStart says; any other way in order (reversed above to
                 // fit the members around it).
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 const start = firstNode === lastNode ? ringStart(ordered.map((pieceId) => wayById.get(pieceId)!.nodes), beforeWay, afterWay) : 0
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 for (let k = 0; k < ordered.length; k++) insert(ordered[(start + k) % ordered.length]!)
             }
         }
@@ -452,13 +482,16 @@ export const ringStart = (pieceNodes: number[][], beforeWay: WayWithNodes | null
     const inside = (way: WayWithNodes) => (nodes: number[]) => nodes.slice(1, -1).some((nodeId) => hasEndNode(way, nodeId))
     // a rule's test is used only when its way is there
     const rules: [way: WayWithNodes | null, test: ((nodes: number[]) => boolean) | null, after: number][] = [
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         [beforeWay, (nodes) => hasEndNode(beforeWay!, nodes[0]!), 0],
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         [afterWay, (nodes) => hasEndNode(afterWay!, nodes.at(-1)!), 1],
         [beforeWay, beforeWay && inside(beforeWay), 0],
         [afterWay, afterWay && inside(afterWay), 1],
     ]
     for (const [way, test, after] of rules) {
         if (!way) continue
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const found = pieceNodes.findIndex(test!)
         if (found >= 0) return (found + after) % pieceNodes.length
     }
@@ -534,9 +567,11 @@ export const buildOsmChange = async (
     // editor pieces they hold, then any left: where nothing is joined, that
     // is the numbering of the editor pieces
     for (const member of route.members) if (member.type === "way" && pieces.has(String(member.id))) give(String(member.id))
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     for (const way of route.extraWaysToUpdate ?? []) if (pieceOf.has(String(way.id))) give(pieceOf.get(String(way.id))!)
     for (const pieceId of pieces.keys()) give(pieceId)
 
+    // TODO(ts-migration): cast to number, not checked
     const relationPromise = osm.getRelationXml(relationId as number)
     relationPromise.catch(() => {}) // awaited at the end
 
@@ -570,13 +605,16 @@ export const buildOsmChange = async (
 
             // The pieces are of the way as it was downloaded. They replace
             // its nodes, so it must still have those nodes, in that order.
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const numbered = piecesByWay.get(wayId)!
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const downloaded = joinedNodes([...numbered.keys()].sort((a, b) => a - b).map((extraNum) => pieces.get(numbered.get(extraNum)!)!))
             const current = [wayData.nd ?? []].flat().map((nd: XmlNd) => Number(nd["@ref"]))
             if (current.length !== downloaded.length || current.some((nodeId, i) => nodeId !== downloaded[i]))
                 throw new ApiError(409, `Conflict: Way ${wayId} was modified on OpenStreetMap after it was downloaded.`, ERROR_WAY_CONFLICT, { type: "way", id: wayId })
 
             for (const [extraNum, pieceId] of numbered) {
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 const piece = pieces.get(pieceId)!
                 const newData = { ...wayData, nd: piece.nodes.map((nodeId) => ({ "@ref": nodeId })) }
 
@@ -600,6 +638,7 @@ export const buildOsmChange = async (
                 409,
                 `Not uploaded: the route splits ways of relations that this editor does not update (${labels.join(", ")}). Export the change and edit them in another editor.`,
                 ERROR_RELATIONS_NOT_UPDATED,
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 { type: "relation", id: updated.problems[0]!.relation["@id"] },
             )
         }

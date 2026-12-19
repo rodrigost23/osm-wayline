@@ -37,6 +37,7 @@ export class TtlCache<V = any, K = string | number> {
     set(key: K, value: V) {
         const now = this.now()
         for (const [k, entry] of this.entries) if (entry.expires <= now) this.entries.delete(k)
+        // TODO(ts-migration): cast to K, not checked
         while (this.entries.size >= this.maxsize) this.entries.delete(this.entries.keys().next().value as K)
         this.entries.set(key, { expires: now + this.ttl, value })
     }

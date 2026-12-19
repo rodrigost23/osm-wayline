@@ -76,14 +76,19 @@ test("a pair is matched by its platform or by its stop position", () => {
     const stops: StopCollection[] = [{ platform: platform(1, false), stop: position(2, false) }]
 
     setStopMembers(stops, ["node,2"])
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(isStopMember(stops[0]!), true)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(stops[0]!.platform!.member, true)
 
     setStopMembers(stops, ["node,1"])
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(isStopMember(stops[0]!), true)
 
     setStopMembers(stops, ["node,7"])
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(isStopMember(stops[0]!), false)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(stops[0]!.stop!.member, false)
 })
 
@@ -96,7 +101,9 @@ test("a stop position on the route stays on it when a download finds its platfor
     const again: StopCollection[] = [{ platform: platform(9, false, "way"), stop: position(4, false) }]
     setStopMembers(again, keys)
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(isStopMember(again[0]!), true)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(stopElement(again[0]!), again[0]!.platform, "though it is now known by the platform")
 })
 
@@ -130,6 +137,7 @@ test("of two platforms served from one stop position, only the one on the route 
     setStopMembers(again, keys)
 
     assert.deepEqual(again.map(isStopMember), [true, false])
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(again.map((c) => c.stop!.member), [true, false])
 })
 
@@ -208,6 +216,7 @@ test("the entry and exit choices are remembered by collection key, and found aga
         { platform: platform(3, false), stop: null, entryExit: "exit_only" },
         { platform: platform(4, true), stop: null },
         // a choice the page never makes, so the type does not allow it
+        // TODO(ts-migration): cast to EntryExitChoice, not checked
         { platform: null, stop: position(5, true), entryExit: "sometimes" as EntryExitChoice },
     ]
     // also for a stop off the route, and not an unreadable one
@@ -251,6 +260,7 @@ test("a choice is not handed on to another pairing of a platform, nor over its o
 
     // the same when the pairing that went was on the route: it hands its
     // choice to the new one, never over the one that is there as it was
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const onRoute: StopCollection[] = [before[0]!, { ...before[1], platform: platform(1, true), stop: position(3, true) }]
     const later: StopCollection[] = [
         { platform: platform(1, false), stop: position(2, false) },

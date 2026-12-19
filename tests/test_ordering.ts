@@ -31,8 +31,11 @@ test("a rectangle of download cells becomes one box", () => {
     const [bbs, expanded] = optimizeCellsAndGetBbs(cells)
     assert.equal(bbs.length, 1)
     assert.equal(expanded.length, 1)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.ok(Math.abs(bbs[0]!.minlon - -0.02) < 1e-12 && Math.abs(bbs[0]!.maxlon - 0.02) < 1e-12)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.ok(Math.abs(bbs[0]!.minlat - 0.05) < 1e-12 && Math.abs(bbs[0]!.maxlat - 0.08) < 1e-12)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.ok(expanded[0]!.minlat < bbs[0]!.minlat && expanded[0]!.maxlon > bbs[0]!.maxlon)
 })
 
@@ -65,8 +68,11 @@ test("the members of a component are in ascending order", () => {
 test("at the same place on the route, a lone stop position comes before a lone platform", () => {
     const way: PathWay = { id: "1_1_1", latLngs: [[0, 0], [0, 0.001]] }
     // stops with only what the ordering reads
+    // TODO(ts-migration): cast to Collection, not checked
     const platform = { platform: { id: "p", latLng: [0.00002, 0.0005] }, stop: null } as Collection
+    // TODO(ts-migration): cast to Collection, not checked
     const stop = { platform: null, stop: { id: "s", latLng: [0, 0.0005] } } as Collection
+    // TODO(ts-migration): cast to Collection, not checked
     const earlier = { platform: { id: "e", latLng: [0.00002, 0] }, stop: null } as Collection
 
     for (const collections of [[platform, stop, earlier], [stop, earlier, platform]]) {

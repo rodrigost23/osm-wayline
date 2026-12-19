@@ -171,6 +171,7 @@ const processDataAge = (data: QueryResult) => {
         return
     }
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     document.getElementById("edit-data-age-text")!.innerText = age.text
     editDataAge.classList.toggle("d-none", !age.stale)
 }
@@ -188,6 +189,7 @@ const selectTab = (selected: HTMLElement, { focus = false }: { focus?: boolean }
         const on = tab === selected
         tab.setAttribute("aria-selected", String(on))
         tab.tabIndex = on ? 0 : -1
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         document.getElementById(tab.getAttribute("aria-controls")!)!.classList.toggle("d-none", !on)
     }
     if (focus) selected.focus()
@@ -198,17 +200,20 @@ const selectTab = (selected: HTMLElement, { focus = false }: { focus?: boolean }
 for (const tab of tabs) tab.onclick = () => selectTab(tab)
 
 // the arrow keys move between the tabs, as in any tab list
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 document.querySelector<HTMLElement>("#view-edit .view-tabs")!.addEventListener("keydown", (e) => {
     // TODO(ts-migration): cast to Record<string, number | undefined>, not checked
     const step = ({ ArrowRight: 1, ArrowLeft: -1 } as Record<string, number | undefined>)[e.key]
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     if (e.key === "Home" || e.key === "End") selectTab(tabs.at(e.key === "Home" ? 0 : -1)!, { focus: true })
-    // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+    // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked; a value is asserted not to be null or undefined, not checked
     else if (step) selectTab(tabs[(tabs.indexOf(document.activeElement as HTMLElement) + step + tabs.length) % tabs.length]!, { focus: true })
     else return
     e.preventDefault()
 })
 
 // a relation that is closed or another that is opened starts at the stops
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 session.on("clear", () => selectTab(tabs[0]!))
 
 // How many warnings the route has, on its tab, in the colour of the worst. A
@@ -217,6 +222,7 @@ const showWarningCount = (count: number, severity: number) => {
     warningCount.classList.toggle("d-none", count === 0)
     warningCount.innerText = String(count)
     warningCount.classList.toggle("view-tab-count-high", severity >= SEVERITY_HIGH)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     tabs[0]!.setAttribute("aria-label", count ? `Stops, ${count} ${count === 1 ? "warning" : "warnings"}` : "Stops")
 }
 
@@ -225,6 +231,7 @@ const showWarningCount = (count: number, severity: number) => {
 // Takes ways off the route, except its first and last way: the unused ways
 // of a warning.
 const removeUnusedWays = (wayIds: (string | number)[]) => {
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const pieces = wayIds.filter((wayId) => wayId !== session.startWay!.id && wayId !== session.stopWay!.id).map((wayId) => session.ways![wayId]!)
     session.commit(waysEntry(pieces.length === 1 ? "Deselect unused way" : `Deselect ${pieces.length} unused ways`, pieces, false))
 }
@@ -243,6 +250,7 @@ const SHOW_ME = '<button class="btn primary btn-primary">Show me</button>'
 
 // Shows a loaded way at an OpenStreetMap zoom level; nothing when it is not loaded.
 const showWay = (wayId: string | number, osmZoom: number) => {
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const way = session.ways![wayId]
     if (way) showOnMap(way.midpoint, osmZoom)
 }
@@ -253,6 +261,7 @@ const processRouteWarnings = (data: RouteWarnings) => {
 
     for (const warning of data.warnings) {
         const severityLevel = warning.severity
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const severityText = SEVERITY_TEXT[severityLevel]!
         const message = escapeHtml(warning.message)
 
@@ -265,13 +274,18 @@ const processRouteWarnings = (data: RouteWarnings) => {
                 `${SHOW_ME}<button class="btn secondary btn-outline-danger">${warning.extra.length === 1 ? "Deselect" : "Deselect all"}</button>`,
             )
 
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             child.querySelector<HTMLElement>("button.primary")!.onclick = () => {
                 // show me
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 const wayId = warning.extra[0]!
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 const way = session.ways![wayId]
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 showOnMap(way!.midpoint, 19)
             }
 
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             child.querySelector<HTMLElement>("button.secondary")!.onclick = () => {
                 // deselect all
                 removeUnusedWays(warning.extra)
@@ -288,9 +302,12 @@ const processRouteWarnings = (data: RouteWarnings) => {
                 `${SHOW_ME}<button class="btn secondary btn-outline-primary">Set <b>${atEnd ? "END" : "START"}</b> there</button>`,
             )
 
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             child.querySelector<HTMLElement>("button.primary")!.onclick = () => showWay(warning.extra[0]!, 17)
 
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             child.querySelector<HTMLElement>("button.secondary")!.onclick = () => {
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 const way = session.ways![warning.extra[0]!]
                 if (!way) return
                 if (atEnd) session.commit(endpointEntry("Set end", "stop", session.stopWay, way))
@@ -302,21 +319,24 @@ const processRouteWarnings = (data: RouteWarnings) => {
             const child = warningCard(severityText, message, SHOW_ME)
 
             // show me: the first of the ways
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             child.querySelector<HTMLElement>("button.primary")!.onclick = () => showWay(warning.extra[0]!, 17)
 
             editWarnings.appendChild(child)
         } else if ((warning.code === WARNING_STOPS_FAR_AWAY || warning.code === WARNING_STOPS_NOT_REACHED) && warning.extra.length > 0) {
             const child = warningCard(severityText, message, SHOW_ME)
 
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             child.querySelector<HTMLElement>("button.primary")!.onclick = () => {
                 // show me: the warning names a stop by the element it is
                 // known by, with its type ("node/104"), as a node and a way
                 // can have the same number
                 const stopKey = warning.extra[0]
-                // TODO(ts-migration): core's stop types and the engine's disagree (ids are numbers in one, text in the other), so they are cast
+                // TODO(ts-migration): core's stop types and the engine's disagree (ids are numbers in one, text in the other), so they are cast; a value is asserted not to be null or undefined, not checked
                 const stop = session.stops!.find((c) => typedId(bestOf(c as never)!) === stopKey)
 
                 // where its pin is
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 if (stop) showOnMap(pinPlacer(session.stops!)(stop), 19)
             }
 
@@ -336,6 +356,7 @@ const processRouteWarnings = (data: RouteWarnings) => {
                 `${SHOW_ME}<a class="btn secondary btn-outline-primary" href="${url}" target="_blank" rel="noopener">Open</a>`,
             )
 
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             child.querySelector<HTMLElement>("button.primary")!.onclick = () => {
                 // show me: the junction
                 if (warning.at) showOnMap(warning.at, 19)
@@ -412,12 +433,14 @@ const ROUTE_PROGRESS_DELAY = 1000 // milliseconds
 let routeProgressTimer: ReturnType<typeof setTimeout> | null = null
 
 const showRouteProgress = (pending: boolean) => {
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     clearTimeout(routeProgressTimer!)
     routeProgressTimer = null
     editRouteProgress.classList.add("d-none")
     if (pending) routeProgressTimer = setTimeout(() => editRouteProgress.classList.remove("d-none"), ROUTE_PROGRESS_DELAY)
 }
 
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 editRouteProgress.querySelector("button")!.onclick = () => routeQueue.cancel()
 
 // A route was calculated, or could not be, or the one there was has gone
@@ -476,7 +499,9 @@ editStartOverBtn.onclick = startOver
 // The refresh button turns into a spinner while the map data downloads.
 const refreshTip = editRefreshBtn.dataset["tip"]
 const showRefreshing = (busy: boolean) => {
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     editRefreshBtn.querySelector(".icon")!.classList.toggle("d-none", busy)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     editRefreshBtn.querySelector(".spinner-border")!.classList.toggle("d-none", !busy)
     editRefreshBtn.dataset["tip"] = busy ? "Refreshing the map data…" : refreshTip
 }

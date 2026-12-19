@@ -11,10 +11,15 @@ import { wantSubmit } from "./views.ts"
 
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const loadRelationForm = document.getElementById("load-relation-form") as HTMLFormElement
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const loadRelationBtn = loadRelationForm.querySelector<HTMLButtonElement>("button[type=submit]")!
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const relationIdInput = loadRelationForm.querySelector<HTMLInputElement>("input[name=relation-id]")!
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const draftsElement = document.getElementById("drafts")!
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const draftsList = document.getElementById("drafts-list")!
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const engineStatus = document.getElementById("engine-status")!
 
 relationIdInput.focus()
@@ -38,9 +43,13 @@ export const prefillRelationId = (id: number): void => {
 // Which relation is being opened: in the line under the heading, in the colour of the action
 // (it takes the place of the subtitle, so the heading keeps its size), with the Load button's
 // spinner and a thin progress bar under the heading. The rest of the form waits.
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const openingSub = document.getElementById("load-title-sub")!
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const openingProgress = document.getElementById("load-progress")!
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const findRoutes = document.getElementById("find-routes")!
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const entryLists = document.getElementById("entry-lists")!
 const defaultSub = openingSub.textContent
 // the row of a list that was clicked, while its relation opens: in the colour of the action, with
@@ -65,6 +74,7 @@ const showOpening = (openingId: number | null = null): void => {
         const sub = row.querySelector<HTMLElement>(".route-row-sub")
         if (sub && "was" in sub.dataset) {
             if (sub.dataset["was"] === "") sub.remove()
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             else sub.textContent = sub.dataset["was"]!
             delete sub.dataset["was"]
         }
@@ -115,6 +125,7 @@ export const loadRelation = (id: number, { restoreDraft }: { restoreDraft: boole
             // TODO(ts-migration): the engine's query result does not match QueryResult in core, so it is cast
             session.load(data as unknown as QueryResult, draft)
             draftInvolved = false
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             if (data.unsupportedWays?.length! > 0) showUnsupportedWays(id, data.unsupportedWays)
         })
         .catch((error) => {
@@ -123,6 +134,7 @@ export const loadRelation = (id: number, { restoreDraft }: { restoreDraft: boole
             // Nothing is open: a draft that was put back in part must not
             // carry over into the next attempt (its base version, its history).
             if (session.epoch === epoch) session.clear()
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             if (draftInvolved) showRestoreFailed(id, draft!, error)
             else showMessage("danger", "Relation load failed", escapeHtml(describeError(error)))
         })

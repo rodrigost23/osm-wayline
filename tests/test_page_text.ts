@@ -48,7 +48,9 @@ test("a stop without a name says so, in markup of the page's own", () => {
 test("an unnamed stop says what it is, by the element it is known by", () => {
     // a kind is never "", so && gives the element or null
     const kind = (platform: string | null, stop: string | null): NamedCollection => ({
+        // TODO(ts-migration): cast to NamedCollection["platform"], not checked
         platform: (platform && { name: "", public_transport: platform }) as NamedCollection["platform"],
+        // TODO(ts-migration): cast to NamedCollection["stop"], not checked
         stop: (stop && { name: "", public_transport: stop }) as NamedCollection["stop"],
     })
     assert.equal(stopNameHtml(kind("platform", null)), "<i>Unnamed platform</i>")
@@ -180,8 +182,11 @@ test("data more than 30 minutes behind is stale, and the text says what that mea
         text: "The Overpass data is 31 min old. Recent map changes are missing, and uploading may undo or conflict with them.",
         stale: true,
     })
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(age(119)!.text.startsWith("The Overpass data is 119 min old."), true)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(age(120)!.text.startsWith("The Overpass data is 2 hours old."), true)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(age(60 * 49)!.text.startsWith("The Overpass data is 49 hours old."), true)
 })
 

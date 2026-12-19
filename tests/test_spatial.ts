@@ -38,6 +38,7 @@ test("nearest matches brute force", () => {
                 const [d, i] = index.nearest(q)
                 const expected = Math.min(...points.map((p) => angle(q, p)))
                 close(d, expected, 1e-12)
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 close(angle(q, points[i]!), expected, 1e-12)
             }
         }
@@ -67,6 +68,7 @@ test("within matches brute force, nearest first", () => {
                 const got = index.within(q, r)
                 const expected = points.flatMap((p, i) => (angle(q, p) <= r ? [i] : []))
                 assert.deepEqual([...got].sort((a, b) => a - b), expected)
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 const distances = got.map((i) => angle(q, points[i]!))
                 assert.deepEqual(distances, [...distances].sort((a, b) => a - b))
             }
@@ -117,8 +119,10 @@ test("assignment finds the minimum total cost", () => {
         )
         assert.equal(new Set(columns).size, n)
 
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const total = rows.reduce((sum, i) => sum + cost[i]![columns[i]!]!, 0)
         const columnIndices = Array.from({ length: m }, (_, j) => j)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const best = Math.min(...permutations(columnIndices, n).map((p) => p.reduce((sum, j, i) => sum + cost[i]![j]!, 0)))
         close(total, best, 1e-7)
     }

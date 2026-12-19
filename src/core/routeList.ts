@@ -54,6 +54,7 @@ export const groupRoutes = ({ routes, masters }: Found): RouteGroup[] => {
     const groups: RouteGroup[] = masters.map((master) => {
         const members = master.routeIds.map((id) => routeById.get(id)).filter((route): route is FoundRoute => Boolean(route))
         // the engine lists a master only with a route it found (see summarizeRoutes in routesInBox.ts)
+        // TODO(ts-migration): cast to FoundRoute, not checked
         const first = members[0] as FoundRoute
         return {
             masterId: master.id,
@@ -72,6 +73,7 @@ export const groupRoutes = ({ routes, masters }: Found): RouteGroup[] => {
 
     return groups
         .filter((group) => group.routes.length > 0)
+        // TODO(ts-migration): cast to FoundRoute, not checked
         .sort((a, b) => compareRefs(a.ref, b.ref) || collator.compare(a.name, b.name) || (a.routes[0] as FoundRoute).id - (b.routes[0] as FoundRoute).id)
 }
 

@@ -144,6 +144,7 @@ export const MAX_SEARCH_STEPS = 10_000_000
 // side and not on the other side of the road.
 const KERB_SIDE_WORTH = 1000
 
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const last = <T>(array: T[]): T => array[array.length - 1]!
 
 const zeroPath = (): Path => ({
@@ -200,7 +201,9 @@ export const buildGraph = (ways: Map<string, RouteWay>): Graph => {
     const graph: Graph = new Map()
     for (const way of ways.values()) {
         // opposite is set just below
+        // TODO(ts-migration): cast to unknown as GraphNode, not checked
         const start = { way, isStart: true, connectedTo: [], uTurnTo: null } as unknown as GraphNode
+        // TODO(ts-migration): cast to unknown as GraphNode, not checked
         const end = { way, isStart: false, connectedTo: [], uTurnTo: null } as unknown as GraphNode
         start.opposite = end
         end.opposite = start
@@ -214,13 +217,17 @@ export const buildGraph = (ways: Map<string, RouteWay>): Graph => {
                 const connected = ways.get(connectedId)
                 if (!connected) continue // not a member
                 // entered at its first node it is driven forwards, at its last backwards
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 if (sameLatLng(latLng, connected.latLngs[0]!) && connected.oneway !== -1) connections.push(graph.get(connectedId)!.start)
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 else if (sameLatLng(latLng, last(connected.latLngs)) && connected.oneway !== 1) connections.push(graph.get(connectedId)!.end)
             }
             return connections
         }
 
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const { start, end } = graph.get(way.id)!
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const closed = sameLatLng(way.latLngs[0]!, last(way.latLngs))
 
         // A way may be turned on at an end where the map has a turning circle,
@@ -229,6 +236,7 @@ export const buildGraph = (ways: Map<string, RouteWay>): Graph => {
         // two-way way may be turned on (https://github.com/watmildon/humPTy-osm/issues/36).
         // uTurnTo: the nodes that are reached that way, by driving this node
         // after the turn.
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         start.connectedTo = connectionsAt(way.latLngs[0]!)
         // U-turn at the start: also connect to ways at the end
         if (way.turn_in_place_start && way.oneway === 0) {
@@ -240,6 +248,7 @@ export const buildGraph = (ways: Map<string, RouteWay>): Graph => {
         end.connectedTo = connectionsAt(last(way.latLngs))
         // U-turn at the end: also connect to ways at the start
         if (way.turn_in_place_end && way.oneway === 0) {
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const beyond = connectionsAt(way.latLngs[0]!)
             end.connectedTo.push(...beyond)
             if (!closed) end.uTurnTo = new Set(beyond)
@@ -251,8 +260,10 @@ export const buildGraph = (ways: Map<string, RouteWay>): Graph => {
 
 // The angle in degrees between two connected ways, at the point where they meet.
 export const angleBetweenWays = (latLngs1: LatLng[], latLngs2: LatLng[]): number => {
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const start1 = latLngs1[0]!
     const end1 = last(latLngs1)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const start2 = latLngs2[0]!
     const end2 = last(latLngs2)
 
@@ -268,8 +279,11 @@ export const angleBetweenWays = (latLngs1: LatLng[], latLngs2: LatLng[]): number
     else if (sameLatLng(start1, end2)) [a, b, c] = [latLngs1[1], start1, latLngs2[latLngs2.length - 2]]
     else throw new Error("Ways are not connected")
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const d12 = haversineDistance(a!, b)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const d23 = haversineDistance(b, c!)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const d13 = haversineDistance(a!, c!)
 
     // repeated points: treat as going straight on
@@ -294,6 +308,7 @@ const inTravelOrder = (node: GraphNode): LatLng[] => (node.isStart ? node.way.la
 export const selectNeighbors = (node: GraphNode): [neighbor: GraphNode, angle: number][] => {
     const neighbors = node.opposite.connectedTo
     if (neighbors.length === 0) return []
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     if (neighbors.length === 1) return [[neighbors[0]!, 0]]
     const driven = inTravelOrder(node)
     const drivenBack = [...driven].reverse()
@@ -321,6 +336,7 @@ const stopsAt = (node: GraphNode, stopsByWay: StopsByWay): [visited: StopOnPath[
     return [visited, almostVisited]
 }
 
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const stopId = (entry: StopOnPath): string => typedId(bestOf(entry.collection)!)
 
 // Turn restrictions, as the search reads them: Map of graph node -> the rules
@@ -341,6 +357,7 @@ const stopId = (entry: StopOnPath): string => typedId(bestOf(entry.collection)!)
 const turnRules = (graph: Graph, restrictions: Pick<TurnRestriction, "id" | "kind" | "from" | "via" | "to">[]): Rules => {
     const rules: Rules = new Map()
     const add = (node: GraphNode, rule: Rule): void => {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         if (rules.has(node)) rules.get(node)!.push(rule)
         else rules.set(node, [rule])
     }
@@ -348,9 +365,11 @@ const turnRules = (graph: Graph, restrictions: Pick<TurnRestriction, "id" | "kin
     for (const { id, kind, from, via, to } of restrictions) {
         const nodes = [from, ...via, to].map(([wayId, forward]) => graph.get(wayId)?.[forward ? "start" : "end"] ?? null)
         if (kind === "no") {
+            // TODO(ts-migration): cast to GraphNode[], not checked; a value is asserted not to be null or undefined, not checked
             if (nodes.every(Boolean)) add(nodes.at(-2)!, { id, only: false, before: nodes.slice(0, -2) as GraphNode[], next: last(nodes) })
         } else if (kind === "only") {
             for (let i = 0; i < nodes.length - 1 && nodes[i]; i++)
+                // TODO(ts-migration): cast to GraphNode[], not checked; a value is asserted not to be null or undefined, not checked
                 if (i >= Math.min(via.length, 1)) add(nodes[i]!, { id, only: true, before: nodes.slice(0, i) as GraphNode[], next: nodes[i + 1] as GraphNode | null })
         }
     }
@@ -376,10 +395,12 @@ const nodesOnTheWay = (graph: Graph, from: GraphNode[], endWayId: string): Set<G
     const before = new Map<GraphNode, GraphNode[]>()
     let todo = [...from]
     while (todo.length > 0) {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const node = todo.pop()!
         if (reached.has(node)) continue
         reached.add(node)
         for (const next of node.opposite.connectedTo) {
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             if (before.has(next)) before.get(next)!.push(node)
             else before.set(next, [node])
             todo.push(next)
@@ -387,9 +408,11 @@ const nodesOnTheWay = (graph: Graph, from: GraphNode[], endWayId: string): Set<G
     }
 
     const onTheWay = new Set<GraphNode>()
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const { start, end } = graph.get(endWayId)!
     todo = [start, end].filter((node) => reached.has(node))
     while (todo.length > 0) {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const node = todo.pop()!
         if (onTheWay.has(node)) continue
         onTheWay.add(node)
@@ -462,9 +485,11 @@ const searchPaths = (
         }
 
         const node = step.node
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         if (step.turned) driven.set(step.turned, step.turnedAt!)
         driven.set(node, step.visitedStops.size + step.almostVisitedStops.size)
         path.push(node)
+        // TODO(ts-migration): cast to Step, not checked
         steps.push(step as Step)
         step.next = neighborsOf(node).length - 1
 
@@ -492,6 +517,7 @@ const searchPaths = (
         else driven.set(node, value)
     }
     const takeBack = () => {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const step = steps.pop()!
         path.pop()
         restore(step.node, step.drivenBefore)
@@ -525,6 +551,7 @@ const searchPaths = (
 
             const current = s.node
             const exit = current.opposite
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const [neighbor, neighborAngle] = neighborsOf(current)[s.next--]!
             if (only && !only.has(neighbor)) continue
 
@@ -618,7 +645,9 @@ const search = (
 
     // the start way is driven in the directions it may be: forwards from its
     // first node, backwards from its last (https://github.com/watmildon/humPTy-osm/issues/36)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const startWay = ways.get(startWayId)!
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const { start, end } = graph.get(startWayId)!
     const from: GraphNode[] = []
     if (startWay.oneway !== -1) from.push(start)
@@ -658,6 +687,7 @@ const search = (
 // ways: Map of id -> way, the members only.
 // -> { ways: [{ way, reversed_latLngs }], latLngs, busStops, tags }
 export const finalizeRoute = (found: Pick<FoundRoute, "path" | "visitedStops">, ways: Map<string, RouteWay>, collections: Collection[], tags: Tags): Route => {
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const routeWays = found.path.map(([wayId, forward]) => ({ way: ways.get(wayId)!, reversed_latLngs: !forward }))
 
     const latLngs: LatLng[] = []
@@ -667,11 +697,13 @@ export const finalizeRoute = (found: Pick<FoundRoute, "path" | "visitedStops">, 
     }
     const onRoute = new Set(latLngs.map(latLngKey))
 
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const collectionById = new Map(collections.map((c) => [typedId(bestOf(c)!), c]))
     const routeStops: Collection[] = []
 
     // in the order in which the route reaches them
     for (const [id] of [...found.visitedStops].sort((a, b) => a[1] - b[1])) {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         let collection = collectionById.get(id)!
         // a stop position that the route does not pass over is left out
         if (collection.stop && !onRoute.has(latLngKey(collection.stop.latLng))) collection = { ...collection, stop: null }
@@ -755,6 +787,7 @@ export const searchRoute = (
     for (const [i, node] of bestPath.path.entries()) {
         const out = lastAt.get(node.opposite)
         if (out !== undefined) doubled.push([out, i])
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         if (node.opposite.uTurnTo?.has(bestPath.path[i + 1]!)) doubled.push([i, i])
         lastAt.set(node, i)
     }
@@ -762,6 +795,7 @@ export const searchRoute = (
     const pairs = new Set(doubled.map(([out, back]) => key(out, back)))
     const doubledBack = new Set<string>()
     for (let [out, back] of doubled) {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const wayId = bestPath.path[back]!.way.id
         // the whole trip: the ways driven just before and just after, while those are out and back too
         while (pairs.has(key(out - 1, back + 1))) [out, back] = [out - 1, back + 1]
@@ -777,6 +811,7 @@ export const searchRoute = (
     for (const [i, node] of bestPath.path.entries()) {
         path.push([node.way.id, node.isStart])
         // past the last node there is none, which has() answers false for
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         if (node.opposite.uTurnTo?.has(bestPath.path[i + 1]!)) path.push([node.way.id, !node.isStart])
     }
     return { path, visitedStops: [...bestPath.visitedStops, ...bestPath.almostVisitedStops], brokenRestrictions, doubledBack: [...doubledBack], stopped: steps.stopped }

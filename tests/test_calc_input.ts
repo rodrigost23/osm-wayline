@@ -31,6 +31,7 @@ test("a way on the route in part brings all of its pieces", () => {
     const input = build(ways, { stopWay: "20_1_3" })
 
     assert.deepEqual(Object.keys(input.ways).sort(), ["1", "20_1_3", "20_2_3", "20_3_3"])
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(input.ways["20_2_3"]!.member, false, "the other pieces stay off the route")
 })
 

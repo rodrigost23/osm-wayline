@@ -15,9 +15,11 @@ export const downloadOsmChange = (button: HTMLButtonElement): void => {
     const relationId = session.relationId
 
     call("download_osm_change", {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         relationId: relationId!,
         // TODO(ts-migration): the session's route type is looser than the engine's CalcRoute, so it is cast
         route: session.route as CalcRoute,
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         tags: session.tags!,
         relationVersion: session.baseVersion,
     // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare

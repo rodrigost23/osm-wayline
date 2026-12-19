@@ -48,6 +48,7 @@ let warnedIds: Set<string> = new Set()
 
 // Each stop pin has a ring when it is checked off, and another when a warning names it.
 const withRings = (shownStop: ShownStop) => {
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const collection = session.stops![shownStop.index]!
     // TODO(ts-migration): core's stop types and the engine's disagree (ids are numbers in one, text in the other), so they are cast
     const elements = [collection.platform, collection.stop].filter(Boolean) as StopElement[]
@@ -61,12 +62,14 @@ const withRings = (shownStop: ShownStop) => {
 // Under the name that shows when a stop is pointed at, the lines that serve it.
 const withRouteRefs = <S extends ShownStop>(shownStop: S) => ({
     ...shownStop,
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     name: shownStop.name + routeRefsHtml(session.stops![shownStop.index]!, session.tags?.["ref"]),
 })
 
 // Shown are the member stops, and the others near a member way.
 const draw = () => {
     const isNearRoute = (latLng: LatLng) =>
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         surroundings!.search({ minX: latLng[0], minY: latLng[1], maxX: latLng[0], maxY: latLng[1] }).length > 0
 
     const shown = session.stops && surroundings ? visibleStops(session.stops, isNearRoute).map(withRings).map(withRouteRefs) : []
@@ -98,9 +101,11 @@ session.on("route", ({ route, pending }) => {
 })
 
 session.on("edit", ({ changes }) => {
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     if (changes.stops.length > 0 || changes.entryExit?.length! > 0) clearBusStopsPopup()
     if (changes.ways.length > 0) indexSurroundings()
     // the tags say which vehicle the pins show
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     if (changes.ways.length > 0 || changes.stops.length > 0 || changes.tags?.length! > 0) draw()
 })
 
@@ -138,6 +143,7 @@ setMapHandlers({
         const stop = stopAt(index)
         if (!stop) return
 
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const collection = session.stops![index]!
         const member = !stop.member
         session.commit(stopEntry(`${member ? "Add" : "Remove"} ${stopLabel(collection)}`, collection, member))
@@ -147,6 +153,7 @@ setMapHandlers({
         if (!stop) return
 
         // a stop on the route offers the choice of entry and exit
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const collection = session.stops![index]!
         const entryExit = isStopMember(collection)
             ? {
