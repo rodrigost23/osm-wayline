@@ -334,3 +334,31 @@ for (const [source, settings] of SOURCES) {
         assert.deepEqual(await platformPairs(twoRoads(20), settings), ["100+12"])
     })
 }
+
+// ---------- a platform way beside a bus stop node of the same name ----------
+
+// As at Salvador Allende (Expresso): the platform is a way with no highway tag,
+// and a highway=bus_stop node of the same name stands on it. The node is the
+// stop; the way is kept only when the relation lists it.
+const platformWayWithBusStop = (): [Stop[], Map<string, LatLng[]>] => {
+    const [way, outlines] = wayPlatform(10, [
+        [LAT, LON - 20 * EAST],
+        [LAT, LON + 20 * EAST],
+    ])
+    return [[way, platform(11), position(12, LAT - 4 * NORTH)], outlines]
+}
+
+test("a platform way beside a bus stop of the same name is left out when the relation does not list it", () => {
+    const [stops, outlines] = platformWayWithBusStop()
+    assert.deepEqual(pairsOf(buildStopCollections(stops, new Set(), { outlines })), ["11+12"])
+})
+
+test("a platform way beside a bus stop of the same name is kept, with the stop position, when the relation lists it", () => {
+    const [stops, outlines] = platformWayWithBusStop()
+    assert.deepEqual(pairsOf(buildStopCollections(stops, new Set(["way/10"]), { outlines })), ["10+12", "11+12"])
+})
+
+test("a stop position the relation lists is kept on its own when the platform of its name goes with another", () => {
+    const stops = [platform(1), position(2, LAT + 3 * NORTH, LON, "Durham Street"), position(3, LAT - 30 * NORTH, LON, "Durham Street")]
+    assert.deepEqual(pairsOf(buildStopCollections(stops, new Set(["node/3"]))), ["-+3", "1+2"])
+})

@@ -430,6 +430,7 @@ export const buildStopCollections = (stops: Stop[], memberKeys: Set<string> = ne
 
         // for each named group, pick best platform and best stop
         for (const group of nameGroups.values()) {
+            const groupStart = collections.length
             // sorted for deterministic results
             const platforms = group.filter((s) => s.public_transport === PLATFORM).sort((a, b) => compareStrings(a.id, b.id))
             const stopPositions = group.filter((s) => s.public_transport === STOP_POSITION).sort((a, b) => compareStrings(a.id, b.id))
@@ -456,6 +457,18 @@ export const buildStopCollections = (stops: Stop[], memberKeys: Set<string> = ne
             } else {
                 for (const stop of stopsImplicit) collections.push({ platform: null, stop })
             }
+
+            // The relation's own platforms and stop positions that the rules
+            // above leave out, such as a platform way with a bus_stop node of
+            // the same name on it, are kept: a platform paired like the others,
+            // a stop position on its own. Otherwise the relation's member
+            // would not be loaded at all.
+            const used = new Set(collections.slice(groupStart).flatMap((c) => [c.platform, c.stop]))
+            const left = group.filter((s) => !used.has(s) && memberKeys.has(typedId(s)))
+            const leftPlatforms = left.filter((s) => s.public_transport === PLATFORM)
+            const assigned = assign(leftPlatforms, stopPositions, true, hints)
+            for (const [i, platform] of leftPlatforms.entries()) collections.push({ platform, stop: assigned[i] ?? null })
+            for (const stop of left.filter((s) => s.public_transport === STOP_POSITION)) collections.push({ platform: null, stop })
         }
     }
 

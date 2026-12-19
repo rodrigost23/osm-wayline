@@ -623,18 +623,18 @@ test("a node and a way with the same number are two stops", async () => {
     assert.ok(!codes(route).includes("stops_not_reached"))
 })
 
-test("a platform of the relation that no pairing takes is kept where it is, as not loaded", async () => {
-    // a bus stop node and a platform area of the same name: the node is the stop
+test("a platform of the relation beside a bus stop of the same name is loaded and kept where it is", async () => {
+    // a bus stop node and a platform area of the same name: both are the relation's, so both are stops
     const members: Member[] = [["node", 101, "platform_entry_only"], ["node", 102, "platform"], ["way", 8, "platform"], ["node", 103, "platform_exit_only"], ...MEMBERS.slice(5)]
     const definition = street({ members, ways: { 8: { nodes: [80, 81], tags: { highway: "platform", public_transport: "platform", name: "Second" } } } })
     definition.nodes = { ...NODES, 80: at(3.95, -0.12), 81: at(4.05, -0.12) }
     const { engine, query } = await load(definition)
-    assert.equal(collectionWith(query, "way/8"), undefined)
+    assert.notEqual(collectionWith(query, "way/8"), undefined)
 
     const route = await engine.call("calc_route", calcInput(1, query))
     assert.deepEqual(memberList(route).slice(0, 4), ["node/101:platform_entry_only", "node/102:platform", "way/8:platform", "node/103:platform_exit_only"])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.ok(route.warnings.find((w) => w.code === "members_not_loaded")!.extra.includes("way/8"))
+    // the footway is still not loaded
+    assert.deepEqual(route.warnings.find((w) => w.code === "members_not_loaded")?.extra, ["way/20"])
 })
 
 test("the stops on a roundtrip's first way go by type and id", () => {
