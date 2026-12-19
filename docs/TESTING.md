@@ -27,13 +27,15 @@ are of these kinds:
 | Real routes with [recorded traffic](#recorded-routes), compared with stored results. Skipped without the recordings and the stored results | `test_recorded_routes.ts` |
 | The [routing benchmark](#the-routing-benchmark)'s own parts, on made-up maps | `test_benchmark.ts` |
 | Page code that needs no page (`src/core/`): the editing session, undo, drafts, the two queues, the list of routes found, when the tutorial opens, text made from OpenStreetMap data, the background map made for editing routes | `test_session.ts`, `test_tutorial.ts`, `test_route_style.ts` |
+| That every module of the engine and `src/core/` loads under Node, without a page | `test_modules_load.ts` |
 
 ## The check
 
-`npm run check` covers what the tests cannot reach. The tests only load the modules that run
-under Node, so the check holds the layers of the page's code (`src/`) apart: `engine/`
-imports nothing outside itself, `core/` only itself and the engine, both must load without a
-page, and no modules may import each other in a circle.
+`npm run check` runs [dependency-cruiser](https://github.com/sverweij/dependency-cruiser) with the
+rules in `.dependency-cruiser.json`, which hold the layers of the page's code (`src/`) apart:
+`engine/` imports nothing outside itself, `core/` only itself and the engine, and no modules
+import each other in a circle. That both load without a page is a test of its own,
+`test_modules_load.ts`.
 
 ## The typecheck
 

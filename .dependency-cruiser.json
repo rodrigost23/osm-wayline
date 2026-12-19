@@ -1,0 +1,57 @@
+{
+  "forbidden": [
+    {
+      "name": "engine-imports-only-engine",
+      "comment": "The engine runs in a worker and under Node: it imports nothing outside src/engine but Node's own modules.",
+      "severity": "error",
+      "from": {
+        "path": "^src/engine/"
+      },
+      "to": {
+        "pathNot": "^src/engine/",
+        "dependencyTypesNot": [
+          "core"
+        ]
+      }
+    },
+    {
+      "name": "core-imports-only-core-and-engine",
+      "comment": "Core is page code that needs no page: it imports only src/core, src/engine and Node's own modules.",
+      "severity": "error",
+      "from": {
+        "path": "^src/core/"
+      },
+      "to": {
+        "pathNot": "^src/(core|engine)/",
+        "dependencyTypesNot": [
+          "core"
+        ]
+      }
+    },
+    {
+      "name": "no-circular",
+      "comment": "No modules import each other in a circle.",
+      "severity": "error",
+      "from": {},
+      "to": {
+        "circular": true
+      }
+    }
+  ],
+  "options": {
+    "doNotFollow": {
+      "path": "node_modules"
+    },
+    "tsPreCompilationDeps": true,
+    "tsConfig": {
+      "fileName": "tsconfig.json"
+    },
+    "enhancedResolveOptions": {
+      "extensions": [
+        ".ts",
+        ".js",
+        ".json"
+      ]
+    }
+  }
+}

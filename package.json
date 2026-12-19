@@ -13,7 +13,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test --test-timeout=60000 \"tests/test_*.ts\"",
-    "check": "node tools/check.ts",
+    "check": "depcruise src --config .dependency-cruiser.json",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
@@ -30,6 +30,7 @@
     "@types/bootstrap": "^5.2.11",
     "@types/node": "^26.6.12",
     "@types/rbush": "^4.0.0",
+    "dependency-cruiser": "^18.9.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.4"
   }

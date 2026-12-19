@@ -121,7 +121,7 @@ What the engine does in each case is described in the code, next to the code tha
 | `docs/` | More for developers: testing, the engine, routes to try. Also the README's picture of the editor |
 | `vite.config.ts` | The build and the development server. `public/` is copied into `dist/` as it is, because the page names those files in strings (the images, which scripts reach with `import.meta.env.BASE_URL`); everything else is found from the imports |
 | `src/css/main.css` | The one stylesheet the page links: Bootstrap, `theme.css`, MapLibre's, then `style.css` |
-| `tools/check.ts` | Checks of the source that the tests cannot make (see [docs/TESTING.md](docs/TESTING.md#the-check)) |
+| `.dependency-cruiser.json` | The rules of `npm run check`: which parts of `src/` may import which, and no import cycles (see [docs/TESTING.md](docs/TESTING.md#the-check)) |
 | `tools/build-after-maps.ts` | Writes the `*-after.osm` files of the test maps (see [docs/TESTING.md](docs/TESTING.md#test-maps)) |
 | `tools/build-left-hand-traffic.ts` | Makes the outlines of the places that drive on the left; its comment says how |
 | `tools/build-hero.ts` | Draws the picture at the top of the README and in link previews, `public/img/hero.png`; its comment says how to change it, such as adding a route type. With `--sticker` it draws only the egg, for printing |
