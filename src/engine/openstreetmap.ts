@@ -144,6 +144,15 @@ export class OpenStreetMap {
         return r.json().user
     }
 
+    // The tags of the latest closed changesets of a user, newest first (up to 100; the API's own
+    // limit). Changesets are public: no sign-in is needed to read them.
+    async getUserChangesetTags(userId: number): Promise<Record<string, string>[]> {
+        const r = await this._request("GET", "/0.6/changesets.json", { params: { user: String(userId), closed: "true" } })
+        r.raiseForStatus()
+        const changesets: unknown = r.json().changesets
+        return Array.isArray(changesets) ? changesets.map((changeset) => (changeset?.tags && typeof changeset.tags === "object" ? changeset.tags : {})) : []
+    }
+
     // Closes a changeset. -> whether it was closed. A changeset that is left
     // open is closed by OpenStreetMap itself after an hour without changes.
     async _closeChangeset(changesetIdRaw: string): Promise<boolean> {

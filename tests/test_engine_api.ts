@@ -52,8 +52,21 @@ const transport = async (method: string, url: string, body: string | null, heade
         if (path.startsWith("/0.6/relations")) return { status: 200, text: RELATION_XML }
         if (path === "/0.6/user/details.json") {
             if (headers["Authorization"] !== "Bearer good-token") return { status: 401, text: "Unauthorized" }
-            return { status: 200, text: JSON.stringify({ user: { display_name: "u", changesets: { count: 41 } } }) }
+            return { status: 200, text: JSON.stringify({ user: { id: 7, display_name: "u", changesets: { count: 41 } } }) }
         }
+        // the signed-in user's changesets, newest first: a comment written twice, one without a source
+        if (path.startsWith("/0.6/changesets.json"))
+            return {
+                status: 200,
+                text: JSON.stringify({
+                    changesets: [
+                        { id: 3, tags: { comment: "Fix the stops", source: "survey" } },
+                        { id: 2, tags: { comment: "  Update colour  " } },
+                        { id: 1, tags: { comment: "Fix the stops", source: "survey" } },
+                        { id: 0 },
+                    ],
+                }),
+            }
         if (path === "/0.6/changeset/create") return { status: 200, text: "123" }
         if (path === "/0.6/changeset/123/upload") return { status: 200, text: "<diffResult/>" }
         if (path === "/0.6/changeset/123/close") return { status: 200, text: "" }
@@ -247,6 +260,22 @@ test("the review says what the change does to the relation's members and tags", 
     assert.equal(summary.relationsUpdated, 0)
     // nothing was written
     assert.ok(requests.every((r) => r.method === "GET"))
+})
+
+test("the texts the user wrote in their latest changesets are offered again, each once, newest first", async () => {
+    const texts = await engine.call("recent_changeset_texts", { accessToken: "good-token" })
+    assert.deepEqual(texts, { comments: ["Fix the stops", "Update colour"], sources: ["survey"] })
+    // the changesets are asked for by the user the token belongs to, and nothing is written
+    const asked = requests.find((r) => r.url.includes("/0.6/changesets.json"))
+    assert.ok(asked)
+    assert.equal(new URL(asked.url).searchParams.get("user"), "7")
+    assert.ok(requests.every((r) => r.method === "GET"))
+})
+
+test("the user's changesets are not read without a valid sign-in", async () => {
+    await assert.rejects(engine.call("recent_changeset_texts", { accessToken: null }), { status: 401 })
+    await assert.rejects(engine.call("recent_changeset_texts", { accessToken: "stale-token" }), { status: 401 })
+    assert.ok(!requests.some((r) => r.url.includes("/0.6/changesets.json")))
 })
 
 test("the changeset has the comment, the source and the review request the user wrote", async () => {

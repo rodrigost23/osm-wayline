@@ -262,11 +262,15 @@
           <div class="view-footer review-footer">
             <label class="review-field" for="review-comment">
               <span class="review-field-label">Changeset comment</span>
-              <textarea class="form-control" id="review-comment" rows="3" maxlength="255"></textarea>
+              <div class="suggest-anchor">
+                <textarea class="form-control" id="review-comment" rows="3" maxlength="255"></textarea>
+              </div>
             </label>
             <label class="review-field" for="review-source">
               <span class="review-field-label">Source</span>
-              <input class="form-control" type="text" id="review-source" maxlength="255" autocomplete="off" spellcheck="false">
+              <div class="suggest-anchor">
+                <input class="form-control" type="text" id="review-source" maxlength="255" autocomplete="off" spellcheck="false">
+              </div>
             </label>
             <label class="review-check" for="review-review-requested">
               <input class="form-check-input" type="checkbox" id="review-review-requested">

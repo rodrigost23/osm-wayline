@@ -623,6 +623,52 @@
   color: inherit;
 }
 
+/* what was written before, over the field it is for (see suggestions.ts): a popover as the
+   design's menus are, opening upward as the fields are at the foot of the panel */
+.suggest-anchor {
+  position: relative;
+}
+
+.suggestions {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  bottom: calc(100% + 4px);
+  left: 0;
+  max-height: 168px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--bs-border-radius-lg);
+  background: var(--wl-surface);
+  box-shadow: var(--wl-shadow-popover);
+  list-style: none;
+}
+
+.suggestions[hidden] {
+  display: none;
+}
+
+.suggestions li {
+  padding: 6px 8px;
+  border-radius: var(--bs-border-radius);
+  font-size: .8125rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 20px;
+  color: var(--wl-on-surface);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suggestions li:hover,
+.suggestions li.suggestion-active {
+  background: var(--wl-surface-container);
+}
+
 .review-buttons {
   display: flex;
   align-items: center;

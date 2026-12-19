@@ -16,6 +16,7 @@ import { showOnMap, slideTo } from "./map.ts"
 import { showMessage } from "./messageBox.ts"
 import { downloadOsmChange } from "./oscDownload.ts"
 import { session } from "./session.ts"
+import { attachSuggestions } from "./suggestions.ts"
 import { createElementFromHTML } from "./utils.ts"
 import { currentView, onViewShown, switchView } from "./views.ts"
 import type { Route, Warning } from "./core/session.ts"
@@ -428,6 +429,33 @@ commentInput.addEventListener("input", () => {
     commentWritten = true
 })
 
+// What the user wrote in their latest changesets on OpenStreetMap, offered when a field is focused
+// or clicked. Asked of the engine when the review is shown, once for a sign-in; nothing is offered
+// until it has come, or when the user is not signed in or it cannot be read (it is only a help).
+type Recent = MethodResult<"recent_changeset_texts">
+let recent: Recent = { comments: [], sources: [] }
+let recentFor: string | null = null
+
+const loadRecent = (): void => {
+    const token = getAccessToken()
+    if (!token || recentFor === token) return
+    recentFor = token
+    call("recent_changeset_texts", { accessToken: token })
+        .then((answer) => {
+            if (recentFor === token) recent = answer
+        })
+        .catch((error) => {
+            console.error(error)
+            // asked again the next time the review is shown
+            if (recentFor === token) recentFor = null
+        })
+}
+
+// After the listener above: the list is narrowed by what the user typed, and the comment made for
+// them is not that.
+attachSuggestions(commentInput, () => recent.comments, () => (commentWritten ? commentInput.value : ""))
+attachSuggestions(sourceInput, () => recent.sources)
+
 // The change as the engine works it out for the route as it is now; asked again when the route or
 // an edit changes it. An answer that comes after a newer question is dropped.
 let summary: Summary | null = null
@@ -508,7 +536,9 @@ const forgetReview = () => {
 }
 
 onViewShown((name) => {
-    if (name === "submit") renderReview()
+    if (name !== "submit") return
+    renderReview()
+    loadRecent()
 })
 for (const event of ["route", "edit", "history"] as const) {
     session.on(event, () => {
@@ -607,6 +637,8 @@ submitUploadBtn.onclick = () => {
                 "Upload successful",
                 `The changeset ${changesetLink} has been uploaded.<br><br><i>Something broke? Use <a href="https://revert.monicz.dev/?changesets=${changesetId}" target="_blank">this tool</a> to revert it.</i>${leftOpen}`,
             )
+            // this changeset is now among their latest: asked again when the review is next shown
+            recentFor = null
             // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             removeDraft(uploadRelationId!)
             // only the relation that was uploaded is closed

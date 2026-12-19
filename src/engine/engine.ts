@@ -19,7 +19,7 @@ import {
     ERROR_POSTPASS_UNREACHABLE,
     ERROR_ROUTE_CANCELLED,
 } from "./codes.ts"
-import { makeComment } from "./changeset.ts"
+import { distinctTexts, makeComment } from "./changeset.ts"
 import { CREATED_BY } from "./config.ts"
 import { cutForUpload } from "./cutWays.ts"
 import { baseWayId, splitElementId } from "./elementId.ts"
@@ -640,6 +640,24 @@ export const createEngine = ({
         return (await timed("Building OSM change", () => buildOsmChangeWithSummary(relationId, model.route, false, source(), osm, model.relationVersion))).summary
     }
 
+    // What the signed-in user wrote in the comment and the source of their latest changesets on
+    // OpenStreetMap, to offer again: { accessToken } -> { comments, sources }, newest first, each
+    // text once. Nothing is written.
+    const recent_changeset_texts = async (model: { accessToken?: string | null }) => {
+        if (!model.accessToken) throw new ApiError(401, "You need to sign in with OpenStreetMap to see your changesets")
+        const userOsm = new OpenStreetMap(request, { accessToken: model.accessToken })
+        let user
+        try {
+            user = await userOsm.getAuthorizedUser()
+        } catch (error) {
+            if (error instanceof HttpStatusError && (error.statusCode === 401 || error.statusCode === 403))
+                throw new ApiError(401, "Your OpenStreetMap sign-in is no longer valid. Sign in again.")
+            throw error
+        }
+        const tags = await new OpenStreetMap(request).getUserChangesetTags(Number(user.id))
+        return { comments: distinctTexts(tags.map((tag) => tag["comment"])), sources: distinctTexts(tags.map((tag) => tag["source"])) }
+    }
+
     // Uploads the change to OpenStreetMap: { relationId, route, tags, accessToken, relationVersion? }
     // -> { ok, error_code, error_message, changeset_id, changeset_left_open?, uncertain? }
     // (see OpenStreetMap.uploadOsmChange). The caches are emptied afterwards.
@@ -695,7 +713,7 @@ export const createEngine = ({
         return result
     }
 
-    const methods = { configure, routes_in_view, query, calc_route, check_split_relations, download_osm_change, review_osm_change, upload_osm }
+    const methods = { configure, routes_in_view, query, calc_route, check_split_relations, download_osm_change, review_osm_change, recent_changeset_texts, upload_osm }
     type Methods = typeof methods
 
     // options: { signal } for calc_route
