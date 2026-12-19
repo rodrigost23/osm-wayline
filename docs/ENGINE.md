@@ -70,8 +70,8 @@ it:
 | Turn restrictions: which hold for a bus, and how they are read from the download. The route breaks one only to reach its end or a member stop, and then with a warning | [turnRestrictions.ts](../src/engine/turnRestrictions.ts), [route.js](../src/engine/route.js) |
 | The member list: its order, stop roles, a stop listed at both ends of a roundtrip, members that were not loaded. The osmChange | [relationBuilder.js](../src/engine/relationBuilder.js) |
 | The relation's tags and the user's changes to them: what a tag can be changed to, what a new key may look like, and that only changed tags are touched on upload | [tags.ts](../src/engine/tags.ts) |
-| How the ways a route uses are cut for upload | [cutWays.js](../src/engine/cutWays.js) |
-| The other relations of a way that is cut | [parentRelations.js](../src/engine/parentRelations.js) |
+| How the ways a route uses are cut for upload | [cutWays.ts](../src/engine/cutWays.ts) |
+| The other relations of a way that is cut | [parentRelations.ts](../src/engine/parentRelations.ts) |
 | Which side of the road traffic keeps to | [drivingSide.ts](../src/engine/drivingSide.ts), with the outlines in [leftHandTraffic.ts](../src/engine/leftHandTraffic.ts) made by [tools/build-left-hand-traffic.mjs](../tools/build-left-hand-traffic.mjs) |
 | The checks on a calculated route, and the codes of warnings and errors | [warnings.js](../src/engine/warnings.js), [codes.ts](../src/engine/codes.ts) |
 
@@ -82,7 +82,7 @@ shown, so a route can be opened without knowing its relation id. The page side i
 [routeFinder.js](../src/routeFinder.js); grouping, sorting and filtering the list is in
 [core/routeList.ts](../src/core/routeList.ts), with no DOM. The engine method is
 `routes_in_view`, with what is shared between the data sources in
-[routesInBox.js](../src/engine/routesInBox.js).
+[routesInBox.ts](../src/engine/routesInBox.ts).
 
 - The box is at most `ROUTES_IN_BOX_MAX_SIDE` (0.2°) on either side, about a full screen at zoom
   14. The button asks the user to zoom in beyond that, and the engine refuses a larger box with

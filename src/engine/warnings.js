@@ -24,7 +24,7 @@ import {
     WARNING_WAYS_NOT_USED,
 } from "./codes.ts"
 import { latLngKey } from "./geo.ts"
-import { relationLabel } from "./parentRelations.js"
+import { relationLabel } from "./parentRelations.ts"
 import { endsWhereItStarts, isRoundtrip } from "./relationBuilder.js"
 import { bestOf, typedId } from "./stops.js"
 import { sortStopsOnPath } from "./stopsOnPath.js"
@@ -318,7 +318,7 @@ export const checkForIssues = (route, ways, endWayId, collections, relationMembe
 }
 
 // Warnings about the other relations of split ways that would be left as they
-// are (see parentRelations.js): problems as relationBuilder.splitRelationProblems
+// are (see parentRelations.ts): problems as relationBuilder.splitRelationProblems
 // gives them. High: the route cannot be uploaded with them.
 export const checkSplitRelations = (problems) =>
     problems.map(({ relation, tags, problem, invalid }) => {

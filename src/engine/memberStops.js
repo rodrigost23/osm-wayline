@@ -8,7 +8,7 @@
 // are shown and can be kept, changed or removed like any other stop. What is
 // read here is the same for both download sources.
 import { center } from "./geo.ts"
-import { gatherLimited } from "./openstreetmap.js"
+import { gatherLimited } from "./openstreetmap.ts"
 import { PLATFORM, STOP_POSITION, isStopRole, memberKey, typedId } from "./stops.js"
 
 // Whether a member is a platform or a stop position: by its tags (a bus stop

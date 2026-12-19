@@ -75,3 +75,5 @@ export const makeRequest =
         }
         return new Response(service, result.status, result.text)
     }
+
+export type Request = ReturnType<typeof makeRequest>

@@ -6,7 +6,7 @@
 import { buildCalcInput } from "../../src/engine/calcInput.js"
 import { createEngine } from "../../src/engine/engine.js"
 import { makeRequest } from "../../src/engine/net.ts"
-import { OpenStreetMap } from "../../src/engine/openstreetmap.js"
+import { OpenStreetMap } from "../../src/engine/openstreetmap.ts"
 import { MAX_SEARCH_STEPS, searchRoute } from "../../src/engine/route.js"
 
 // A search that takes more steps than this is given up: where the search

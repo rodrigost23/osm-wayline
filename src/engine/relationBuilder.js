@@ -1,13 +1,13 @@
 // From a calculated route to the relation's member list, and to the osmChange
 // document that updates the relation (and splits ways where the route uses
-// only part of one, as cutWays.js describes).
+// only part of one, as cutWays.ts describes).
 import { ERROR_RELATION_CONFLICT, ERROR_RELATIONS_NOT_UPDATED, ERROR_WAY_CONFLICT } from "./codes.ts"
 import { BUS_COLLECTION_SEARCH_AREA, CHANGESET_ID_PLACEHOLDER, CREATED_BY } from "./config.ts"
-import { cutForUpload, cutMemberIds, joinedNodes } from "./cutWays.js"
+import { cutForUpload, cutMemberIds, joinedNodes } from "./cutWays.ts"
 import { elementId, splitElementId } from "./elementId.ts"
 import { ApiError, AssertionError } from "./errors.ts"
 import { haversineDistance, latLngKey } from "./geo.ts"
-import { KIND_ALL_PIECES, relationKind, relationLabel, relationTags, updateMembers } from "./parentRelations.js"
+import { KIND_ALL_PIECES, relationKind, relationLabel, relationTags, updateMembers } from "./parentRelations.ts"
 import { bestOf, isStopRole, typedId } from "./stops.js"
 import { applyTagChanges } from "./tags.ts"
 import { WAY_ROLES } from "./turnPoints.ts"
@@ -201,7 +201,7 @@ export const buildMembers = (route, relationMembers, { firstWayStopIds = new Set
         return group
     })
 
-    // the ways as they are uploaded (see cutWays.js)
+    // the ways as they are uploaded (see cutWays.ts)
     for (const wayId of cutMemberIds(route.ways)) {
         const member = existing.get(`way/${wayId}`)
         const role = member && !WAY_ROLES.includes(member.role) ? member.role : ""
@@ -281,7 +281,7 @@ const stripMetadata = (element, includeChangesetId) => {
 
 const hasEndNode = (way, nodeId) => way.nd[0]["@ref"] === nodeId || way.nd[way.nd.length - 1]["@ref"] === nodeId
 
-// Updates the other relations of the split ways, as parentRelations.js
+// Updates the other relations of the split ways, as parentRelations.ts
 // describes: changes the relations of `parents`. -> { relations: the changed
 // ones, problems: [{ relation, tags, problem, invalid }] for those left as
 // they are, which this editor does not update }
@@ -409,7 +409,7 @@ export const ringStart = (pieceNodes, beforeWay, afterWay) => {
 export const splitsWays = (route) => (route.members ?? []).some((member) => member.type === "way" && splitElementId(member.id).extraNum !== null)
 
 // The other relations of the ways a route splits that would be left as they
-// are, because this editor does not update them (see parentRelations.js).
+// are, because this editor does not update them (see parentRelations.ts).
 // parents: what source.queryParents gave for the sorted split way ids.
 // -> [{ relation, tags, problem, invalid }]
 export const splitRelationProblems = (relationId, route, parents) => {
@@ -431,10 +431,10 @@ export const splitRelationProblems = (relationId, route, parents) => {
 // so the change is refused: for the relation, and for each way that is split.
 //
 // The other relations of split ways that this editor does not update (see
-// parentRelations.js) are left out of the change; for uploading
+// parentRelations.ts) are left out of the change; for uploading
 // the change is refused instead.
 //
-// The ways are cut as cutWays.js says, worked out again from the route's path:
+// The ways are cut as cutWays.ts says, worked out again from the route's path:
 // the member list must list the ways of the path exactly as the cut gives
 // them, in order, or nothing is built.
 export const buildOsmChange = async (relationId, route, forUpload, source, osm, baseVersion = null) => {

@@ -53,7 +53,7 @@ export const groupRoutes = ({ routes, masters }: Found): RouteGroup[] => {
 
     const groups: RouteGroup[] = masters.map((master) => {
         const members = master.routeIds.map((id) => routeById.get(id)).filter((route): route is FoundRoute => Boolean(route))
-        // the engine lists a master only with a route it found (see summarizeRoutes in routesInBox.js)
+        // the engine lists a master only with a route it found (see summarizeRoutes in routesInBox.ts)
         const first = members[0] as FoundRoute
         return {
             masterId: master.id,

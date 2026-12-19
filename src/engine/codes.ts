@@ -35,7 +35,7 @@ export const WARNING_UNCHANGED = "unchanged"
 // [{ type, id, role }], with id a number, for showing their roles.
 export const WARNING_MEMBERS_NOT_LOADED = "members_not_loaded"
 // The route splits a way of another relation that this editor does not
-// update, so it would be left as it is (see parentRelations.js). One warning
+// update, so it would be left as it is (see parentRelations.ts). One warning
 // for each relation; extra: [the relation's id].
 // It is broken, and should be fixed on OpenStreetMap: a restriction whose from
 // way does not reach the via node, say.

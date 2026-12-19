@@ -18,8 +18,8 @@
 import { DEFAULT_POSTPASS_API_INTERPRETER } from "./config.ts"
 import { HttpStatusError } from "./errors.ts"
 import { bboxContains, center } from "./geo.ts"
-import { batches, gatherLimited } from "./openstreetmap.js"
-import { needsAllMemberWays, relationTags } from "./parentRelations.js"
+import { batches, gatherLimited } from "./openstreetmap.ts"
+import { needsAllMemberWays, relationTags } from "./parentRelations.ts"
 import { Overpass, ROUTABLE_HIGHWAY, ROUTABLE_HIGHWAY_DESIGNATED, TRAM_TRACK, checkUrl, collectParents, isRoutable, isRoutableMember } from "./overpass.js"
 import { parseXml } from "./xml.ts"
 
@@ -428,7 +428,7 @@ export class Postpass extends Overpass {
         return [roadElements, nodeElements, turnInPlaceElements, stopElements, stopAreas, stopAreaPlatformElements, stopAreaStopElements, restrictions]
     }
 
-    // The route relations in a box (see routesInBox.js), found through their ways.
+    // The route relations in a box (see routesInBox.ts), found through their ways.
     // The tags are those of the index, a few minutes old: enough for a list to
     // pick from. A relation that is opened is read from OpenStreetMap again.
     async queryRoutesInBox(bb) {
@@ -462,7 +462,7 @@ export class Postpass extends Overpass {
 
         // Only the neighbours are looked at (to orient the split parts), so only
         // they are fetched; and every way of a restriction or the like, which
-        // is checked as a whole (see parentRelations.js).
+        // is checked as a whole (see parentRelations.ts).
         const neighbourIds = new Set()
         for (const relation of relations.values()) {
             const members = relation.member

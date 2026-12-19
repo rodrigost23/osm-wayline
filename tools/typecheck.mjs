@@ -3,10 +3,12 @@
 //   node tools/typecheck.mjs        (npm run typecheck)
 //
 // 1. tsconfig.strict.json, the files already in TypeScript: every error fails.
-// 2. tsconfig.json, everything: an error fails when it is in a TypeScript file, or when it is
-//    about syntax, an import that names no file or an export that does not exist, as the
-//    check script used to find. The other errors of the JavaScript are what the migration
-//    will fix, and are only counted.
+// 2. tsconfig.json, everything: an error fails when it is about syntax, an import that names
+//    no file or an export that does not exist, as the check script used to find. The other
+//    errors of the JavaScript are what the migration will fix, and are only counted. So are
+//    its other errors in the TypeScript, which the strict config checks: read without
+//    strictNullChecks, code that tells types apart by a property that is undefined does
+//    not type-check.
 //
 // TODO: once the code is TypeScript, run tsc on the strict config alone and delete this file.
 import { spawnSync } from "node:child_process"
@@ -39,12 +41,11 @@ const IMPORT_ERRORS = new Set([2307, 2305, 2724, 2306, 2459])
 // the codes of syntax errors are the ones below this
 const SYNTAX_ERRORS_BELOW = 2000
 
-const isTypeScript = (file) => /\.(?:ts|mts|cts)$/.test(file)
-const failsInJavaScript = ({ file, code }) => isTypeScript(file) || code < SYNTAX_ERRORS_BELOW || IMPORT_ERRORS.has(code)
+const failsLoosely = ({ code }) => code < SYNTAX_ERRORS_BELOW || IMPORT_ERRORS.has(code)
 
 const strictErrors = runTsc("tsconfig.strict.json")
 const looseErrors = runTsc("tsconfig.json")
-const failing = [...strictErrors, ...looseErrors.filter(failsInJavaScript)]
+const failing = [...strictErrors, ...looseErrors.filter(failsLoosely)]
 
 for (const { text } of failing) console.error(text)
 console.log(

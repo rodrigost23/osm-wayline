@@ -605,7 +605,7 @@ export class Overpass {
         return { bounds, downloadHistory, downloadTriggers, ways, idMap, stopCollections, restrictions }
     }
 
-    // The route relations in a box (see routesInBox.js), for picking one to open.
+    // The route relations in a box (see routesInBox.ts), for picking one to open.
     // -> { routes: [{ id, tags }], masters: [{ id, tags, routeIds }], truncated }
     // truncated: there are more routes in the box than were returned.
     async queryRoutesInBox(bb) {
@@ -625,7 +625,7 @@ export class Overpass {
     //   relations: Map of way id -> the relations (XML elements with numeric ids
     //              and refs) it is a member of
     //   ways: Map of way id -> way XML element, for the ways of those relations
-    //         that are needed (see parentRelations.js)
+    //         that are needed (see parentRelations.ts)
     // Kept for each way: as a route is edited, only the ways it newly splits
     // are downloaded. The result is shared with the cache: do not change it.
     async queryParents(wayIds) {

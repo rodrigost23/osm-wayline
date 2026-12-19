@@ -1,10 +1,10 @@
 // How the ways a route uses are cut when it is uploaded
 // (https://github.com/watmildon/humPTy-osm/issues/14): only where the route
 // enters a way, leaves it or turns round on it, not at every junction the
-// editor cuts it at for clicking. See src/engine/cutWays.js.
+// editor cuts it at for clicking. See src/engine/cutWays.ts.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { cutForUpload, cutMemberIds } from "../src/engine/cutWays.js"
+import { cutForUpload, cutMemberIds } from "../src/engine/cutWays.ts"
 import { createEngine } from "../src/engine/engine.js"
 import { ringStart } from "../src/engine/relationBuilder.js"
 import { parseXml } from "../src/engine/xml.ts"

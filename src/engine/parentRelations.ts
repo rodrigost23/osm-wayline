@@ -41,20 +41,38 @@
 // fix it on OpenStreetMap. One that is valid but not in a supported shape is
 // unsupported: the user handles it in another editor.
 
+import type { Tags } from "./tags.ts"
+
+// An OSM id, or for a new piece the id that its member gets: a number, or
+// text as XML gives it.
+type Id = number | string
+// A member of a relation: [{ type, ref, role }].
+export type Member = { type: string; ref: Id; role: string }
+// A piece of a split way: the id its member gets, and its nodes.
+export type Piece = { id: Id; nodes: number[] }
+// A way's node ids, or null when they are not known.
+export type NodesOf = (wayId: Id) => number[] | null
+// A relation as an XML element (see xml.ts): its attributes under "@" keys.
+type XmlTag = { "@k": string; "@v": string }
+export type XmlRelation = { "@id": Id; tag?: XmlTag | XmlTag[] }
+
+export type Problem = { problem: string; invalid: boolean }
+
 const ALL_PIECES_TYPES = new Set(["route", "multipolygon", "boundary", "street", "associatedStreet", "bridge", "tunnel"])
 
 export const KIND_ALL_PIECES = "all_pieces"
 const KIND_RESTRICTION = "restriction"
 const KIND_CONNECTIVITY = "connectivity"
 const KIND_DESTINATION_SIGN = "destination_sign"
+export type Kind = typeof KIND_ALL_PIECES | typeof KIND_RESTRICTION | typeof KIND_CONNECTIVITY | typeof KIND_DESTINATION_SIGN
 
-export const relationTags = (relation) => Object.fromEntries([relation.tag ?? []].flat().map((t) => [t["@k"], t["@v"]]))
+export const relationTags = (relation: XmlRelation): Tags => Object.fromEntries([relation.tag ?? []].flat().map((t) => [t["@k"], t["@v"]]))
 
 // -> one of the KIND_ names, or null for a relation that is not updated
-export const relationKind = (tags) => {
-    const type = tags.type ?? ""
+export const relationKind = (tags: Tags): Kind | null => {
+    const type = tags["type"] ?? ""
     if (ALL_PIECES_TYPES.has(type)) return KIND_ALL_PIECES
-    if (type === "public_transport" && tags.public_transport === "stop_area") return KIND_ALL_PIECES
+    if (type === "public_transport" && tags["public_transport"] === "stop_area") return KIND_ALL_PIECES
     if (type === "restriction" || type.startsWith("restriction:")) return KIND_RESTRICTION
     if (type === "connectivity") return KIND_CONNECTIVITY
     if (type === "destination_sign") return KIND_DESTINATION_SIGN
@@ -62,78 +80,86 @@ export const relationKind = (tags) => {
 }
 
 // The kinds whose every member way is needed to check them.
-export const needsAllMemberWays = (tags) => {
+export const needsAllMemberWays = (tags: Tags): boolean => {
     const kind = relationKind(tags)
     return kind !== null && kind !== KIND_ALL_PIECES
 }
 
 // The restriction values of a restriction relation, under restriction and
 // restriction:* keys, conditional ones included.
-const restrictionValues = (tags) => {
-    const values = new Set()
+const restrictionValues = (tags: Tags): Set<string> => {
+    const values = new Set<string>()
     for (const [key, value] of Object.entries(tags)) {
         if (key !== "restriction" && !key.startsWith("restriction:")) continue
-        if (key.endsWith(":conditional")) for (const m of value.matchAll(/(?:^|;)\s*([a-z_]+)\s*@/g)) values.add(m[1])
+        if (key.endsWith(":conditional")) for (const m of value.matchAll(/(?:^|;)\s*([a-z_]+)\s*@/g)) values.add(m[1]!)
         else for (const part of value.split(";")) values.add(part.trim())
     }
     return values
 }
 
-const invalid = (problem) => ({ problem, invalid: true })
-const unsupported = (problem) => ({ problem, invalid: false })
+const invalid = (problem: string): Problem => ({ problem, invalid: true })
+const unsupported = (problem: string): Problem => ({ problem, invalid: false })
 
-const ends = (nodes) => [nodes[0], nodes.at(-1)]
-const hasEnd = (nodes, nodeId) => nodes[0] === nodeId || nodes.at(-1) === nodeId
-const isClosed = (nodes) => nodes.length > 1 && nodes[0] === nodes.at(-1)
+// a way has nodes
+const ends = (nodes: number[]): [number, number] => [nodes[0]!, nodes.at(-1)!]
+const hasEnd = (nodes: number[], nodeId: Id | null | undefined): boolean => nodes[0] === nodeId || nodes.at(-1) === nodeId
+const isClosed = (nodes: number[]): boolean => nodes.length > 1 && nodes[0] === nodes.at(-1)
 
-const describe = (member) => `${member.type} ${member.ref}`
+const describe = (member: Member): string => `${member.type} ${member.ref}`
 
-// Puts via ways in a line. -> { line: [{ ref, entry, exit }], first, last } or null
-const lineOfWays = (refs, nodesOf) => {
-    const count = new Map()
-    for (const ref of refs) for (const node of ends(nodesOf(ref))) count.set(node, (count.get(node) ?? 0) + 1)
+// One way of a line: the way, and the nodes where the line enters and leaves it.
+type LineEntry = { ref: Id; entry: number; exit: number }
+
+// Puts via ways in a line. -> { line: [{ ref, entry, exit }], first, last } or
+// null. The nodes of every way are known.
+const lineOfWays = (refs: Id[], nodesOf: NodesOf): { line: LineEntry[]; first: number; last: number } | null => {
+    const count = new Map<number, number>()
+    for (const ref of refs) for (const node of ends(nodesOf(ref)!)) count.set(node, (count.get(node) ?? 0) + 1)
     if ([...count.values()].some((c) => c > 2)) return null
     const loose = [...count].filter(([, c]) => c === 1).map(([node]) => node)
     if (loose.length !== 2) return null
 
     const remaining = new Set(refs.map((_, i) => i))
-    const line = []
-    let at = loose[0]
+    const line: LineEntry[] = []
+    let at = loose[0]!
     while (remaining.size > 0) {
-        const i = [...remaining].find((k) => hasEnd(nodesOf(refs[k]), at))
+        const i = [...remaining].find((k) => hasEnd(nodesOf(refs[k]!)!, at))
         if (i === undefined) return null
         remaining.delete(i)
-        const nodes = nodesOf(refs[i])
-        const exit = nodes[0] === at ? nodes.at(-1) : nodes[0]
-        line.push({ ref: refs[i], entry: at, exit })
+        const nodes = nodesOf(refs[i]!)!
+        const exit = nodes[0] === at ? nodes.at(-1)! : nodes[0]!
+        line.push({ ref: refs[i]!, entry: at, exit })
         at = exit
     }
-    return { line, first: loose[0], last: at }
+    return { line, first: loose[0]!, last: at }
 }
 
 // Checks a relation of a ONE PIECE kind.
 // members: [{ type, ref, role }]; nodesOf(wayId): its node ids, or null when unknown.
 // -> { problem, invalid } or { junction }, where junction says where each
 // from and to way meets the rest: { node } for a via or intersection node, or
-// { fromEnd, toEnd, line } for via ways.
-const checkRelation = (kind, tags, members, nodesOf) => {
-    const byRole = new Map()
+// { fromEnd, toEnd, line } for via ways. Once the first check below has
+// passed, the nodes of every member way are known.
+type Junction = { node?: Id; fromEnd?: number | null | undefined; toEnd?: number | null | undefined; line?: LineEntry[] }
+
+const checkRelation = (kind: Kind, tags: Tags, members: Member[], nodesOf: NodesOf): Problem | { junction: Junction; problem?: undefined } => {
+    const byRole = new Map<string, Member[]>()
     for (const member of members) {
         if (!byRole.has(member.role)) byRole.set(member.role, [])
-        byRole.get(member.role).push(member)
+        byRole.get(member.role)!.push(member)
     }
-    const role = (name) => byRole.get(name) ?? []
+    const role = (name: string) => byRole.get(name) ?? []
 
     for (const member of members) {
         if (member.type === "way" && nodesOf(member.ref) === null) return unsupported(`the nodes of way ${member.ref} are not known`)
     }
 
     if (kind === KIND_DESTINATION_SIGN) {
-        const allowed = { to: ["node", "way"], from: ["node", "way"], intersection: ["node"], sign: ["node"] }
+        const allowed: Record<string, string[]> = { to: ["node", "way"], from: ["node", "way"], intersection: ["node"], sign: ["node"] }
         for (const member of members) {
             if (member.role === "via") return unsupported("via ways in a destination sign are not supported")
             if (!(member.role in allowed)) return invalid(`${describe(member)} has the role "${member.role}"`)
-            if (!allowed[member.role].includes(member.type)) return invalid(`${describe(member)} cannot have the role "${member.role}"`)
+            if (!allowed[member.role]!.includes(member.type)) return invalid(`${describe(member)} cannot have the role "${member.role}"`)
         }
         if (role("to").length !== 1) return invalid(`it has ${role("to").length} "to" members, not one`)
         if (role("intersection").length > 1) return invalid("it has more than one intersection node")
@@ -141,10 +167,10 @@ const checkRelation = (kind, tags, members, nodesOf) => {
             if (role("from").length === 0) return invalid("it has neither an intersection node nor a from member")
             return unsupported("it has no intersection node")
         }
-        const node = role("intersection")[0].ref
+        const node = role("intersection")[0]!.ref
         for (const member of [...role("from"), ...role("to")]) {
             if (member.type !== "way") continue
-            const nodes = nodesOf(member.ref)
+            const nodes = nodesOf(member.ref)!
             if (isClosed(nodes)) return unsupported(`the ${member.role} way ${member.ref} is closed`)
             if (!hasEnd(nodes, node)) return unsupported(`the ${member.role} way ${member.ref} does not start or end at the intersection node`)
         }
@@ -153,11 +179,11 @@ const checkRelation = (kind, tags, members, nodesOf) => {
 
     // restriction and connectivity
     const restriction = kind === KIND_RESTRICTION
-    const values = restriction ? restrictionValues(tags) : new Set()
-    const allowed = { from: ["way"], via: ["node", "way"], to: ["way"], ...(restriction ? { location_hint: ["node"] } : {}) }
+    const values = restriction ? restrictionValues(tags) : new Set<string>()
+    const allowed: Record<string, string[]> = { from: ["way"], via: ["node", "way"], to: ["way"], ...(restriction ? { location_hint: ["node"] } : {}) }
     for (const member of members) {
         if (!(member.role in allowed)) return invalid(`${describe(member)} has the role "${member.role}"`)
-        if (!allowed[member.role].includes(member.type)) return invalid(`${describe(member)} cannot have the role "${member.role}"`)
+        if (!allowed[member.role]!.includes(member.type)) return invalid(`${describe(member)} cannot have the role "${member.role}"`)
     }
 
     const from = role("from")
@@ -181,13 +207,13 @@ const checkRelation = (kind, tags, members, nodesOf) => {
 
     // A closed way (a roundabout) that starts at the junction is valid, but
     // which of its pieces is meant is not clear: not supported.
-    const closedMember = (members) => members.find((member) => isClosed(nodesOf(member.ref)))
-    const closedProblem = (member) => unsupported(`the ${member.role} way ${member.ref} is closed (a roundabout?): it should be split at the junction`)
+    const closedMember = (members: Member[]) => members.find((member) => isClosed(nodesOf(member.ref)!))
+    const closedProblem = (member: Member) => unsupported(`the ${member.role} way ${member.ref} is closed (a roundabout?): it should be split at the junction`)
 
     if (viaNodes.length === 1) {
-        const node = viaNodes[0].ref
+        const node = viaNodes[0]!.ref
         for (const member of [...from, ...to]) {
-            if (!hasEnd(nodesOf(member.ref), node)) return invalid(`the ${member.role} way ${member.ref} does not start or end at the via node`)
+            if (!hasEnd(nodesOf(member.ref)!, node)) return invalid(`the ${member.role} way ${member.ref} does not start or end at the via node`)
         }
         const closed = closedMember([...from, ...to])
         if (closed) return closedProblem(closed)
@@ -203,8 +229,8 @@ const checkRelation = (kind, tags, members, nodesOf) => {
     if (found === null) return invalid("the via ways do not make one line")
 
     // which end of the line do the from ways meet, and which the to ways?
-    const endOf = (member) => {
-        const nodes = nodesOf(member.ref)
+    const endOf = (member: Member): number | null => {
+        const nodes = nodesOf(member.ref)!
         const atFirst = hasEnd(nodes, found.first)
         const atLast = hasEnd(nodes, found.last)
         return atFirst === atLast ? null : atFirst ? found.first : found.last
@@ -229,18 +255,20 @@ const checkRelation = (kind, tags, members, nodesOf) => {
 // pieces: Map of OSM way id -> its pieces in order, [{ id, nodes }], where id is
 // what the member gets.
 // -> { members } (the same array when nothing changes) or { problem, invalid }
-export const updateMembers = (kind, tags, members, nodesOf, pieces) => {
+// Every way in pieces is a member way.
+export const updateMembers = (kind: Kind, tags: Tags, members: Member[], nodesOf: NodesOf, pieces: Map<Id, Piece[]>): Problem | { members: Member[] } => {
     const checked = checkRelation(kind, tags, members, nodesOf)
     if (checked.problem) return checked
-    const { junction } = checked
+    // a problem is never empty text
+    const { junction } = checked as { junction: Junction }
 
     // the one piece of a way that starts or ends at the node
-    const pieceAt = (wayId, node) => {
-        const found = pieces.get(wayId).filter((piece) => hasEnd(piece.nodes, node))
-        return found.length === 1 ? found[0] : null
+    const pieceAt = (wayId: Id, node: Id | null | undefined): Piece | null => {
+        const found = pieces.get(wayId)!.filter((piece) => hasEnd(piece.nodes, node))
+        return found.length === 1 ? found[0]! : null
     }
 
-    const result = []
+    const result: Member[] = []
     let changed = false
     for (const member of members) {
         if (member.type !== "way" || !pieces.has(member.ref)) {
@@ -248,12 +276,12 @@ export const updateMembers = (kind, tags, members, nodesOf, pieces) => {
             continue
         }
         changed = true
-        const wayPieces = pieces.get(member.ref)
+        const wayPieces = pieces.get(member.ref)!
 
         if (member.role === "via") {
-            // all pieces, in the direction of travel
-            const step = junction.line.find((entry) => entry.ref === member.ref)
-            const ordered = wayPieces[0].nodes[0] === step.entry ? wayPieces : wayPieces.toReversed()
+            // all pieces, in the direction of travel: a via way is on the line
+            const step = junction.line!.find((entry) => entry.ref === member.ref)!
+            const ordered = wayPieces[0]!.nodes[0] === step.entry ? wayPieces : wayPieces.toReversed()
             for (const piece of ordered) result.push({ ...member, ref: piece.id })
             continue
         }
@@ -265,9 +293,9 @@ export const updateMembers = (kind, tags, members, nodesOf, pieces) => {
     }
 
     if (!changed) return { members }
-    const same = result.length === members.length && result.every((m, i) => m.ref === members[i].ref && m.role === members[i].role && m.type === members[i].type)
+    const same = result.length === members.length && result.every((m, i) => m.ref === members[i]!.ref && m.role === members[i]!.role && m.type === members[i]!.type)
     return { members: same ? members : result }
 }
 
 // A short name of a relation for messages: "restriction 123".
-export const relationLabel = (relation, tags = relationTags(relation)) => `${tags.type || "relation"} ${relation["@id"]}`
+export const relationLabel = (relation: XmlRelation, tags: Tags = relationTags(relation)): string => `${tags["type"] || "relation"} ${relation["@id"]}`

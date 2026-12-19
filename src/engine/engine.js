@@ -20,18 +20,18 @@ import {
     ERROR_ROUTE_CANCELLED,
 } from "./codes.ts"
 import { CREATED_BY } from "./config.ts"
-import { cutForUpload } from "./cutWays.js"
+import { cutForUpload } from "./cutWays.ts"
 import { baseWayId, splitElementId } from "./elementId.ts"
 import { ApiError, AssertionError, HttpStatusError, NetworkError, assert } from "./errors.ts"
 import { lengthAndMidpoint } from "./geo.ts"
 import { fetchMemberStops } from "./memberStops.js"
 import { fetchTransport, makeRequest } from "./net.ts"
-import { OpenStreetMap } from "./openstreetmap.js"
+import { OpenStreetMap } from "./openstreetmap.ts"
 import { Overpass, makeSession } from "./overpass.js"
 import { Postpass } from "./postpass.js"
 import { buildMembers, buildOsmChange, getRelationMembers, keepHiddenMembers, splitRelationProblems } from "./relationBuilder.js"
 import { finalizeRoute, searchRoute, stopsOnFirstWay } from "./route.js"
-import { checkedBox, summarizeRoutes } from "./routesInBox.js"
+import { checkedBox, summarizeRoutes } from "./routesInBox.ts"
 import { addUnplacedMembers, assignMembers, isStopRole, typedId } from "./stops.js"
 import { effectiveTagChanges, getRouteType, nameOrRefOf } from "./tags.ts"
 import { TtlCache } from "./ttlCache.ts"
@@ -398,7 +398,7 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
         // selected; and the selected pieces the path does not
         // drive of a way the path is on. The cut needs every piece of a way it
         // cuts, as it joins the ones the route does not drive into the
-        // uploaded pieces (see cutWays.js). Nothing else: no selected whole
+        // uploaded pieces (see cutWays.ts). Nothing else: no selected whole
         // way, no selected piece of a way the path does not touch.
         const onPath = new Set(route.ways.map((routeWay) => routeWay.way.id))
         const pathWays = new Set(route.ways.map((routeWay) => splitElementId(routeWay.way.id).id))
@@ -420,7 +420,7 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
     }
 
     // Warnings about the other relations of the ways a calculated route splits,
-    // which this editor would leave as they are (see parentRelations.js):
+    // which this editor would leave as they are (see parentRelations.ts):
     // { relationId, route } -> { warnings }, none when it splits no way. These
     // relations are downloaded, one way at a time, and kept for a minute; the
     // change asks for the same.

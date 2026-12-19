@@ -6,7 +6,7 @@ import { ROUTES_IN_BOX_MAX_SIDE } from "../src/engine/config.ts"
 import { createEngine } from "../src/engine/engine.js"
 import { buildRoutesInBoxQuery } from "../src/engine/overpass.js"
 import { ROUTES_LIMIT, buildRouteMastersSql, buildRoutesInBoxSql } from "../src/engine/postpass.js"
-import { checkedBox, summarizeRoutes } from "../src/engine/routesInBox.js"
+import { checkedBox, summarizeRoutes } from "../src/engine/routesInBox.ts"
 import { ROAD, ROUTE_TAGS, makeWorld } from "./support/world.mjs"
 
 // Two streets a long way apart: Bus 1 runs both ways on the western one, the

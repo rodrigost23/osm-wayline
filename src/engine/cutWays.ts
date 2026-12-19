@@ -42,12 +42,21 @@
 import { elementId, splitElementId } from "./elementId.ts"
 import { AssertionError } from "./errors.ts"
 
+// An editor piece of a way, or a way that is not cut into pieces.
+type EditorPiece = { id: string | number; nodes: number[] }
+// A way of the path, driven backwards when it has reversed_latLngs.
+export type PathEntry = { way: EditorPiece; reversed_latLngs?: unknown }
+// A way that is not cut into pieces, or a stretch of pieces of one way.
+type Stretch = { id: string } | { id?: undefined; wayId: number; count: number; first: number; last: number; backwards: boolean }
+type PieceStretch = Extract<Stretch, { wayId: number }>
+
 // The stretches of a path (route.ways: { way: { id }, reversed_latLngs }, an
 // entry without reversed_latLngs driven forwards): { id } for a way that is not
 // cut into pieces, { wayId, count, first, last } for a stretch of pieces.
-const stretchesOf = (path) => {
-    const stretches = []
-    let current = null
+// A piece's id has both of its numbers.
+const stretchesOf = (path: PathEntry[]): Stretch[] => {
+    const stretches: Stretch[] = []
+    let current: PieceStretch | null = null
     for (const entry of path) {
         const id = entry.way.id
         const part = splitElementId(id)
@@ -64,7 +73,7 @@ const stretchesOf = (path) => {
                 continue
             }
         }
-        current = { wayId: part.id, count: part.maxNum, first: part.extraNum, last: part.extraNum, backwards }
+        current = { wayId: part.id, count: part.maxNum as number, first: part.extraNum, last: part.extraNum, backwards }
         stretches.push(current)
     }
     return stretches
@@ -73,12 +82,12 @@ const stretchesOf = (path) => {
 // The cuts of each way of the path that is in pieces: way id -> { count, bounds },
 // where bounds are the points that start and end the uploaded pieces, b0 and
 // bn included; [0, count] for a way that is not cut.
-const cutsOf = (stretches) => {
-    const cuts = new Map()
+const cutsOf = (stretches: Stretch[]): Map<number, { count: number; bounds: number[] }> => {
+    const cuts = new Map<number, { count: number; points: Set<number> }>()
     for (const stretch of stretches) {
         if (stretch.id !== undefined) continue
         if (!cuts.has(stretch.wayId)) cuts.set(stretch.wayId, { count: stretch.count, points: new Set([0, stretch.count]) })
-        const { points } = cuts.get(stretch.wayId)
+        const { points } = cuts.get(stretch.wayId)!
         points.add(Math.min(stretch.first, stretch.last) - 1)
         points.add(Math.max(stretch.first, stretch.last))
     }
@@ -86,21 +95,21 @@ const cutsOf = (stretches) => {
 }
 
 // The uploaded piece (1..) that holds editor piece k.
-const pieceHolding = (bounds, k) => bounds.findIndex((point) => point >= k)
+const pieceHolding = (bounds: number[], k: number): number => bounds.findIndex((point) => point >= k)
 
 // The way members of a path (route.ways), in order: a way not in pieces as it
 // is, a stretch of a way that is not cut as the way, and a stretch of a way
 // that is cut as the uploaded pieces it covers.
-export const cutMemberIds = (path) => {
+export const cutMemberIds = (path: PathEntry[]): string[] => {
     const stretches = stretchesOf(path)
     const cuts = cutsOf(stretches)
-    const result = []
+    const result: string[] = []
     for (const stretch of stretches) {
         if (stretch.id !== undefined) {
             result.push(stretch.id)
             continue
         }
-        const { bounds } = cuts.get(stretch.wayId)
+        const { bounds } = cuts.get(stretch.wayId)!
         if (bounds.length === 2) {
             result.push(String(stretch.wayId))
             continue
@@ -115,7 +124,7 @@ export const cutMemberIds = (path) => {
 }
 
 // The nodes of a way from those of its pieces, which share their end nodes.
-export const joinedNodes = (pieces) => pieces.flatMap((piece, i) => (i === 0 ? piece.nodes : piece.nodes.slice(1)))
+export const joinedNodes = (pieces: { nodes: number[] }[]): number[] => pieces.flatMap((piece, i) => (i === 0 ? piece.nodes : piece.nodes.slice(1)))
 
 // The ways a route cuts, and the pieces it uploads, from its path (route.ways)
 // and the other editor pieces of its ways (route.extraWaysToUpdate).
@@ -123,14 +132,21 @@ export const joinedNodes = (pieces) => pieces.flatMap((piece, i) => (i === 0 ? p
 // number -> piece id, pieces: Map of piece id -> { id, nodes }, pieceOf: Map of
 // editor piece id -> the uploaded piece that holds it }
 // Every editor piece of a way that is cut must be there: they are joined.
-export const cutForUpload = (route) => {
-    const editorPieces = new Map()
+export type Cut = {
+    splitWays: Set<number>
+    piecesByWay: Map<number, Map<number, string>>
+    pieces: Map<string, { id: string; nodes: number[] }>
+    pieceOf: Map<string, string>
+}
+
+export const cutForUpload = (route: { ways: PathEntry[]; extraWaysToUpdate?: EditorPiece[] | null }): Cut => {
+    const editorPieces = new Map<string, EditorPiece>()
     for (const way of [...route.ways.map((routeWay) => routeWay.way), ...(route.extraWaysToUpdate ?? [])]) editorPieces.set(String(way.id), way)
 
-    const splitWays = new Set()
-    const piecesByWay = new Map()
-    const pieces = new Map()
-    const pieceOf = new Map()
+    const splitWays = new Set<number>()
+    const piecesByWay = new Map<number, Map<number, string>>()
+    const pieces = new Map<string, { id: string; nodes: number[] }>()
+    const pieceOf = new Map<string, string>()
     const cuts = cutsOf(stretchesOf(route.ways))
     for (const [wayId, { count, bounds }] of [...cuts].sort((a, b) => a[0] - b[0])) {
         if (bounds.length === 2) continue
@@ -140,12 +156,13 @@ export const cutForUpload = (route) => {
         if (missing.length > 0) throw new AssertionError(`Split ways are not complete: way ${wayId} lacks ${missing.join(", ")}`)
 
         splitWays.add(wayId)
-        const numbered = new Map()
+        const numbered = new Map<number, string>()
         const total = bounds.length - 1
         for (let k = 1; k <= total; k++) {
-            const held = editorIds.slice(bounds[k - 1], bounds[k])
+            const held = editorIds.slice(bounds[k - 1]!, bounds[k]!)
             const id = elementId(wayId, k, total)
-            pieces.set(id, { id, nodes: joinedNodes(held.map((editorId) => editorPieces.get(editorId))) })
+            // every one is there, as checked above
+            pieces.set(id, { id, nodes: joinedNodes(held.map((editorId) => editorPieces.get(editorId)!)) })
             numbered.set(k, id)
             for (const editorId of held) pieceOf.set(editorId, id)
         }

@@ -4,6 +4,8 @@
 import { ERROR_AREA_TOO_LARGE } from "./codes.ts"
 import { ROUTES_IN_BOX_MAX_SIDE } from "./config.ts"
 import { ApiError, assert } from "./errors.ts"
+import type { Bbox } from "./geo.ts"
+import type { Tags } from "./tags.ts"
 
 // A little more than the limit is let through: the box comes from a map view,
 // in floating point.
@@ -11,7 +13,7 @@ const TOLERANCE = 1e-9
 
 // The box as numbers: { minlat, minlon, maxlat, maxlon }. Fails for a box that
 // is not one, and for one that is larger than is searched.
-export const checkedBox = (bounds) => {
+export const checkedBox = (bounds: { minlat?: unknown; minlon?: unknown; maxlat?: unknown; maxlon?: unknown } | null | undefined): Bbox => {
     const bb = {
         minlat: Number(bounds?.minlat),
         minlon: Number(bounds?.minlon),
@@ -27,7 +29,7 @@ export const checkedBox = (bounds) => {
     return bb
 }
 
-const text = (value) => (typeof value === "string" ? value.trim() : "")
+const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "")
 
 // What the page lists, from the tags. Both lists are in order of id.
 //   routes: [{ id, ref, name, from, to, colour, vehicle, network, operator, masterId }]
@@ -39,32 +41,50 @@ const text = (value) => (typeof value === "string" ? value.trim() : "")
 //
 // routes: [{ id, tags }], only those that can be edited (see getRouteType)
 // masters: [{ id, tags, routeIds }], routeIds: all the master's member relations
-export const summarizeRoutes = (routes, masters) => {
-    const found = new Set(routes.map((route) => route.id))
-    const byId = (a, b) => a.id - b.id
+export type RouteSummary = {
+    id: number
+    ref: string
+    name: string
+    from: string
+    to: string
+    colour: string
+    vehicle: string
+    network: string
+    operator: string
+    masterId: number | null
+}
+export type MasterSummary = { id: number; ref: string; name: string; colour: string; network: string; routeIds: number[] }
 
-    const masterOf = new Map()
-    const listedMasters = []
+export const summarizeRoutes = (
+    routes: { id: number; tags: Tags }[],
+    masters: { id: number; tags?: Tags | null; routeIds: number[] }[],
+): { routes: RouteSummary[]; masters: MasterSummary[] } => {
+    const found = new Set(routes.map((route) => route.id))
+    const byId = (a: { id: number }, b: { id: number }) => a.id - b.id
+
+    const masterOf = new Map<number, number>()
+    const listedMasters: MasterSummary[] = []
     for (const master of [...masters].sort(byId)) {
         // A route in two masters is a mapping mistake; it is listed under the first.
         const routeIds = [...new Set(master.routeIds)].filter((id) => found.has(id) && !masterOf.has(id))
         if (routeIds.length === 0) continue
         for (const id of routeIds) masterOf.set(id, master.id)
         const tags = master.tags ?? {}
-        listedMasters.push({ id: master.id, ref: text(tags.ref), name: text(tags.name), colour: text(tags.colour), network: text(tags.network), routeIds })
+        listedMasters.push({ id: master.id, ref: text(tags["ref"]), name: text(tags["name"]), colour: text(tags["colour"]), network: text(tags["network"]), routeIds })
     }
 
     return {
         routes: [...routes].sort(byId).map(({ id, tags }) => ({
             id,
-            ref: text(tags.ref),
-            name: text(tags.name),
-            from: text(tags.from),
-            to: text(tags.to),
-            colour: text(tags.colour),
-            vehicle: text(tags[tags.type]),
-            network: text(tags.network),
-            operator: text(tags.operator),
+            ref: text(tags["ref"]),
+            name: text(tags["name"]),
+            from: text(tags["from"]),
+            to: text(tags["to"]),
+            colour: text(tags["colour"]),
+            // a route that can be edited has a type
+            vehicle: text(tags[tags["type"] as string]),
+            network: text(tags["network"]),
+            operator: text(tags["operator"]),
             masterId: masterOf.get(id) ?? null,
         })),
         masters: listedMasters,

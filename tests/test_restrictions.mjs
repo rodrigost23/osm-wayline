@@ -3,7 +3,7 @@
 // testdata-restrictions-invalid.osm (ones it leaves alone and warns about) and
 // testdata-roundabouts.osm (a roundabout, a closed way, split by the route),
 // and testdata-roundabouts-lhd.osm (the same where traffic keeps to the left).
-// See src/engine/parentRelations.js for what is supported, and
+// See src/engine/parentRelations.ts for what is supported, and
 // support/testMaps.mjs for how a case is run.
 //
 // The maps are JOSM files: open them in JOSM to see each case, and their
