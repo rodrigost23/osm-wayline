@@ -468,7 +468,7 @@ a:focus-visible,
 }
 
 /* state is the only thing that gets colour in a message */
-.modal-state { font-size: 20px; }
+.modal-state { font-size: 20px; margin-right: var(--wl-gutter-md); vertical-align: -4px; }
 .modal-header[data-state="info"] .modal-state { color: var(--wl-primary); }
 .modal-header[data-state="success"] .modal-state { color: var(--wl-success); }
 .modal-header[data-state="warning"] .modal-state { color: var(--wl-warning); }

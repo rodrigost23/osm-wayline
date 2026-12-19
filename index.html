@@ -36,8 +36,8 @@
   <div class="modal fade" id="message-modal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content">
-        <div class="modal-header text-white">
-          <h5 class="modal-title fw-bold"></h5>
+        <div class="modal-header">
+          <h5 class="modal-title"></h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body"></div>
@@ -148,6 +148,14 @@
               <h1 class="route-title"><span class="route-name"></span></h1>
             </div>
           </header>
+          <!-- the notices about the route are over the tabs: they are about all of it -->
+          <div class="d-none" id="edit-draft-notice"></div>
+
+          <div class="alert alert-warning notice-card d-none" id="edit-data-age">
+            <span class="icon" aria-hidden="true">warning</span>
+            <div class="notice-message" id="edit-data-age-text"></div>
+          </div>
+
           <div class="view-tabs" role="tablist" aria-label="Route sections">
             <button type="button" class="view-tab" role="tab" id="edit-tab-stops" aria-controls="edit-panel-stops"
               aria-selected="true">Stops <span class="view-tab-count d-none" id="edit-warnings-count"></span></button>
@@ -155,23 +163,7 @@
               aria-selected="false" tabindex="-1">Tags</button>
           </div>
           <div class="body view-scroll pt-0">
-            <!-- the notices and the warnings of the route are at the top of the stops -->
             <div id="edit-panel-stops" role="tabpanel" aria-labelledby="edit-tab-stops">
-              <div class="d-none" id="edit-draft-notice"></div>
-
-              <div class="alert alert-warning notice-card d-none" id="edit-data-age">
-                <span class="icon" aria-hidden="true">warning</span>
-                <div class="notice-message" id="edit-data-age-text"></div>
-              </div>
-
-              <div class="warning warning-UNCHANGED d-none" id="edit-route-progress">
-                <span class="icon" aria-hidden="true">sync</span>
-                <div class="warning-body"><div class="warning-message">Still calculating the route…</div></div>
-                <button class="btn primary btn-sm">Cancel</button>
-              </div>
-
-              <div id="edit-warnings"></div>
-
               <div id="route-summary"></div>
             </div>
 
@@ -193,7 +185,14 @@
             </div>
           </div>
           <!-- outside the tabs: the review is possible from either -->
+          <!-- the warnings of the route are with the button that uploads it: the review is what they decide -->
           <div class="view-footer">
+            <div class="warning warning-UNCHANGED d-none" id="edit-route-progress">
+              <span class="icon" aria-hidden="true">sync</span>
+              <div class="warning-body"><div class="warning-message">Still calculating the route…</div></div>
+              <button class="btn primary btn-sm">Cancel</button>
+            </div>
+            <div id="edit-warnings"></div>
             <div class="edit-finish">
               <button class="btn btn-primary btn-next w-100" disabled>Review &amp; upload</button>
             </div>
@@ -275,8 +274,8 @@
             </div>
           </div>
 
-          <div class="alert alert-warning small py-1 px-2 mt-2 mb-0 d-none text-break settings-warning"></div>
-          <div class="alert alert-danger small py-1 px-2 mt-2 mb-0 d-none text-break settings-error"></div>
+          <div class="warning warning-LOW mt-2 d-none settings-warning" role="status"><span class="icon" aria-hidden="true">warning</span><div class="warning-body"><div class="warning-message"></div></div></div>
+          <div class="warning warning-HIGH mt-2 d-none settings-error" role="alert"><span class="icon" aria-hidden="true">error_outline</span><div class="warning-body"><div class="warning-message"></div></div></div>
         </div>
 
         <div class="modal-footer">

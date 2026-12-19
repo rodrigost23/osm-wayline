@@ -66,8 +66,11 @@ export const applySettings = () =>
 const modalElement = document.getElementById("settings-modal")
 const form = document.getElementById("settings-form")
 const textarea = form.querySelector("textarea[name=overpass-urls]")
+// the cards: their text is in .warning-message
 const errorElement = form.querySelector(".settings-error")
+const errorText = errorElement.querySelector(".warning-message")
 const warningElement = form.querySelector(".settings-warning")
+const warningText = warningElement.querySelector(".warning-message")
 const sourceSelect = form.querySelector("select[name=download-source]")
 const postpassInput = form.querySelector("input[name=postpass-url]")
 const sourceSections = form.querySelectorAll(".settings-source")
@@ -81,7 +84,7 @@ const updateSource = () => {
 const updateWarning = () => {
     const postpass = sourceSelect.value === "postpass"
     const unusual = unusualUrls(postpass ? parseUrls(postpassInput.value) : parseUrls(textarea.value))
-    warningElement.innerText =
+    warningText.innerText =
         unusual.length > 0
             ? `${postpass ? "Postpass" : "Overpass"} endpoints normally end with /api/interpreter. Check that this is the full address:\n${unusual.join("\n")}`
             : ""
@@ -111,7 +114,7 @@ form.addEventListener("submit", async (e) => {
     const problem =
         validate(urls) ?? validate(postpassUrls) ?? (postpassUrls.length > 1 ? "Enter a single Postpass endpoint." : null)
     if (problem) {
-        errorElement.innerText = problem
+        errorText.innerText = problem
         errorElement.classList.remove("d-none")
         return
     }
@@ -128,7 +131,7 @@ form.addEventListener("submit", async (e) => {
         await applySettings()
         Modal.getInstance(modalElement).hide()
     } catch (error) {
-        errorElement.innerText = error.detail ?? String(error)
+        errorText.innerText = error.detail ?? String(error)
         errorElement.classList.remove("d-none")
     }
 })

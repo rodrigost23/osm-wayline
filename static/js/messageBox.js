@@ -7,27 +7,18 @@ const messageModalTitle = messageModalSelector.querySelector(".modal-title")
 const messageModalBody = messageModalSelector.querySelector(".modal-body")
 const messageModalFooter = messageModalSelector.querySelector(".modal-footer")
 
-// The symbol in front of the title, by colour.
-const ICONS = { danger: "close", success: "check", warning: "warning" }
-// colours that white text cannot be read on
-const LIGHT = new Set(["warning"])
+// The symbol in front of the title, by state (the same marks as the cards on the route).
+const ICONS = { danger: "error_outline", success: "check_circle", warning: "warning" }
 
-// color: a Bootstrap colour name. title and body are HTML.
+// color: the state of the message, one of the names in ICONS or "info" (see the header's
+// data-state in theme.css). title and body are HTML.
 // actions: buttons under the message, as { label, className, onClick }, with
 // className a Bootstrap button class. A button closes the message, and then
 // calls onClick. Without any, the message only has its close button.
 export const showMessage = (color, title, body, { actions = [] } = {}) => {
-    for (const className of messageModalHeader.classList) {
-        if (className.startsWith("bg-")) {
-            messageModalHeader.classList.remove(className)
-        }
-    }
-
-    messageModalHeader.classList.add(`bg-${color}`)
-    messageModalHeader.classList.toggle("text-white", !LIGHT.has(color))
-    messageModalHeader.classList.toggle("text-dark", LIGHT.has(color))
-    const icon = ICONS[color] ? `<span class="icon" aria-hidden="true">${ICONS[color]}</span> ` : ""
-    messageModalTitle.innerHTML = icon + title
+    messageModalHeader.dataset.state = color
+    const icon = ICONS[color] ? `<span class="icon modal-state" aria-hidden="true">${ICONS[color]}</span>` : ""
+    messageModalTitle.innerHTML = icon + `<span class="modal-title-text">${title}</span>`
     messageModalBody.innerHTML = body
 
     messageModalFooter.replaceChildren()

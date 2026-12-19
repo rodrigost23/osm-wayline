@@ -10,11 +10,12 @@ export const showStartupProblems = (problems) => {
     container.className = "container py-5"
     container.style.maxWidth = "40em"
     for (const problem of problems) {
-        const alert = document.createElement("div")
-        alert.className = "alert alert-danger"
-        alert.setAttribute("role", "alert")
-        alert.innerHTML = `<h4 class="alert-heading">${PROBLEMS[problem].title}</h4><p class="mb-0">${PROBLEMS[problem].body}</p>`
-        container.appendChild(alert)
+        // the same card as the warnings of a route, the state being an error
+        const card = document.createElement("div")
+        card.className = "warning warning-HIGH"
+        card.setAttribute("role", "alert")
+        card.innerHTML = `<span class="icon" aria-hidden="true">error_outline</span><div class="warning-body"><div class="warning-message"><div class="fw-semibold">${PROBLEMS[problem].title}</div>${PROBLEMS[problem].body}</div></div>`
+        container.appendChild(card)
     }
     document.body.replaceChildren(container)
 }

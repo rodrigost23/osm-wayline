@@ -220,7 +220,7 @@ const removeUnusedWays = (wayIds) => {
 const SEVERITY_TEXT = { [SEVERITY_LOW]: "LOW", [SEVERITY_HIGH]: "HIGH", [SEVERITY_UNCHANGED]: "UNCHANGED" }
 
 // A warning in the list: its message, and the buttons beside it, if any (both HTML).
-const WARNING_ICONS = { LOW: "warning", HIGH: "error", UNCHANGED: "info" }
+const WARNING_ICONS = { LOW: "warning", HIGH: "error_outline", UNCHANGED: "info" }
 
 const warningCard = (severityText, messageHtml, buttonsHtml = "") => {
     const buttons = buttonsHtml ? `<div class="warning-actions">${buttonsHtml}</div>` : ""
@@ -347,6 +347,26 @@ const processRouteWarnings = (data) => {
         highestSeverityLevel = Math.max(highestSeverityLevel, SEVERITY_HIGH)
         const message = `Could not check the other relations of the ways the route splits: ${describeError(data.relationCheckError)}. Change the route to try again.`
         editWarnings.appendChild(warningCard("HIGH", escapeHtml(message)))
+    }
+
+    // A card that shows its route part is itself the button for it: a click on it, or Enter or
+    // Space when it has the focus, does what "Show me" did. Its other buttons do what they say.
+    for (const card of editWarnings.querySelectorAll(".warning")) {
+        const showMe = card.querySelector(".warning-actions > button.btn-primary")
+        if (!showMe) continue
+        showMe.remove()
+        card.querySelector(".warning-actions:empty")?.remove()
+
+        card.classList.add("warning-clickable")
+        card.tabIndex = 0
+        card.addEventListener("click", (e) => {
+            if (!e.target.closest(".warning-actions")) showMe.click()
+        })
+        card.addEventListener("keydown", (e) => {
+            if (e.target !== card || (e.key !== "Enter" && e.key !== " ")) return
+            e.preventDefault()
+            showMe.click()
+        })
     }
 
     showWarningCount(editWarnings.querySelectorAll(".warning").length, highestSeverityLevel)

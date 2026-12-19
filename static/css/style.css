@@ -330,6 +330,17 @@
   border-top: 1px solid var(--wl-outline-variant);
 }
 
+/* the warnings above the button: as many as fit in a third of the panel, the rest scrolls */
+#view-edit .view-footer #edit-warnings {
+  max-height: 33vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+#view-edit .view-footer .warning {
+  margin-bottom: var(--wl-gutter-sm);
+}
+
 /* the tonal band at the head of every view, in place of a ruled-off title */
 #menu .title {
   flex: none;
@@ -848,18 +859,26 @@
   align-items: flex-start;
   gap: var(--wl-gutter-sm);
   margin: 0;
-  padding: var(--wl-gutter-sm) var(--wl-gutter-md);
-  border: 1px solid color-mix(in srgb, var(--warning-accent) 30%, transparent);
-  border-radius: var(--bs-border-radius-md, 6px);
+  padding: var(--wl-gutter-md) var(--wl-gutter-md) var(--wl-gutter-sm);
+  border: 1px solid color-mix(in srgb, var(--warning-accent) 22%, transparent);
+  border-radius: 6px;
   background: var(--warning-bg);
   color: var(--warning-fg);
-  font-size: .75rem;
-  line-height: 16px;
+  font-size: .875rem;
+  line-height: 18px;
 }
 
-.warning:not(:last-child),
-.alert.notice-card:not(:last-child) {
+.warning:not(:last-child) {
   margin-bottom: var(--wl-gutter-sm);
+}
+
+/* a notice over the tabs: inset as they are, and the tabs' own top margin spaces it from them */
+.alert.notice-card {
+  margin: 12px 16px 0;
+}
+
+.alert.notice-card + .alert.notice-card {
+  margin-top: var(--wl-gutter-sm);
 }
 
 .warning-HIGH {
@@ -877,7 +896,7 @@
 .warning > .icon,
 .notice-card > .icon {
   flex: none;
-  /* the icon sits on the first line of the text */
+  /* the icon sits on the first line of the text, as big as its line */
   margin-top: 0;
   font-size: 16px;
   color: var(--warning-accent);
@@ -902,46 +921,60 @@
   text-decoration: underline;
 }
 
+/* the actions sit under the text, in its column: the main one filled, the others white on the card */
 .warning-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--wl-gutter-xs, 4px);
-  margin-top: var(--wl-gutter-sm);
+  gap: var(--wl-gutter-sm);
+  margin-top: var(--wl-gutter-xs);
 }
 
-/* the actions of a card: small, on the card's own colour, the first one the main one */
+/* a card that is clicked to show what it is about */
+.warning.warning-clickable {
+  cursor: pointer;
+}
+
+.warning.warning-clickable:hover {
+  background: color-mix(in srgb, var(--warning-bg) 80%, var(--warning-accent) 20%);
+}
+
+.warning.warning-clickable:focus-visible {
+  outline: 2px solid var(--wl-primary);
+  outline-offset: 2px;
+}
+
+/* the actions of a card are text in the card's colour, underlined on hover. The first is "Show
+   me", which a click on the card does as well. */
 .warning .btn {
-  --bs-btn-padding-x: 10px;
+  --bs-btn-padding-x: var(--wl-gutter-sm);
   --bs-btn-padding-y: 0;
-  --bs-btn-font-size: .75rem;
+  --bs-btn-font-size: .8125rem;
   --bs-btn-font-weight: 600;
+  --bs-btn-line-height: 20px;
+  --bs-btn-border-radius: 6px;
   --bs-btn-color: var(--warning-fg);
-  --bs-btn-bg: var(--wl-surface);
-  --bs-btn-border-color: color-mix(in srgb, var(--warning-accent) 30%, transparent);
+  --bs-btn-bg: transparent;
+  --bs-btn-border-color: transparent;
   --bs-btn-hover-color: var(--warning-fg);
-  --bs-btn-hover-bg: var(--wl-surface-container);
-  --bs-btn-hover-border-color: color-mix(in srgb, var(--warning-accent) 50%, transparent);
+  --bs-btn-hover-bg: transparent;
+  --bs-btn-hover-border-color: transparent;
   --bs-btn-active-color: var(--warning-fg);
-  --bs-btn-active-bg: var(--wl-surface-high);
-  --bs-btn-active-border-color: var(--warning-accent);
+  --bs-btn-active-bg: transparent;
+  --bs-btn-active-border-color: transparent;
+  --bs-btn-focus-shadow-rgb: 29, 78, 216;
   display: inline-flex;
   align-items: center;
   height: 28px;
-  letter-spacing: .4px;
   white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
 }
 
-.warning .btn.btn-primary {
-  --bs-btn-color: var(--wl-on-primary);
-  --bs-btn-bg: var(--wl-primary);
-  --bs-btn-border-color: var(--wl-primary);
-  --bs-btn-hover-color: var(--wl-on-primary);
-  --bs-btn-hover-bg: var(--wl-primary-hover);
-  --bs-btn-hover-border-color: var(--wl-primary-hover);
-  --bs-btn-active-color: var(--wl-on-primary);
-  --bs-btn-active-bg: var(--wl-primary-hover);
-  --bs-btn-active-border-color: var(--wl-primary-hover);
+.warning .btn:hover {
+  text-decoration-color: currentColor;
 }
+
 
 /* "Still calculating the route…": the card with its one action beside the text */
 #edit-route-progress {
