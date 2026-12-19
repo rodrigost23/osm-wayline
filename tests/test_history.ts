@@ -30,7 +30,7 @@ const makeEditor = (ways: Ways, stops: StopCollection[], startId: string, stopId
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         for (const [id, member] of changes.ways) state.ways[id]!.member = member
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        for (const [i, member] of changes.stops) (state.stops[i]!.platform ?? state.stops[i]!.stop)!.member = member
+        for (const [collection, member] of changes.stops) (collection.platform ?? collection.stop)!.member = member
         return changes
     }
     return {
@@ -328,11 +328,9 @@ test("a stop's entry and exit choice is undone and redone, and kept in saved his
     const state: HistoryState = { ways: loaded(piece("1", [1, 2], true)), stops, startWay: null, stopWay: null }
     const apply = (entry: HistoryEntry, direction: Direction) => {
         const changes = resolveEntry(entry, direction, state)
-        for (const [i, choice] of changes.entryExit ?? []) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            if (choice === null) delete stops[i]!.entryExit
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            else stops[i]!.entryExit = choice
+        for (const [collection, choice] of changes.entryExit ?? []) {
+            if (choice === null) delete collection.entryExit
+            else collection.entryExit = choice
         }
         return changes
     }
@@ -340,7 +338,7 @@ test("a stop's entry and exit choice is undone and redone, and kept in saved his
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const first = entryExitEntry("Set stop to entry only", stops[1]!, "entry_only")
     assert.deepEqual(first.entryExit, [{ key: "node,102", before: null, after: "entry_only" }])
-    assert.deepEqual(apply(first, "redo"), { ways: [], stops: [], entryExit: [[1, "entry_only"]], points: [latLngOf(102)] })
+    assert.deepEqual(apply(first, "redo"), { ways: [], stops: [], entryExit: [[stops[1], "entry_only"]], points: [latLngOf(102)] })
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(stops[1]!.entryExit, "entry_only")
 

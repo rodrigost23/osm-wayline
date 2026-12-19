@@ -239,25 +239,21 @@ export const createSession = () => {
         if (changes.start) startWay = changes.start
         if (changes.stop) stopWay = changes.stop
 
-        // the pairs, and the stops made anew for them, which the changes below index
+        // the pairs, and the stops made anew for them, which hold the collections the changes below are to
         for (const [platform, change] of changes.pairs ?? []) {
             if (change) pairs.set(platform, change.stop)
             else pairs.delete(platform)
         }
         if (changes.rebuiltStops) stops = changes.rebuiltStops
 
-        for (const [index, member] of changes.stops) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const collection = stops[index]!
+        for (const [collection, member] of changes.stops) {
             if (collection.platform) collection.platform.member = member
             if (collection.stop) collection.stop.member = member
         }
 
-        for (const [index, choice] of changes.entryExit ?? []) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            if (choice === null) delete stops[index]!.entryExit
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            else stops[index]!.entryExit = choice
+        for (const [collection, choice] of changes.entryExit ?? []) {
+            if (choice === null) delete collection.entryExit
+            else collection.entryExit = choice
         }
 
         for (const [id, member] of changes.ways) {

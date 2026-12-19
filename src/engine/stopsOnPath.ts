@@ -21,9 +21,19 @@ export type StopOnPath = {
     also?: true
 }
 
-// For each coordinate: [index in the way's latLngs of the segment it is on,
-// way, index of the segment's first coordinate].
-type Owner = [segment: number, way: PathWay, from: number]
+// A point along a way, at most the spacing from the next (see
+// sortStopsOnPath): where it is, in radians; the index in the way's latLngs of
+// the segment it is on; the way; and the index of the segment's first
+// coordinate.
+type Coordinate = { latLngRad: LatLng; segment: number; way: PathWay; from: number }
+
+// The coordinate at an index that the HaversineIndex of the coordinates gave,
+// or that one of them holds.
+const coordinateAt = (coordinates: Coordinate[], index: number): Coordinate => {
+    const coordinate = coordinates[index]
+    if (!coordinate) throw new Error(`There is no coordinate ${index} along the ways`)
+    return coordinate
+}
 
 // Is the test point to the right of the line from start to end? null when it is on an end.
 const isRightHandSide = (start: LatLng, end: LatLng, test: LatLng): boolean | null => {
@@ -99,37 +109,32 @@ const ALSO_NEXT_TO = 5 // metres
 // coordinate of the next segment. So that coordinate is no farther than the
 // closest coordinate and half the spacing, and only the segments of those
 // coordinates, and those before them, are measured.
-// pointRad, coordinates: in radians; tree: the HaversineIndex of the
-// coordinates; owners: see sortStopsOnPath.
+// pointRad: in radians; tree: the HaversineIndex of the coordinates.
 // -> { index: of the coordinate, distance: from the line, in metres }. Of
 // ways equally close, the one whose closest coordinate has the highest index,
 // as HaversineIndex.nearest picks.
 const closestWay = (
     pointRad: LatLng,
     tree: HaversineIndex,
-    coordinates: LatLng[],
-    owners: Owner[],
+    coordinates: Coordinate[],
     spacing: number,
 ): { index: number; distance: number } | null => {
     const [nearest] = tree.nearest(pointRad)
     const candidates = tree.within(pointRad, nearest + spacing / 2 / EARTH_RADIUS)
     // the distance of the point from a segment, by its first coordinate
     const fromSegment = (from: number): number => {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const [i, way] = owners[from]!
-        const end = way.latLngs[i + 1]
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        return segmentDistance(pointRad, coordinates[from]!, end ? radiansPair(end) : coordinates[from]!).distance
+        const { latLngRad, segment, way } = coordinateAt(coordinates, from)
+        const end = way.latLngs[segment + 1]
+        return segmentDistance(pointRad, latLngRad, end ? radiansPair(end) : latLngRad).distance
     }
 
     const distances = new Map<PathWay, number>() // way -> distance from its line
     const measured = new Set()
     for (const index of candidates) {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const [, way, from] = owners[index]!
+        const { way, from } = coordinateAt(coordinates, index)
         // this segment, and the one before it, of the same way
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        for (const segment of from > 0 && owners[from - 1]![1] === way ? [from, owners[from - 1]![2]] : [from]) {
+        const before = coordinates[from - 1]
+        for (const segment of before && before.way === way ? [from, before.from] : [from]) {
             if (measured.has(segment)) continue
             measured.add(segment)
             distances.set(way, Math.min(distances.get(way) ?? Infinity, fromSegment(segment)))
@@ -138,10 +143,8 @@ const closestWay = (
     // each way's closest coordinate; of equally close ones, the highest index
     const closest = new Map<PathWay, [distance: number, index: number]>() // way -> [distance in radians, index]
     for (const index of candidates) {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const way = owners[index]![1]
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const distance = haversineDistance(pointRad, coordinates[index]!, true)
+        const { way, latLngRad } = coordinateAt(coordinates, index)
+        const distance = haversineDistance(pointRad, latLngRad, true)
         const known = closest.get(way)
         if (!known || distance < known[0] || (distance === known[0] && index > known[1])) closest.set(way, [distance, index])
     }
@@ -188,9 +191,7 @@ export const sortStopsOnPath = (
     if (collections.length === 0) return []
 
     const interpolateThreshold = 60 // meters
-    const coordinates: LatLng[] = []
-    // for each coordinate: see Owner
-    const owners: Owner[] = []
+    const coordinates: Coordinate[] = []
     const waysAt = new Map<string, [way: PathWay, first: number, end: number][]>() // node position -> [[way, its first coordinate, after its last]]
 
     for (const way of ways) {
@@ -199,10 +200,7 @@ export const sortStopsOnPath = (
         for (const [i, current] of latLngsRad.entries()) {
             const next = latLngsRad[i + 1] ?? current
             const from = coordinates.length
-            for (const latLngRad of interpolate(current, next, interpolateThreshold)) {
-                coordinates.push(latLngRad)
-                owners.push([i, way, from])
-            }
+            for (const latLngRad of interpolate(current, next, interpolateThreshold)) coordinates.push({ latLngRad, segment: i, way, from })
         }
         if (!alongStopPosition) continue
         const range: [PathWay, number, number] = [way, first, coordinates.length]
@@ -215,23 +213,20 @@ export const sortStopsOnPath = (
 
     if (coordinates.length === 0) return []
 
-    const tree = new HaversineIndex(coordinates)
+    const tree = new HaversineIndex(coordinates.map(({ latLngRad }) => latLngRad))
     const result: StopOnPath[] = []
 
     // where the stop is along the way of a coordinate, and on which side;
     // distance: from the way's line, in metres
     const entryAt = (collection: Collection, collectionRad: LatLng, index: number, distance: number): StopOnPath => {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const neighborRad = coordinates[index]!
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const [latLngsIndex, way] = owners[index]!
+        const { latLngRad: neighborRad, segment, way } = coordinateAt(coordinates, index)
 
+        // the side, seen from the way's point before the segment, or else towards the one after it
+        const before = way.latLngs[segment - 1]
+        const after = way.latLngs[segment + 1]
         let rightHandSide: boolean | null = null
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (latLngsIndex > 0) rightHandSide = isRightHandSide(radiansPair(way.latLngs[latLngsIndex - 1]!), neighborRad, collectionRad)
-        else if (latLngsIndex + 1 < way.latLngs.length)
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            rightHandSide = isRightHandSide(neighborRad, radiansPair(way.latLngs[latLngsIndex + 1]!), collectionRad)
+        if (before) rightHandSide = isRightHandSide(radiansPair(before), neighborRad, collectionRad)
+        else if (after) rightHandSide = isRightHandSide(neighborRad, radiansPair(after), collectionRad)
 
         return {
             collection: collection,
@@ -247,22 +242,22 @@ export const sortStopsOnPath = (
     for (const collection of collections) {
         const collectionRad = radiansPair(bestOf(collection).latLng)
         // there are coordinates, so there is a closest way
-        const closest = closestWay(collectionRad, tree, coordinates, owners, interpolateThreshold)
+        const closest = closestWay(collectionRad, tree, coordinates, interpolateThreshold)
         if (closest === null) throw new Error("no way is close to a stop: there are no ways")
         const { index, distance } = closest
         result.push(entryAt(collection, collectionRad, index, distance))
+        const wayOfClosest = coordinateAt(coordinates, index).way
 
         const stopWays = collection.platform && collection.stop ? (waysAt.get(latLngKey(collection.stop.latLng)) ?? []) : []
         for (const [way, from, to] of stopWays) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            if (way === owners[index]![1]) continue
+            if (way === wayOfClosest) continue
             const beside = besideWay(collectionRad, way)
             if (!beside.beside || beside.distance > distance + ALSO_NEXT_TO) continue
             // the way's closest coordinate; of equally close ones, the highest index
             let closest = from
             let closestDistance = Infinity
             for (const [offset, coordinate] of coordinates.slice(from, to).entries()) {
-                const d = haversineDistance(collectionRad, coordinate, true)
+                const d = haversineDistance(collectionRad, coordinate.latLngRad, true)
                 if (d <= closestDistance) [closest, closestDistance] = [from + offset, d]
             }
             result.push({ ...entryAt(collection, collectionRad, closest, beside.distance), also: true })

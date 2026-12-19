@@ -126,11 +126,11 @@ const lineOfWays = (refs: Id[], nodesOf: NodesOf): { line: LineEntry[]; first: n
     for (const { nodes } of remaining.values()) for (const node of ends(nodes)) count.set(node, (count.get(node) ?? 0) + 1)
     if ([...count.values()].some((c) => c > 2)) return null
     const loose = [...count].filter(([, c]) => c === 1).map(([node]) => node)
-    if (loose.length !== 2) return null
+    const [first, second, ...more] = loose
+    if (first === undefined || second === undefined || more.length > 0) return null
 
     const line: LineEntry[] = []
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    let at = loose[0]!
+    let at = first
     while (remaining.size > 0) {
         const found = [...remaining].find(([, way]) => hasEnd(way.nodes, at))
         if (found === undefined) return null
@@ -141,8 +141,7 @@ const lineOfWays = (refs: Id[], nodesOf: NodesOf): { line: LineEntry[]; first: n
         line.push({ ref, entry: at, exit })
         at = exit
     }
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    return { line, first: loose[0]!, last: at }
+    return { line, first, last: at }
 }
 
 // Checks a relation of a ONE PIECE kind.
@@ -186,12 +185,12 @@ const checkRelation = (kind: Kind, tags: Tags, members: Member[], nodesOf: Nodes
         }
         if (role("to").length !== 1) return invalid(`it has ${role("to").length} "to" members, not one`)
         if (role("intersection").length > 1) return invalid("it has more than one intersection node")
-        if (role("intersection").length === 0) {
+        const [intersection] = role("intersection")
+        if (intersection === undefined) {
             if (role("from").length === 0) return invalid("it has neither an intersection node nor a from member")
             return unsupported("it has no intersection node")
         }
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const node = role("intersection")[0]!.ref
+        const node = intersection.ref
         for (const member of [...role("from"), ...role("to")]) {
             if (member.type !== "way") continue
             const nodes = nodesOfMember(member)
@@ -235,9 +234,9 @@ const checkRelation = (kind: Kind, tags: Tags, members: Member[], nodesOf: Nodes
     const closedMember = (members: Member[]) => members.find((member) => isClosed(nodesOfMember(member)))
     const closedProblem = (member: Member) => unsupported(`the ${member.role} way ${member.ref} is closed (a roundabout?): it should be split at the junction`)
 
-    if (viaNodes.length === 1) {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const node = viaNodes[0]!.ref
+    const [viaNode] = viaNodes
+    if (viaNode !== undefined) {
+        const node = viaNode.ref
         for (const member of [...from, ...to]) {
             if (!hasEnd(nodesOfMember(member), node)) return invalid(`the ${member.role} way ${member.ref} does not start or end at the via node`)
         }
@@ -291,9 +290,8 @@ export const updateMembers = (kind: Kind, tags: Tags, members: Member[], nodesOf
 
     // the one piece of a way that starts or ends at the node, of its pieces
     const pieceAt = (wayPieces: Piece[], node: Id | null | undefined): Piece | null => {
-        const found = wayPieces.filter((piece) => hasEnd(piece.nodes, node))
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        return found.length === 1 ? found[0]! : null
+        const [only, ...others] = wayPieces.filter((piece) => hasEnd(piece.nodes, node))
+        return only !== undefined && others.length === 0 ? only : null
     }
 
     const result: Member[] = []

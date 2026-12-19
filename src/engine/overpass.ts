@@ -590,8 +590,12 @@ export class Overpass {
         const allElements = (await download(first)).map((list) => [...list])
         for (const cells of rest) {
             const elements = await download(cells)
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            for (const [i, list] of elements.entries()) allElements[i]!.push(...list)
+            for (const [i, list] of elements.entries()) {
+                // the downloads of every cell are the same lists of the query
+                const all = allElements[i]
+                if (!all) throw new Error(`The download of the cells has no list ${i} of the query`)
+                all.push(...list)
+            }
         }
 
         return [allElements, allBbs]

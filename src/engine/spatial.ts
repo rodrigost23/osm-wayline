@@ -14,23 +14,25 @@ const hav = (lat1: number, cosLat1: number, lon1: number, lat2: number, cosLat2:
 
 const havToAngle = (a: number): number => 2 * Math.asin(Math.sqrt(Math.min(1, a)))
 
-// A uniform grid over the points. Every index it reads is of a point.
+// A point of the index: its index in the points given, where it is, and the
+// cosine of its latitude.
+type Entry = { index: number; point: LatLng; cos: number }
+
+// A uniform grid over the points.
 export class HaversineIndex {
-    declare points: LatLng[]
-    declare cos: number[] // of each point's latitude
+    declare entries: Entry[] // every point, in the order given
     declare cell: number // the side of a cell, as an angle
     declare brute: boolean // whether to scan every point
-    declare buckets: Map<string, number[]> // "y,x" -> the indices of the points in the cell
+    declare buckets: Map<string, Entry[]> // "y,x" -> the points in the cell
     declare minY: number
     declare maxY: number
     declare minX: number
     declare maxX: number
 
     constructor(pointsRad: LatLng[], { cellMeters = 150 }: { cellMeters?: number } = {}) {
-        this.points = pointsRad
         if (pointsRad.length === 0) throw new Error("HaversineIndex requires at least one point")
 
-        this.cos = pointsRad.map((p) => Math.cos(p[0]))
+        this.entries = pointsRad.map((point, index) => ({ index, point, cos: Math.cos(point[0]) }))
         const cell = (this.cell = cellMeters / EARTH_RADIUS)
 
         // The grid does not wrap around the antimeridian, so fall back to
@@ -46,13 +48,14 @@ export class HaversineIndex {
         this.buckets = new Map()
         this.minY = this.minX = Infinity
         this.maxY = this.maxX = -Infinity
-        for (const [i, [lat, lon]] of pointsRad.entries()) {
+        for (const entry of this.entries) {
+            const [lat, lon] = entry.point
             const y = Math.floor(lat / cell)
             const x = Math.floor(lon / cell)
             const key = `${y},${x}`
             const bucket = this.buckets.get(key)
-            if (bucket) bucket.push(i)
-            else this.buckets.set(key, [i])
+            if (bucket) bucket.push(entry)
+            else this.buckets.set(key, [entry])
             if (y < this.minY) this.minY = y
             if (y > this.maxY) this.maxY = y
             if (x < this.minX) this.minX = x
@@ -65,19 +68,16 @@ export class HaversineIndex {
     nearest(pointRad: LatLng): [distance: number, index: number] {
         const [lat, lon] = pointRad
         const cosLat = Math.cos(lat)
-        const { points, cos, buckets, cell } = this
+        const { entries, buckets, cell } = this
         let bestA = Infinity
         let bestI = -1
 
-        const scan = (indices: Iterable<number>) => {
-            for (const i of indices) {
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                const p = points[i]!
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                const a = hav(lat, cosLat, lon, p[0], cos[i]!, p[1])
-                if (a < bestA || (a === bestA && i > bestI)) {
+        const scan = (candidates: Entry[]) => {
+            for (const { index, point, cos } of candidates) {
+                const a = hav(lat, cosLat, lon, point[0], cos, point[1])
+                if (a < bestA || (a === bestA && index > bestI)) {
                     bestA = a
-                    bestI = i
+                    bestI = index
                 }
             }
         }
@@ -87,7 +87,7 @@ export class HaversineIndex {
         }
 
         if (this.brute) {
-            scan(points.keys())
+            scan(entries)
             return [havToAngle(bestA), bestI]
         }
 
@@ -97,9 +97,9 @@ export class HaversineIndex {
 
         for (let r = 0; r <= maxR; r++) {
             if (r === 0) scanBucket(cy, cx)
-            else if (8 * r > points.length) {
+            else if (8 * r > entries.length) {
                 // far from the points: looking at all of them is less work than another ring
-                scan(points.keys())
+                scan(entries)
                 break
             } else {
                 for (let x = cx - r; x <= cx + r; x++) {
@@ -129,10 +129,10 @@ export class HaversineIndex {
     within(pointRad: LatLng, radiusRad: number): number[] {
         const [lat, lon] = pointRad
         const cosLat = Math.cos(lat)
-        const { points, cos, buckets, cell } = this
+        const { entries, buckets, cell } = this
 
-        let candidates: number[] | ArrayIterator<number>
-        if (this.brute) candidates = points.keys()
+        let candidates: Entry[]
+        if (this.brute) candidates = entries
         else {
             const cy = Math.floor(lat / cell)
             const cx = Math.floor(lon / cell)
@@ -143,17 +143,14 @@ export class HaversineIndex {
             for (let y = Math.max(cy - ry, this.minY); y <= Math.min(cy + ry, this.maxY); y++)
                 for (let x = Math.max(cx - rx, this.minX); x <= Math.min(cx + rx, this.maxX); x++) {
                     const bucket = buckets.get(`${y},${x}`)
-                    if (bucket) for (const i of bucket) candidates.push(i)
+                    if (bucket) for (const entry of bucket) candidates.push(entry)
                 }
         }
 
         const result: [distance: number, index: number][] = []
-        for (const i of candidates) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const p = points[i]!
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const d = havToAngle(hav(lat, cosLat, lon, p[0], cos[i]!, p[1]))
-            if (d <= radiusRad) result.push([d, i])
+        for (const { index, point, cos } of candidates) {
+            const d = havToAngle(hav(lat, cosLat, lon, point[0], cos, point[1]))
+            if (d <= radiusRad) result.push([d, index])
         }
         result.sort((a, b) => a[0] - b[0] || a[1] - b[1])
         return result.map(([, i]) => i)
@@ -164,26 +161,35 @@ export class HaversineIndex {
 // clique. The members of a component are in ascending order. Every index in
 // the groups is below n.
 export const connectedComponents = (n: number, groups: number[][]): number[][] => {
-    const adjacency = Array.from({ length: n }, (_, i) => new Set([i]))
+    type Vertex = { index: number; adjacent: Set<Vertex> }
+    const vertices = Array.from({ length: n }, (_, index): Vertex => {
+        const vertex: Vertex = { index, adjacent: new Set() }
+        vertex.adjacent.add(vertex)
+        return vertex
+    })
+    const vertexAt = (index: number): Vertex => {
+        const vertex = vertices[index]
+        if (!vertex) throw new Error(`Index ${index} in a group is not below ${n}`)
+        return vertex
+    }
     for (const group of groups)
         for (const [position, i] of group.entries())
             for (const j of group.slice(position + 1)) {
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                adjacency[i]!.add(j)
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                adjacency[j]!.add(i)
+                const a = vertexAt(i)
+                const b = vertexAt(j)
+                a.adjacent.add(b)
+                b.adjacent.add(a)
             }
 
     const visited = new Array(n).fill(false)
     const components: number[][] = []
-    for (let source = 0; source < n; source++) {
-        if (visited[source]) continue
+    for (const vertex of vertices) {
+        if (visited[vertex.index]) continue
         // breadth first
-        const seen = new Set([source])
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        for (const v of seen) for (const w of adjacency[v]!) seen.add(w)
-        for (const i of seen) visited[i] = true
-        components.push([...seen].sort((a, b) => a - b))
+        const seen = new Set([vertex])
+        for (const v of seen) for (const w of v.adjacent) seen.add(w)
+        for (const { index } of seen) visited[index] = true
+        components.push([...seen].map(({ index }) => index).sort((a, b) => a - b))
     }
     return components
 }

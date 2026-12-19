@@ -640,14 +640,14 @@ export const buildOsmChange = async (
         // the other relations these ways are members of
         const parents = structuredClone(await parentsPromise)
         const updated = updateRelationsAfterSplit(relationId, splitWayIds, parents, piecesByWay, pieces, uniqueIds, nativeIds)
-        if (forUpload && updated.problems.length > 0) {
+        const [firstProblem] = updated.problems
+        if (forUpload && firstProblem) {
             const labels = updated.problems.map(({ relation, tags }) => relationLabel(relation, tags))
             throw new ApiError(
                 409,
                 `Not uploaded: the route splits ways of relations that this editor does not update (${labels.join(", ")}). Export the change and edit them in another editor.`,
                 ERROR_RELATIONS_NOT_UPDATED,
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                { type: "relation", id: updated.problems[0]!.relation["@id"] },
+                { type: "relation", id: firstProblem.relation["@id"] },
             )
         }
         for (const parent of updated.relations) {

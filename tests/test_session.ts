@@ -445,7 +445,7 @@ test("a change to a stop can be undone after the stop was grouped differently", 
 
     const changes = session.undo()
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual(changes!.stops, [[1, false]])
+    assert.deepEqual(changes!.stops, [[session.stops?.[1], false]])
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(session.stops![1]!.platform!.member, false)
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
@@ -538,7 +538,7 @@ test("of two stops with the same platform, a change is to the one it was made to
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const changes = session.commit(stopEntry("Add stop Hub", session.stops![2]!, true))
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual(changes!.stops, [[2, true]])
+    assert.deepEqual(changes!.stops, [[session.stops?.[2], true]])
     assert.deepEqual(members(), [true, false, true])
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(session.calcInput()!.busStops.map((c) => c.stop?.id), [undefined, 702])
@@ -586,7 +586,7 @@ test("a change saved before pairs were remembered is to the first stop with that
     const changes = session.commit({ label: "Add stop Hub", stops: [{ key: "way,700", before: false, after: true }] })
 
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual(changes!.stops, [[1, true]])
+    assert.deepEqual(changes!.stops, [[session.stops?.[1], true]])
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(session.stops!.map((c) => Boolean(c.platform!.member)), [true, true, false])
 })
@@ -693,7 +693,7 @@ test("a stop's entry and exit choice is a change: it goes to the calculation, an
     const changes = session.commit(entryExitEntry("Set stop Stop 102 to exit only", session.stops![1]!, "exit_only"))
 
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual(changes!.entryExit, [[1, "exit_only"]])
+    assert.deepEqual(changes!.entryExit, [[session.stops?.[1], "exit_only"]])
     assert.deepEqual(names(), ["history", "route", "edit"])
     assert.equal(session.edited, true)
     assert.deepEqual(

@@ -233,8 +233,8 @@ const misplacedEnds = (route: BuiltRoute, ways: Map<string, RouteWay>, unusedWay
         let found: string | null = null
         while (queue.length > 0) {
             const deadEnds = queue.filter(isDeadEnd)
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            if (deadEnds.length > 0) found = deadEnds[0]!
+            const [deadEnd] = deadEnds
+            if (deadEnd !== undefined) found = deadEnd
             const next: string[] = []
             for (const id of queue)
                 for (const other of memberNeighbors(id))
@@ -355,15 +355,17 @@ const routeGaps = (route: BuiltRoute, ways: Map<string, RouteWay>, endWayId: str
             const latLngs = way.latLngs
             return [[id, latLngs[0]] as const, [id, lastPoint(latLngs)] as const]
         })
-    const ends = pieces.map(endsOf)
     // the shortest jump from one piece to another: [metres, way in a, way in b, end in a, end in b]
     type Jump = [number, string, string, LatLng, LatLng]
-    const jumpBetween = (a: number, b: number): Jump => {
+    // each piece, with the ends of its ways, and what the search below finds
+    // of it: the length of the shortest chain of jumps from the start's piece
+    // to it, and the jump that reaches it on that chain, with the piece it is from
+    type Node = { ends: [string, LatLng][]; distance: number; cameFrom: { jump: Jump; node: Node } | null }
+    const nodes = pieces.map((piece): Node => ({ ends: endsOf(piece), distance: Infinity, cameFrom: null }))
+    const jumpBetween = (a: Node, b: Node): Jump => {
         let best: Jump = [Infinity, "", "", [0, 0], [0, 0]]
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        for (const [idA, endA] of ends[a]!)
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            for (const [idB, endB] of ends[b]!) {
+        for (const [idA, endA] of a.ends)
+            for (const [idB, endB] of b.ends) {
                 const metres = haversineDistance(endA, endB)
                 if (metres < best[0]) best = [metres, idA, idB, endA, endB]
             }
@@ -372,37 +374,34 @@ const routeGaps = (route: BuiltRoute, ways: Map<string, RouteWay>, endWayId: str
 
     // the shortest chain of jumps from the start's piece to the end's (Dijkstra's
     // search, over the few pieces there are)
-    const distance = pieces.map(() => Infinity)
-    // for each piece, the jump that reaches it on that chain, and the piece it is from
-    const cameFrom: ({ jump: Jump; piece: number } | null)[] = pieces.map(() => null)
-    const done = new Set<number>()
-    distance[from] = 0
-    while (!done.has(to)) {
-        let current = -1
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        for (let i = 0; i < pieces.length; i++) if (!done.has(i) && (current === -1 || distance[i]! < distance[current]!)) current = i
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (current === -1 || distance[current]! === Infinity) return []
+    const start = nodes[from]
+    const end = nodes[to]
+    if (!start || !end) throw new Error("The start or end way is in a piece that is not there")
+    const done = new Set<Node>()
+    start.distance = 0
+    while (!done.has(end)) {
+        let current: Node | null = null
+        for (const node of nodes) if (!done.has(node) && (current === null || node.distance < current.distance)) current = node
+        if (current === null || current.distance === Infinity) return []
         done.add(current)
-        for (let next = 0; next < pieces.length; next++) {
+        for (const next of nodes) {
             if (done.has(next)) continue
             const jump = jumpBetween(current, next)
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            if (distance[current]! + jump[0] < distance[next]!) {
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                distance[next] = distance[current]! + jump[0]
-                cameFrom[next] = { jump, piece: current }
+            if (current.distance + jump[0] < next.distance) {
+                next.distance = current.distance + jump[0]
+                next.cameFrom = { jump, node: current }
             }
         }
     }
 
     const gaps: Gap[] = []
-    for (let piece = to; piece !== from; ) {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const { jump, piece: before } = cameFrom[piece]!
-        const [, wayA, wayB, endA, endB] = jump
+    for (let node = end; node !== start; ) {
+        // every piece on the chain but the start's is reached by a jump
+        const { cameFrom } = node
+        if (!cameFrom) throw new Error("A piece on the chain of jumps is reached by none")
+        const [, wayA, wayB, endA, endB] = cameFrom.jump
         gaps.unshift({ ways: [wayA, wayB], at: [(endA[0] + endB[0]) / 2, (endA[1] + endB[1]) / 2], ends: [endA, endB] })
-        piece = before
+        node = cameFrom.node
     }
     return gaps
 }

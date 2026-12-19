@@ -241,13 +241,13 @@ const pick = (point: Point): Target => {
     if (!ready) return null
 
     const stops = map.queryRenderedFeatures(point, { layers: ["stops-on", "stop-positions-on", "stops-off", "stop-positions-off"] })
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    if (stops.length > 0) return { stop: shownStops[stops[0]!.properties["position"]], part: "pin" }
+    const [stop] = stops
+    if (stop) return { stop: shownStops[stop.properties["position"]], part: "pin" }
 
     // the circle of a pair's stop position, under the pins: a pin at the same place wins
     const pairStops = map.queryRenderedFeatures(point, { layers: ["pair-stops-on", "pair-stops-off"] })
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    if (pairStops.length > 0) return { stop: shownStops[pairStops[0]!.properties["position"]], part: "stop" }
+    const [pairStop] = pairStops
+    if (pairStop) return { stop: shownStops[pairStop.properties["position"]], part: "stop" }
 
     const reach = MEMBER_WIDTH / 2 + FAR
     const nearby = map.queryRenderedFeatures(

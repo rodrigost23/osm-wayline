@@ -96,13 +96,14 @@ export type HistoryState = {
 // What an entry means for the loaded data (see resolveEntry).
 export type ResolvedEntry = {
     ways: [id: string, member: boolean][]
-    stops: [index: number, member: boolean][]
-    entryExit?: [index: number, choice: EntryExitChoice | null][]
+    stops: [collection: StopCollection, member: boolean][]
+    entryExit?: [collection: StopCollection, choice: EntryExitChoice | null][]
     turnNodes?: [node: number, turn: boolean][]
     tags?: [key: string, change: TagChange][]
     // The pairs that change. When there are any, the stops are made anew:
-    // rebuiltStops is the new list, which `stops` and `entryExit` index, and
-    // what the page knows of the stops by index no longer holds.
+    // rebuiltStops is the new list, which holds the collections of `stops`
+    // and `entryExit`, and what the page knows of the stops by index no
+    // longer holds.
     pairs?: [platform: string, change: PairChange][]
     rebuiltStops?: StopCollection[]
     memberFixes?: [key: string, change: MemberFixChange][]
@@ -119,6 +120,13 @@ const pieceRef = (way: PieceRef | null | undefined): PieceRef | null => (way ? {
 // engine gives every element its position.
 // TODO(ts-migration): cast to LatLng, not checked
 const placeOf = (collection: StopCollection): LatLng => (collection.platform ?? collection.stop).latLng as LatLng
+
+// The collection at an index that findEntryExitCollections gave for the same list.
+const collectionAt = (stops: StopCollection[], index: number): StopCollection => {
+    const collection = stops[index]
+    if (!collection) throw new Error(`There is no stop ${index} among the stops`)
+    return collection
+}
 
 // --- entries ---
 
@@ -323,8 +331,8 @@ export const isEmptyEntry = (entry: HistoryEntry): boolean =>
 //          tagChanges: { key: value or null }, the user's changes to the tags (likewise) }
 // direction: "undo" or "redo" (also for doing it the first time)
 // -> {
-//   ways: [[id, member]], stops: [[index, member]],   only those that change
-//   entryExit: [[index, choice or null]],              likewise; only for an entry
+//   ways: [[id, member]], stops: [[collection, member]],   only those that change
+//   entryExit: [[collection, choice or null]],         likewise; only for an entry
 //                                                      that changes a choice
 //   turnNodes: [[node id, whether the route may turn round there]],   likewise;
 //                                                      only for an entry that changes one
@@ -391,21 +399,21 @@ export const resolveEntry = (entry: HistoryEntry, direction: Direction, state: H
             fresh = (collection) => !keysBefore.has(collectionKey(collection)) && !named.has(collectionKey(collection) as string)
         }
     }
-    const findPaired = (key: string): number[] => {
-        const exact = stops.findIndex((collection) => collectionKey(collection) === key)
-        if (exact !== -1) return [exact]
+    const findPaired = (key: string): StopCollection[] => {
+        const exact = stops.find((collection) => collectionKey(collection) === key)
+        if (exact) return [exact]
         const loose = looseElement(key)
-        return [...stops.entries()].filter(([, collection]) => fresh(collection) && stopKeys(collection).includes(loose)).map(([index]) => index)
+        return stops.filter((collection) => fresh(collection) && stopKeys(collection).includes(loose))
     }
 
     // the one collection the key stands for: it may be grouped differently
     // by now (see stops.ts)
     for (const item of entry.stops ?? []) {
-        for (const index of pairing ? findPaired(item.key) : [findCollection(stops, item.key)]) {
-            // no collection when the key is found nowhere (index -1)
-            const collection = stops[index]
+        // no collection when the key is found nowhere (index -1)
+        const collections = pairing ? findPaired(item.key) : [stops[findCollection(stops, item.key)]]
+        for (const collection of collections) {
             if (collection === undefined || isMember(collection) === item[side]) continue
-            result.stops.push([index, item[side]])
+            result.stops.push([collection, item[side]])
             result.points.push(placeOf(collection))
         }
     }
@@ -415,12 +423,11 @@ export const resolveEntry = (entry: HistoryEntry, direction: Direction, state: H
     if (entry.entryExit?.length) result.entryExit = []
     const otherSide = direction === "undo" ? "after" : "before"
     for (const item of entry.entryExit ?? []) {
-        const indexes = pairing ? findPaired(item.key) : findEntryExitCollections(stops, item.key, item[otherSide])
-        for (const index of indexes) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            if ((stops[index]!.entryExit ?? null) === item[side]) continue
-            result.entryExit!.push([index, item[side]])
-            result.points.push(placeOf(stops[index]!))
+        const collections = pairing ? findPaired(item.key) : findEntryExitCollections(stops, item.key, item[otherSide]).map((index) => collectionAt(stops, index))
+        for (const collection of collections) {
+            if ((collection.entryExit ?? null) === item[side]) continue
+            result.entryExit!.push([collection, item[side]])
+            result.points.push(placeOf(collection))
         }
     }
 

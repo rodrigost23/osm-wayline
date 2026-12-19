@@ -222,7 +222,8 @@ const copyCollection = (collection: StopCollection): StopCollection =>
 // Lays one pair over the collections, in place.
 const applyPair = (stops: StopCollection[], platformKey: string, stopKey: string | null): void => {
     const own = stops.flatMap((collection) => (collection.platform && keyOf(collection.platform) === platformKey ? [collection] : []))
-    if (own.length === 0) return
+    const [first] = own
+    if (first === undefined) return
 
     const stop = stopKey === null ? null : stops.find((collection) => collection.stop && keyOf(collection.stop) === stopKey)?.stop
     if (stop === undefined) return
@@ -230,8 +231,7 @@ const applyPair = (stops: StopCollection[], platformKey: string, stopKey: string
     // The platform ends up in one collection: the one that already has the
     // stop position, so that what stays as it was stays where it was, or else
     // the first. A platform between two tracks loses the other.
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const kept = own.find((collection) => (collection.stop ? keyOf(collection.stop) : null) === stopKey) ?? own[0]!
+    const kept = own.find((collection) => (collection.stop ? keyOf(collection.stop) : null) === stopKey) ?? first
     const before = own.map((collection) => collection.stop).filter((element): element is StopElement => Boolean(element))
 
     for (let index = stops.length - 1; index >= 0; index--) {

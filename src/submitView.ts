@@ -53,7 +53,7 @@ let marked = new Set<string>()
 // of split ways checked, a way changed elsewhere). null before the first list.
 let shownKeys: string[] | null = null
 let shownSignature: string | null = null
-let shownCollections: StopCollection[] = []
+let shownPlaces: Place[] = []
 
 // The stops that left the list while the route had errors, by the same keys. Such a route can be
 // cut short, by a missing way, and leave out the stops after the gap; they keep their checks and
@@ -64,13 +64,16 @@ let heldKeys = new Set<string>()
 // its list of stops is not the route's yet.
 let ticking = true
 
-const placeKeys = (busStops: StopCollection[]): string[] => {
+// A stop at its place on the route, with the key of that place (see checked).
+type Place = { key: string; collection: StopCollection }
+
+const placesOf = (busStops: StopCollection[]): Place[] => {
     const passes = new Map<string | null, number>()
     return busStops.map((collection) => {
         const key = collectionKey(collection)
         const pass = passes.get(key) ?? 0
         passes.set(key, pass + 1)
-        return `${key}#${pass}`
+        return { key: `${key}#${pass}`, collection }
     })
 }
 
@@ -79,7 +82,7 @@ const forgetChecks = () => {
     marked = new Set()
     shownKeys = null
     shownSignature = null
-    shownCollections = []
+    shownPlaces = []
     heldKeys = new Set()
     ticking = true
     routeSummary.innerHTML = ""
@@ -158,7 +161,8 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
     // the vehicle of the route, as on the map pins
     const stopKind = stopKindOf(session.tags)
 
-    const keys = placeKeys(data.busStops)
+    const places = placesOf(data.busStops)
+    const keys = places.map(({ key }) => key)
     const problems = memberProblemsOf(data.warnings)
     const signature = `${stopKind}|${blocked}|${keys.join("|")}|${problems.map((problem) => `${problem.member.key}@${problem.after}`).join("|")}`
     if (signature === shownSignature) return
@@ -212,13 +216,13 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
 
     shownKeys = keys
     shownSignature = signature
-    shownCollections = data.busStops
+    shownPlaces = places
     showChecks()
 
     summaryScroller.scrollTop = scrollTop
     // a stop just added in the summary is brought into view
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    if (added.length > 0) reveal(itemAt(keys.indexOf(added[0]!)))
+    const [firstAdded] = added
+    if (firstAdded !== undefined) reveal(itemAt(keys.indexOf(firstAdded)))
 
     // Clicking the icon of a stop that is not checked checks it off, and every
     // stop before it; the checks after it stay, as a stop added while checking
@@ -230,8 +234,8 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
         item.querySelector<HTMLButtonElement>(".stop-icon")!.onclick = (e) => {
             e.stopPropagation()
 
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const key = keys[index]!
+            const key = keys[index]
+            if (key === undefined) throw new Error(`Stop ${index + 1} of the list has no key`)
             if (checked.has(key)) checked = new Set([...checked].filter((other) => other !== key))
             else checked = new Set([...checked, ...keys.slice(0, index + 1)])
 
@@ -256,11 +260,11 @@ const itemAt = (index: number): HTMLElement | null => routeSummary.querySelector
 
 const showChecks = () => {
     for (const [index, item] of routeSummary.querySelectorAll(".route-summary-item").entries()) {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const isChecked = checked.has(shownKeys![index]!)
+        const key = shownKeys?.[index]
+        if (key === undefined) throw new Error(`Stop ${index + 1} of the list has no key`)
+        const isChecked = checked.has(key)
         item.classList.toggle("route-summary-item-checked", isChecked)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        item.classList.toggle("route-summary-item-new", marked.has(shownKeys![index]!))
+        item.classList.toggle("route-summary-item-new", marked.has(key))
 
         // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
         const icon = item.querySelector(".stop-icon") as HTMLButtonElement
@@ -281,9 +285,8 @@ const showCheckedOnMap = () => {
         return
     }
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const unchecked = new Set(shownCollections.filter((_, index) => !checked.has(shownKeys![index]!)).map(collectionKey))
-    const done = shownCollections.filter((collection) => !unchecked.has(collectionKey(collection)))
+    const unchecked = new Set(shownPlaces.filter(({ key }) => !checked.has(key)).map(({ collection }) => collectionKey(collection)))
+    const done = shownPlaces.map(({ collection }) => collection).filter((collection) => !unchecked.has(collectionKey(collection)))
     showCheckedStops(new Set(done.flatMap(stopKeys)))
 }
 

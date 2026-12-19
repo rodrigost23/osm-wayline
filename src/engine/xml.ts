@@ -153,10 +153,8 @@ export const buildXml = (document: Record<string, unknown>, { pretty = false }: 
         if (depth > 0) out.push(newline)
     }
 
-    const roots = Object.entries(document)
-    if (roots.length !== 1) throw new Error("Document must have exactly one root.")
-    // one root, as checked above
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    emit(roots[0]![0], roots[0]![1], 0)
+    const [root, ...others] = Object.entries(document)
+    if (root === undefined || others.length > 0) throw new Error("Document must have exactly one root.")
+    emit(root[0], root[1], 0)
     return out.join("")
 }
