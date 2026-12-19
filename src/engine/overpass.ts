@@ -744,8 +744,7 @@ export class Overpass {
             return outline ? { ...stop, outline } : stop
         }
         const stopCollections = buildStopCollections(elementsEx.map(stopFromData).map(withOutline), memberKeys, { routeNodeIds, outlines }).filter(
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            (c) => bbs.some((bb) => bboxContains(bb, bestOf(c)!.latLng)) || isMember(c.platform) || isMember(c.stop),
+            (c) => bbs.some((bb) => bboxContains(bb, bestOf(c).latLng)) || isMember(c.platform) || isMember(c.stop),
         )
 
         const bounds = {

@@ -344,7 +344,7 @@ const processRouteWarnings = (data: RouteWarnings) => {
                 // can have the same number
                 const stopKey = warning.extra[0]
                 // TODO(ts-migration): core's stop types and the engine's disagree (ids are numbers in one, text in the other), so they are cast; a value is asserted not to be null or undefined, not checked
-                const stop = session.stops!.find((c) => typedId(bestOf(c as never)!) === stopKey)
+                const stop = session.stops!.find((c) => typedId(bestOf(c as never)) === stopKey)
 
                 // where its pin is
                 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked

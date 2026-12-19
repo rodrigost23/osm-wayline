@@ -40,7 +40,7 @@ import { finalizeRoute, searchRoute, stopsOnFirstWay } from "./route.ts"
 import type { FoundRoute, RouteWay } from "./route.ts"
 import { checkedBox, summarizeRoutes } from "./routesInBox.ts"
 import { PLATFORM, STOP_POSITION, addUnplacedMembers, assignMembers, describeElement, findUnmatchedMembers, isStopRole, roleDisagrees, roleKind, typedId } from "./stops.ts"
-import type { Collection, UnmatchedMember } from "./stops.ts"
+import type { Collection, Stop, UnmatchedMember } from "./stops.ts"
 import { effectiveTagChanges, getRouteType, nameOrRefOf } from "./tags.ts"
 import type { TagChanges, Tags } from "./tags.ts"
 import { TtlCache } from "./ttlCache.ts"
@@ -68,13 +68,17 @@ type GivenWay = Omit<DownloadedWay, "length" | "midpoint"> & { length?: number |
 // A route as calc_route gives it.
 export type CalcRoute = BuiltRoute & { members: RelationMember[]; warnings: Warning[] }
 
+// A stop collection as the page gives it to calc_route, before it is checked
+// to have a platform or a stop position.
+type GivenStop = { platform: Stop | null; stop: Stop | null; entryExit?: string | undefined }
+
 // What calc_route takes (see calcInput.ts).
 export type CalcModel = {
     relationId: number | string | null
     startWay: string
     stopWay: string
     ways: Map<string, GivenWay> | [string, GivenWay][] | Record<string, GivenWay>
-    busStops: RouteStop[]
+    busStops: GivenStop[]
     tags: Tags | null
     loaded: { stops: string[]; ways: string[]; platforms?: string[] | undefined }
     restrictions: TurnRestriction[]
@@ -516,6 +520,13 @@ export const createEngine = ({
             model.busStops.every((c) => !c.stop || c.stop.member),
             "All bus stops must be members of the relation",
         )
+        // Each has a platform or a stop position: the page gives those on the
+        // route (see calcInput.ts).
+        const busStops = model.busStops.map((c): RouteStop => {
+            if (c.platform) return { ...c, platform: c.platform }
+            if (c.stop) return { ...c, platform: c.platform, stop: c.stop }
+            throw new AssertionError("A stop collection has neither a platform nor a stop position")
+        })
         // A stop or platform on the route alone (a collection of its own,
         // see stops.addUnplacedMembers) and in a pair as well: the pair stands
         // for it, so that it is listed once, with the other half the user
@@ -523,8 +534,7 @@ export const createEngine = ({
         // the route, its warnings and its members all go by the same stops.
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const inPairs = new Set(model.busStops.filter((c) => c.platform && c.stop).flatMap((c) => [typedId(c.platform!), typedId(c.stop!)]))
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const collections = model.busStops.filter((c) => (c.platform && c.stop) || !(c.platform ?? c.stop) || !inPairs.has(typedId((c.platform ?? c.stop)!)))
+        const collections = busStops.filter((c) => (c.platform && c.stop) || !inPairs.has(typedId(c.platform ?? c.stop)))
 
         const restrictions = model.restrictions
 

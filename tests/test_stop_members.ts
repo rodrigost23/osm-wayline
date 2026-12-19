@@ -16,7 +16,7 @@ import {
     stopKeys,
     stopMemberKeys,
 } from "../src/core/stops.ts"
-import type { EntryExitChoice, RouteMember, StopCollection, StopElement } from "../src/core/stops.ts"
+import type { EmptyCollection, EntryExitChoice, RouteMember, StopCollection, StopElement } from "../src/core/stops.ts"
 
 const platform = (id: number, member: boolean, type = "node"): StopElement => ({ type, id, member })
 const position = (id: number, member: boolean): StopElement => ({ type: "node", id, member })
@@ -43,7 +43,7 @@ test("the type is part of the key: a node and a way can share a number", () => {
 })
 
 test("the member keys are those of the collections on the route, in order", () => {
-    const stops: StopCollection[] = [
+    const stops: (StopCollection | EmptyCollection)[] = [
         { platform: platform(1, true), stop: position(2, true) },
         { platform: platform(3, false), stop: null },
         { platform: null, stop: position(4, true) },
@@ -55,7 +55,7 @@ test("the member keys are those of the collections on the route, in order", () =
 })
 
 test("setting the members marks platform and stop position alike, and clears the rest", () => {
-    const stops: StopCollection[] = [
+    const stops: (StopCollection | EmptyCollection)[] = [
         { platform: platform(1, false), stop: position(2, false) },
         { platform: platform(3, true), stop: position(6, true) },
         { platform: null, stop: position(4, true) },

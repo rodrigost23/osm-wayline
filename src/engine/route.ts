@@ -332,8 +332,7 @@ const stopsAt = (node: GraphNode, stopsByWay: StopsByWay): [visited: StopOnPath[
     return [visited, almostVisited]
 }
 
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const stopId = (entry: StopOnPath): string => typedId(bestOf(entry.collection)!)
+const stopId = (entry: StopOnPath): string => typedId(bestOf(entry.collection))
 
 // Turn restrictions, as the search reads them: Map of graph node -> the rules
 // for the path when that node is its last one,
@@ -699,8 +698,7 @@ export const finalizeRoute = (found: Pick<FoundRoute, "path" | "visitedStops">, 
     }
     const onRoute = new Set(latLngs.map(latLngKey))
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const collectionById = new Map(collections.map((c) => [typedId(bestOf(c)!), c]))
+    const collectionById = new Map(collections.map((c) => [typedId(bestOf(c)), c]))
     const routeStops: Collection[] = []
 
     // in the order in which the route reaches them
@@ -708,9 +706,12 @@ export const finalizeRoute = (found: Pick<FoundRoute, "path" | "visitedStops">, 
         const reached = collectionById.get(id)
         if (!reached) throw new Error(`Stop ${id} that the path reaches is not one of the stops`)
         let collection = reached
-        // a stop position that the route does not pass over is left out
-        if (collection.stop && !onRoute.has(latLngKey(collection.stop.latLng))) collection = { ...collection, stop: null }
-        if (!collection.platform && !collection.stop) continue
+        // a stop position that the route does not pass over is left out, and
+        // with it a collection that has no platform
+        if (collection.stop && !onRoute.has(latLngKey(collection.stop.latLng))) {
+            if (!collection.platform) continue
+            collection = { ...collection, stop: null }
+        }
         routeStops.push(collection)
     }
 

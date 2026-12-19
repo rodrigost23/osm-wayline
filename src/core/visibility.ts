@@ -1,5 +1,5 @@
 // Which of the loaded ways and stops are shown on the map. No DOM.
-import type { StopCollection, StopElement } from "./stops.ts"
+import type { EmptyCollection, StopCollection, StopElement } from "./stops.ts"
 import { stopElement, stopKeys } from "./stops.ts"
 import { nearestOnOutline } from "../engine/stops.ts"
 import { stopNameHtml } from "./text.ts"
@@ -69,7 +69,7 @@ export const memberSegmentBoxes = (ways: Ways, maxDistanceMeters: number = STOP_
 // collection is shown on its stop position instead; and where that is shared
 // too, halfway between the two, which is a place of its own.
 // -> a function (collection) -> latLng
-export const pinPlacer = (stops: StopCollection[]): ((collection: StopCollection) => LatLng) => {
+export const pinPlacer = (stops: (StopCollection | EmptyCollection)[]): ((collection: StopCollection) => LatLng) => {
     const uses = new Map<string, number>()
     for (const collection of stops) for (const key of stopKeys(collection)) uses.set(key, (uses.get(key) ?? 0) + 1)
 
@@ -92,13 +92,13 @@ export const pinPlacer = (stops: StopCollection[]): ((collection: StopCollection
 // -> [{ index in stops, latLng, member, name (HTML) }]
 export type ShownStop = { index: number; latLng: LatLng; member: boolean | null | undefined; name: string }
 
-export const visibleStops = (stops: StopCollection[], isNearRoute: (latLng: LatLng) => boolean): ShownStop[] => {
+export const visibleStops = (stops: (StopCollection | EmptyCollection)[], isNearRoute: (latLng: LatLng) => boolean): ShownStop[] => {
     const shown: ShownStop[] = []
     const placeOf = pinPlacer(stops)
 
     for (const [index, collection] of stops.entries()) {
-        const stop = stopElement(collection)
-        if (!stop) continue
+        if (!collection.platform && !collection.stop) continue
+        const stop = collection.platform ?? collection.stop
 
         const latLng = placeOf(collection)
         if (!stop.member && !isNearRoute(latLng)) continue

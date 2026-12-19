@@ -240,14 +240,12 @@ export const sortStopsOnPath = (
             distanceFromNeighbor: distance,
             rightHandSide: rightHandSide,
             // where the stop is: a bus serves the stops on its left there
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            leftHandTraffic: isLeftHandTraffic(bestOf(collection)!.latLng),
+            leftHandTraffic: isLeftHandTraffic(bestOf(collection).latLng),
         }
     }
 
     for (const collection of collections) {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const collectionRad = radiansPair(bestOf(collection)!.latLng)
+        const collectionRad = radiansPair(bestOf(collection).latLng)
         // there are coordinates, so there is a closest way
         const closest = closestWay(collectionRad, tree, coordinates, owners, interpolateThreshold)
         if (closest === null) throw new Error("no way is close to a stop: there are no ways")

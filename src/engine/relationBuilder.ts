@@ -76,10 +76,8 @@ const drivesFirstWayAgain = (route: Pick<BuiltRoute, "ways">): boolean => {
 // they were given to calc_route (collections): the route leaves out a stop
 // position that it does not pass over, but the relation may list it.
 const givenStopKeys = (collections: RouteStop[]) => (collection: RouteStop): Set<string> => {
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const best = typedId(bestOf(collection)!)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const given = collections.findLast((c) => typedId(bestOf(c)!) === best) ?? collection
+    const best = typedId(bestOf(collection))
+    const given = collections.findLast((c) => typedId(bestOf(c)) === best) ?? collection
     // TODO(ts-migration): cast to Stop[], not checked
     return new Set(([collection.stop, collection.platform, given.stop, given.platform].filter(Boolean) as Stop[]).map(typedId))
 }
@@ -140,8 +138,7 @@ const repeatedStop = (route: BuiltRoute, relationMembers: RelationMember[], firs
     // the route starts and ends.
     if (again) {
         // by type and id: a node and a way can have the same number
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const onFirstWay = stops.filter((collection) => firstWayStopIds.has(typedId(bestOf(collection)!)))
+        const onFirstWay = stops.filter((collection) => firstWayStopIds.has(typedId(bestOf(collection))))
         if (onFirstWay.length === 1 && onFirstWay[0] === stops[0]) return "first"
     }
     return null

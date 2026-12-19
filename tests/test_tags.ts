@@ -307,7 +307,7 @@ const uploadedRelation = async (engine: Engine, route: CalcRoute) => {
 test("a change of tags alone is a change to upload, with the members as they were", async () => {
     const { engine, session } = await load()
     // TODO(ts-migration): cast to CalcModel, not checked
-    const before = await engine.call("calc_route", session.calcInput() as CalcModel)
+    const before = await engine.call("calc_route", session.calcInput() as unknown as CalcModel)
     assert.deepEqual(codes(before), ["unchanged"])
     assert.equal("tagChanges" in before, false)
 
@@ -315,7 +315,7 @@ test("a change of tags alone is a change to upload, with the members as they wer
     set(session, "from", null)
     set(session, "via", "X")
     // TODO(ts-migration): cast to CalcModel, not checked
-    const route = await engine.call("calc_route", session.calcInput() as CalcModel)
+    const route = await engine.call("calc_route", session.calcInput() as unknown as CalcModel)
     assert.deepEqual(codes(route), ["tags_removed"], "from is a tag that a route should have")
 
     const { tags, members } = await uploadedRelation(engine, route)
@@ -325,13 +325,13 @@ test("a change of tags alone is a change to upload, with the members as they wer
     // undone: nothing to upload again
     for (let i = 0; i < 3; i++) session.undo()
     // TODO(ts-migration): cast to CalcModel, not checked
-    assert.deepEqual(codes(await engine.call("calc_route", session.calcInput() as CalcModel)), ["unchanged"])
+    assert.deepEqual(codes(await engine.call("calc_route", session.calcInput() as unknown as CalcModel)), ["unchanged"])
 })
 
 test("a change that is on OpenStreetMap already is nothing to upload", async () => {
     const { engine, session } = await load()
     // TODO(ts-migration): cast to CalcModel, not checked
-    const route = await engine.call("calc_route", { ...session.calcInput(), tagChanges: { to: "B", via: null } } as CalcModel)
+    const route = await engine.call("calc_route", { ...session.calcInput(), tagChanges: { to: "B", via: null } } as unknown as CalcModel)
     assert.deepEqual(codes(route), ["unchanged"])
 })
 
@@ -339,7 +339,7 @@ test("making the route a roundtrip counts in the same calculation", async () => 
     const { engine, session } = await load()
     set(session, "roundtrip", "yes")
     // TODO(ts-migration): cast to CalcModel, not checked
-    assert.ok(codes(await engine.call("calc_route", session.calcInput() as CalcModel)).includes("not_roundtrip"))
+    assert.ok(codes(await engine.call("calc_route", session.calcInput() as unknown as CalcModel)).includes("not_roundtrip"))
 })
 
 test("a roundtrip that is neither yes nor no gets a warning, also one that the relation has already", async () => {
@@ -348,7 +348,7 @@ test("a roundtrip that is neither yes nor no gets a warning, also one that the r
     for (const [value, warned] of [["yes", false], ["no", false], ["Yes", true], ["maybe", true]] as [string, boolean][]) {
         set(session, "roundtrip", value)
         // TODO(ts-migration): cast to CalcModel, not checked
-        const { warnings } = await engine.call("calc_route", session.calcInput() as CalcModel)
+        const { warnings } = await engine.call("calc_route", session.calcInput() as unknown as CalcModel)
         const found = warnings.find((w) => w.code === "roundtrip_value")
         assert.equal(Boolean(found), warned, value)
         if (found) {
@@ -364,13 +364,13 @@ test("a roundtrip that is neither yes nor no gets a warning, also one that the r
     // TODO(ts-migration): the engine's query result does not match QueryResult in core, so it is cast
     session.load(await engine.call("query", { relationId: 1 }) as unknown as QueryResult)
     // TODO(ts-migration): cast to CalcModel, not checked
-    assert.deepEqual(codes(await engine.call("calc_route", session.calcInput() as CalcModel)), ["unchanged", "roundtrip_value"])
+    assert.deepEqual(codes(await engine.call("calc_route", session.calcInput() as unknown as CalcModel)), ["unchanged", "roundtrip_value"])
 })
 
 test("taking off the name, number or an end of the route gets a warning; never having had it does not", async () => {
     const { relations, engine, session } = await load()
     // TODO(ts-migration): cast to CalcModel, not checked
-    const removed = async () => (await engine.call("calc_route", session.calcInput() as CalcModel)).warnings.find((w) => w.code === "tags_removed")
+    const removed = async () => (await engine.call("calc_route", session.calcInput() as unknown as CalcModel)).warnings.find((w) => w.code === "tags_removed")
 
     set(session, "note", null)
     assert.equal(await removed(), undefined, "any other tag")
@@ -399,7 +399,7 @@ test("changed tags do not get past a relation that someone else changed", async 
     const { relations, engine, session } = await load()
     set(session, "to", "C")
     // TODO(ts-migration): cast to CalcModel, not checked
-    const route = await engine.call("calc_route", session.calcInput() as CalcModel)
+    const route = await engine.call("calc_route", session.calcInput() as unknown as CalcModel)
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     relations[1]!.version = 4
     engine.clearCaches()

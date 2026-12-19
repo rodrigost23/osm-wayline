@@ -117,8 +117,8 @@ const pieceRef = (way: PieceRef | null | undefined): PieceRef | null => (way ? {
 
 // Where a stop is: a collection that an entry finds has an element, and the
 // engine gives every element its position.
-// TODO(ts-migration): cast to LatLng, not checked; a value is asserted not to be null or undefined, not checked
-const placeOf = (collection: StopCollection): LatLng => (collection.platform ?? collection.stop)!.latLng as LatLng
+// TODO(ts-migration): cast to LatLng, not checked
+const placeOf = (collection: StopCollection): LatLng => (collection.platform ?? collection.stop).latLng as LatLng
 
 // --- entries ---
 
@@ -211,7 +211,7 @@ export const pairEntry = (
 ): HistoryEntry => {
     const before = stops ?? []
     if (!before.some((collection) => platformKeyOf(collection) === platformKey)) return { label }
-    if (stopKey !== null && !before.some((collection) => collection.stop && collectionKey({ stop: collection.stop }) === stopKey)) return { label }
+    if (stopKey !== null && !before.some((collection) => collection.stop && collectionKey({ platform: null, stop: collection.stop }) === stopKey)) return { label }
 
     const changes: [string, PairChange][] = [[platformKey, { stop: stopKey }]]
     if (stopKey !== null)

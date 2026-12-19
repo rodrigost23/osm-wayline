@@ -2173,7 +2173,7 @@ test("a stop is also next to the ways through its stop position that it is besid
     const north = way("2", [metres(0, 0), metres(0, 100)])
     const east = way("3", [metres(0, 0), metres(100, 0)])
     // TODO(ts-migration): cast to Stop, not checked
-    const stopAt = (platform: LatLng, stop = metres(0, 0)): Collection => ({ platform: { id: "p", type: "node", latLng: platform } as Stop, stop: { id: "s", type: "node", latLng: stop } as Stop })
+    const stopAt = (platform: LatLng, stop = metres(0, 0)): { platform: Stop; stop: Stop } => ({ platform: { id: "p", type: "node", latLng: platform } as Stop, stop: { id: "s", type: "node", latLng: stop } as Stop })
     const nextTo = (collection: Collection, options: { alongStopPosition?: boolean } = { alongStopPosition: true }) =>
         sortStopsOnPath([collection], [west, north, east], options).map((entry) => `${entry.neighborId}${entry.also ? " also" : ""}`)
 

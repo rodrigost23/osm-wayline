@@ -469,8 +469,7 @@ export const checkForIssues = (
                 SEVERITY_LOW,
                 WARNING_STOPS_FAR_AWAY,
                 "Some stops are far away",
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                farAway.map((entry) => typedId(bestOf(entry.collection)!)),
+                farAway.map((entry) => typedId(bestOf(entry.collection))),
             ),
         )
 
@@ -484,8 +483,7 @@ export const checkForIssues = (
     // warning names them so ("node/104"), as the stops far away are named.
     const countByElement = (list: Collection[]): Map<string, number> => {
         const counts = new Map<string, number>()
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        for (const c of list) counts.set(typedId(bestOf(c)!), (counts.get(typedId(bestOf(c)!)) ?? 0) + 1)
+        for (const c of list) counts.set(typedId(bestOf(c)), (counts.get(typedId(bestOf(c))) ?? 0) + 1)
         return counts
     }
     const reached = countByElement(route.busStops)

@@ -28,7 +28,9 @@ export type Stop = {
     // and to measure to its nearest point (see nearestOnOutline)
     outline?: LatLng[]
 }
-export type Collection = { platform: Stop | null; stop: Stop | null }
+// A platform, with the stop position it is paired with or none, or a stop
+// position alone.
+export type Collection = { platform: Stop; stop: Stop | null } | { platform: null; stop: Stop }
 
 export const PLATFORM = "platform"
 export const STOP_POSITION = "stop_position"
@@ -49,7 +51,7 @@ export type UnmatchedMember = {
     description: string
 }
 
-export const bestOf = (collection: Collection): Stop | null => collection.platform ?? collection.stop
+export const bestOf = (collection: Collection): Stop => collection.platform ?? collection.stop
 export const typedId = (stop: { type: string; id: string | number }): string => `${stop.type}/${stop.id}`
 // The same for a relation member, which has a ref in place of an id.
 export const memberKey = (member: { type: string; ref: string | number }): string => `${member.type}/${member.ref}`
