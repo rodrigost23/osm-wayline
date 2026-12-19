@@ -15,7 +15,7 @@
     "noImplicitThis": true,
     "isolatedModules": true,
     "forceConsistentCasingInFileNames": true,
-    "skipLibCheck": true,
+    "skipLibCheck": false,
     "allowImportingTsExtensions": true,
     "types": [
       "node",

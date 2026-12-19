@@ -67,7 +67,6 @@ const MAX_TILE_ZOOM = 19
 const VIEW_STORAGE_KEY = `${KEY_PREFIX}mapView`
 
 // the first visit, without a view in the address: Washington State
-/** @type {import("./core/mapHash.ts").MapView} */
 const DEFAULT_VIEW: MapView = [47.3, -120.5, 7]
 
 const [defaultLat, defaultLng, defaultZoom] = initialMapView(window.location.hash, localStorage.getItem(VIEW_STORAGE_KEY), DEFAULT_VIEW)

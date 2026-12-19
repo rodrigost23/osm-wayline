@@ -117,11 +117,6 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
 
     // TODO(ts-migration): core's stop types and the engine's disagree (ids are numbers in one, text in the other), so they are cast
     for (const [index, collection] of (data.busStops as StopCollection[]).entries()) {
-        // @ts-expect-error TODO(ts-migration): unused, kept as it was
-        const isPlatform = collection.platform != null
-        // @ts-expect-error TODO(ts-migration): unused, kept as it was
-        const isStop = collection.stop != null
-
         // The badges say which of the stop's parts it has, stop position first as
         // in the design; one it lacks is shown dimmed, so that the columns line up.
         const badge = (element: StopElement | null | undefined, letter: string, className: string, title: string, missingTitle: string): string =>
