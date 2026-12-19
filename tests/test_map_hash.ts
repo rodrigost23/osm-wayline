@@ -1,9 +1,10 @@
 // The map view from the page's address, or the one kept from last time
-// (src/core/mapHash.js, page code).
+// (src/core/mapHash.ts, page code).
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { initialMapView, readMapHash } from "../src/core/mapHash.js"
+import { initialMapView, readMapHash } from "../src/core/mapHash.ts"
+import type { MapView } from "../src/core/mapHash.ts"
 
 test("an address without a map view asks for none", () => {
     assert.equal(readMapHash(""), null)
@@ -30,7 +31,7 @@ test("a latitude or longitude MapLibre cannot use is not a view", () => {
         assert.equal(readMapHash(`#map=6/52.232/${lng}`), null, `longitude ${lng}`)
 })
 
-const FALLBACK = [52.232, 21.0068, 6]
+const FALLBACK: MapView = [52.232, 21.0068, 6]
 
 test("the map opens at the view in the address first", () => {
     assert.deepEqual(initialMapView("#map=12/47.6/-122.3", "map=10/40.7/-74.0", FALLBACK), [47.6, -122.3, 12])

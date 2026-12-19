@@ -5,7 +5,7 @@
 import * as maplibregl from "maplibre-gl"
 // MapLibre looks for its worker next to its own script, which a bundle moves; this says where it is.
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url"
-import { initialMapView, readMapHash } from "./core/mapHash.js"
+import { initialMapView, readMapHash } from "./core/mapHash.ts"
 import { routeStyle } from "./core/routeStyle.js"
 import { KEY_PREFIX } from "./core/storageKeys.js"
 import { escapeHtml } from "./core/text.js"
@@ -28,6 +28,7 @@ const MAX_TILE_ZOOM = 19
 const VIEW_STORAGE_KEY = `${KEY_PREFIX}mapView`
 
 // the first visit, without a view in the address: Washington State
+/** @type {import("./core/mapHash.ts").MapView} */
 const DEFAULT_VIEW = [47.3, -120.5, 7]
 
 const [defaultLat, defaultLng, defaultZoom] = initialMapView(window.location.hash, localStorage.getItem(VIEW_STORAGE_KEY), DEFAULT_VIEW)
