@@ -46,6 +46,24 @@
     </div>
   </div>
 
+  <!-- A question that has to be answered (messageBox.ts, confirmDialog): it does not close on a
+       click outside it nor on Escape, and has no close button, only its two choices. -->
+  <div class="modal fade" id="confirm-modal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false"
+    aria-labelledby="confirm-modal-title" aria-describedby="confirm-modal-body">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header" data-state="warning">
+          <h5 class="modal-title" id="confirm-modal-title"></h5>
+        </div>
+        <div class="modal-body" id="confirm-modal-body"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" id="confirm-modal-cancel">Cancel</button>
+          <button type="button" class="btn" id="confirm-modal-confirm"></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="container-full-screen">
 
     <!-- Over the top of the map, to the right of the panel. In the middle: the changes made, while a

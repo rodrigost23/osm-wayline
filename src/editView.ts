@@ -2,6 +2,7 @@
 // age of the data, unsaved changes, the warnings about the route), and the
 // buttons to leave it, start over, refresh and finish. Its tags are in
 // tagEditor.ts.
+import { confirmDialog } from "./confirmBox.ts"
 import { describeError } from "./engineClient.ts"
 import type { Draft } from "./core/drafts.ts"
 import { removeDraft } from "./core/drafts.ts"
@@ -501,9 +502,19 @@ editBackBtn.onclick = () => session.clear()
 
 // Drops the changes and loads the relation again, as it is on OpenStreetMap
 // now, with freshly downloaded map data.
-const startOver = () => {
+const startOver = async () => {
     if (session.relationId === null) return
-    if (session.edited && !confirm("Discard your changes to this relation and load it as it is on OpenStreetMap?")) return
+    if (
+        session.edited &&
+        !(await confirmDialog({
+            title: "Start over?",
+            body: "Your changes to this relation will be discarded, and it will be loaded as it is on OpenStreetMap.",
+            confirmLabel: "Discard and reload",
+        }))
+    )
+        return
+    // the question may have been open a while
+    if (session.relationId === null) return
 
     const id = session.relationId
     removeDraft(id)

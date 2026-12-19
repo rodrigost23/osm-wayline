@@ -5,6 +5,7 @@ import type { Draft } from "./core/drafts.ts"
 import type { QueryResult } from "./core/session.ts"
 import type { DownloadHistory } from "./engine/overpass.ts"
 import { escapeHtml, formatSavedAt, unsupportedWaysHtml } from "./core/text.ts"
+import { confirmDialog } from "./confirmBox.ts"
 import { showMessage } from "./messageBox.ts"
 import { session } from "./session.ts"
 import { wantSubmit } from "./views.ts"
@@ -215,8 +216,13 @@ const renderDraftsList = (): void => {
         discard.title = "Discard these changes"
         discard.setAttribute("aria-label", `Discard your unsaved changes to relation ${draft.relationId}`)
         discard.innerHTML = '<span class="icon" aria-hidden="true">close</span>'
-        discard.onclick = () => {
-            if (!confirm(`Discard your unsaved changes to relation ${draft.relationId}?`)) return
+        discard.onclick = async () => {
+            const go = await confirmDialog({
+                title: "Discard your changes?",
+                body: `Your unsaved changes to relation ${draft.relationId} will be lost.`,
+                confirmLabel: "Discard changes",
+            })
+            if (!go) return
             removeDraft(draft.relationId)
             renderDraftsList()
         }
