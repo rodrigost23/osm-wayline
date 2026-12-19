@@ -1565,6 +1565,11 @@
   font-weight: 600;
 }
 
+/* while the route has errors no stop can be checked off */
+.route-summary-item button.stop-icon:disabled {
+  cursor: not-allowed;
+}
+
 /* the list while a change is being calculated */
 .route-summary-stale {
   opacity: .5;
@@ -1628,7 +1633,7 @@
   transition-timing-function: var(--wl-ease-state);
 }
 
-.route-summary-item button.stop-icon:hover {
+.route-summary-item button.stop-icon:not(:disabled):hover {
   background: var(--wl-primary-soft);
   color: var(--wl-primary);
 }

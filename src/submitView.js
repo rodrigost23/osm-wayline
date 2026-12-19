@@ -8,7 +8,7 @@ import { showCheckedStops } from "./busStopsLayer.js"
 import { collectionKey, stopKeys, stopKindOf } from "./core/stops.js"
 import { escapeHtml, stopNameHtml, styleStopName } from "./core/text.js"
 import { pinPlacer } from "./core/visibility.js"
-import { SEVERITY_LOW } from "./engine/codes.js"
+import { SEVERITY_HIGH } from "./engine/codes.js"
 import { loginAndReturn } from "./loginReturn.js"
 import { slideTo } from "./map.js"
 import { showMessage } from "./messageBox.js"
@@ -50,6 +50,10 @@ let shownCollections = []
 // marks, and are not new when the gap is mended. A route without errors settles the list.
 let heldKeys = new Set()
 
+// Whether stops can be checked off: not while the route has errors, as it may be cut short and
+// its list of stops is not the route's yet.
+let ticking = true
+
 const placeKeys = (busStops) => {
     const passes = new Map()
     return busStops.map((collection) => {
@@ -67,24 +71,26 @@ const forgetChecks = () => {
     shownSignature = null
     shownCollections = []
     heldKeys = new Set()
+    ticking = true
     routeSummary.innerHTML = ""
     showCheckedOnMap()
 }
 
-// complete: whether the route has no errors, so that its stops are all the route's stops
-const processRouteStops = (data, complete) => {
+// blocked: whether the route has errors, so that its stops may not be all the route's stops
+const processRouteStops = (data, blocked) => {
     // the vehicle of the route, as on the map pins
     const stopKind = stopKindOf(session.tags)
 
     const keys = placeKeys(data.busStops)
-    const signature = `${stopKind}|${keys.join("|")}`
+    const signature = `${stopKind}|${blocked}|${keys.join("|")}`
     if (signature === shownSignature) return
 
     // a stop that was not in the list before, nor held, is marked
     const previousKeys = shownKeys === null ? null : new Set(shownKeys)
     const added = previousKeys === null ? [] : keys.filter((key) => !previousKeys.has(key) && !heldKeys.has(key))
 
-    if (complete) {
+    ticking = !blocked
+    if (!blocked) {
         // a stop taken off the route loses its check and its mark: one put back
         // (or added again elsewhere) is to be checked again
         checked = new Set(keys.filter((key) => checked.has(key)))
@@ -169,8 +175,10 @@ const showChecks = () => {
         item.classList.toggle("route-summary-item-checked", isChecked)
         item.classList.toggle("route-summary-item-new", marked.has(shownKeys[index]))
 
-        const icon = item.querySelector(".stop-icon")
-        icon.title = isChecked ? "Take the check off" : "Check off, with the stops before it"
+        const icon = /** @type {HTMLButtonElement} */ (item.querySelector(".stop-icon"))
+        icon.disabled = !ticking
+        if (!ticking) icon.title = "Fix the route's errors to check off stops"
+        else icon.title = isChecked ? "Take the check off" : "Check off, with the stops before it"
         icon.setAttribute("aria-pressed", String(isChecked))
         icon.setAttribute("aria-label", `Stop ${index + 1}, ${isChecked ? "checked off" : "not checked off"}`)
     }
@@ -221,11 +229,12 @@ onViewShown((name) => {
 // route that was worked out, whatever its warnings and errors: the stops are
 // what those are about. Only a calculation that failed leaves it as it was.
 // A route with errors can be cut short, so the stops it leaves out are held
-// (see heldKeys) rather than taken off the list's checks.
+// (see heldKeys) rather than taken off the list's checks, and no stop can be
+// checked off until the errors are fixed.
 session.on("route", ({ route }) => {
     routeSummary.classList.toggle("route-summary-stale", !route)
     submitDownloadBtn.disabled = !route
-    if (route) processRouteStops(route, route.warnings.every((warning) => warning.severity === SEVERITY_LOW))
+    if (route) processRouteStops(route, route.warnings.some((warning) => warning.severity === SEVERITY_HIGH))
     updateUploadButton()
 })
 
