@@ -8,10 +8,10 @@ import { setMapHandlers, setRouteColour, showWays } from "./mapView.js"
 import { session } from "./session.js"
 import { showContextMenu } from "./waysEndpoint.js"
 
-// The route is drawn in its colour tag, with the changes made to it.
+// The route is drawn in its colour tag, with the changes made to it: session.tags already has
+// them, so a colour taken off is gone from it too.
 const drawColour = () => {
-    const changed = session.tags && Object.hasOwn(session.tags, "colour")
-    setRouteColour(!session.relationTags ? null : changed ? session.tags.colour : tagValue(session.relationTags, "colour"))
+    setRouteColour(session.tags ? tagValue(session.tags, "colour") : null)
 }
 
 // Shown are the members of the route and the ways connected to them.

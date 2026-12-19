@@ -11,6 +11,9 @@ let entryExitShown = null // the entryExit of the popup that is open, as given
 // The choices of entry and exit at a stop (see ENTRY_EXIT_CHOICES), as the popup shows them.
 const CHOICE_TEXT = { entry_and_exit: "Board & exit", entry_only: "Board only (entry_only)", exit_only: "Exit only (exit_only)" }
 
+// the mark after the choice in effect
+const CHECK_HTML = '<span class="material-symbols-outlined map-menu-check" aria-hidden="true">check</span>'
+
 export function clearBusStopsPopup() {
     closePopup?.()
     closePopup = null
@@ -25,7 +28,12 @@ export function markEntryExit(choice) {
     for (const button of document.querySelectorAll("button[data-choice]")) {
         const active = button.dataset.choice === choice
         button.classList.toggle("active", active)
-        button.setAttribute("aria-pressed", String(active))
+        button.classList.toggle("is-active", active)
+        button.setAttribute("aria-checked", String(active))
+        // the check after the label, as showContextMenu draws it
+        const check = button.querySelector(".map-menu-check")
+        if (active && !check) button.insertAdjacentHTML("beforeend", CHECK_HTML)
+        else if (!active) check?.remove()
     }
 }
 
@@ -45,7 +53,7 @@ export function showContextMenu(latLng, stop, entryExit = null, position = null)
                       role: "menuitemradio",
                       label: text,
                       className: active ? "is-active active" : "",
-                      trailing: active ? '<span class="material-symbols-outlined map-menu-check" aria-hidden="true">check</span>' : "",
+                      trailing: active ? CHECK_HTML : "",
                       attrs: `data-choice="${choice}" aria-checked="${active}"`,
                   })
               })
