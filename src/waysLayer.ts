@@ -18,8 +18,15 @@ const drawColour = () => {
 const draw = () => {
     drawColour()
     const ways = session.ways
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    showWays(ways ? visibleWayIds(ways).map((wayId) => ways[wayId]!) : [])
+    showWays(
+        ways
+            ? visibleWayIds(ways).map((wayId) => {
+                  const way = ways[wayId]
+                  if (!way) throw new Error(`Way ${wayId} is shown but not loaded`)
+                  return way
+              })
+            : [],
+    )
 }
 
 session.on("load", ({ data, merge }) => {

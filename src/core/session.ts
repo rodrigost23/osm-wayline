@@ -245,8 +245,11 @@ export const createSession = () => {
             else stops[index]!.entryExit = choice
         }
 
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        for (const [id, member] of changes.ways) ways[id]!.member = member
+        for (const [id, member] of changes.ways) {
+            const way = ways[id]
+            if (!way) throw new Error(`Way ${id} is changed but not loaded`)
+            way.member = member
+        }
 
         for (const [node, turn] of changes.turnNodes ?? []) {
             if (turn) turnNodes.add(node)

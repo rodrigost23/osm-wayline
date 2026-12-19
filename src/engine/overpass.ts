@@ -228,22 +228,21 @@ export const isRoutable = (tags: Tags, routeType: string): boolean => {
     if (routeType === "tram") return true // everything the query returns is routable
     if (routeType !== "bus") throw new Error(`Unsupported route type '${routeType}'`)
 
-    // has() is false for a way with no highway tag
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const highwayValid = ROUTABLE_HIGHWAY.has(tags["highway"]!)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const highwayDesignatedValid = ROUTABLE_HIGHWAY_DESIGNATED.has(tags["highway"]!)
+    // a way with no highway tag is neither
+    const highway = tags["highway"]
+    const highwayValid = highway !== undefined && ROUTABLE_HIGHWAY.has(highway)
+    const highwayDesignatedValid = highway !== undefined && ROUTABLE_HIGHWAY_DESIGNATED.has(highway)
 
+    const motorVehicle = tags["motor_vehicle"]
+    const access = tags["access"]
     let accessDesignated = false
     let accessValid = true
 
     if ("bus:conditional" in tags) accessDesignated = accessValid = true
     else if ("bus" in tags) accessDesignated = accessValid = tags["bus"] !== "no"
     else if ("psv" in tags) accessDesignated = accessValid = tags["psv"] !== "no"
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    else if ("motor_vehicle" in tags) accessValid = !NO_ACCESS.has(tags["motor_vehicle"]!)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    else if ("access" in tags) accessValid = !NO_ACCESS.has(tags["access"]!)
+    else if (motorVehicle !== undefined) accessValid = !NO_ACCESS.has(motorVehicle)
+    else if (access !== undefined) accessValid = !NO_ACCESS.has(access)
 
     const noAreaValid = (tags["area"] ?? "no") === "no"
 
@@ -257,9 +256,8 @@ export const isRoutable = (tags: Tags, routeType: string): boolean => {
 export const isRoutableMember = (tags: Tags, routeType: string): boolean => {
     if (routeType === "tram") return true
     if (routeType !== "bus") throw new Error(`Unsupported route type '${routeType}'`)
-    // has() is false for a way with no highway tag
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    return (ROUTABLE_HIGHWAY.has(tags["highway"]!) || ROUTABLE_HIGHWAY_DESIGNATED.has(tags["highway"]!)) && (tags["area"] ?? "no") === "no"
+    const highway = tags["highway"]
+    return highway !== undefined && (ROUTABLE_HIGHWAY.has(highway) || ROUTABLE_HIGHWAY_DESIGNATED.has(highway)) && (tags["area"] ?? "no") === "no"
 }
 
 // Which way a route's vehicles may go along a way: 1 in the direction it is
@@ -278,10 +276,12 @@ const PREFERRED_DIRECTIONS: Record<string, number> = { forward: 1, backward: -1 
 export const onewayOf = (tags: Tags, routeType = "bus"): number => {
     const keys = ONEWAY_KEYS[routeType]
     if (!keys) throw new Error(`Unsupported route type '${routeType}'`)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    for (const key of keys) if (key in tags) return ONEWAY_VALUES[tags[key]!] ?? 0
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    if (routeType === "tram" && "railway:preferred_direction" in tags) return PREFERRED_DIRECTIONS[tags["railway:preferred_direction"]!] ?? 0
+    for (const key of keys) {
+        const value = tags[key]
+        if (value !== undefined) return ONEWAY_VALUES[value] ?? 0
+    }
+    const preferredDirection = tags["railway:preferred_direction"]
+    if (routeType === "tram" && preferredDirection !== undefined) return PREFERRED_DIRECTIONS[preferredDirection] ?? 0
     return tags["junction"] === "roundabout" ? 1 : 0
 }
 

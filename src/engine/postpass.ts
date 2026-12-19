@@ -194,9 +194,9 @@ const isRoad = (way: { id: number; tags?: Tags; nodes?: number[] }, routeType: s
     if (!way.nodes?.length) return false
     if (routeType === "bus")
         return "highway" in tags && !("footway" in tags) && (isRoutable(tags, routeType) || (memberWays.has(way.id) && isRoutableMember(tags, routeType)))
-    // includes() is false for a way with no railway tag
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    if (routeType === "tram") return TRAM_TRACK.includes(tags["railway"]!)
+    // a way with no railway tag is no tram track
+    const railway = tags["railway"]
+    if (routeType === "tram") return railway !== undefined && TRAM_TRACK.includes(railway)
     throw new Error(`Unsupported route type '${routeType}'`)
 }
 
@@ -340,8 +340,11 @@ export class Postpass extends Overpass {
         const roadIds = new Set<number>((await this._sql(buildRoadsSql(cellBbs, routeType, memberWays))).map((row) => row.osm_id))
         const candidateIds: Record<ElementType, Set<number>> = { node: new Set(), way: new Set(), relation: new Set() }
         // the osm_type of the rows is N, W or R
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        for (const row of await this._sql(buildStopsSql(cellBbsExpanded))) candidateIds[TYPES[row.osm_type]!].add(row.osm_id)
+        for (const row of await this._sql(buildStopsSql(cellBbsExpanded))) {
+            const type = TYPES[row.osm_type]
+            if (type === undefined) throw new Error(`Unexpected osm_type '${row.osm_type}' from Postpass`)
+            candidateIds[type].add(row.osm_id)
+        }
         const stopAreaIds = await this._stopAreaIds(cellBbsExpanded)
         // turn restrictions are for buses (see turnRestrictions.ts)
         const restrictionIds: Set<number> = routeType === "bus" ? await this._restrictionIds(cellBbs) : new Set()

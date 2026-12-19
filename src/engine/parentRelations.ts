@@ -168,9 +168,9 @@ const checkRelation = (kind: Kind, tags: Tags, members: Member[], nodesOf: Nodes
         const allowed: Record<string, string[]> = { to: ["node", "way"], from: ["node", "way"], intersection: ["node"], sign: ["node"] }
         for (const member of members) {
             if (member.role === "via") return unsupported("via ways in a destination sign are not supported")
-            if (!(member.role in allowed)) return invalid(`${describe(member)} has the role "${member.role}"`)
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            if (!allowed[member.role]!.includes(member.type)) return invalid(`${describe(member)} cannot have the role "${member.role}"`)
+            const types = allowed[member.role]
+            if (types === undefined) return invalid(`${describe(member)} has the role "${member.role}"`)
+            if (!types.includes(member.type)) return invalid(`${describe(member)} cannot have the role "${member.role}"`)
         }
         if (role("to").length !== 1) return invalid(`it has ${role("to").length} "to" members, not one`)
         if (role("intersection").length > 1) return invalid("it has more than one intersection node")
@@ -195,9 +195,9 @@ const checkRelation = (kind: Kind, tags: Tags, members: Member[], nodesOf: Nodes
     const values = restriction ? restrictionValues(tags) : new Set<string>()
     const allowed: Record<string, string[]> = { from: ["way"], via: ["node", "way"], to: ["way"], ...(restriction ? { location_hint: ["node"] } : {}) }
     for (const member of members) {
-        if (!(member.role in allowed)) return invalid(`${describe(member)} has the role "${member.role}"`)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (!allowed[member.role]!.includes(member.type)) return invalid(`${describe(member)} cannot have the role "${member.role}"`)
+        const types = allowed[member.role]
+        if (types === undefined) return invalid(`${describe(member)} has the role "${member.role}"`)
+        if (!types.includes(member.type)) return invalid(`${describe(member)} cannot have the role "${member.role}"`)
     }
 
     const from = role("from")

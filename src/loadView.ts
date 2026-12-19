@@ -72,10 +72,10 @@ const showOpening = (openingId: number | null = null): void => {
     for (const row of openingRows) {
         row.classList.remove("is-opening")
         const sub = row.querySelector<HTMLElement>(".route-row-sub")
-        if (sub && "was" in sub.dataset) {
-            if (sub.dataset["was"] === "") sub.remove()
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            else sub.textContent = sub.dataset["was"]!
+        const was = sub?.dataset["was"]
+        if (sub && was !== undefined) {
+            if (was === "") sub.remove()
+            else sub.textContent = was
             delete sub.dataset["was"]
         }
     }
