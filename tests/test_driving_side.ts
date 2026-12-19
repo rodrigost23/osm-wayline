@@ -1,10 +1,10 @@
-// Which side of the road traffic keeps to (src/engine/drivingSide.js).
+// Which side of the road traffic keeps to (src/engine/drivingSide.ts).
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { isLeftHandTraffic } from "../src/engine/drivingSide.js"
+import { isLeftHandTraffic } from "../src/engine/drivingSide.ts"
 
-const LEFT = {
+const LEFT: Record<string, [lat: number, lon: number]> = {
     London: [51.5, -0.12],
     Belfast: [54.6, -5.93],
     Dublin: [53.35, -6.26],
@@ -21,7 +21,7 @@ const LEFT = {
     "Charlotte Amalie, US Virgin Islands": [18.34, -64.93],
 }
 
-const RIGHT = {
+const RIGHT: Record<string, [lat: number, lon: number]> = {
     Seattle: [47.6, -122.3],
     Paris: [48.85, 2.35],
     Kraków: [50.06, 19.94],

@@ -2,34 +2,35 @@
 // defined by the rapidfuzz library.
 
 // strings are compared by character, not by UTF-16 unit
-const chars = (s) => Array.from(s)
-const tokens = (s) => s.split(/\s+/).filter(Boolean)
-const sortedJoin = (words) => [...words].sort().join(" ")
+const chars = (s: string): string[] => Array.from(s)
+const tokens = (s: string): string[] => s.split(/\s+/).filter(Boolean)
+const sortedJoin = (words: Iterable<string>): string => [...words].sort().join(" ")
 
-const lcsLength = (s1, s2) => {
+// every index read below is inside the lists
+const lcsLength = (s1: string[], s2: string[]): number => {
     if (s1.length < s2.length) [s1, s2] = [s2, s1]
     if (s2.length === 0) return 0
-    let previous = new Array(s2.length + 1).fill(0)
+    let previous: number[] = new Array(s2.length + 1).fill(0)
     for (const c1 of s1) {
         const current = [0]
-        for (let j = 0; j < s2.length; j++) current.push(c1 === s2[j] ? previous[j] + 1 : Math.max(previous[j + 1], current[j]))
+        for (let j = 0; j < s2.length; j++) current.push(c1 === s2[j] ? previous[j]! + 1 : Math.max(previous[j + 1]!, current[j]!))
         previous = current
     }
-    return previous[s2.length]
+    return previous[s2.length]!
 }
 
-const indelDistance = (s1, s2) => s1.length + s2.length - 2 * lcsLength(s1, s2)
-const normDistance = (dist, lensum) => (lensum ? 100 - (100 * dist) / lensum : 100)
+const indelDistance = (s1: string[], s2: string[]): number => s1.length + s2.length - 2 * lcsLength(s1, s2)
+const normDistance = (dist: number, lensum: number): number => (lensum ? 100 - (100 * dist) / lensum : 100)
 
-export const ratio = (s1, s2) => {
+export const ratio = (s1: string, s2: string): number => {
     const a = chars(s1)
     const b = chars(s2)
     return normDistance(indelDistance(a, b), a.length + b.length)
 }
 
-const tokenSortRatio = (s1, s2) => ratio(sortedJoin(tokens(s1)), sortedJoin(tokens(s2)))
+const tokenSortRatio = (s1: string, s2: string): number => ratio(sortedJoin(tokens(s1)), sortedJoin(tokens(s2)))
 
-const tokenSetRatio = (s1, s2) => {
+const tokenSetRatio = (s1: string, s2: string): number => {
     const tokensA = new Set(tokens(s1))
     const tokensB = new Set(tokens(s2))
     if (tokensA.size === 0 || tokensB.size === 0) return 0
@@ -59,11 +60,15 @@ const tokenSetRatio = (s1, s2) => {
     return Math.max(result, sectABRatio, sectBARatio)
 }
 
-export const tokenRatio = (s1, s2) => Math.max(tokenSetRatio(s1, s2), tokenSortRatio(s1, s2))
+export const tokenRatio = (s1: string, s2: string): number => Math.max(tokenSetRatio(s1, s2), tokenSortRatio(s1, s2))
 
 // Returns [[choice, score, index]] with score >= scoreCutoff, best first.
-export const extract = (query, choices, { scorer = tokenRatio, scoreCutoff = 0, limit = 5 } = {}) => {
-    const results = []
+export const extract = (
+    query: string,
+    choices: Iterable<string>,
+    { scorer = tokenRatio, scoreCutoff = 0, limit = 5 }: { scorer?: (s1: string, s2: string) => number; scoreCutoff?: number; limit?: number | null } = {},
+): [choice: string, score: number, index: number][] => {
+    const results: [choice: string, score: number, index: number][] = []
     for (const [index, choice] of [...choices].entries()) {
         const score = scorer(query, choice)
         if (score >= scoreCutoff) results.push([choice, score, index])

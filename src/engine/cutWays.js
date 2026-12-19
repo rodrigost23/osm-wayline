@@ -39,8 +39,8 @@
 // order to handle a ring that starts part-way round). The pieces come from the
 // piece numbers and the directions alone, so the member list can be made
 // without the pieces' nodes.
-import { elementId, splitElementId } from "./elementId.js"
-import { AssertionError } from "./errors.js"
+import { elementId, splitElementId } from "./elementId.ts"
+import { AssertionError } from "./errors.ts"
 
 // The stretches of a path (route.ways: { way: { id }, reversed_latLngs }, an
 // entry without reversed_latLngs driven forwards): { id } for a way that is not

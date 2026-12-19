@@ -8,7 +8,7 @@
 // is no such node (the roundabout map), running it deselects the pieces the
 // route does not use, which splits the ways it uses only part of.
 import { readFileSync } from "node:fs"
-import { WARNING_RELATION_INVALID, WARNING_RELATION_NOT_UPDATED } from "../../src/engine/codes.js"
+import { WARNING_RELATION_INVALID, WARNING_RELATION_NOT_UPDATED } from "../../src/engine/codes.ts"
 import { createEngine } from "../../src/engine/engine.js"
 import { parseXml } from "../../src/engine/xml.js"
 import { calcInput } from "./calcInput.mjs"

@@ -1,11 +1,11 @@
 // From a calculated route to the relation's member list, and to the osmChange
 // document that updates the relation (and splits ways where the route uses
 // only part of one, as cutWays.js describes).
-import { ERROR_RELATION_CONFLICT, ERROR_RELATIONS_NOT_UPDATED, ERROR_WAY_CONFLICT } from "./codes.js"
-import { BUS_COLLECTION_SEARCH_AREA, CHANGESET_ID_PLACEHOLDER, CREATED_BY } from "./config.js"
+import { ERROR_RELATION_CONFLICT, ERROR_RELATIONS_NOT_UPDATED, ERROR_WAY_CONFLICT } from "./codes.ts"
+import { BUS_COLLECTION_SEARCH_AREA, CHANGESET_ID_PLACEHOLDER, CREATED_BY } from "./config.ts"
 import { cutForUpload, cutMemberIds, joinedNodes } from "./cutWays.js"
-import { elementId, splitElementId } from "./elementId.js"
-import { ApiError, AssertionError } from "./errors.js"
+import { elementId, splitElementId } from "./elementId.ts"
+import { ApiError, AssertionError } from "./errors.ts"
 import { haversineDistance, latLngKey } from "./geo.js"
 import { KIND_ALL_PIECES, relationKind, relationLabel, relationTags, updateMembers } from "./parentRelations.js"
 import { bestOf, isStopRole, typedId } from "./stops.js"

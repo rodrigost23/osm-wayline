@@ -1,10 +1,11 @@
 // Minimum-cost assignment of every row to a distinct column (the Hungarian
 // algorithm, shortest augmenting paths with potentials). Requires
-// rows <= columns. Returns [rowIndices, colIndices], rows ascending.
-export const linearSumAssignment = (cost) => {
+// rows <= columns, and every row as long. Returns [rowIndices, colIndices],
+// rows ascending.
+export const linearSumAssignment = (cost: number[][]): [rows: number[], columns: number[]] => {
     const n = cost.length
     if (n === 0) return [[], []]
-    const m = cost[0].length
+    const m = cost[0]!.length
     if (n > m) throw new Error("linearSumAssignment requires rows <= columns")
 
     // 1-indexed
@@ -21,12 +22,12 @@ export const linearSumAssignment = (cost) => {
         do {
             used[j0] = true
             const i0 = match[j0]
-            const row = cost[i0 - 1]
+            const row = cost[i0 - 1]!
             let delta = Infinity
             let j1 = 0
             for (let j = 1; j <= m; j++) {
                 if (used[j]) continue
-                const cur = row[j - 1] - u[i0] - v[j]
+                const cur = row[j - 1]! - u[i0] - v[j]
                 if (cur < minv[j]) {
                     minv[j] = cur
                     way[j] = j0
@@ -51,7 +52,7 @@ export const linearSumAssignment = (cost) => {
         } while (j0 !== 0)
     }
 
-    const pairs = []
+    const pairs: [row: number, column: number][] = []
     for (let j = 1; j <= m; j++) if (match[j]) pairs.push([match[j] - 1, j - 1])
     pairs.sort((a, b) => a[0] - b[0] || a[1] - b[1])
     return [pairs.map((p) => p[0]), pairs.map((p) => p[1])]

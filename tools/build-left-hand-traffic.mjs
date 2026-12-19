@@ -1,4 +1,4 @@
-// Builds src/engine/leftHandTraffic.js, the outlines of the places that
+// Builds src/engine/leftHandTraffic.ts, the outlines of the places that
 // drive on the left, from the borders of country-coder
 // (https://github.com/rapideditor/country-coder, ISC licence), which iD and
 // Rapid use for the same question.
@@ -15,7 +15,7 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
-const OUT = join(ROOT, "src/engine/leftHandTraffic.js")
+const OUT = join(ROOT, "src/engine/leftHandTraffic.ts")
 
 const [bordersPath, commit] = process.argv.slice(2)
 if (!bordersPath || !commit) {
@@ -76,5 +76,6 @@ const header = `// The places that drive on the left: [{ name, bbox: [minLon, mi
 `
 
 const body = territories.map((t) => `    ${JSON.stringify(t)},`).join("\n")
-writeFileSync(OUT, `${header}\nexport const LEFT_HAND_TRAFFIC = [\n${body}\n]\n`)
+const type = "export type Territory = { name: string; bbox: [minLon: number, minLat: number, maxLon: number, maxLat: number]; polygons: number[][][] }"
+writeFileSync(OUT, `${header}\n${type}\n\nexport const LEFT_HAND_TRAFFIC: Territory[] = [\n${body}\n]\n`)
 console.log(`${territories.length} territories, ${territories.reduce((n, t) => n + t.polygons.flat(2).length / 2, 0)} points`)

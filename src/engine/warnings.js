@@ -1,5 +1,5 @@
 // Checks on a calculated route. A warning is { severity, code, message, extra }:
-// the code says which warning it is (see codes.js), the message says it in English.
+// the code says which warning it is (see codes.ts), the message says it in English.
 import {
     SEVERITY_HIGH,
     SEVERITY_LOW,
@@ -22,7 +22,7 @@ import {
     WARNING_WAYS_AFTER_END,
     WARNING_WAYS_BEFORE_START,
     WARNING_WAYS_NOT_USED,
-} from "./codes.js"
+} from "./codes.ts"
 import { latLngKey } from "./geo.js"
 import { relationLabel } from "./parentRelations.js"
 import { endsWhereItStarts, isRoundtrip } from "./relationBuilder.js"

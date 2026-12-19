@@ -1,5 +1,5 @@
 // Coordinates are [lat, lon] arrays in degrees unless a name says otherwise.
-import { DOWNLOAD_RELATION_GRID_SIZE } from "./config.js"
+import { DOWNLOAD_RELATION_GRID_SIZE } from "./config.ts"
 
 export const EARTH_RADIUS = 6_371_000
 

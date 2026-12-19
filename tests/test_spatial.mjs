@@ -2,7 +2,7 @@
 // assignment solver: checked against brute force.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { linearSumAssignment } from "../src/engine/assignment.js"
+import { linearSumAssignment } from "../src/engine/assignment.ts"
 import { HaversineIndex, connectedComponents } from "../src/engine/spatial.js"
 import { makeRandom } from "./support/random.mjs"
 

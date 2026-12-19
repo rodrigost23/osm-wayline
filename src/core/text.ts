@@ -8,7 +8,7 @@ import {
     ERROR_POSTPASS_UNREACHABLE,
     ERROR_RELATION_CONFLICT,
     ERROR_WAY_CONFLICT,
-} from "../engine/codes.js"
+} from "../engine/codes.ts"
 
 // What the text of a stop is made from: the names, kinds and tags of its two elements, as a
 // StopCollection has them (see stops.ts).
@@ -70,7 +70,7 @@ export const stopLabel = (collection: NamedCollection): string => {
 const ELEMENT_TYPES: readonly unknown[] = ["node", "way", "relation"]
 
 // The members of the relation that the editor did not load (the warning
-// members_not_loaded, see engine/codes.js), as a list of links to them on
+// members_not_loaded, see engine/codes.ts), as a list of links to them on
 // OpenStreetMap with the role after each. Returns HTML.
 export const hiddenMembersHtml = (members: { type: unknown; id: unknown; role?: string }[] | null | undefined): string => {
     const items = (members ?? [])
@@ -108,7 +108,7 @@ export const styleStopName = (name: string): string =>
     )
 
 // What the user can do in this page about an error of the engine, by the
-// error's code (see engine/codes.js). The engine says what went wrong; the
+// error's code (see engine/codes.ts). The engine says what went wrong; the
 // names of the page's buttons and settings belong here.
 const OVERPASS_ADVICE = "You can also set a different Overpass endpoint in Settings."
 const POSTPASS_ADVICE = 'You can also set "Download from" to Overpass in Settings.'

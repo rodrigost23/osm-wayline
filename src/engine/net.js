@@ -1,8 +1,8 @@
 // HTTP layer. The transport is a function, so tests and other hosts can
 // record, replay or replace the traffic:
 //   transport(method, url, body, headers, timeoutSeconds) -> { status, text }
-import { VERSION } from "./config.js"
-import { HttpStatusError, NetworkError } from "./errors.js"
+import { VERSION } from "./config.ts"
+import { HttpStatusError, NetworkError } from "./errors.ts"
 
 // Outside of a browser the engine has to say who is asking: the OpenStreetMap
 // API turns away clients with a generic User-Agent. A browser sends its own,

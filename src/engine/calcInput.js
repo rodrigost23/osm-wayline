@@ -1,6 +1,6 @@
 // Builds the input of calc_route from what query returned and what the user
 // chose since. The page, the tests and scripts all use this one function.
-import { baseWayId } from "./elementId.js"
+import { baseWayId } from "./elementId.ts"
 import { typedId } from "./stops.js"
 
 // What the user can choose for a stop, which overrides every other rule for

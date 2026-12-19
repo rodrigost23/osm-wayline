@@ -23,7 +23,7 @@ import {
     WARNING_WAYS_AFTER_END,
     WARNING_WAYS_BEFORE_START,
     WARNING_WAYS_NOT_USED,
-} from "./engine/codes.js"
+} from "./engine/codes.ts"
 import { bestOf, typedId } from "./engine/stops.js"
 import { onDraftChangedElsewhere, onDraftSaveFailure, saveCurrentDraft } from "./draftSaver.js"
 import { loadRelation } from "./loadView.js"

@@ -1,11 +1,11 @@
 // Downloading the map around a route from Overpass, and turning it into the
 // ways (cut at intersections) and stop collections the editor works with.
-import { DEFAULT_OVERPASS_API_INTERPRETER, DOWNLOAD_RELATION_GRID_CELL_EXPAND, DOWNLOAD_RELATION_WAY_BB_EXPAND, randomHex } from "./config.js"
-import { baseWayId, elementId } from "./elementId.js"
-import { ApiError, HttpStatusError, NetworkError, assert } from "./errors.js"
+import { DEFAULT_OVERPASS_API_INTERPRETER, DOWNLOAD_RELATION_GRID_CELL_EXPAND, DOWNLOAD_RELATION_WAY_BB_EXPAND, randomHex } from "./config.ts"
+import { baseWayId, elementId } from "./elementId.ts"
+import { ApiError, HttpStatusError, NetworkError, assert } from "./errors.ts"
 import { bboxContains, bboxFromGridCells, bboxString, cellKey, extendBboxDegrees, extendBboxMeters, gridCells, lengthAndMidpoint } from "./geo.js"
 import { bestOf, buildStopCollections, memberKey, stopFromData, typedId } from "./stops.js"
-import { TtlCache } from "./ttlCache.js"
+import { TtlCache } from "./ttlCache.ts"
 import { buildTurnRestrictions } from "./turnRestrictions.js"
 
 // Splits a list of elements at the "count" elements that end each part.

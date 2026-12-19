@@ -3,7 +3,7 @@
 // Changes are { key: value }, with null for a tag that is taken off. They are
 // kept apart from the tags, not as a finished set of tags: what is uploaded is
 // the relation as it is on OpenStreetMap with only these tags changed.
-import { TAG_MAX_LENGTH } from "./config.js"
+import { TAG_MAX_LENGTH } from "./config.ts"
 
 // "bus" or "tram" for a PTv2 route relation that can be edited, otherwise null.
 export const getRouteType = (tags) => {

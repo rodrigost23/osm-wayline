@@ -15,8 +15,8 @@
 // - Roads mapped as areas are not looked up; isRoutable() rejects them anyway.
 // - Turn restrictions are found by type=restriction. Those with the old
 //   type=restriction:bus and the like are not found.
-import { DEFAULT_POSTPASS_API_INTERPRETER } from "./config.js"
-import { HttpStatusError } from "./errors.js"
+import { DEFAULT_POSTPASS_API_INTERPRETER } from "./config.ts"
+import { HttpStatusError } from "./errors.ts"
 import { bboxContains, center } from "./geo.js"
 import { batches, gatherLimited } from "./openstreetmap.js"
 import { needsAllMemberWays, relationTags } from "./parentRelations.js"

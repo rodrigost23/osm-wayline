@@ -47,7 +47,7 @@ The methods are `configure`, `routes_in_view`, `query`, `calc_route`, `check_spl
 `download_osm_change` and `upload_osm`;
 [engine.js](../src/engine/engine.js) describes each. They take and return plain JSON data.
 Every warning on a calculated route has a `code` that says which warning it is, and so have the
-errors a caller may want to tell apart; [codes.js](../src/engine/codes.js) lists them. The
+errors a caller may want to tell apart; [codes.ts](../src/engine/codes.ts) lists them. The
 texts are English and for people: tell cases apart by the code. `createEngine({ transport })`
 replaces the network, which is how the tests run it on recorded and made-up data. The parts can
 be used on their own too: [route.js](../src/engine/route.js) is the path search,
@@ -72,8 +72,8 @@ it:
 | The relation's tags and the user's changes to them: what a tag can be changed to, what a new key may look like, and that only changed tags are touched on upload | [tags.js](../src/engine/tags.js) |
 | How the ways a route uses are cut for upload | [cutWays.js](../src/engine/cutWays.js) |
 | The other relations of a way that is cut | [parentRelations.js](../src/engine/parentRelations.js) |
-| Which side of the road traffic keeps to | [drivingSide.js](../src/engine/drivingSide.js), with the outlines in [leftHandTraffic.js](../src/engine/leftHandTraffic.js) made by [tools/build-left-hand-traffic.mjs](../tools/build-left-hand-traffic.mjs) |
-| The checks on a calculated route, and the codes of warnings and errors | [warnings.js](../src/engine/warnings.js), [codes.js](../src/engine/codes.js) |
+| Which side of the road traffic keeps to | [drivingSide.ts](../src/engine/drivingSide.ts), with the outlines in [leftHandTraffic.ts](../src/engine/leftHandTraffic.ts) made by [tools/build-left-hand-traffic.mjs](../tools/build-left-hand-traffic.mjs) |
+| The checks on a calculated route, and the codes of warnings and errors | [warnings.js](../src/engine/warnings.js), [codes.ts](../src/engine/codes.ts) |
 
 ## Finding routes in view
 

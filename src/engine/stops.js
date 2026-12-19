@@ -3,12 +3,12 @@
 //
 // A stop is { id, type, member, latLng, tags, name, groupName, highway, public_transport };
 // a collection is { platform, stop }, either of which may be null.
-import { linearSumAssignment } from "./assignment.js"
-import { BUS_COLLECTION_SEARCH_AREA } from "./config.js"
-import { elementId } from "./elementId.js"
-import { extract } from "./fuzz.js"
+import { linearSumAssignment } from "./assignment.ts"
+import { BUS_COLLECTION_SEARCH_AREA } from "./config.ts"
+import { elementId } from "./elementId.ts"
+import { extract } from "./fuzz.ts"
 import { haversineDistance, radians, radiansPair } from "./geo.js"
-import { extractNumbers, normalizeName } from "./names.js"
+import { extractNumbers, normalizeName } from "./names.ts"
 import { HaversineIndex, connectedComponents } from "./spatial.js"
 
 export const PLATFORM = "platform"

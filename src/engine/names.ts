@@ -5,7 +5,10 @@ const TWO_DIGITS = new RegExp(`(?<![${WORD}])(\\p{Nd}\\p{Nd})(?![${WORD}])`, "gu
 const ONE_DIGIT = new RegExp(`(?<![${WORD}])(\\p{Nd})(?![${WORD}])`, "gu")
 const SPECIAL = new RegExp(`[^${WORD}\\s]`, "gu")
 
-export const normalizeName = (name, { lower = false, number = false, special = false, whitespace = false } = {}) => {
+export const normalizeName = (
+    name: string,
+    { lower = false, number = false, special = false, whitespace = false }: { lower?: boolean; number?: boolean; special?: boolean; whitespace?: boolean } = {},
+): string => {
     if (lower) name = name.toLowerCase()
     if (number) {
         // pad standalone numbers to three digits, so that "2" and "12" do not look alike
@@ -18,4 +21,4 @@ export const normalizeName = (name, { lower = false, number = false, special = f
 }
 
 // The numbers in a text, as a set of canonical strings ("007" -> "7").
-export const extractNumbers = (text) => new Set((text.match(/\d+/g) ?? []).map((n) => n.replace(/^0+(?=\d)/, "")))
+export const extractNumbers = (text: string): Set<string> => new Set((text.match(/\d+/g) ?? []).map((n) => n.replace(/^0+(?=\d)/, "")))

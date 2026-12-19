@@ -3,7 +3,7 @@
 import { endpointEntry, turnEntry } from "./core/history.ts"
 import { menuDivider, menuHtml, menuItem, setMenuHeading } from "./mapMenu.js"
 import { endpointPositions, nearerEnd, nodeLatLng } from "./core/wayPieces.ts"
-import { baseWayId } from "./engine/elementId.js"
+import { baseWayId } from "./engine/elementId.ts"
 import { openInOpenStreetMap, openPopup } from "./map.js"
 import { showEndpoints, showRoute, showTurnPoints } from "./mapView.js"
 import { session } from "./session.js"

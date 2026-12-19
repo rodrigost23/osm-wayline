@@ -1,6 +1,6 @@
 // The OpenStreetMap API: reading elements, and uploading a change.
-import { CHANGESET_ID_PLACEHOLDER, OSM_API_URL, OSM_MULTI_FETCH_CONCURRENCY, OSM_MULTI_FETCH_SIZE, TAG_MAX_LENGTH } from "./config.js"
-import { assert, NetworkError } from "./errors.js"
+import { CHANGESET_ID_PLACEHOLDER, OSM_API_URL, OSM_MULTI_FETCH_CONCURRENCY, OSM_MULTI_FETCH_SIZE, TAG_MAX_LENGTH } from "./config.ts"
+import { assert, NetworkError } from "./errors.ts"
 import { buildXml, parseXml } from "./xml.js"
 
 const SERVICE = "OpenStreetMap"

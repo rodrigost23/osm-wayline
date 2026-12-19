@@ -2,7 +2,7 @@
 // id: from Overpass (the made-up map of support/world.mjs) and from Postpass.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { ROUTES_IN_BOX_MAX_SIDE } from "../src/engine/config.js"
+import { ROUTES_IN_BOX_MAX_SIDE } from "../src/engine/config.ts"
 import { createEngine } from "../src/engine/engine.js"
 import { buildRoutesInBoxQuery } from "../src/engine/overpass.js"
 import { ROUTES_LIMIT, buildRouteMastersSql, buildRoutesInBoxSql } from "../src/engine/postpass.js"

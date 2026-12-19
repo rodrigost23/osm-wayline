@@ -1,10 +1,10 @@
 // Name comparison and clean-up, element ids, grid arithmetic, and XML.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { elementId, splitElementId } from "../src/engine/elementId.js"
-import { extract, tokenRatio } from "../src/engine/fuzz.js"
+import { elementId, splitElementId } from "../src/engine/elementId.ts"
+import { extract, tokenRatio } from "../src/engine/fuzz.ts"
 import { bboxFromGridCells, bboxString, extendBboxMeters, floorDiv, gridCells, haversineDistance } from "../src/engine/geo.js"
-import { extractNumbers, normalizeName } from "../src/engine/names.js"
+import { extractNumbers, normalizeName } from "../src/engine/names.ts"
 import { stopFromData } from "../src/engine/stops.js"
 import { buildXml, parseXml } from "../src/engine/xml.js"
 

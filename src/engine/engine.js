@@ -18,11 +18,11 @@ import {
     ERROR_POSTPASS_UNAVAILABLE,
     ERROR_POSTPASS_UNREACHABLE,
     ERROR_ROUTE_CANCELLED,
-} from "./codes.js"
-import { CREATED_BY } from "./config.js"
+} from "./codes.ts"
+import { CREATED_BY } from "./config.ts"
 import { cutForUpload } from "./cutWays.js"
-import { baseWayId, splitElementId } from "./elementId.js"
-import { ApiError, AssertionError, HttpStatusError, NetworkError, assert } from "./errors.js"
+import { baseWayId, splitElementId } from "./elementId.ts"
+import { ApiError, AssertionError, HttpStatusError, NetworkError, assert } from "./errors.ts"
 import { lengthAndMidpoint } from "./geo.js"
 import { fetchMemberStops } from "./memberStops.js"
 import { fetchTransport, makeRequest } from "./net.js"
@@ -34,7 +34,7 @@ import { finalizeRoute, searchRoute, stopsOnFirstWay } from "./route.js"
 import { checkedBox, summarizeRoutes } from "./routesInBox.js"
 import { addUnplacedMembers, assignMembers, isStopRole, typedId } from "./stops.js"
 import { effectiveTagChanges, getRouteType, nameOrRefOf } from "./tags.js"
-import { TtlCache } from "./ttlCache.js"
+import { TtlCache } from "./ttlCache.ts"
 import { WAY_ROLES, relationTurnNodes, withTurnNodes } from "./turnPoints.js"
 import { checkForIssues, checkSplitRelations } from "./warnings.js"
 
@@ -80,7 +80,7 @@ export const makeComment = (relationId, tags) => {
 }
 
 // -> [detail, code]: what went wrong, in words that can be shown to the user,
-// and which error it is (see codes.js). What to do about it in the page is
+// and which error it is (see codes.ts). What to do about it in the page is
 // for the page to say.
 const describeHttpError = (e) => {
     if (e.service === "Overpass") {
@@ -121,7 +121,7 @@ const describeNetworkError = (e) => {
 
 // The error as { status, detail }, with a detail that can be shown to the
 // user. Errors that the caller may want to tell apart also have a code (see
-// codes.js); the others have no such property. An error about one object of
+// codes.ts); the others have no such property. An error about one object of
 // OpenStreetMap names it in `element`, as { type, id }.
 const describeError = (error) => {
     const described = (status, detail, code) => (code ? { status, detail, code } : { status, detail })

@@ -12,7 +12,7 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
-import { WARNING_RELATION_INVALID, WARNING_RELATION_NOT_UPDATED } from "../src/engine/codes.js"
+import { WARNING_RELATION_INVALID, WARNING_RELATION_NOT_UPDATED } from "../src/engine/codes.ts"
 import { TEST_MAPS, afterUrl, buildAfterMap, loadMap, runCase, tagsOf } from "./support/testMaps.mjs"
 
 // The ways of a case are named "W (Test 3)" and so on.

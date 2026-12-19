@@ -14,7 +14,7 @@ export const OSM_MULTI_FETCH_SIZE = 500
 export const OSM_MULTI_FETCH_CONCURRENCY = 4
 
 // That many random bytes, in hexadecimal.
-export const randomHex = (bytes) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, "0")).join("")
+export const randomHex = (bytes: number): string => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, "0")).join("")
 
 // Stands in for the changeset id until the changeset has been opened. The
 // random part keeps it from matching anything in the data.

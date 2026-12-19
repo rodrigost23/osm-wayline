@@ -1,6 +1,6 @@
 // Places stops along ways: which way each stop is next to, how far from it,
 // and on which side.
-import { isLeftHandTraffic } from "./drivingSide.js"
+import { isLeftHandTraffic } from "./drivingSide.ts"
 import { EARTH_RADIUS, haversineDistance, latLngKey, radiansPair, sameLatLng } from "./geo.js"
 import { bestOf } from "./stops.js"
 import { HaversineIndex } from "./spatial.js"
