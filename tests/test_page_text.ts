@@ -9,6 +9,7 @@ import {
     describeEngineError,
     describeEngineErrorHtml,
     escapeHtml,
+    gapDetailHtml,
     stopNameHtml,
     hiddenMembersHtml,
     routeRefsHtml,
@@ -247,4 +248,14 @@ test("an error without a remedy, or with a code this page does not know, is show
     assert.equal(describeEngineError({ status: 500, detail: "Something new", code: "from_a_later_engine" }), "Something new (500)")
     // no status: the network, or something that is not an answer of a server
     assert.equal(describeEngineError({ status: 0, detail: "Could not reach Overpass (timeout). Check your connection.", code: "overpass_unreachable" }), "Could not reach Overpass (timeout). Check your connection.")
+})
+
+test("the line under a gap names its two ways by their OpenStreetMap ids", () => {
+    assert.equal(gapDetailHtml(["22", "24"]), '<div class="warning-detail">Way 22 and way 24 are disconnected</div>')
+    // pieces the editor cut a way into are named by the way
+    assert.equal(gapDetailHtml(["22_2", "24_1"]), '<div class="warning-detail">Way 22 and way 24 are disconnected</div>')
+    assert.equal(gapDetailHtml(["22_1", "22_3"]), '<div class="warning-detail">Part of way 22 is missing</div>')
+    assert.equal(gapDetailHtml(["<b>", "24"]), '<div class="warning-detail">Way &lt;b&gt; and way 24 are disconnected</div>')
+    assert.equal(gapDetailHtml(["22"]), "")
+    assert.equal(gapDetailHtml(null), "")
 })

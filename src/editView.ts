@@ -6,7 +6,7 @@ import { describeError } from "./engineClient.ts"
 import type { Draft } from "./core/drafts.ts"
 import { removeDraft } from "./core/drafts.ts"
 import { endpointEntry, waysEntry } from "./core/history.ts"
-import { describeDataAge, escapeHtml, formatSavedAt, hiddenMembersHtml } from "./core/text.ts"
+import { describeDataAge, escapeHtml, formatSavedAt, gapDetailHtml, hiddenMembersHtml } from "./core/text.ts"
 import type { CallError, QueryResult, Route } from "./core/session.ts"
 import { pinPlacer } from "./core/visibility.ts"
 import {
@@ -18,6 +18,7 @@ import {
     WARNING_MEMBERS_NOT_LOADED,
     WARNING_RELATION_INVALID,
     WARNING_RELATION_NOT_UPDATED,
+    WARNING_ROUTE_GAP,
     WARNING_STOPS_FAR_AWAY,
     WARNING_STOPS_NOT_REACHED,
     WARNING_TURN_RESTRICTION_AVOIDED,
@@ -312,6 +313,18 @@ const processRouteWarnings = (data: RouteWarnings) => {
                 if (!way) return
                 if (atEnd) session.commit(endpointEntry("Set end", "stop", session.stopWay, way))
                 else session.commit(endpointEntry("Set start", "start", session.startWay, way))
+            }
+
+            editWarnings.appendChild(child)
+        } else if (warning.code === WARNING_ROUTE_GAP) {
+            // the two ways on either side, and where they are nearest each other
+            const child = warningCard(severityText, message + gapDetailHtml(warning.extra), SHOW_ME)
+
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+            child.querySelector<HTMLElement>("button.primary")!.onclick = () => {
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+                if (warning.at) showOnMap(warning.at, 19)
+                else showWay(warning.extra[0]!, 17)
             }
 
             editWarnings.appendChild(child)

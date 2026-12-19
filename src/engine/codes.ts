@@ -17,6 +17,15 @@ export const WARNING_WAYS_NOT_USED = "ways_not_used" // extra: the ids of the wa
 export const WARNING_WAYS_AFTER_END = "ways_after_end"
 export const WARNING_WAYS_BEFORE_START = "ways_before_start"
 export const WARNING_END_NOT_REACHED = "end_not_reached"
+// The selected ways come in pieces that do not touch, and the start way and
+// the end way are in different ones: the route cannot reach its end however it
+// drives. One warning for each gap, in order from the start; while there is
+// one, the ways that are not used, the end that is not reached and the stops
+// that are not reached are not reported, as they may only follow from it. Ways that touch but cannot be
+// driven (a one-way street against the route) are not a gap. High. extra: the
+// ids of the two ways on either side of the gap, the one nearer the start
+// first; ways: the same; at: halfway between their nearest ends, [lat, lng].
+export const WARNING_ROUTE_GAP = "route_gap"
 export const WARNING_STOPS_FAR_AWAY = "stops_far_away" // extra: the ids of the stops
 export const WARNING_STOPS_NOT_REACHED = "stops_not_reached" // extra: the ids of the stops
 export const WARNING_TOO_FEW_STOPS = "too_few_stops"

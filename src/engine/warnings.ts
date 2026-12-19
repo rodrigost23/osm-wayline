@@ -11,6 +11,7 @@ import {
     WARNING_RELATION_INVALID,
     WARNING_RELATION_NOT_UPDATED,
     WARNING_ROUNDTRIP_VALUE,
+    WARNING_ROUTE_GAP,
     WARNING_SEARCH_STOPPED,
     WARNING_STOPS_FAR_AWAY,
     WARNING_STOPS_NOT_REACHED,
@@ -23,7 +24,7 @@ import {
     WARNING_WAYS_BEFORE_START,
     WARNING_WAYS_NOT_USED,
 } from "./codes.ts"
-import { latLngKey } from "./geo.ts"
+import { haversineDistance, latLngKey } from "./geo.ts"
 import type { LatLng } from "./geo.ts"
 import { relationLabel } from "./parentRelations.ts"
 import { endsWhereItStarts, isRoundtrip } from "./relationBuilder.ts"
@@ -269,6 +270,114 @@ const misplacedEnds = (route: BuiltRoute, ways: Map<string, RouteWay>, unusedWay
     return [afterEnd, beforeStart].filter(Boolean) as MisplacedEnd[]
 }
 
+// A gap between two pieces of the selected ways (see routeGaps).
+type Gap = { ways: [string, string]; at: LatLng }
+
+// The gaps that keep the route from its end: the members come in pieces that
+// do not touch (ways touch where they share a node), and the start way is not
+// in the piece of the end way. None when the route reaches its end, or when
+// the end way is in the start way's piece and the route only cannot drive
+// there (a one-way street against it, a turn that is not allowed).
+//
+// The pieces are joined from the start way's to the end way's by the shortest
+// jumps between the ends of their ways, as the crow flies: a piece in between,
+// such as the ways past a missing one, is gone through, so that each missing
+// link is a gap of its own. A gap is said by the two ways whose ends are
+// nearest across it, the one on the start side first.
+//
+// ways: Map of id -> way, the members.
+// -> gaps in order from the start
+const routeGaps = (route: BuiltRoute, ways: Map<string, RouteWay>, endWayId: string): Gap[] => {
+    const startWayId = route.ways[0]?.way.id
+    if (startWayId === undefined || !ways.has(startWayId) || !ways.has(endWayId)) return []
+    if (route.ways.some((routeWay) => routeWay.way.id === endWayId)) return []
+
+    // the pieces: way id -> the index of its piece
+    const pieceOf = new Map<string, number>()
+    const pieces: string[][] = []
+    for (const id of ways.keys()) {
+        if (pieceOf.has(id)) continue
+        const piece: string[] = []
+        const queue = [id]
+        pieceOf.set(id, pieces.length)
+        while (queue.length > 0) {
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+            const current = queue.pop()!
+            piece.push(current)
+            for (const other of ways.get(current)?.connectedTo ?? [])
+                if (ways.has(other) && !pieceOf.has(other)) {
+                    pieceOf.set(other, pieces.length)
+                    queue.push(other)
+                }
+        }
+        pieces.push(piece)
+    }
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+    const from = pieceOf.get(startWayId)!
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+    const to = pieceOf.get(endWayId)!
+    if (from === to) return []
+
+    // the ends of the ways of each piece, where another piece could have met it
+    const endsOf = (piece: string[]): [string, LatLng][] =>
+        piece.flatMap((id) => {
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+            const latLngs = ways.get(id)!.latLngs
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+            return [[id, latLngs[0]!] as const, [id, latLngs.at(-1)!] as const]
+        })
+    const ends = pieces.map(endsOf)
+    // the shortest jump from one piece to another: [metres, way in a, way in b, end in a, end in b]
+    type Jump = [number, string, string, LatLng, LatLng]
+    const jumpBetween = (a: number, b: number): Jump => {
+        let best: Jump = [Infinity, "", "", [0, 0], [0, 0]]
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+        for (const [idA, endA] of ends[a]!)
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+            for (const [idB, endB] of ends[b]!) {
+                const metres = haversineDistance(endA, endB)
+                if (metres < best[0]) best = [metres, idA, idB, endA, endB]
+            }
+        return best
+    }
+
+    // the shortest chain of jumps from the start's piece to the end's (Dijkstra's
+    // search, over the few pieces there are)
+    const distance = pieces.map(() => Infinity)
+    // for each piece, the jump that reaches it on that chain, and the piece it is from
+    const cameFrom: ({ jump: Jump; piece: number } | null)[] = pieces.map(() => null)
+    const done = new Set<number>()
+    distance[from] = 0
+    while (!done.has(to)) {
+        let current = -1
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+        for (let i = 0; i < pieces.length; i++) if (!done.has(i) && (current === -1 || distance[i]! < distance[current]!)) current = i
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+        if (current === -1 || distance[current]! === Infinity) return []
+        done.add(current)
+        for (let next = 0; next < pieces.length; next++) {
+            if (done.has(next)) continue
+            const jump = jumpBetween(current, next)
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+            if (distance[current]! + jump[0] < distance[next]!) {
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+                distance[next] = distance[current]! + jump[0]
+                cameFrom[next] = { jump, piece: current }
+            }
+        }
+    }
+
+    const gaps: Gap[] = []
+    for (let piece = to; piece !== from; ) {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+        const { jump, piece: before } = cameFrom[piece]!
+        const [, wayA, wayB, endA, endB] = jump
+        gaps.unshift({ ways: [wayA, wayB], at: [(endA[0] + endB[0]) / 2, (endA[1] + endB[1]) / 2] })
+        piece = before
+    }
+    return gaps
+}
+
 // ways: Map of id -> way (the members); collections: the member stops;
 // relationMembers: the relation's current members; hiddenMembers: those of
 // them that were not loaded (see relationBuilder.keepHiddenMembers).
@@ -311,9 +420,16 @@ export const checkForIssues = (
         unusedWayIds = unusedWayIds.filter((id) => !extra.includes(id))
     }
 
-    if (unusedWayIds.length > 0) warnings.push(warning(SEVERITY_HIGH, WARNING_WAYS_NOT_USED, "Some ways are not used", unusedWayIds))
+    // A gap first: the ways after it are not used, and the end and the stops
+    // after it are not reached, only because of it. Those are said once it is
+    // mended.
+    const gaps = routeGaps(route, ways, endWayId)
+    for (const gap of gaps)
+        warnings.push({ ...warning(SEVERITY_HIGH, WARNING_ROUTE_GAP, "The route has a gap", gap.ways), ways: gap.ways, at: gap.at })
 
-    if (!routeWayIds.has(endWayId)) warnings.push(warning(SEVERITY_HIGH, WARNING_END_NOT_REACHED, "The stop point is not reached"))
+    if (gaps.length === 0 && unusedWayIds.length > 0) warnings.push(warning(SEVERITY_HIGH, WARNING_WAYS_NOT_USED, "Some ways are not used", unusedWayIds))
+
+    if (gaps.length === 0 && !routeWayIds.has(endWayId)) warnings.push(warning(SEVERITY_HIGH, WARNING_END_NOT_REACHED, "The stop point is not reached"))
 
     const farAway = sortStopsOnPath(
         collections,
@@ -346,7 +462,7 @@ export const checkForIssues = (
     }
     const reached = countByElement(route.busStops)
     const notReached = [...countByElement(collections)].filter(([key, count]) => (reached.get(key) ?? 0) < count).map(([key]) => key)
-    if (notReached.length > 0) warnings.push(warning(SEVERITY_HIGH, WARNING_STOPS_NOT_REACHED, "Some stops are not reached", notReached))
+    if (gaps.length === 0 && notReached.length > 0) warnings.push(warning(SEVERITY_HIGH, WARNING_STOPS_NOT_REACHED, "Some stops are not reached", notReached))
 
     if (route.busStops.length < 2) warnings.push(warning(SEVERITY_HIGH, WARNING_TOO_FEW_STOPS, "The route has less than 2 stops"))
 
