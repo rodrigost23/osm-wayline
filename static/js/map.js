@@ -4,6 +4,7 @@
 // data from the engine; MapLibre wants [lon, lat].
 import * as maplibregl from "../maplibre/maplibre-gl.mjs"
 import { initialMapView, readMapHash } from "./core/mapHash.js"
+import { routeStyle } from "./core/routeStyle.js"
 import { KEY_PREFIX } from "./core/storageKeys.js"
 import { escapeHtml } from "./core/text.js"
 import { showMessage } from "./messageBox.js"
@@ -39,13 +40,16 @@ const [defaultLat, defaultLng, defaultZoom] = initialMapView(window.location.has
 
 const osmAttribution = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 
-// The backgrounds to choose from: raster tiles, or a vector style, whose
-// style.json is fetched when it is first chosen. The keys are what is saved
+// The backgrounds to choose from: raster tiles, a vector style whose
+// style.json is fetched when it is first chosen, or one built here (build). The keys are what is saved
 // in storage, so they stay as they are; the label is what the layer chooser
 // shows. attribution: the credit of a vector style's tiles, where the style
 // lacks one that the tile server asks for. dark: a dark background, over
 // which the page draws in lighter colours (see mapView.js).
 const baseLayers = {
+    // made for editing routes, on the OSMF's vector tiles (see core/routeStyle.js)
+    "Route editing": { label: "Route editing (OSM vector)", build: routeStyle },
+    "Route editing dark": { label: "Route editing, dark (OSM vector)", build: () => routeStyle({ dark: true }), dark: true },
     OpenStreetMap: { label: "OpenStreetMap (standard)", tiles: "https://tile.openstreetmap.org/{z}/{x}/{y}.png" },
     "OpenStreetMap DE": { label: "OpenStreetMap (German style)", tiles: "https://tile.openstreetmap.de/{z}/{x}/{y}.png" },
     // the vector layer of openstreetmap.org ("Shortbread"), and a dark style
@@ -70,7 +74,7 @@ const baseLayers = {
         },
     },
 }
-const DEFAULT_BASE_LAYER = "OpenStreetMap"
+const DEFAULT_BASE_LAYER = "Route editing"
 
 const savedBaseLayer = (() => {
     try {
@@ -145,8 +149,8 @@ const fetchStyle = (url) => {
 }
 
 const baseStyle = async (name) => {
-    const { tiles, style, attribution } = baseLayers[name]
-    return asBaseStyle(tiles ? rasterStyle(tiles) : await fetchStyle(style), attribution)
+    const { tiles, style, build, attribution } = baseLayers[name]
+    return asBaseStyle(tiles ? rasterStyle(tiles) : build ? build() : await fetchStyle(style), attribution)
 }
 
 // Whether the background shown is dark, and who to tell when that changes.
