@@ -1,32 +1,35 @@
 // The panel over the map shows one of three views: load (pick a relation),
 // edit (the editor's notices and warnings) and submit (the summary and the
-// upload). Which one is shown is kept here; what is in them is in loadView.js,
-// editView.js and submitView.js.
+// upload). Which one is shown is kept here; what is in them is in loadView.ts,
+// editView.ts and submitView.ts.
 import { colourBadge } from "./core/lineColour.ts"
-import { session } from "./session.js"
+import { session } from "./session.ts"
 
-const routeTitles = document.querySelectorAll(".view .title-route")
-const relationIdElements = document.querySelectorAll(".view .relation-id")
-const relationUrlElements = document.querySelectorAll(".view .relation-url")
+// The views of the panel, by the end of their element's id (view-NAME).
+export type ViewName = "load" | "edit" | "submit"
 
-let activeView = "load"
+const routeTitles = document.querySelectorAll<HTMLElement>(".view .title-route")
+const relationIdElements = document.querySelectorAll<HTMLElement>(".view .relation-id")
+const relationUrlElements = document.querySelectorAll<HTMLAnchorElement>(".view .relation-url")
 
-export const currentView = () => activeView
+let activeView: ViewName = "load"
+
+export const currentView = (): ViewName => activeView
 
 // Below its heading (and its bar of buttons), each view scrolls on its own
 // (.view-scroll in style.css). A view that is hidden loses where it was
 // scrolled to, so it is put back there when shown again, while the relation
 // is open.
-const scrollTops = new Map()
+const scrollTops = new Map<ViewName, number>()
 
-const scrollerOf = (name) => document.querySelector(`#view-${name} .view-scroll`)
+const scrollerOf = (name: ViewName) => document.querySelector(`#view-${name} .view-scroll`)
 
 // callbacks(name), after a view other than the one shown is shown
-const shownListeners = []
+const shownListeners: ((name: ViewName) => void)[] = []
 
-export const onViewShown = (callback) => shownListeners.push(callback)
+export const onViewShown = (callback: (name: ViewName) => void): number => shownListeners.push(callback)
 
-export const switchView = (name) => {
+export const switchView = (name: ViewName): void => {
     const className = `view-${name}`
     const changed = name !== activeView
     if (changed) scrollTops.set(activeView, scrollerOf(activeView)?.scrollTop ?? 0)
@@ -49,19 +52,20 @@ export const switchView = (name) => {
 // its line, and its name. One without a name is called by where it goes, or by its relation.
 const showRouteName = () => {
     const tags = session.tags ?? {}
-    const name = (tags.name ?? "").trim()
-    const ref = (tags.ref ?? "").trim()
-    const text = name || (tags.from && tags.to ? `${tags.from} → ${tags.to}` : `Relation ${session.relationId}`)
+    const name = (tags["name"] ?? "").trim()
+    const ref = (tags["ref"] ?? "").trim()
+    const text = name || (tags["from"] && tags["to"] ? `${tags["from"]} → ${tags["to"]}` : `Relation ${session.relationId}`)
 
     for (const title of routeTitles) {
-        title.querySelector(".route-name").innerText = text
+        title.querySelector<HTMLElement>(".route-name")!.innerText = text
         // a long name is cut off
-        title.querySelector(".route-title").title = text
+        title.querySelector<HTMLElement>(".route-title")!.title = text
 
-        const badge = /** @type {HTMLElement} */ (title.querySelector(".line-badge"))
+        // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+        const badge = title.querySelector(".line-badge") as HTMLElement
         badge.classList.toggle("d-none", !ref)
         badge.innerText = ref
-        colourBadge(badge, tags.colour)
+        colourBadge(badge, tags["colour"])
     }
 }
 
@@ -85,14 +89,14 @@ session.on("clear", () => {
 
 // After signing in to upload, the page comes back and goes straight on to the
 // summary, once there is a route that can be finished. The wish is made when
-// the page loads and is used up by the first route (see editView.js).
+// the page loads and is used up by the first route (see editView.ts).
 let submitWanted = false
 
-export const wantSubmit = (wanted) => {
+export const wantSubmit = (wanted: boolean): void => {
     submitWanted = wanted
 }
 
-export const takeSubmitWish = () => {
+export const takeSubmitWish = (): boolean => {
     const wanted = submitWanted
     submitWanted = false
     return wanted

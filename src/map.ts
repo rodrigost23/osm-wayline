@@ -1,6 +1,6 @@
 // The map itself (MapLibre GL JS): base layers, controls, the address hash, and
 // helpers for moving the view and opening popups. What is drawn on the map is
-// in mapView.js. Elsewhere in the page, positions are [lat, lon], as in the
+// in mapView.ts. Elsewhere in the page, positions are [lat, lon], as in the
 // data from the engine; MapLibre wants [lon, lat].
 import * as maplibregl from "maplibre-gl"
 // MapLibre looks for its worker next to its own script, which a bundle moves; this says where it is.
@@ -9,13 +9,52 @@ import { initialMapView, readMapHash } from "./core/mapHash.ts"
 import { routeStyle } from "./core/routeStyle.ts"
 import { KEY_PREFIX } from "./core/storageKeys.ts"
 import { escapeHtml } from "./core/text.ts"
-import { showMessage } from "./messageBox.js"
-import { showStartupProblems } from "./preflight.js"
-import { createElementFromHTML } from "./utils.js"
+import { showMessage } from "./messageBox.ts"
+import { showStartupProblems } from "./preflight.ts"
+import { createElementFromHTML } from "./utils.ts"
+import type { AddLayerObject, IControl, Map as MapLibreMap, MapOptions, PopupOptions, PositionAnchor } from "maplibre-gl"
+import type { MapView } from "./core/mapHash.ts"
+import type { Bbox, LatLng } from "./engine/geo.ts"
+
+// A whole style, as the map takes it.
+type StyleSpecification = Exclude<Parameters<MapLibreMap["setStyle"]>[0], string | null>
+
+// A style.json as it is fetched or built here, before it goes into the map (see asBaseStyle).
+type StyleJson = {
+    center?: unknown
+    zoom?: unknown
+    bearing?: unknown
+    pitch?: unknown
+    sources: Record<string, object>
+    layers: { id: string; source?: string; [key: string]: unknown }[]
+    [key: string]: unknown
+}
+
+// A background to choose from (see baseLayers).
+type BaseLayer = {
+    label: string
+    build?: () => StyleJson
+    tiles?: string
+    style?: string
+    attribution?: Record<string, string>
+    dark?: boolean
+}
+
+type BaseLayerName =
+    | "Route editing"
+    | "Route editing dark"
+    | "OpenStreetMap"
+    | "OpenStreetMap DE"
+    | "OpenStreetMap vector"
+    | "OpenStreetMap vector dark"
+    | "Americana"
+
+// What openPopup gives: closes the popup, and has its element.
+export type PopupCloser = { (): void; element: HTMLElement }
 
 maplibregl.setWorkerUrl(maplibreWorkerUrl)
 
-export const toLngLat = (latLng) => [latLng[1], latLng[0]]
+export const toLngLat = (latLng: LatLng): [number, number] => [latLng[1], latLng[0]]
 
 // Zoom levels in the address and in the rest of the page are those of
 // OpenStreetMap's 256 pixel tiles. MapLibre counts in 512 pixel tiles: one less.
@@ -29,7 +68,7 @@ const VIEW_STORAGE_KEY = `${KEY_PREFIX}mapView`
 
 // the first visit, without a view in the address: Washington State
 /** @type {import("./core/mapHash.ts").MapView} */
-const DEFAULT_VIEW = [47.3, -120.5, 7]
+const DEFAULT_VIEW: MapView = [47.3, -120.5, 7]
 
 const [defaultLat, defaultLng, defaultZoom] = initialMapView(window.location.hash, localStorage.getItem(VIEW_STORAGE_KEY), DEFAULT_VIEW)
 
@@ -42,8 +81,8 @@ const osmAttribution = '&copy; <a href="https://www.openstreetmap.org/copyright"
 // in storage, so they stay as they are; the label is what the layer chooser
 // shows. attribution: the credit of a vector style's tiles, where the style
 // lacks one that the tile server asks for. dark: a dark background, over
-// which the page draws in lighter colours (see mapView.js).
-const baseLayers = {
+// which the page draws in lighter colours (see mapView.ts).
+const baseLayers: Record<BaseLayerName, BaseLayer> = {
     // made for editing routes, on the OSMF's vector tiles (see core/routeStyle.ts)
     "Route editing": { label: "Route editing (OSM vector)", build: routeStyle },
     "Route editing dark": { label: "Route editing, dark (OSM vector)", build: () => routeStyle({ dark: true }), dark: true },
@@ -71,16 +110,17 @@ const baseLayers = {
         },
     },
 }
-const DEFAULT_BASE_LAYER = "Route editing"
+const DEFAULT_BASE_LAYER: BaseLayerName = "Route editing"
 
 const savedBaseLayer = localStorage.getItem("baseLayer")
-let selectedBaseLayer = savedBaseLayer in baseLayers ? savedBaseLayer : DEFAULT_BASE_LAYER
+// TODO(ts-migration): cast to BaseLayerName, not checked
+let selectedBaseLayer: BaseLayerName = savedBaseLayer! in baseLayers ? (savedBaseLayer as BaseLayerName) : DEFAULT_BASE_LAYER
 
 // The sources and layers of the background carry this in front of their ids,
 // so that they cannot clash with what the page draws over it, and are told
 // apart from it when the background changes.
 const BASE_PREFIX = "base:"
-const isBase = (id) => id.startsWith(BASE_PREFIX)
+const isBase = (id: string): boolean => id.startsWith(BASE_PREFIX)
 
 // What the page draws goes in two parts. Its lines go under the labels of a
 // vector background, so that the street names can be read over the route
@@ -88,20 +128,21 @@ const isBase = (id) => id.startsWith(BASE_PREFIX)
 // everything. The labels of a raster background are in its pictures, and stay
 // under both. A layer of the page with this in its metadata is one of the lines.
 export const UNDER_LABELS = "humpty:under-labels"
-const isUnderLabels = (layer) => Boolean(layer.metadata?.[UNDER_LABELS])
+// TODO(ts-migration): cast to { metadata?: Record<string, unknown> }, not checked
+const isUnderLabels = (layer: object): boolean => Boolean((layer as { metadata?: Record<string, unknown> }).metadata?.[UNDER_LABELS])
 // the labels of a background: its symbol layers, which also have its icons
-const isLabels = (layer) => layer.type === "symbol"
+const isLabels = (layer: { type: string }): boolean => layer.type === "symbol"
 
 // Adds a layer of the page, in its part (see UNDER_LABELS): one of the lines
 // under the background's labels, a pin on top.
-export const addOverlayLayer = (layer) => {
+export const addOverlayLayer = (layer: AddLayerObject): void => {
     const firstLabel = isUnderLabels(layer)
-        ? map.getLayersOrder().find((id) => isBase(id) && isLabels(map.getLayer(id)))
+        ? map.getLayersOrder().find((id) => isBase(id) && isLabels(map.getLayer(id)!))
         : undefined
     map.addLayer(layer, firstLabel)
 }
 
-const rasterStyle = (url) => ({
+const rasterStyle = (url: string): StyleJson => ({
     version: 8,
     sources: { tiles: { type: "raster", tiles: [url], tileSize: 256, maxzoom: MAX_TILE_ZOOM, attribution: osmAttribution } },
     layers: [{ id: "tiles", type: "raster", source: "tiles" }],
@@ -109,7 +150,7 @@ const rasterStyle = (url) => ({
 
 // The style of a background as it goes into the map: ids prefixed, credits
 // added, and without a view of its own (the map stays where it is).
-const asBaseStyle = ({ center, zoom, bearing, pitch, ...style }, attribution = {}) => ({
+const asBaseStyle = ({ center, zoom, bearing, pitch, ...style }: StyleJson, attribution: Record<string, string> = {}) => ({
     ...style,
     sources: Object.fromEntries(
         Object.entries(style.sources).map(([id, source]) => [
@@ -121,8 +162,8 @@ const asBaseStyle = ({ center, zoom, bearing, pitch, ...style }, attribution = {
 })
 
 // url -> promise of the style.json; one that failed is fetched again next time
-const fetchedStyles = new Map()
-const fetchStyle = (url) => {
+const fetchedStyles: Map<string, Promise<StyleJson>> = new Map()
+const fetchStyle = (url: string): Promise<StyleJson> => {
     if (!fetchedStyles.has(url)) {
         const style = fetch(url).then(
             async (response) => {
@@ -136,25 +177,25 @@ const fetchStyle = (url) => {
         style.catch(() => fetchedStyles.delete(url))
         fetchedStyles.set(url, style)
     }
-    return fetchedStyles.get(url)
+    return fetchedStyles.get(url)!
 }
 
-const baseStyle = async (name) => {
+const baseStyle = async (name: BaseLayerName) => {
     const { tiles, style, build, attribution } = baseLayers[name]
-    return asBaseStyle(tiles ? rasterStyle(tiles) : build ? build() : await fetchStyle(style), attribution)
+    return asBaseStyle(tiles ? rasterStyle(tiles) : build ? build() : await fetchStyle(style!), attribution)
 }
 
 // Whether the background shown is dark, and who to tell when that changes.
 let darkBackground = false
-const darkBackgroundListeners = []
-export const isDarkBackground = () => darkBackground
-export const onDarkBackgroundChange = (listener) => darkBackgroundListeners.push(listener)
+const darkBackgroundListeners: ((dark: boolean) => void)[] = []
+export const isDarkBackground = (): boolean => darkBackground
+export const onDarkBackgroundChange = (listener: (dark: boolean) => void): number => darkBackgroundListeners.push(listener)
 
 // Puts a background under what the page draws on the map. Resolves to false
 // when another was asked for while this one was being fetched; rejects when
 // its style cannot be fetched.
 let baseRequest = 0
-const showBaseLayer = async (name) => {
+const showBaseLayer = async (name: BaseLayerName): Promise<boolean> => {
     const request = ++baseRequest
     const [style] = await Promise.all([baseStyle(name), emptyStyleLoaded])
     if (request !== baseRequest) return false
@@ -163,8 +204,9 @@ const showBaseLayer = async (name) => {
     // in its two parts (see UNDER_LABELS). The labels of the background all
     // move over the rest of it, which they are mostly over anyway, so that
     // none of its roads cover the route.
-    // (mapView.js also draws it again after a rebuild: see "style.load".)
-    map.setStyle(style, {
+    // (mapView.ts also draws it again after a rebuild: see "style.load".)
+    // TODO(ts-migration): cast to StyleSpecification, not checked
+    map.setStyle(style as StyleSpecification, {
         transformStyle: (previous, next) => {
             const page = (previous?.layers ?? []).filter((layer) => !isBase(layer.id))
             return {
@@ -189,11 +231,12 @@ const showBaseLayer = async (name) => {
 
 // MapLibre fails here when it cannot draw (see core/capabilities.ts): the page
 // then says why, where it would otherwise stay blank.
-const createMap = (options) => {
+const createMap = (options: MapOptions): MapLibreMap => {
     try {
         return new maplibregl.Map(options)
     } catch (error) {
-        if (error?.name === "GPUInitializationError" || /WebGL/.test(error?.message ?? "")) showStartupProblems(["webgl2"])
+        // TODO(ts-migration): the thrown value is assumed to have this shape, not checked
+        if ((error as Error | null)?.name === "GPUInitializationError" || /WebGL/.test((error as Error | null)?.message ?? "")) showStartupProblems(["webgl2"])
         throw error
     }
 }
@@ -252,7 +295,7 @@ function getLocationHash() {
     return `map=${getOsmZoom()}/${center.lat.toFixed(6)}/${center.lng.toFixed(6)}`
 }
 
-export const openInOpenStreetMap = (path) => {
+export const openInOpenStreetMap = (path?: string | null): void => {
     if (!path) path = ""
 
     window.open(`https://www.openstreetmap.org/${path}#${getLocationHash()}`, "_blank")
@@ -284,31 +327,31 @@ window.addEventListener("hashchange", () => {
 map.getContainer().addEventListener("contextmenu", (e) => e.preventDefault())
 
 // Centers the map on a position, at an OpenStreetMap zoom level.
-export const showOnMap = (latLng, osmZoom) => map.jumpTo({ center: toLngLat(latLng), zoom: osmZoom - OSM_ZOOM_OFFSET })
+export const showOnMap = (latLng: LatLng, osmZoom: number): MapLibreMap => map.jumpTo({ center: toLngLat(latLng), zoom: osmZoom - OSM_ZOOM_OFFSET })
 
 // Slides the map to a position, zooming in to an OpenStreetMap zoom level when
 // it is further out than that, but never out.
-export const slideTo = (latLng, osmZoom) =>
+export const slideTo = (latLng: LatLng, osmZoom: number): MapLibreMap =>
     map.easeTo({ center: toLngLat(latLng), zoom: Math.max(map.getZoom(), osmZoom - OSM_ZOOM_OFFSET), duration: 400 })
 
-const boundsOf = (latLngs) => {
+const boundsOf = (latLngs: LatLng[]) => {
     const bounds = new maplibregl.LngLatBounds()
     for (const latLng of latLngs) bounds.extend(toLngLat(latLng))
     return bounds
 }
 
-export const isAnyInView = (latLngs) => {
+export const isAnyInView = (latLngs: LatLng[]): boolean => {
     const view = map.getBounds()
     return latLngs.some((latLng) => view.contains(toLngLat(latLng)))
 }
 
 // Moves the map so that all positions are in view, without zooming in. A short
 // straight slide: the default is a slow flight that zooms out on the way.
-export const moveToShow = (latLngs) => map.fitBounds(boundsOf(latLngs), { maxZoom: map.getZoom(), padding: 60, linear: true, duration: 400 })
+export const moveToShow = (latLngs: LatLng[]): MapLibreMap => map.fitBounds(boundsOf(latLngs), { maxZoom: map.getZoom(), padding: 60, linear: true, duration: 400 })
 
 // bounds: { minlat, minlon, maxlat, maxlon }. The zoom is a whole number, at
 // which the background tiles are sharp.
-export const fitToBounds = (bounds) => {
+export const fitToBounds = (bounds: Bbox): void => {
     const camera = map.cameraForBounds(
         [
             [bounds.minlon, bounds.minlat],
@@ -316,15 +359,20 @@ export const fitToBounds = (bounds) => {
         ],
         { padding: 20 },
     )
-    if (camera) map.jumpTo({ center: camera.center, zoom: Math.floor(camera.zoom) })
+    if (camera) map.jumpTo({ center: camera.center!, zoom: Math.floor(camera.zoom!) })
 }
 
 // --- popups ---
 
 // A popup with the given HTML at a position. Returns a function that closes it, which has the
 // popup's element as `element`, so that its contents can be wired up without a document-wide lookup.
-export const openPopup = (latLng, html, { className = "", closeOnClick = true, offset = 0, anchor } = {}) => {
-    const popup = new maplibregl.Popup({ closeButton: false, closeOnClick, className, offset, anchor, maxWidth: "none" })
+export const openPopup = (
+    latLng: LatLng,
+    html: string,
+    { className = "", closeOnClick = true, offset = 0, anchor }: { className?: string; closeOnClick?: boolean; offset?: number; anchor?: PositionAnchor } = {},
+): PopupCloser => {
+    // TODO(ts-migration): cast to PopupOptions, not checked
+    const popup = new maplibregl.Popup({ closeButton: false, closeOnClick, className, offset, anchor, maxWidth: "none" } as PopupOptions)
         .setLngLat(toLngLat(latLng))
         .setHTML(html)
         .addTo(map)
@@ -335,7 +383,7 @@ export const openPopup = (latLng, html, { className = "", closeOnClick = true, o
 
 // --- controls ---
 
-const control = (element) => ({
+const control = (element: HTMLElement): IControl => ({
     onAdd: () => element,
     onRemove: () => element.remove(),
 })
@@ -354,29 +402,30 @@ const layerControl = createElementFromHTML(`
                 <legend>Background</legend>
             </fieldset>
         </div>
-    </div>`)
-const layerButton = layerControl.querySelector("button")
-const layerPanel = layerControl.querySelector(".layer-panel")
-const backgroundList = layerPanel.querySelector("fieldset")
+    </div>`) as HTMLElement // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const layerButton = layerControl.querySelector("button")!
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const layerPanel = layerControl.querySelector(".layer-panel") as HTMLElement
+const backgroundList = layerPanel.querySelector("fieldset")!
 
 for (const [name, { label }] of Object.entries(baseLayers)) {
     const choice = createElementFromHTML(`
         <label class="form-check">
             <input class="form-check-input" type="radio" name="base-layer">
             <span class="form-check-label"></span>
-        </label>`)
-    const input = choice.querySelector("input")
+        </label>`) as HTMLElement // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+    const input = choice.querySelector("input")!
     input.value = name
     input.checked = name === selectedBaseLayer
-    choice.querySelector("span").textContent = label
+    choice.querySelector("span")!.textContent = label
     backgroundList.appendChild(choice)
 }
 
-const checkBackground = (name) => {
+const checkBackground = (name: string): void => {
     for (const input of backgroundList.querySelectorAll("input")) input.checked = input.value === name
 }
 
-const saveBackground = (name) => {
+const saveBackground = (name: string): void => {
     try {
         localStorage.setItem("baseLayer", name)
     } catch {
@@ -384,18 +433,20 @@ const saveBackground = (name) => {
     }
 }
 
-const backgroundFailed = (name, error) =>
+const backgroundFailed = (name: BaseLayerName, error: unknown) =>
     showMessage(
         "warning",
         "The background map could not be loaded",
-        `<p>${escapeHtml(baseLayers[name].label)}: ${escapeHtml(String(error?.message ?? error))}</p>` +
+        // TODO(ts-migration): the thrown value is assumed to have this shape, not checked
+        `<p>${escapeHtml(baseLayers[name].label)}: ${escapeHtml(String((error as Error | null)?.message ?? error))}</p>` +
             `<p class="mb-0">${escapeHtml(baseLayers[selectedBaseLayer].label)} is shown instead.</p>`,
     )
 
 // The background changes once its style has arrived. One that cannot be
 // fetched leaves the one before.
 backgroundList.onchange = async (e) => {
-    const name = e.target.value
+    // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+    const name = (e.target as HTMLInputElement).value as BaseLayerName
     try {
         if (!(await showBaseLayer(name))) return
     } catch (error) {
@@ -416,7 +467,7 @@ showBaseLayer(selectedBaseLayer).catch((error) => {
     backgroundFailed(failed, error)
 })
 
-const setLayerPanelOpen = (open) => {
+const setLayerPanelOpen = (open: boolean): void => {
     layerPanel.classList.toggle("d-none", !open)
     layerButton.setAttribute("aria-expanded", String(open))
     layerButton.classList.toggle("active", open)
@@ -425,10 +476,11 @@ const isLayerPanelOpen = () => !layerPanel.classList.contains("d-none")
 
 layerButton.onclick = () => {
     setLayerPanelOpen(!isLayerPanelOpen())
-    if (isLayerPanelOpen()) backgroundList.querySelector("input:checked")?.focus()
+    if (isLayerPanelOpen()) backgroundList.querySelector<HTMLInputElement>("input:checked")?.focus()
 }
 document.addEventListener("pointerdown", (e) => {
-    if (isLayerPanelOpen() && !layerControl.contains(e.target)) setLayerPanelOpen(false)
+    // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+    if (isLayerPanelOpen() && !layerControl.contains(e.target as Node)) setLayerPanelOpen(false)
 })
 layerControl.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || !isLayerPanelOpen()) return
@@ -442,7 +494,7 @@ const osmButton = createElementFromHTML(`
         <button type="button" title="Open in OpenStreetMap" aria-label="Open in OpenStreetMap">
             <img src="${import.meta.env.BASE_URL}img/brands/openstreetmap.svg" height="20" alt="">
         </button>
-    </div>`)
+    </div>`) as HTMLElement & { firstElementChild: HTMLElement } // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 osmButton.firstElementChild.onclick = () => openInOpenStreetMap()
 
 // data download progress
@@ -452,7 +504,7 @@ const downloadBar = createElementFromHTML(`
         <div class="progress" style="height:8px">
             <div class="progress-bar progress-bar-striped progress-bar-animated" style="width:100%"></div>
         </div>
-    </div>`)
+    </div>`) as HTMLElement // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 
 // The bottom-right corner, from the credits upwards: MapLibre stacks a control added to a
 // bottom corner above the ones before it. The scale is at the bottom left.
@@ -466,6 +518,6 @@ map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom
 map.addControl(control(layerControl), "bottom-right")
 map.addControl(new maplibregl.ScaleControl(), "bottom-left")
 
-export const showDownloadBar = () => downloadBar.classList.remove("d-none")
+export const showDownloadBar = (): void => downloadBar.classList.remove("d-none")
 
-export const hideDownloadBar = () => downloadBar.classList.add("d-none")
+export const hideDownloadBar = (): void => downloadBar.classList.add("d-none")

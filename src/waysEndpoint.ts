@@ -1,19 +1,22 @@
 // The line of the calculated route on the map, its start, its end and its
 // turn-round points, and the menu on a way that sets them.
 import { endpointEntry, turnEntry } from "./core/history.ts"
-import { menuDivider, menuHtml, menuItem, setMenuHeading } from "./mapMenu.js"
+import { menuDivider, menuHtml, menuItem, setMenuHeading } from "./mapMenu.ts"
 import { endpointPositions, nearerEnd, nodeLatLng } from "./core/wayPieces.ts"
 import { baseWayId } from "./engine/elementId.ts"
-import { openInOpenStreetMap, openPopup } from "./map.js"
-import { showEndpoints, showRoute, showTurnPoints } from "./mapView.js"
-import { session } from "./session.js"
+import { openInOpenStreetMap, openPopup } from "./map.ts"
+import { showEndpoints, showRoute, showTurnPoints } from "./mapView.ts"
+import { session } from "./session.ts"
+import type { Route } from "./core/session.ts"
+import type { WayPiece } from "./core/wayPieces.ts"
+import type { LatLng } from "./engine/geo.ts"
 
-let closePopup = null
+let closePopup: ReturnType<typeof openPopup> | null = null
 
 // The route the line and the pins go by: the last one stays while a new one
 // is being calculated, so that they do not flicker or jump back and forth
 // with every change. A pin whose way was moved since does not go by it.
-let shownRoute = null
+let shownRoute: Route | null = null
 
 const draw = () => {
     const { start, stop } = endpointPositions(session.startWay, session.stopWay, shownRoute)
@@ -29,7 +32,8 @@ session.on("route", ({ route, pending }) => {
 })
 
 // A turn-round point is shown where its node is on a loaded way.
-const drawTurnPoints = () => showTurnPoints(session.turnNodes.map((node) => nodeLatLng(session.ways, node)).filter(Boolean))
+// TODO(ts-migration): cast to LatLng[], not checked
+const drawTurnPoints = () => showTurnPoints(session.turnNodes.map((node) => nodeLatLng(session.ways, node)).filter(Boolean) as LatLng[])
 
 session.on("load", ({ endpointsMoved }) => {
     if (endpointsMoved) clearPopup()
@@ -44,7 +48,7 @@ session.on("clear", () => {
 })
 
 session.on("edit", ({ changes }) => {
-    if (changes.turnNodes?.length > 0) {
+    if (changes.turnNodes?.length! > 0) {
         clearPopup()
         drawTurnPoints()
     }
@@ -53,7 +57,7 @@ session.on("edit", ({ changes }) => {
     draw()
 })
 
-function clearPopup() {
+function clearPopup(): void {
     closePopup?.()
     closePopup = null
 }
@@ -62,7 +66,7 @@ function clearPopup() {
 // offers is at the end of the way that is nearer to there. A way that is not
 // on the route can only be inspected, so that its tags can be checked without
 // adding it first (https://github.com/Zaczero/osm-relatify/issues/59).
-export function showContextMenu(latLng, way) {
+export function showContextMenu(latLng: LatLng, way: WayPiece): void {
     clearPopup()
 
     const inspectItem = menuItem({ id: "ep-open-osm", icon: "open_in_new", label: "Inspect in OpenStreetMap" })
@@ -70,7 +74,7 @@ export function showContextMenu(latLng, way) {
     if (!way.member) {
         closePopup = openPopup(latLng, menuHtml("Way actions", inspectItem), { className: "popup-menu" })
         setMenuHeading(closePopup.element, `way ${baseWayId(way.id)}`)
-        closePopup.element.querySelector("#ep-open-osm").onclick = () => inspect(way)
+        closePopup.element.querySelector<HTMLButtonElement>("#ep-open-osm")!.onclick = () => inspect(way)
         return
     }
 
@@ -100,10 +104,10 @@ export function showContextMenu(latLng, way) {
 
     // scoped to this popup, not the document, as the menus of the map are closed and opened again
     const content = closePopup.element
-    const setStartButton = content.querySelector("#ep-set-start")
-    const setStopButton = content.querySelector("#ep-set-stop")
-    const setTurnButton = content.querySelector("#ep-set-turn")
-    const openOsmButton = content.querySelector("#ep-open-osm")
+    const setStartButton = content.querySelector<HTMLButtonElement>("#ep-set-start")!
+    const setStopButton = content.querySelector<HTMLButtonElement>("#ep-set-stop")!
+    const setTurnButton = content.querySelector<HTMLButtonElement>("#ep-set-turn")!
+    const openOsmButton = content.querySelector<HTMLButtonElement>("#ep-open-osm")!
 
     setStartButton.onclick = () => {
         clearPopup()
@@ -124,7 +128,7 @@ export function showContextMenu(latLng, way) {
 }
 
 // Opens the way on OpenStreetMap: the whole way, of which this may be a piece.
-function inspect(way) {
+function inspect(way: WayPiece): void {
     openInOpenStreetMap(`way/${baseWayId(way.id)}`)
     clearPopup()
 }

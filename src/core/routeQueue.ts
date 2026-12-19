@@ -12,7 +12,7 @@
 // the session takes the warnings only for the route they were asked for.
 //
 // call(method, model, { signal }) -> promise: runs an engine method (see
-// engineClient.js). Aborting the signal makes a running calculation fail.
+// engineClient.ts). Aborting the signal makes a running calculation fail.
 
 import type { CallError, EngineCall, Route, Session } from "./session.ts"
 

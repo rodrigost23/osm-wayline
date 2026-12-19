@@ -1,27 +1,28 @@
+// @ts-ignore TODO(ts-migration): bootstrap ships no type declarations, so Modal is untyped here
 import { Modal } from "bootstrap"
-import { config } from "./config.js"
-import { call } from "./engineClient.js"
+import { config } from "./config.ts"
+import { call } from "./engineClient.ts"
 import { KEY_PREFIX } from "./core/storageKeys.ts"
 
 const STORAGE_KEY = `${KEY_PREFIX}overpassUrls`
 const SOURCE_STORAGE_KEY = `${KEY_PREFIX}downloadSource`
 const POSTPASS_STORAGE_KEY = `${KEY_PREFIX}postpassUrl`
 
-const parseUrls = (text) =>
+const parseUrls = (text: string): string[] =>
     text
         .split(/\s+/)
-        .filter((url) => url.length > 0)
+        .filter((url: string) => url.length > 0)
 
 const getCustomOverpassUrls = () => parseUrls(localStorage.getItem(STORAGE_KEY) ?? "")
 
-const getOverpassUrls = () => {
+const getOverpassUrls = (): string[] => {
     const custom = getCustomOverpassUrls()
     return custom.length > 0 ? custom : config.defaultOverpassUrls
 }
 
-const validate = (urls) => {
+const validate = (urls: string[]): string | null => {
     for (const url of urls) {
-        let parsed
+        let parsed: URL
         try {
             parsed = new URL(url)
         } catch {
@@ -37,8 +38,8 @@ const validate = (urls) => {
 
 // Overpass servers normally expose the query endpoint at .../api/interpreter.
 // Some are set up differently, so this is a warning and does not block saving.
-const unusualUrls = (urls) =>
-    urls.filter((url) => {
+const unusualUrls = (urls: string[]): string[] =>
+    urls.filter((url: string) => {
         try {
             return !new URL(url).pathname.endsWith("/api/interpreter")
         } catch {
@@ -48,14 +49,14 @@ const unusualUrls = (urls) =>
 
 // Where map data is downloaded from: "postpass" (the default) or "overpass".
 // The choice is stored either way, so that it stays if the default changes.
-const getDownloadSource = () => (localStorage.getItem(SOURCE_STORAGE_KEY) === "overpass" ? "overpass" : "postpass")
+const getDownloadSource = (): "postpass" | "overpass" => (localStorage.getItem(SOURCE_STORAGE_KEY) === "overpass" ? "overpass" : "postpass")
 
-const getCustomPostpassUrl = () => (localStorage.getItem(POSTPASS_STORAGE_KEY) ?? "").trim()
+const getCustomPostpassUrl = (): string => (localStorage.getItem(POSTPASS_STORAGE_KEY) ?? "").trim()
 
-const getPostpassUrl = () => getCustomPostpassUrl() || config.defaultPostpassUrl
+const getPostpassUrl = (): string => getCustomPostpassUrl() || config.defaultPostpassUrl
 
 // Sends the current settings to the engine.
-export const applySettings = () =>
+export const applySettings = (): Promise<unknown> =>
     call("configure", {
         overpassUrls: getOverpassUrls(),
         usePostpass: getDownloadSource() === "postpass",
@@ -63,25 +64,34 @@ export const applySettings = () =>
         website: window.location.origin + window.location.pathname,
     })
 
-const modalElement = document.getElementById("settings-modal")
-const form = document.getElementById("settings-form")
-const textarea = form.querySelector("textarea[name=overpass-urls]")
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const modalElement = document.getElementById("settings-modal") as HTMLElement
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const form = document.getElementById("settings-form") as HTMLFormElement
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const textarea = form.querySelector("textarea[name=overpass-urls]") as HTMLTextAreaElement
 // the cards: their text is in .warning-message
-const errorElement = form.querySelector(".settings-error")
-const errorText = errorElement.querySelector(".warning-message")
-const warningElement = form.querySelector(".settings-warning")
-const warningText = warningElement.querySelector(".warning-message")
-const sourceSelect = form.querySelector("select[name=download-source]")
-const postpassInput = form.querySelector("input[name=postpass-url]")
-const sourceSections = form.querySelectorAll(".settings-source")
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const errorElement = form.querySelector(".settings-error") as HTMLElement
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const errorText = errorElement.querySelector(".warning-message") as HTMLElement
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const warningElement = form.querySelector(".settings-warning") as HTMLElement
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const warningText = warningElement.querySelector(".warning-message") as HTMLElement
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const sourceSelect = form.querySelector("select[name=download-source]") as HTMLSelectElement
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const postpassInput = form.querySelector("input[name=postpass-url]") as HTMLInputElement
+const sourceSections = form.querySelectorAll<HTMLElement>(".settings-source")
 
 // Only the endpoints of the selected source are shown.
-const updateSource = () => {
-    for (const section of sourceSections) section.classList.toggle("d-none", section.dataset.source !== sourceSelect.value)
+const updateSource = (): void => {
+    for (const section of sourceSections) section.classList.toggle("d-none", section.dataset["source"] !== sourceSelect.value)
     updateWarning()
 }
 
-const updateWarning = () => {
+const updateWarning = (): void => {
     const postpass = sourceSelect.value === "postpass"
     const unusual = unusualUrls(postpass ? parseUrls(postpassInput.value) : parseUrls(textarea.value))
     warningText.innerText =
@@ -101,8 +111,8 @@ modalElement.addEventListener("show.bs.modal", () => {
     postpassInput.value = getCustomPostpassUrl()
     postpassInput.placeholder = config.defaultPostpassUrl
     errorElement.classList.add("d-none")
-    form.querySelector("[data-default=overpass]").innerText = config.defaultOverpassUrls.join("\n")
-    form.querySelector("[data-default=postpass]").innerText = config.defaultPostpassUrl
+    form.querySelector<HTMLElement>("[data-default=overpass]")!.innerText = config.defaultOverpassUrls.join("\n")
+    form.querySelector<HTMLElement>("[data-default=postpass]")!.innerText = config.defaultPostpassUrl
     updateSource()
 })
 
@@ -122,7 +132,7 @@ form.addEventListener("submit", async (e) => {
     if (urls.length > 0) localStorage.setItem(STORAGE_KEY, urls.join("\n"))
     else localStorage.removeItem(STORAGE_KEY)
 
-    if (postpassUrls.length > 0) localStorage.setItem(POSTPASS_STORAGE_KEY, postpassUrls[0])
+    if (postpassUrls.length > 0) localStorage.setItem(POSTPASS_STORAGE_KEY, postpassUrls[0]!)
     else localStorage.removeItem(POSTPASS_STORAGE_KEY)
 
     localStorage.setItem(SOURCE_STORAGE_KEY, sourceSelect.value === "overpass" ? "overpass" : "postpass")
@@ -131,7 +141,8 @@ form.addEventListener("submit", async (e) => {
         await applySettings()
         Modal.getInstance(modalElement).hide()
     } catch (error) {
-        errorText.innerText = error.detail ?? String(error)
+        // TODO(ts-migration): the thrown value is assumed to have this shape, not checked
+        errorText.innerText = (error as { detail?: string }).detail ?? String(error)
         errorElement.classList.remove("d-none")
     }
 })

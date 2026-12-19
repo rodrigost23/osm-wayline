@@ -2,15 +2,15 @@
 // change is saved as a draft until it is uploaded or discarded. Each relation
 // has its own draft; two tabs with the same relation open share one.
 import { relationIdOfDraftKey, saveDraft } from "./core/drafts.ts"
-import { session } from "./session.js"
+import { session } from "./session.ts"
 
 let saveFailed = false
-const failureListeners = []
+const failureListeners: (() => void)[] = []
 
 // listener(): called when saving stops working (not for every failed save after that).
-export const onDraftSaveFailure = (listener) => failureListeners.push(listener)
+export const onDraftSaveFailure = (listener: () => void): number => failureListeners.push(listener)
 
-export const saveCurrentDraft = () => {
+export const saveCurrentDraft = (): void => {
     const content = session.toDraft()
     if (!content) return
 
@@ -30,12 +30,14 @@ session.on("clear", () => {
 
 // --- the same relation in another tab ---
 
-const elsewhereListeners = []
+export type DraftElsewhereListener = (change: { removed: boolean }) => void
+
+const elsewhereListeners: DraftElsewhereListener[] = []
 
 // listener({ removed }): called when another tab or window saves the draft of
 // the relation open here (removed: false), which replaces the changes saved
 // from here, or removes it (removed: true), by uploading or discarding them.
-export const onDraftChangedElsewhere = (listener) => elsewhereListeners.push(listener)
+export const onDraftChangedElsewhere = (listener: DraftElsewhereListener): number => elsewhereListeners.push(listener)
 
 // The browser tells every other page of the site when storage is changed.
 window.addEventListener("storage", (e) => {

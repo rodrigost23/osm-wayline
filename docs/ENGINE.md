@@ -5,7 +5,7 @@ lines of JavaScript modules, about 85 kB compressed, and 30 kB more for the outl
 places that drive on the left. It has no dependencies: nearest-neighbour search, assignment,
 connected components and fuzzy name matching are small implementations of its own.
 
-The route search runs in a worker of its own ([routeWorker.js](../src/routeWorker.js)). The
+The route search runs in a worker of its own ([routeWorker.ts](../src/routeWorker.ts)). The
 page's **Cancel** button stops it by ending that worker. On a selection of ways that is too
 tangled to choose between, the search gives up by itself: the route is then the best one it had,
 with the warning `search_stopped`, and cannot be finished.
@@ -79,7 +79,7 @@ it:
 
 The load view's **Find routes in this view** lists the routes in the part of the map that is
 shown, so a route can be opened without knowing its relation id. The page side is
-[routeFinder.js](../src/routeFinder.js); grouping, sorting and filtering the list is in
+[routeFinder.ts](../src/routeFinder.ts); grouping, sorting and filtering the list is in
 [core/routeList.ts](../src/core/routeList.ts), with no DOM. The engine method is
 `routes_in_view`, with what is shared between the data sources in
 [routesInBox.ts](../src/engine/routesInBox.ts).

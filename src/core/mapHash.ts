@@ -1,6 +1,6 @@
 // The part of the page's address that says where to show the map. No DOM.
 //
-// #map=zoom/latitude/longitude, as written by getLocationHash() in map.js.
+// #map=zoom/latitude/longitude, as written by getLocationHash() in map.ts.
 // A link can contain any numbers, so only a view MapLibre accepts is usable:
 // latitude -90..90, longitude -180..180. Anything else is not a view at all.
 

@@ -1,7 +1,7 @@
 // Signing in from the editor, without losing the relation that is open.
-import { login } from "./auth.js"
-import { saveCurrentDraft } from "./draftSaver.js"
-import { session } from "./session.js"
+import { login } from "./auth.ts"
+import { saveCurrentDraft } from "./draftSaver.ts"
+import { session } from "./session.ts"
 
 // Logging in leaves the page. Any changes are already saved as a draft; come
 // back to the open relation, restore them and, with toSummary, return to the

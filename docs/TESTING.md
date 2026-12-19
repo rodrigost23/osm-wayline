@@ -49,9 +49,9 @@ the JavaScript's errors are counted and left for the move to TypeScript.
 `tests/browser_smoke.mjs` runs the whole page in headless Chrome or Edge, starting with the
 tutorial a first-time visitor sees. It talks to real
 servers, so it is run by hand: the OpenStreetMap API, and for the map data the Postpass server
-in `src/config.js`, which has been the steadier choice. With
+in `src/config.ts`, which has been the steadier choice. With
 `--overpass` it uses Overpass instead: the servers the development server is given (see
-[Run locally](../DEVELOPING.md#run-locally)), and otherwise the public one in `src/config.js`. It
+[Run locally](../DEVELOPING.md#run-locally)), and otherwise the public one in `src/config.ts`. It
 starts `vite` itself, so it needs `npm install` first.
 
 ## Test maps

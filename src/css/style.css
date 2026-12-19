@@ -688,7 +688,7 @@
 
 /* The buttons of the edit view and the summary: one bar of icons. Each says what it does on hover
    or keyboard focus, from its data-tip. Disabled buttons say it too (Bootstrap
-   turns their pointer events off). The tip itself is made by tooltips.js. */
+   turns their pointer events off). The tip itself is made by tooltips.ts. */
 
 /* in the header band, quiet icon buttons: the way back at the left, the actions at the right */
 .edit-toolbar {
@@ -771,7 +771,7 @@
   vertical-align: -0.14em;
 }
 
-/* the tooltip of tooltips.js: in the body, over everything */
+/* the tooltip of tooltips.ts: in the body, over everything */
 .tip {
   position: fixed;
   z-index: 2000;
@@ -903,7 +903,7 @@
   vertical-align: middle;
 }
 
-/* editing the tags: see tagEditor.js */
+/* editing the tags: see tagEditor.ts */
 .table-tags .form-control {
   min-width: 8em;
   padding: 1px 5px;
@@ -1482,7 +1482,7 @@
 }
 
 /* The dot before the number of changes: green when they are kept in this browser, amber when
-   the browser would not keep them. It has a tip (tooltips.js) and a label for screen readers. */
+   the browser would not keep them. It has a tip (tooltips.ts) and a label for screen readers. */
 .changes-bar-save {
   flex: none;
   width: 8px;
@@ -1746,7 +1746,7 @@
   margin-bottom: var(--wl-gutter-xs);
 }
 
-/* the page is inert while an upload runs (see submitView.js) */
+/* the page is inert while an upload runs (see submitView.ts) */
 body.uploading {
   cursor: progress;
 }
@@ -1841,7 +1841,7 @@ body.uploading {
 }
 
 /* THE TUTORIAL
-   The dialog of tutorial.js. The step area is as tall as the tallest step, so
+   The dialog of tutorial.ts. The step area is as tall as the tallest step, so
    that the dialog keeps its size from step to step. The pictures are copies
    of the page's controls that cannot be clicked or reached with the keyboard. */
 
@@ -1941,7 +1941,7 @@ body.uploading {
   border-bottom: none;
 }
 
-/* what is on the map: the lines in the colours and widths of mapView.js */
+/* what is on the map: the lines in the colours and widths of mapView.ts */
 .tutorial-legend {
   display: grid;
   grid-template-columns: 3.5rem auto;

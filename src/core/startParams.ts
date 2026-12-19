@@ -1,7 +1,7 @@
 // What the page's address asks for when the page loads. No DOM.
 //
 // ?relation=123 names a relation, &load=1 asks for it to be loaded, and
-// &upload=1 (set before signing in to upload, see loginReturn.js) asks to go
+// &upload=1 (set before signing in to upload, see loginReturn.ts) asks to go
 // on to the summary once its route is there.
 //
 // search: the query part of the address, as location.search.

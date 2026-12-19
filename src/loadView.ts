@@ -1,21 +1,26 @@
 // The load view: the form that opens a relation, and the list of unsaved changes.
-import { call, describeError, onEngineStatus } from "./engineClient.js"
+import { call, describeError, onEngineStatus } from "./engineClient.ts"
 import { listDrafts, loadDraft, relationIdOfDraftKey, removeDraft } from "./core/drafts.ts"
+import type { Draft } from "./core/drafts.ts"
+import type { QueryResult } from "./core/session.ts"
+import type { DownloadHistory } from "./engine/overpass.ts"
 import { escapeHtml, formatSavedAt, unsupportedWaysHtml } from "./core/text.ts"
-import { showMessage } from "./messageBox.js"
-import { session } from "./session.js"
-import { wantSubmit } from "./views.js"
+import { showMessage } from "./messageBox.ts"
+import { session } from "./session.ts"
+import { wantSubmit } from "./views.ts"
 
-const loadRelationForm = document.getElementById("load-relation-form")
-const loadRelationBtn = loadRelationForm.querySelector("button[type=submit]")
-const relationIdInput = loadRelationForm.querySelector("input[name=relation-id]")
-const draftsElement = document.getElementById("drafts")
-const draftsList = document.getElementById("drafts-list")
-const engineStatus = document.getElementById("engine-status")
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const loadRelationForm = document.getElementById("load-relation-form") as HTMLFormElement
+const loadRelationBtn = loadRelationForm.querySelector<HTMLButtonElement>("button[type=submit]")!
+const relationIdInput = loadRelationForm.querySelector<HTMLInputElement>("input[name=relation-id]")!
+const draftsElement = document.getElementById("drafts")!
+const draftsList = document.getElementById("drafts-list")!
+const engineStatus = document.getElementById("engine-status")!
 
 relationIdInput.focus()
 
-relationIdInput.addEventListener("input", (e) => {
+// the event of the relation ID input, whose target is that input
+relationIdInput.addEventListener("input", (e: Event & { target: any }) => {
     const match = relationIdInput.value.match(/\d+/)
     e.target.value = match !== null ? match[0] : ""
 })
@@ -26,23 +31,23 @@ loadRelationForm.addEventListener("submit", (e) => {
 })
 
 // Puts a relation ID into the form, as from the page's address.
-export const prefillRelationId = (id) => {
+export const prefillRelationId = (id: number): void => {
     relationIdInput.value = `${id}`
 }
 
 // Which relation is being opened: in the line under the heading, in the colour of the action
 // (it takes the place of the subtitle, so the heading keeps its size), with the Load button's
 // spinner and a thin progress bar under the heading. The rest of the form waits.
-const openingSub = document.getElementById("load-title-sub")
-const openingProgress = document.getElementById("load-progress")
-const findRoutes = document.getElementById("find-routes")
-const entryLists = document.getElementById("entry-lists")
+const openingSub = document.getElementById("load-title-sub")!
+const openingProgress = document.getElementById("load-progress")!
+const findRoutes = document.getElementById("find-routes")!
+const entryLists = document.getElementById("entry-lists")!
 const defaultSub = openingSub.textContent
 // the row of a list that was clicked, while its relation opens: in the colour of the action, with
 // a spinner, and "Opening…" where it said what else there is to say
-let openingRows = []
+let openingRows: Element[] = []
 
-const showOpening = (openingId = null) => {
+const showOpening = (openingId: number | null = null): void => {
     const opening = openingId !== null
     openingSub.textContent = opening ? `Opening relation ${openingId}…` : defaultSub
     openingSub.classList.toggle("title-sub-busy", opening)
@@ -57,29 +62,29 @@ const showOpening = (openingId = null) => {
 
     for (const row of openingRows) {
         row.classList.remove("is-opening")
-        const sub = row.querySelector(".route-row-sub")
+        const sub = row.querySelector<HTMLElement>(".route-row-sub")
         if (sub && "was" in sub.dataset) {
-            if (sub.dataset.was === "") sub.remove()
-            else sub.textContent = sub.dataset.was
-            delete sub.dataset.was
+            if (sub.dataset["was"] === "") sub.remove()
+            else sub.textContent = sub.dataset["was"]!
+            delete sub.dataset["was"]
         }
     }
     openingRows = opening ? [...document.querySelectorAll(`.route-row[data-relation="${openingId}"]`)] : []
     for (const row of openingRows) {
         row.classList.add("is-opening")
-        let sub = row.querySelector(".route-row-sub")
+        let sub = row.querySelector<HTMLElement>(".route-row-sub")
         if (!sub) {
             sub = document.createElement("span")
             sub.className = "route-row-sub"
             row.querySelector(".route-row-text")?.appendChild(sub)
         }
-        sub.dataset.was = sub.textContent
+        sub.dataset["was"] = sub.textContent
         sub.textContent = "Opening…"
     }
 }
 
 // Loads the relation; with restoreDraft, unsaved changes to it are restored.
-export const loadRelation = (id, { restoreDraft }) => {
+export const loadRelation = (id: number, { restoreDraft }: { restoreDraft: boolean }): void => {
     if (loadRelationBtn.classList.contains("is-loading")) return
 
     session.open(id)
@@ -96,7 +101,8 @@ export const loadRelation = (id, { restoreDraft }) => {
     // again, and the saved decisions put back.
     const draft = restoreDraft ? loadDraft(id) : null
     const request = draft?.downloadHistory
-        ? { relationId: id, downloadHistory: draft.downloadHistory, downloadTargets: [], reload: true }
+        // TODO(ts-migration): a draft keeps its download history untyped, so it is cast
+        ? { relationId: id, downloadHistory: draft.downloadHistory as DownloadHistory, downloadTargets: [], reload: true }
         : { relationId: id }
 
     // whether the draft is why it failed: it said what to download, or it
@@ -106,9 +112,10 @@ export const loadRelation = (id, { restoreDraft }) => {
     call("query", request)
         .then((data) => {
             draftInvolved = Boolean(draft)
-            session.load(data, draft)
+            // TODO(ts-migration): the engine's query result does not match QueryResult in core, so it is cast
+            session.load(data as unknown as QueryResult, draft)
             draftInvolved = false
-            if (data.unsupportedWays?.length > 0) showUnsupportedWays(id, data.unsupportedWays)
+            if (data.unsupportedWays?.length! > 0) showUnsupportedWays(id, data.unsupportedWays)
         })
         .catch((error) => {
             console.error(error)
@@ -116,7 +123,7 @@ export const loadRelation = (id, { restoreDraft }) => {
             // Nothing is open: a draft that was put back in part must not
             // carry over into the next attempt (its base version, its history).
             if (session.epoch === epoch) session.clear()
-            if (draftInvolved) showRestoreFailed(id, draft, error)
+            if (draftInvolved) showRestoreFailed(id, draft!, error)
             else showMessage("danger", "Relation load failed", escapeHtml(describeError(error)))
         })
         .finally(() => {
@@ -130,7 +137,7 @@ export const loadRelation = (id, { restoreDraft }) => {
 // The relation's route uses ways the editor cannot route along, such as
 // footways. They are kept in the member list, but the route cannot pass along
 // them, so the user is told, and sent to look at them.
-const showUnsupportedWays = (id, ways) =>
+const showUnsupportedWays = (id: number, ways: Parameters<typeof unsupportedWaysHtml>[0]): void =>
     showMessage(
         "warning",
         "This route uses ways the editor cannot follow",
@@ -146,7 +153,7 @@ const showUnsupportedWays = (id, ways) =>
 // relation is opened, so the user is told that the changes are why, and can
 // try again (the failure may pass, as a server that is down does) or open the
 // relation without them.
-const showRestoreFailed = (id, draft, error) =>
+const showRestoreFailed = (id: number, draft: Draft, error: unknown): void =>
     showMessage(
         "danger",
         "Your unsaved changes could not be restored",
@@ -172,7 +179,7 @@ const showRestoreFailed = (id, draft, error) =>
 
 // Lists the drafts on the load view, so changes can be found again after a
 // crash or a power cut without remembering the relation ID.
-const renderDraftsList = () => {
+const renderDraftsList = (): void => {
     const drafts = listDrafts()
     draftsList.innerHTML = ""
     draftsElement.classList.toggle("d-none", drafts.length === 0)
@@ -184,7 +191,7 @@ const renderDraftsList = () => {
         const open = document.createElement("button")
         open.type = "button"
         open.className = "route-row"
-        open.dataset.relation = String(draft.relationId)
+        open.dataset["relation"] = String(draft.relationId)
         open.title = "Continue editing"
         const text = document.createElement("span")
         text.className = "route-row-text"

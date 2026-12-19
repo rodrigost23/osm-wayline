@@ -1,24 +1,26 @@
 // The load view's search: the routes in the part of the map that is shown, to
 // open one without knowing its relation id.
-import { call, describeError } from "./engineClient.js"
+import { call, describeError } from "./engineClient.ts"
 import { describeFound, filterGroups, groupRoutes, routeTitle } from "./core/routeList.ts"
+import type { FoundRoute, RouteGroup } from "./core/routeList.ts"
 import { colourBadge } from "./core/lineColour.ts"
 import { escapeHtml } from "./core/text.ts"
 import { ROUTES_IN_BOX_MAX_SIDE } from "./engine/config.ts"
-import { loadRelation } from "./loadView.js"
-import { map } from "./map.js"
-import { showMessage } from "./messageBox.js"
+import { loadRelation } from "./loadView.ts"
+import { map } from "./map.ts"
+import { showMessage } from "./messageBox.ts"
 
-const findBtn = document.querySelector("#find-routes .btn-find-routes")
-const statusElement = document.getElementById("find-routes-status")
-const filterInput = document.getElementById("find-routes-filter")
-const listElement = document.getElementById("find-routes-list")
+const findBtn = document.querySelector<HTMLButtonElement>("#find-routes .btn-find-routes")!
+const statusElement = document.getElementById("find-routes-status")!
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const filterInput = document.getElementById("find-routes-filter") as HTMLInputElement
+const listElement = document.getElementById("find-routes-list")!
 
-const findLabel = findBtn.querySelector(".btn-label")
+const findLabel = findBtn.querySelector<HTMLElement>(".btn-label")!
 const FIND_LABEL = findLabel.innerText
 
 // what the last search found (see core/routeList.ts), or null before the first
-let groups = null
+let groups: RouteGroup[] | null = null
 let truncated = false
 let searching = false
 // a search that is still running when the next one starts is not shown
@@ -45,8 +47,8 @@ const updateButton = () => {
 
 // A row of the list, as in the design: the line's badge (none for a variant, which sits under
 // its line), the title and a line under it of what else there is to say.
-const rowContent = (group, title, about) => {
-    const parts = []
+const rowContent = (group: RouteGroup | null, title: string, about: string): HTMLElement[] => {
+    const parts: HTMLElement[] = []
     if (group) {
         const badge = document.createElement("span")
         badge.className = "line-badge"
@@ -71,23 +73,23 @@ const rowContent = (group, title, about) => {
     return parts
 }
 
-const routeButton = (route, content, className) => {
+const routeButton = (route: FoundRoute, content: HTMLElement[], className: string): HTMLButtonElement => {
     const button = document.createElement("button")
     button.type = "button"
     button.className = `route-row ${className}`
     button.title = `Open relation ${route.id}`
-    button.dataset.relation = String(route.id)
+    button.dataset["relation"] = String(route.id)
     button.append(...content)
     button.onclick = () => loadRelation(route.id, { restoreDraft: true })
     return button
 }
 
 const render = () => {
-    const shown = filterGroups(groups, filterInput.value)
+    const shown = filterGroups(groups!, filterInput.value)
 
-    statusElement.innerText = describeFound(groups, shown, truncated)
+    statusElement.innerText = describeFound(groups!, shown, truncated)
     statusElement.classList.remove("d-none")
-    filterInput.classList.toggle("d-none", groups.length === 0)
+    filterInput.classList.toggle("d-none", groups!.length === 0)
     listElement.classList.toggle("d-none", shown.length === 0)
     listElement.innerHTML = ""
 
@@ -96,7 +98,7 @@ const render = () => {
 
         // a line with one route: the route itself
         if (group.masterId === null) {
-            const route = group.routes[0]
+            const route = group.routes[0]!
             listElement.appendChild(routeButton(route, rowContent(group, routeTitle(route), about.join(" · ")), "route-line"))
             continue
         }
@@ -109,7 +111,7 @@ const render = () => {
 
         const summary = document.createElement("summary")
         summary.className = "route-row route-line"
-        summary.append(...rowContent(group, group.name || routeTitle(group.routes[0]), [...about, `${group.routes.length} routes`].join(" · ")))
+        summary.append(...rowContent(group, group.name || routeTitle(group.routes[0]!), [...about, `${group.routes.length} routes`].join(" · ")))
         line.appendChild(summary)
 
         const variants = document.createElement("div")

@@ -9,7 +9,7 @@ import { defineConfig } from "vite"
 const root = dirname(fileURLToPath(import.meta.url))
 
 // Local development convenience: private Overpass endpoints are put in front of
-// the defaults in the served copy of src/config.js. The file on disk is not
+// the defaults in the served copy of src/config.ts. The file on disk is not
 // changed, and nothing is added to a build. Sources, in order: OVERPASS_URL or
 // OVERPASS_PRIMARY_URL, then .overpass-url in this folder; followed by
 // OVERPASS_SECONDARY_URL, then .overpass-secondary-url. These URLs can be
@@ -36,7 +36,7 @@ const privateEndpoints = {
         if (count > 0) console.log(`Using ${count} private Overpass endpoint(s) from local configuration`)
     },
     transform(code, id) {
-        if (id !== join(root, "src/config.js")) return null
+        if (id !== join(root, "src/config.ts")) return null
         const urls = privateOverpassUrls()
         if (urls.length === 0) return null
         return `${code}\n// added by vite.config.js\nconfig.defaultOverpassUrls.unshift(...${JSON.stringify(urls)})\n`

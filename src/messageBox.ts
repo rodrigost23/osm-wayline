@@ -1,22 +1,26 @@
+// @ts-expect-error TODO(ts-migration): bootstrap ships no type declarations and @types/bootstrap is not installed
 import { Modal } from "bootstrap"
 
-const messageModalSelector = document.getElementById("message-modal")
+const messageModalSelector = document.getElementById("message-modal")!
 const messageModal = new Modal(messageModalSelector, {})
-const messageModalHeader = messageModalSelector.querySelector(".modal-header")
-const messageModalTitle = messageModalSelector.querySelector(".modal-title")
-const messageModalBody = messageModalSelector.querySelector(".modal-body")
-const messageModalFooter = messageModalSelector.querySelector(".modal-footer")
+const messageModalHeader = messageModalSelector.querySelector<HTMLElement>(".modal-header")!
+const messageModalTitle = messageModalSelector.querySelector<HTMLElement>(".modal-title")!
+const messageModalBody = messageModalSelector.querySelector<HTMLElement>(".modal-body")!
+const messageModalFooter = messageModalSelector.querySelector<HTMLElement>(".modal-footer")!
 
 // The symbol in front of the title, by state (the same marks as the cards on the route).
-const ICONS = { danger: "error_outline", success: "check_circle", warning: "warning" }
+const ICONS: Record<string, string | undefined> = { danger: "error_outline", success: "check_circle", warning: "warning" }
 
 // color: the state of the message, one of the names in ICONS or "info" (see the header's
 // data-state in theme.css). title and body are HTML.
 // actions: buttons under the message, as { label, className, onClick }, with
 // className a Bootstrap button class. A button closes the message, and then
 // calls onClick. Without any, the message only has its close button.
-export const showMessage = (color, title, body, { actions = [] } = {}) => {
-    messageModalHeader.dataset.state = color
+export type MessageColor = "danger" | "success" | "warning" | "info"
+export type MessageAction = { label: string; className: string; onClick: () => void }
+
+export const showMessage = (color: MessageColor, title: string, body: string, { actions = [] }: { actions?: MessageAction[] } = {}): void => {
+    messageModalHeader.dataset["state"] = color
     const icon = ICONS[color] ? `<span class="icon modal-state" aria-hidden="true">${ICONS[color]}</span>` : ""
     messageModalTitle.innerHTML = icon + `<span class="modal-title-text">${title}</span>`
     messageModalBody.innerHTML = body

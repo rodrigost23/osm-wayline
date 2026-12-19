@@ -2,7 +2,10 @@
 // platform actions": a heading in the code font, then rows of an icon and a label. Labels
 // passed in are written by us; anything from OSM is set through setMenuHeading instead.
 
-export function menuItem({ id = "", icon = "", label, trailing = "", className = "", attrs = "", role = "menuitem" }) {
+// The parts of a menu row; label, icon and trailing are HTML.
+export type MenuItemOptions = { id?: string; icon?: string; label: string; trailing?: string; className?: string; attrs?: string; role?: string }
+
+export function menuItem({ id = "", icon = "", label, trailing = "", className = "", attrs = "", role = "menuitem" }: MenuItemOptions): string {
     return `<button type="button" role="${role}" class="map-menu-item ${className}"${id ? ` id="${id}"` : ""} ${attrs}>
         <span class="map-menu-label">
             ${!icon ? "" : icon.startsWith("<") ? icon : `<span class="material-symbols-outlined" aria-hidden="true">${icon}</span>`}
@@ -12,16 +15,16 @@ export function menuItem({ id = "", icon = "", label, trailing = "", className =
     </button>`
 }
 
-export const menuChip = (text) => `<span class="map-menu-chip">${text}</span>`
-export const menuNote = (text, className = "") => `<span class="map-menu-note ${className}">${text}</span>`
+export const menuChip = (text: string): string => `<span class="map-menu-chip">${text}</span>`
+export const menuNote = (text: string, className: string = ""): string => `<span class="map-menu-note ${className}">${text}</span>`
 export const menuDivider = `<div class="map-menu-divider" role="separator"></div>`
 
-export const menuHtml = (ariaLabel, items) =>
+export const menuHtml = (ariaLabel: string, items: string): string =>
     `<div class="map-menu" role="menu" aria-label="${ariaLabel}"><div class="map-menu-heading"></div>${items}</div>`
 
 // set through the DOM, so a name from OSM is never parsed as HTML
-export function setMenuHeading(root, text) {
-    const heading = root.querySelector(".map-menu-heading")
+export function setMenuHeading(root: ParentNode, text: string | null | undefined): void {
+    const heading = root.querySelector(".map-menu-heading")!
     if (text) heading.textContent = text
     else heading.remove()
 }

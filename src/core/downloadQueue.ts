@@ -13,7 +13,7 @@
 // An answer for a relation that has been closed in the meantime is dropped
 // (see "epoch" in session.ts).
 //
-// call(method, model) -> promise: runs an engine method (see engineClient.js).
+// call(method, model) -> promise: runs an engine method (see engineClient.ts).
 // schedule(fn, milliseconds): as setTimeout.
 // onBusy(busy): called when downloads start, and when none is left.
 // onError(error): called for each failed download, before it is tried again.

@@ -3,7 +3,7 @@
 // dashes are drawn once there too; each frame only the offset of the dashes changes, so the map
 // has no data to rebuild. The dashes keep their size in pixels whatever the zoom, and have round
 // ends, as the line layer drew them before. Nothing here knows the map library beyond the shape of a custom layer:
-// mapView.js adds the layer and asks for the frames.
+// mapView.ts adds the layer and asks for the frames.
 import type { CustomLayerInterface, CustomRenderMethodInput } from "maplibre-gl"
 
 export type LngLat = [lng: number, lat: number]
@@ -277,6 +277,7 @@ export const createRouteFlow = (id: string, style: RouteFlowStyle): RouteFlow =>
             }
             if (indexCount === 0) return
 
+            // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
             const canvas = gl.canvas as HTMLCanvasElement
             const u = current.uniforms
             gl.useProgram(current.program)

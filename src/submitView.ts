@@ -1,28 +1,36 @@
 // The stops of the route, in the first tab of the edit view (checked off one
 // by one, to verify them against the map), and the submit view: the review,
 // where the route is uploaded or downloaded as a file.
-import { call, describeErrorHtml } from "./engineClient.js"
-import { getAccessToken, loginAvailable } from "./auth.js"
+import { call, describeErrorHtml } from "./engineClient.ts"
+import { getAccessToken, loginAvailable } from "./auth.ts"
 import { removeDraft } from "./core/drafts.ts"
-import { showCheckedStops } from "./busStopsLayer.js"
+import { showCheckedStops } from "./busStopsLayer.ts"
 import { collectionKey, stopKeys, stopKindOf } from "./core/stops.ts"
 import { escapeHtml, stopNameHtml, styleStopName } from "./core/text.ts"
 import { pinPlacer } from "./core/visibility.ts"
 import { SEVERITY_HIGH } from "./engine/codes.ts"
-import { loginAndReturn } from "./loginReturn.js"
-import { slideTo } from "./map.js"
-import { showMessage } from "./messageBox.js"
-import { downloadOsmChange } from "./oscDownload.js"
-import { session } from "./session.js"
-import { createElementFromHTML } from "./utils.js"
-import { currentView, onViewShown, switchView } from "./views.js"
+import { loginAndReturn } from "./loginReturn.ts"
+import { slideTo } from "./map.ts"
+import { showMessage } from "./messageBox.ts"
+import { downloadOsmChange } from "./oscDownload.ts"
+import { session } from "./session.ts"
+import { createElementFromHTML } from "./utils.ts"
+import { currentView, onViewShown, switchView } from "./views.ts"
+import type { Route } from "./core/session.ts"
+import type { StopCollection, StopElement } from "./core/stops.ts"
+import type { CalcRoute } from "./engine/engine.ts"
 
-const submitBackBtn = document.querySelector("#view-submit .btn-back")
-const routeSummary = document.getElementById("route-summary")
-const submitUploadBtn = document.querySelector("#view-submit .btn-upload")
-const submitDownloadBtn = document.querySelector("#view-submit .btn-download")
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const submitBackBtn = document.querySelector("#view-submit .btn-back") as HTMLButtonElement
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const routeSummary = document.getElementById("route-summary") as HTMLElement
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const submitUploadBtn = document.querySelector("#view-submit .btn-upload") as HTMLButtonElement
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const submitDownloadBtn = document.querySelector("#view-submit .btn-download") as HTMLButtonElement
 // what scrolls with the list: the edit view, below its heading and its tabs
-const summaryScroller = document.querySelector("#view-edit .view-scroll")
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const summaryScroller = document.querySelector("#view-edit .view-scroll") as HTMLElement
 
 // --- the stops ---
 
@@ -31,31 +39,31 @@ const summaryScroller = document.querySelector("#view-edit .view-scroll")
 // can pass a stop twice. Kept by stop rather than by place in the list, so the
 // checks survive stops added or removed while the summary is open, and going
 // back to the edit view; kept only while the relation is open, not in drafts.
-let checked = new Set()
+let checked = new Set<string>()
 
 // The stops that came into the list while it was there (added on the map, in
 // the summary or in the edit view, or put back with undo), by the same keys:
 // marked until they are checked off, so that they can be found in it.
-let marked = new Set()
+let marked = new Set<string>()
 
 // What the list shows now: its key for each item, and what it was built from,
 // to leave it alone when a new route has the same stops (the other relations
 // of split ways checked, a way changed elsewhere). null before the first list.
-let shownKeys = null
-let shownSignature = null
-let shownCollections = []
+let shownKeys: string[] | null = null
+let shownSignature: string | null = null
+let shownCollections: StopCollection[] = []
 
 // The stops that left the list while the route had errors, by the same keys. Such a route can be
 // cut short, by a missing way, and leave out the stops after the gap; they keep their checks and
 // marks, and are not new when the gap is mended. A route without errors settles the list.
-let heldKeys = new Set()
+let heldKeys = new Set<string>()
 
 // Whether stops can be checked off: not while the route has errors, as it may be cut short and
 // its list of stops is not the route's yet.
 let ticking = true
 
-const placeKeys = (busStops) => {
-    const passes = new Map()
+const placeKeys = (busStops: StopCollection[]): string[] => {
+    const passes = new Map<string | null, number>()
     return busStops.map((collection) => {
         const key = collectionKey(collection)
         const pass = passes.get(key) ?? 0
@@ -77,7 +85,7 @@ const forgetChecks = () => {
 }
 
 // blocked: whether the route has errors, so that its stops may not be all the route's stops
-const processRouteStops = (data, blocked) => {
+const processRouteStops = (data: Route, blocked: boolean): void => {
     // the vehicle of the route, as on the map pins
     const stopKind = stopKindOf(session.tags)
 
@@ -107,13 +115,16 @@ const processRouteStops = (data, blocked) => {
     const scrollTop = summaryScroller.scrollTop
     routeSummary.innerHTML = ""
 
-    for (const [index, collection] of data.busStops.entries()) {
+    // TODO(ts-migration): core's stop types and the engine's disagree (ids are numbers in one, text in the other), so they are cast
+    for (const [index, collection] of (data.busStops as StopCollection[]).entries()) {
+        // @ts-expect-error TODO(ts-migration): unused, kept as it was
         const isPlatform = collection.platform != null
+        // @ts-expect-error TODO(ts-migration): unused, kept as it was
         const isStop = collection.stop != null
 
         // The badges say which of the stop's parts it has, stop position first as
         // in the design; one it lacks is shown dimmed, so that the columns line up.
-        const badge = (element, letter, className, title, missingTitle) =>
+        const badge = (element: StopElement | null | undefined, letter: string, className: string, title: string, missingTitle: string): string =>
             element
                 ? `<a class="stop-badge ${className}" title="${title}"
                     href="https://www.openstreetmap.org/${encodeURIComponent(element.type)}/${encodeURIComponent(element.id)}"
@@ -128,7 +139,7 @@ const processRouteStops = (data, blocked) => {
             <div class="stop-info">${badge(collection.stop, "S", "stop-info-stop", "This stop has a stopping position", "No stopping position")}${badge(collection.platform, "P", "stop-info-platform", "This stop has a platform", "No platform")}</div>
         </div>`)
 
-        routeSummary.appendChild(item)
+        routeSummary.appendChild(item!)
     }
 
     shownKeys = keys
@@ -138,18 +149,18 @@ const processRouteStops = (data, blocked) => {
 
     summaryScroller.scrollTop = scrollTop
     // a stop just added in the summary is brought into view
-    if (added.length > 0) reveal(itemAt(keys.indexOf(added[0])))
+    if (added.length > 0) reveal(itemAt(keys.indexOf(added[0]!)))
 
     // Clicking the icon of a stop that is not checked checks it off, and every
     // stop before it; the checks after it stay, as a stop added while checking
     // comes in between them. Clicking one that is checked takes its check off,
     // and only its own. Clicking anywhere else on the stop (but its links)
     // moves the map to it.
-    for (const [index, item] of Array.from(routeSummary.querySelectorAll(".route-summary-item")).entries()) {
-        item.querySelector(".stop-icon").onclick = (e) => {
+    for (const [index, item] of Array.from(routeSummary.querySelectorAll<HTMLElement>(".route-summary-item")).entries()) {
+        item.querySelector<HTMLButtonElement>(".stop-icon")!.onclick = (e) => {
             e.stopPropagation()
 
-            const key = keys[index]
+            const key = keys[index]!
             if (checked.has(key)) checked = new Set([...checked].filter((other) => other !== key))
             else checked = new Set([...checked, ...keys.slice(0, index + 1)])
 
@@ -160,22 +171,24 @@ const processRouteStops = (data, blocked) => {
 
         item.onclick = (e) => {
             e.stopPropagation()
-            if (e.target.closest("a")) return
+            // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+            if ((e.target as Element).closest("a")) return
             // where its pin is, placed among all the stops as on the map
-            slideTo(pinPlacer(session.stops)(data.busStops[index]), 17)
+            slideTo(pinPlacer(session.stops!)(data.busStops[index]), 17)
         }
     }
 }
 
-const itemAt = (index) => routeSummary.querySelectorAll(".route-summary-item")[index] ?? null
+const itemAt = (index: number): HTMLElement | null => routeSummary.querySelectorAll<HTMLElement>(".route-summary-item")[index] ?? null
 
 const showChecks = () => {
     for (const [index, item] of routeSummary.querySelectorAll(".route-summary-item").entries()) {
-        const isChecked = checked.has(shownKeys[index])
+        const isChecked = checked.has(shownKeys![index]!)
         item.classList.toggle("route-summary-item-checked", isChecked)
-        item.classList.toggle("route-summary-item-new", marked.has(shownKeys[index]))
+        item.classList.toggle("route-summary-item-new", marked.has(shownKeys![index]!))
 
-        const icon = /** @type {HTMLButtonElement} */ (item.querySelector(".stop-icon"))
+        // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+        const icon = item.querySelector(".stop-icon") as HTMLButtonElement
         icon.disabled = !ticking
         if (!ticking) icon.title = "Fix the route's errors to check off stops"
         else icon.title = isChecked ? "Take the check off" : "Check off, with the stops before it"
@@ -193,7 +206,7 @@ const showCheckedOnMap = () => {
         return
     }
 
-    const unchecked = new Set(shownCollections.filter((_, index) => !checked.has(shownKeys[index])).map(collectionKey))
+    const unchecked = new Set(shownCollections.filter((_, index) => !checked.has(shownKeys![index]!)).map(collectionKey))
     const done = shownCollections.filter((collection) => !unchecked.has(collectionKey(collection)))
     showCheckedStops(new Set(done.flatMap(stopKeys)))
 }
@@ -201,7 +214,7 @@ const showCheckedOnMap = () => {
 // Shows an item of the list: the list is scrolled only when the item is out
 // of view, and then to put it in the middle, with the stops around it. Only
 // while the list is shown: a hidden one has no size.
-const reveal = (item) => {
+const reveal = (item: HTMLElement | null): void => {
     if (!item || item.offsetParent === null) return
     const scroller = summaryScroller
     const top = item.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
@@ -211,15 +224,15 @@ const reveal = (item) => {
     if (!inView) scroller.scrollTop = (top + bottom) / 2 - scroller.clientHeight / 2
 }
 
-// Back in the stops, they are where they were left (see views.js), with the
+// Back in the stops, they are where they were left (see views.ts), with the
 // first stop that is not checked off, where checking goes on, in view.
-export const revealNextStop = () => {
+export const revealNextStop = (): void => {
     if (shownKeys === null) return
     const next = shownKeys.findIndex((key) => !checked.has(key))
     if (next !== -1) reveal(itemAt(next))
 }
 
-onViewShown((name) => {
+onViewShown((name: string) => {
     showCheckedOnMap()
     if (name === "edit") revealNextStop()
 })
@@ -249,16 +262,18 @@ submitBackBtn.onclick = () => switchView("edit")
 
 // --- uploading and downloading ---
 
-const pageElement = document.querySelector(".container-full-screen")
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const pageElement = document.querySelector(".container-full-screen") as HTMLElement
 let uploading = false
 
 // A route can be uploaded once it is calculated and the other relations of
 // the ways it splits are checked.
-const routeReady = () => Boolean(session.route) && session.route.relationCheck !== "pending"
+const routeReady = () => Boolean(session.route) && session.route!.relationCheck !== "pending"
 
 // Uploading needs an OpenStreetMap login; everything else works without one.
-export const updateUploadButton = () => {
-    const label = submitUploadBtn.querySelector(".upload-label")
+export const updateUploadButton = (): void => {
+    // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+    const label = submitUploadBtn.querySelector(".upload-label") as HTMLElement
     if (uploading) {
         label.innerText = "Uploading…"
         submitUploadBtn.disabled = true
@@ -293,9 +308,10 @@ submitUploadBtn.onclick = () => {
     setUploading(true)
 
     call("upload_osm", {
-        relationId: uploadRelationId,
-        route: session.route,
-        tags: session.tags,
+        relationId: uploadRelationId!,
+        // TODO(ts-migration): the session's route type is looser than the engine's CalcRoute, so it is cast
+        route: session.route as CalcRoute,
+        tags: session.tags!,
         relationVersion: session.baseVersion,
         accessToken: getAccessToken(),
     })
@@ -324,7 +340,7 @@ submitUploadBtn.onclick = () => {
                 "Upload successful",
                 `The changeset ${changesetLink} has been uploaded.<br><br><i>Something broke? Use <a href="https://revert.monicz.dev/?changesets=${changesetId}" target="_blank">this tool</a> to revert it.</i>${leftOpen}`,
             )
-            removeDraft(uploadRelationId)
+            removeDraft(uploadRelationId!)
             // only the relation that was uploaded is closed
             if (session.epoch === uploadEpoch) session.clear()
         })
@@ -337,13 +353,13 @@ submitUploadBtn.onclick = () => {
 
 // While an upload runs, the page cannot be used: an edit made then would be
 // lost when the upload succeeds and the relation is closed.
-const warnBeforeLeaving = (e) => e.preventDefault()
+const warnBeforeLeaving = (e: BeforeUnloadEvent) => e.preventDefault()
 
-const setUploading = (value) => {
+const setUploading = (value: boolean): void => {
     uploading = value
     pageElement.inert = value
     document.body.classList.toggle("uploading", value)
-    submitUploadBtn.querySelector(".spinner-border").classList.toggle("d-none", !value)
+    submitUploadBtn.querySelector(".spinner-border")!.classList.toggle("d-none", !value)
     if (value) window.addEventListener("beforeunload", warnBeforeLeaving)
     else window.removeEventListener("beforeunload", warnBeforeLeaving)
     updateUploadButton()

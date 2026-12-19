@@ -1,11 +1,11 @@
 // Page entry point.
-import "./preflight.js" // first: it stops the page in a browser that cannot run it
-import { config } from "./config.js"
-import { completeLogin, fetchUser, getAccessToken, isLoginReturn, loginAvailable, logout } from "./auth.js"
-import { showMessage } from "./messageBox.js"
-import "./tooltips.js"
-import { applySettings } from "./settings.js"
-import { showTutorialOnLoad } from "./tutorial.js"
+import "./preflight.ts" // first: it stops the page in a browser that cannot run it
+import { config } from "./config.ts"
+import { completeLogin, fetchUser, getAccessToken, isLoginReturn, loginAvailable, logout } from "./auth.ts"
+import { showMessage } from "./messageBox.ts"
+import "./tooltips.ts"
+import { applySettings } from "./settings.ts"
+import { showTutorialOnLoad } from "./tutorial.ts"
 import { readStartParams } from "./core/startParams.ts"
 import { escapeHtml } from "./core/text.ts"
 
@@ -111,7 +111,7 @@ const renderChip = ({ user = null, checking = false }: { user?: User | null; che
         login.append(element("span", "icon account-chip-login-icon", "login"), "Log in")
         login.title = "Signing in is only needed to upload"
         // imported here, not at the top: it needs the editor, which loads below
-        login.onclick = async () => (await import("./loginReturn.js")).loginAndReturn()
+        login.onclick = async () => (await import("./loginReturn.ts")).loginAndReturn()
         userBox.appendChild(login)
         return
     }
@@ -133,7 +133,7 @@ const renderChip = ({ user = null, checking = false }: { user?: User | null; che
         onClick: async () => {
             logout()
             renderChip()
-            const { updateUploadButton } = await import("./submitView.js")
+            const { updateUploadButton } = await import("./submitView.ts")
             updateUploadButton()
         },
     })
@@ -189,20 +189,20 @@ userRequest.then(renderUser)
 // the editor loads below.
 showTutorialOnLoad({ start, loginReturn })
 
-// The parts of the editor. Each listens to the session (session.js), so they
+// The parts of the editor. Each listens to the session (session.ts), so they
 // are all loaded here: what is on the map, the two queues, and the panel over
 // the map with its three views.
-await import("./waysLayer.js")
-await import("./busStopsLayer.js")
-await import("./waysEndpoint.js")
-await import("./queues.js")
-await import("./undoButtons.js")
-const { wantSubmit } = await import("./views.js")
-const { loadRelation, prefillRelationId } = await import("./loadView.js")
-await import("./routeFinder.js")
-await import("./tagEditor.js")
-await import("./editView.js")
-const { updateUploadButton } = await import("./submitView.js")
+await import("./waysLayer.ts")
+await import("./busStopsLayer.ts")
+await import("./waysEndpoint.ts")
+await import("./queues.ts")
+await import("./undoButtons.ts")
+const { wantSubmit } = await import("./views.ts")
+const { loadRelation, prefillRelationId } = await import("./loadView.ts")
+await import("./routeFinder.ts")
+await import("./tagEditor.ts")
+await import("./editView.ts")
+const { updateUploadButton } = await import("./submitView.ts")
 
 // Now the editor is there, what the address asks for (read above).
 if (start.relationId !== null) prefillRelationId(start.relationId)
@@ -215,7 +215,8 @@ if (start.hasUploadFlag) {
 
 if (start.load) {
     wantSubmit(start.submit)
-    loadRelation(start.relationId, { restoreDraft: true })
+    // TODO(ts-migration): the address asks to load only with a relation id, which the type does not say
+    loadRelation(start.relationId as number, { restoreDraft: true })
 }
 
 if (loginError) showMessage("danger", "Sign-in failed", escapeHtml(loginError))

@@ -40,12 +40,12 @@ that one of the tests needs.
 
 ## Deploying
 
-First edit [src/config.js](src/config.js), as below, then `npm run build` and publish the `dist/` folder to
+First edit [src/config.ts](src/config.ts), as below, then `npm run build` and publish the `dist/` folder to
 any static host. The addresses in it are relative, so it works from any folder. The host must serve
 `.mjs` files as JavaScript (MapLibre's worker is one); the common ones do. `npm run preview`
-serves `dist/` locally. `src/config.js` is part of the build, so a change to it needs a new build.
+serves `dist/` locally. `src/config.ts` is part of the build, so a change to it needs a new build.
 
-In `src/config.js`:
+In `src/config.ts`:
 
 1. **`osmClientId`**: register an application at
    <https://www.openstreetmap.org/oauth2/applications>.
@@ -113,8 +113,8 @@ What the engine does in each case is described in the code, next to the code tha
 | Path | Contents |
 |---|---|
 | `index.html` | The page. Its one script is the entry point `src/main.ts`, which loads the rest |
-| `src/config.js` | The configuration |
-| `src/` | The page's scripts: what is on screen. Each part of the editor reads the one editing session and listens for its events, and `main.ts` loads them all: what is on the map (`waysLayer.js`, `busStopsLayer.js`, `waysEndpoint.js`), the panel over the map with its three views (`loadView.js`, with `routeFinder.js` for finding routes in view, `editView.js`, with `tagEditor.js` for the relation's tags, `submitView.js`), undo (`undoButtons.js`), saving drafts (`draftSaver.js`) and the two queues (`queues.js`). `tutorial.js` is the dialog that says how the editor is used, opened once for a new visitor and from the help button. Only `map.js` and `mapView.js` touch the map library: the first sets up the map, the second draws on it and handles clicks. The engine runs in a worker, `worker.js`, and `engineClient.js` is the page's side of it; `routeWorker.js` and `routeSearcher.js` run the route search in a worker of its own |
+| `src/config.ts` | The configuration |
+| `src/` | The page's scripts: what is on screen. Each part of the editor reads the one editing session and listens for its events, and `main.ts` loads them all: what is on the map (`waysLayer.ts`, `busStopsLayer.ts`, `waysEndpoint.ts`), the panel over the map with its three views (`loadView.ts`, with `routeFinder.ts` for finding routes in view, `editView.ts`, with `tagEditor.ts` for the relation's tags, `submitView.ts`), undo (`undoButtons.ts`), saving drafts (`draftSaver.ts`) and the two queues (`queues.ts`). `tutorial.ts` is the dialog that says how the editor is used, opened once for a new visitor and from the help button. Only `map.ts` and `mapView.ts` touch the map library: the first sets up the map, the second draws on it and handles clicks. The engine runs in a worker, `worker.ts`, and `engineClient.ts` is the page's side of it; `routeWorker.ts` and `routeSearcher.ts` run the route search in a worker of its own |
 | `src/core/` | Page logic that needs no page, so it also runs (and is tested) under Node. `session.ts` is the editing session: the relation that is open, the map data loaded for it, the user's changes and the calculated route. With it: the two queues (calculating the route after every change, downloading map), undo history, drafts, carrying a selection over when ways are cut differently, which ways and stops to show, the list of routes found in view (`routeList.ts`), whether the visitor has been shown the tutorial and when it opens by itself (`tutorial.ts`), the background map made for editing routes (`routeStyle.ts`), text for the page |
 | `src/engine/` | The engine. `engine.ts` is the entry point |
 | `tests/` | Tests |

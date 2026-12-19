@@ -88,11 +88,11 @@ export type QueryResult = {
     [part: string]: any
 }
 
-// What a failed engine call rejects with: an ApiError (see engineClient.js),
+// What a failed engine call rejects with: an ApiError (see engineClient.ts),
 // or another error, as when the worker could not be started.
 export type CallError = Error & { code?: string | null }
 
-// Runs an engine method (see engineClient.js). What it gives is not typed yet.
+// Runs an engine method (see engineClient.ts). What it gives is not typed yet.
 export type EngineCall = (method: string, model: object, options?: { signal?: AbortSignal | null }) => Promise<any>
 
 // The session's events and what each listener is given (see above).

@@ -1,6 +1,6 @@
 // What this site keeps in browser storage has a key that starts with
 // KEY_PREFIX, except the chosen background of the map, which is kept under
-// "baseLayer" (see map.js). Before the site was renamed the keys started
+// "baseLayer" (see map.ts). Before the site was renamed the keys started
 // with "relatify.". Loading this module moves values kept under the old
 // names to the new ones, so that a login, a draft and the settings survive
 // the rename. Modules that read storage import KEY_PREFIX from here, which

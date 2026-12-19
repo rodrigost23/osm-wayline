@@ -1,7 +1,7 @@
 // OpenStreetMap login: OAuth 2 authorization code flow with PKCE, entirely in
 // the browser. There is no client secret; the access token is kept in
 // localStorage and sent only to the OpenStreetMap API.
-import { config } from "./config.js"
+import { config } from "./config.ts"
 import { KEY_PREFIX } from "./core/storageKeys.ts"
 
 const TOKEN_KEY = `${KEY_PREFIX}osmAccessToken`
@@ -10,26 +10,29 @@ const SCOPES = "read_prefs write_api"
 const OSM_WEBSITE = "https://www.openstreetmap.org"
 const OSM_API = "https://api.openstreetmap.org/api"
 
-const redirectUri = () => {
+// The logged-in user, as OpenStreetMap gives it (only the fields the page reads).
+export type OsmUser = { display_name: string; img?: { href?: string } | null }
+
+const redirectUri = (): string => {
     const path = window.location.pathname.replace(/index\.html$/, "")
     return window.location.origin + path
 }
 
-const base64Url = (bytes) =>
+const base64Url = (bytes: Uint8Array): string =>
     btoa(String.fromCharCode(...bytes))
         .replace(/\+/g, "-")
         .replace(/\//g, "_")
         .replace(/=+$/, "")
 
-const randomString = () => base64Url(crypto.getRandomValues(new Uint8Array(32)))
+const randomString = (): string => base64Url(crypto.getRandomValues(new Uint8Array(32)))
 
-export const loginAvailable = () => config.osmClientId.length > 0
+export const loginAvailable = (): boolean => config.osmClientId.length > 0
 
-export const getAccessToken = () => localStorage.getItem(TOKEN_KEY)
+export const getAccessToken = (): string | null => localStorage.getItem(TOKEN_KEY)
 
-export const logout = () => localStorage.removeItem(TOKEN_KEY)
+export const logout = (): void => localStorage.removeItem(TOKEN_KEY)
 
-export const login = async () => {
+export const login = async (): Promise<void> => {
     const state = randomString()
     const verifier = randomString()
     const challenge = base64Url(
@@ -56,14 +59,14 @@ export const login = async () => {
 
 // Whether the page was opened by the OAuth redirect, after a login that went
 // well or not. completeLogin rewrites the address, so ask before it runs.
-export const isLoginReturn = () => {
+export const isLoginReturn = (): boolean => {
     const params = new URLSearchParams(window.location.search)
     return params.has("state") && (params.has("code") || params.has("error"))
 }
 
 // Call once on page load. Completes a login if the page was opened by the
 // OAuth redirect. Returns an error message, or null.
-export const completeLogin = async () => {
+export const completeLogin = async (): Promise<string | null> => {
     if (!isLoginReturn()) return null
     const params = new URLSearchParams(window.location.search)
 
@@ -83,7 +86,7 @@ export const completeLogin = async () => {
             headers: { "Content-Type": "application/x-www-form-urlencoded" },
             body: new URLSearchParams({
                 grant_type: "authorization_code",
-                code: params.get("code"),
+                code: params.get("code")!,
                 redirect_uri: redirectUri(),
                 client_id: config.osmClientId,
                 code_verifier: pending.verifier,
@@ -99,7 +102,7 @@ export const completeLogin = async () => {
 }
 
 // Returns the logged-in user's details, or null when not logged in.
-export const fetchUser = async () => {
+export const fetchUser = async (): Promise<OsmUser | null> => {
     const token = getAccessToken()
     if (!token) return null
 

@@ -11,15 +11,15 @@ tip.setAttribute("role", "tooltip")
 tip.hidden = true
 document.body.appendChild(tip)
 
-let current = null
+let current: HTMLElement | null = null
 
-const hide = () => {
+const hide = (): void => {
     current = null
     tip.hidden = true
 }
 
-const show = (target) => {
-    const text = target.dataset.tip
+const show = (target: HTMLElement): void => {
+    const text = target.dataset["tip"]
     if (!text) return hide()
 
     current = target
@@ -40,7 +40,7 @@ const show = (target) => {
     tip.style.top = `${top}px`
 }
 
-const tipTarget = (event) => (event.target instanceof Element ? event.target.closest("[data-tip]") : null)
+const tipTarget = (event: Event): HTMLElement | null => (event.target instanceof Element ? event.target.closest<HTMLElement>("[data-tip]") : null)
 
 document.addEventListener("mouseover", (event) => {
     const target = tipTarget(event)
@@ -48,7 +48,8 @@ document.addEventListener("mouseover", (event) => {
     else if (!target) hide()
 })
 document.addEventListener("mouseout", (event) => {
-    if (current && !current.contains(event.relatedTarget)) hide()
+    // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+    if (current && !current.contains(event.relatedTarget as Node | null)) hide()
 })
 document.addEventListener("focusin", (event) => {
     const target = tipTarget(event)

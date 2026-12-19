@@ -40,7 +40,7 @@ const REGULAR = ["noto_sans_regular"]
 const BOLD = ["noto_sans_bold"]
 
 // The colours, light and dark (the dark one for the page's dark mode of the
-// map, see map.js).
+// map, see map.ts).
 const LIGHT = {
     land: "#f4f3f0",
     urban: "#efedea",
@@ -631,7 +631,7 @@ const labelLayers = (c: Colours): Layer[] => [
             "text-size": 12,
             "text-anchor": "left",
             // clear of the pin drawn over the stop, 13 pixels from its middle
-            // to its edge (mapView.js): 1.3 ems of 12 pixels
+            // to its edge (mapView.ts): 1.3 ems of 12 pixels
             "text-offset": [1.3, 0],
             "text-max-width": 8,
             "text-optional": true,

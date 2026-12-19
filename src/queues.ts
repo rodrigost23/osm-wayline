@@ -4,19 +4,22 @@
 // core/downloadQueue.ts).
 import { createDownloadQueue } from "./core/downloadQueue.ts"
 import { createRouteQueue } from "./core/routeQueue.ts"
-import { call } from "./engineClient.js"
-import { hideDownloadBar, showDownloadBar } from "./map.js"
-import { session } from "./session.js"
+import { call } from "./engineClient.ts"
+import { hideDownloadBar, showDownloadBar } from "./map.ts"
+import { session } from "./session.ts"
+import type { EngineCall } from "./core/session.ts"
 
-export const routeQueue = createRouteQueue({ session, call })
+// TODO(ts-migration): the typed engine call does not fit EngineCall in core, so it is cast
+export const routeQueue = createRouteQueue({ session, call: call as EngineCall })
 
 const downloads = createDownloadQueue({
     session,
-    call,
+    // TODO(ts-migration): the typed engine call does not fit EngineCall in core, so it is cast
+    call: call as EngineCall,
     onBusy: (busy) => (busy ? showDownloadBar() : hideDownloadBar()),
     onError: (error) => console.error(error),
 })
 
 // Downloads the loaded map again and keeps the user's changes. Resolves to
 // false when the relation was closed in the meantime; rejects when it failed.
-export const refreshMapData = () => downloads.refresh()
+export const refreshMapData = (): Promise<boolean> => downloads.refresh()

@@ -1,6 +1,6 @@
 // What the browser must offer for the page to work at all, and what to tell
 // the user when it does not. No DOM of its own: the checks are handed the
-// window, so that they also run under Node (see preflight.js for the page).
+// window, so that they also run under Node (see preflight.ts for the page).
 
 // What the checks use of the window.
 export type CapabilityWindow = {

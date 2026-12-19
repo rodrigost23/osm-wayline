@@ -1,11 +1,13 @@
 // The edit view: what the editor says about the relation that is open (the
 // age of the data, unsaved changes, the warnings about the route), and the
 // buttons to leave it, start over, refresh and finish. Its tags are in
-// tagEditor.js.
-import { describeError } from "./engineClient.js"
+// tagEditor.ts.
+import { describeError } from "./engineClient.ts"
+import type { Draft } from "./core/drafts.ts"
 import { removeDraft } from "./core/drafts.ts"
 import { endpointEntry, waysEntry } from "./core/history.ts"
 import { describeDataAge, escapeHtml, formatSavedAt, hiddenMembersHtml } from "./core/text.ts"
+import type { CallError, QueryResult, Route } from "./core/session.ts"
 import { pinPlacer } from "./core/visibility.ts"
 import {
     ERROR_ROUTE_CANCELLED,
@@ -25,36 +27,46 @@ import {
     WARNING_WAYS_NOT_USED,
 } from "./engine/codes.ts"
 import { bestOf, typedId } from "./engine/stops.ts"
-import { onDraftChangedElsewhere, onDraftSaveFailure, saveCurrentDraft } from "./draftSaver.js"
-import { loadRelation } from "./loadView.js"
-import { showOnMap } from "./map.js"
-import { showMessage } from "./messageBox.js"
-import { refreshMapData, routeQueue } from "./queues.js"
-import { session } from "./session.js"
-import { revealNextStop } from "./submitView.js"
-import { createElementFromHTML } from "./utils.js"
-import { currentView, switchView, takeSubmitWish } from "./views.js"
+import type { Warning } from "./engine/warnings.ts"
+import { onDraftChangedElsewhere, onDraftSaveFailure, saveCurrentDraft } from "./draftSaver.ts"
+import { loadRelation } from "./loadView.ts"
+import { showOnMap } from "./map.ts"
+import { showMessage } from "./messageBox.ts"
+import { refreshMapData, routeQueue } from "./queues.ts"
+import { session } from "./session.ts"
+import { revealNextStop } from "./submitView.ts"
+import { createElementFromHTML } from "./utils.ts"
+import { currentView, switchView, takeSubmitWish } from "./views.ts"
 
-const editBackBtn = document.querySelector("#view-edit .btn-back")
-// in the bar of the changes over the map (undoButtons.js keeps it disabled while there are none)
-const editStartOverBtn = document.querySelector("#changes-bar .btn-start-over")
-const editRefreshBtn = document.querySelector("#view-edit .btn-refresh")
-const editWarnings = document.getElementById("edit-warnings")
-const editRouteProgress = document.getElementById("edit-route-progress")
-const editDataAge = document.getElementById("edit-data-age")
-const editDraftNotice = document.getElementById("edit-draft-notice")
-const editFinish = document.querySelector("#view-edit .edit-finish")
-const editSubmitBtn = editFinish.querySelector(".btn-next")
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const editBackBtn = document.querySelector("#view-edit .btn-back") as HTMLButtonElement
+// in the bar of the changes over the map (undoButtons.ts keeps it disabled while there are none)
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const editStartOverBtn = document.querySelector("#changes-bar .btn-start-over") as HTMLButtonElement
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const editRefreshBtn = document.querySelector("#view-edit .btn-refresh") as HTMLButtonElement
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const editWarnings = document.getElementById("edit-warnings") as HTMLElement
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const editRouteProgress = document.getElementById("edit-route-progress") as HTMLElement
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const editDataAge = document.getElementById("edit-data-age") as HTMLElement
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const editDraftNotice = document.getElementById("edit-draft-notice") as HTMLElement
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const editFinish = document.querySelector("#view-edit .edit-finish") as HTMLElement
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const editSubmitBtn = editFinish.querySelector(".btn-next") as HTMLButtonElement
 
 // Reviewing (on to the summary and the upload) needs a route without high
 // warnings. The .osc file is downloaded from the summary.
-const setFinishButtons = ({ canFinish }) => {
+const setFinishButtons = ({ canFinish }: { canFinish: boolean }) => {
     editSubmitBtn.disabled = !canFinish
 }
 
 // --- unsaved changes ---
 
-const showDraftNotice = (alertClass, text, { discardButton = false } = {}) => {
+const showDraftNotice = (alertClass: string, text: string, { discardButton = false }: { discardButton?: boolean } = {}) => {
     editDraftNotice.innerHTML = ""
     editDraftNotice.className = `alert notice-card ${alertClass}`
 
@@ -79,7 +91,7 @@ const hideDraftNotice = () => {
     editDraftNotice.className = "d-none"
 }
 
-const showRestoredNotice = (draft, currentVersion) => {
+const showRestoredNotice = (draft: Pick<Draft, "savedAt" | "relationVersion">, currentVersion: number | null | undefined) => {
     const when = formatSavedAt(draft.savedAt)
     const changed = draft.relationVersion != null && currentVersion != null && draft.relationVersion !== currentVersion
 
@@ -92,7 +104,7 @@ const showRestoredNotice = (draft, currentVersion) => {
     else showDraftNotice("alert-secondary", `Restored your unsaved changes from ${when}.`, { discardButton: true })
 }
 
-onDraftChangedElsewhere(({ removed }) =>
+onDraftChangedElsewhere(({ removed }: { removed: boolean }) =>
     showDraftNotice(
         "alert-warning",
         removed
@@ -112,7 +124,8 @@ onDraftSaveFailure(() => {
 
 // The dot in the changes bar says whether the changes are kept in this browser: nobody has to
 // sign in to start editing. Green when they are, amber when the browser would not keep them.
-const draftStatus = document.getElementById("draft-status")
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const draftStatus = document.getElementById("draft-status") as HTMLElement
 const SAVED_TIP = "Saved in this browser: your changes are still here if you reload the page"
 const NOT_SAVED_TIP = "Not saved: this browser would not keep your changes, so reloading the page loses them"
 let saveFailed = false
@@ -121,11 +134,11 @@ function showDraftStatus() {
     draftStatus.classList.toggle("d-none", !session.edited && !saveFailed)
     draftStatus.classList.toggle("changes-bar-save-failed", saveFailed)
     const tip = saveFailed ? NOT_SAVED_TIP : SAVED_TIP
-    draftStatus.dataset.tip = tip
+    draftStatus.dataset["tip"] = tip
     draftStatus.setAttribute("aria-label", tip)
 }
 
-for (const event of /** @type {const} */ (["edit", "load"])) session.on(event, showDraftStatus)
+for (const event of ["edit", "load"] as const) session.on(event, showDraftStatus)
 session.on("clear", () => {
     saveFailed = false
     showDraftStatus()
@@ -138,7 +151,8 @@ session.on("load", ({ data, draft }) => {
     processDataAge(data)
     switchView("edit")
 
-    if (draft) showRestoredNotice(draft, data.relationVersion)
+    // TODO(ts-migration): the load event gives a new draft, which has no savedAt, so it is cast
+    if (draft) showRestoredNotice(draft as Draft, data.relationVersion)
 
     // the download history may have grown
     saveCurrentDraft()
@@ -149,14 +163,15 @@ session.on("clear", hideDraftNotice)
 // A warning when the downloaded data is old (see describeDataAge). Data that
 // is fresh enough is nothing to tell the user about: its age is filled in, but
 // not shown.
-const processDataAge = (data) => {
-    const age = describeDataAge(data, Date.now())
+const processDataAge = (data: QueryResult) => {
+    // TODO(ts-migration): the query result type does not declare the data age fields, so it is cast
+    const age = describeDataAge(data as Parameters<typeof describeDataAge>[0], Date.now())
     if (!age) {
         editDataAge.classList.add("d-none")
         return
     }
 
-    document.getElementById("edit-data-age-text").innerText = age.text
+    document.getElementById("edit-data-age-text")!.innerText = age.text
     editDataAge.classList.toggle("d-none", !age.stale)
 }
 
@@ -164,15 +179,16 @@ const processDataAge = (data) => {
 
 // The stops and the tags are two tabs of the view. The warnings of the route
 // are at the top of the stops, which they are mostly about.
-const tabs = [...document.querySelectorAll("#view-edit .view-tab")]
-const warningCount = document.getElementById("edit-warnings-count")
+const tabs = [...document.querySelectorAll<HTMLElement>("#view-edit .view-tab")]
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const warningCount = document.getElementById("edit-warnings-count") as HTMLElement
 
-const selectTab = (selected, { focus = false } = {}) => {
+const selectTab = (selected: HTMLElement, { focus = false }: { focus?: boolean } = {}) => {
     for (const tab of tabs) {
         const on = tab === selected
         tab.setAttribute("aria-selected", String(on))
         tab.tabIndex = on ? 0 : -1
-        document.getElementById(tab.getAttribute("aria-controls")).classList.toggle("d-none", !on)
+        document.getElementById(tab.getAttribute("aria-controls")!)!.classList.toggle("d-none", !on)
     }
     if (focus) selected.focus()
     // the list can only be scrolled to the next stop while it is shown
@@ -182,59 +198,62 @@ const selectTab = (selected, { focus = false } = {}) => {
 for (const tab of tabs) tab.onclick = () => selectTab(tab)
 
 // the arrow keys move between the tabs, as in any tab list
-document.querySelector("#view-edit .view-tabs").addEventListener("keydown", (e) => {
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
-    if (e.key === "Home" || e.key === "End") selectTab(tabs.at(e.key === "Home" ? 0 : -1), { focus: true })
-    else if (step) selectTab(tabs[(tabs.indexOf(document.activeElement) + step + tabs.length) % tabs.length], { focus: true })
+document.querySelector<HTMLElement>("#view-edit .view-tabs")!.addEventListener("keydown", (e) => {
+    // TODO(ts-migration): cast to Record<string, number | undefined>, not checked
+    const step = ({ ArrowRight: 1, ArrowLeft: -1 } as Record<string, number | undefined>)[e.key]
+    if (e.key === "Home" || e.key === "End") selectTab(tabs.at(e.key === "Home" ? 0 : -1)!, { focus: true })
+    // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+    else if (step) selectTab(tabs[(tabs.indexOf(document.activeElement as HTMLElement) + step + tabs.length) % tabs.length]!, { focus: true })
     else return
     e.preventDefault()
 })
 
 // a relation that is closed or another that is opened starts at the stops
-session.on("clear", () => selectTab(tabs[0]))
+session.on("clear", () => selectTab(tabs[0]!))
 
 // How many warnings the route has, on its tab, in the colour of the worst. A
 // number is never the only sign: the tab's label says it too.
-const showWarningCount = (count, severity) => {
+const showWarningCount = (count: number, severity: number) => {
     warningCount.classList.toggle("d-none", count === 0)
     warningCount.innerText = String(count)
     warningCount.classList.toggle("view-tab-count-high", severity >= SEVERITY_HIGH)
-    tabs[0].setAttribute("aria-label", count ? `Stops, ${count} ${count === 1 ? "warning" : "warnings"}` : "Stops")
+    tabs[0]!.setAttribute("aria-label", count ? `Stops, ${count} ${count === 1 ? "warning" : "warnings"}` : "Stops")
 }
 
 // --- the route ---
 
 // Takes ways off the route, except its first and last way: the unused ways
 // of a warning.
-const removeUnusedWays = (wayIds) => {
-    const pieces = wayIds.filter((wayId) => wayId !== session.startWay.id && wayId !== session.stopWay.id).map((wayId) => session.ways[wayId])
+const removeUnusedWays = (wayIds: (string | number)[]) => {
+    const pieces = wayIds.filter((wayId) => wayId !== session.startWay!.id && wayId !== session.stopWay!.id).map((wayId) => session.ways![wayId]!)
     session.commit(waysEntry(pieces.length === 1 ? "Deselect unused way" : `Deselect ${pieces.length} unused ways`, pieces, false))
 }
 
 // The class of a warning by its severity: warning-LOW, warning-HIGH, warning-UNCHANGED.
-const SEVERITY_TEXT = { [SEVERITY_LOW]: "LOW", [SEVERITY_HIGH]: "HIGH", [SEVERITY_UNCHANGED]: "UNCHANGED" }
+const SEVERITY_TEXT: Record<number, string> = { [SEVERITY_LOW]: "LOW", [SEVERITY_HIGH]: "HIGH", [SEVERITY_UNCHANGED]: "UNCHANGED" }
 
 // A warning in the list: its message, and the buttons beside it, if any (both HTML).
-const warningCard = (severityText, messageHtml, buttonsHtml = "") => {
+const warningCard = (severityText: string, messageHtml: string, buttonsHtml = ""): HTMLElement => {
     const buttons = buttonsHtml ? `<div class="warning-actions">${buttonsHtml}</div>` : ""
-    return createElementFromHTML(`<div class="warning warning-${severityText}"><div class="warning-body"><div class="warning-message">${messageHtml}</div>${buttons}</div></div>`)
+    // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+    return createElementFromHTML(`<div class="warning warning-${severityText}"><div class="warning-body"><div class="warning-message">${messageHtml}</div>${buttons}</div></div>`) as HTMLElement
 }
 
 const SHOW_ME = '<button class="btn primary btn-primary">Show me</button>'
 
 // Shows a loaded way at an OpenStreetMap zoom level; nothing when it is not loaded.
-const showWay = (wayId, osmZoom) => {
-    const way = session.ways[wayId]
+const showWay = (wayId: string | number, osmZoom: number) => {
+    const way = session.ways![wayId]
     if (way) showOnMap(way.midpoint, osmZoom)
 }
 
-const processRouteWarnings = (data) => {
+const processRouteWarnings = (data: RouteWarnings) => {
     editWarnings.innerHTML = ""
     let highestSeverityLevel = 0
 
     for (const warning of data.warnings) {
         const severityLevel = warning.severity
-        const severityText = SEVERITY_TEXT[severityLevel]
+        const severityText = SEVERITY_TEXT[severityLevel]!
         const message = escapeHtml(warning.message)
 
         highestSeverityLevel = Math.max(highestSeverityLevel, severityLevel)
@@ -246,14 +265,14 @@ const processRouteWarnings = (data) => {
                 `${SHOW_ME}<button class="btn secondary btn-outline-danger">${warning.extra.length === 1 ? "Deselect" : "Deselect all"}</button>`,
             )
 
-            child.querySelector("button.primary").onclick = () => {
+            child.querySelector<HTMLElement>("button.primary")!.onclick = () => {
                 // show me
-                const wayId = warning.extra[0]
-                const way = session.ways[wayId]
-                showOnMap(way.midpoint, 19)
+                const wayId = warning.extra[0]!
+                const way = session.ways![wayId]
+                showOnMap(way!.midpoint, 19)
             }
 
-            child.querySelector("button.secondary").onclick = () => {
+            child.querySelector<HTMLElement>("button.secondary")!.onclick = () => {
                 // deselect all
                 removeUnusedWays(warning.extra)
             }
@@ -269,10 +288,10 @@ const processRouteWarnings = (data) => {
                 `${SHOW_ME}<button class="btn secondary btn-outline-primary">Set <b>${atEnd ? "END" : "START"}</b> there</button>`,
             )
 
-            child.querySelector("button.primary").onclick = () => showWay(warning.extra[0], 17)
+            child.querySelector<HTMLElement>("button.primary")!.onclick = () => showWay(warning.extra[0]!, 17)
 
-            child.querySelector("button.secondary").onclick = () => {
-                const way = session.ways[warning.extra[0]]
+            child.querySelector<HTMLElement>("button.secondary")!.onclick = () => {
+                const way = session.ways![warning.extra[0]!]
                 if (!way) return
                 if (atEnd) session.commit(endpointEntry("Set end", "stop", session.stopWay, way))
                 else session.commit(endpointEntry("Set start", "start", session.startWay, way))
@@ -283,21 +302,22 @@ const processRouteWarnings = (data) => {
             const child = warningCard(severityText, message, SHOW_ME)
 
             // show me: the first of the ways
-            child.querySelector("button.primary").onclick = () => showWay(warning.extra[0], 17)
+            child.querySelector<HTMLElement>("button.primary")!.onclick = () => showWay(warning.extra[0]!, 17)
 
             editWarnings.appendChild(child)
         } else if ((warning.code === WARNING_STOPS_FAR_AWAY || warning.code === WARNING_STOPS_NOT_REACHED) && warning.extra.length > 0) {
             const child = warningCard(severityText, message, SHOW_ME)
 
-            child.querySelector("button.primary").onclick = () => {
+            child.querySelector<HTMLElement>("button.primary")!.onclick = () => {
                 // show me: the warning names a stop by the element it is
                 // known by, with its type ("node/104"), as a node and a way
                 // can have the same number
                 const stopKey = warning.extra[0]
-                const stop = session.stops.find((c) => typedId(bestOf(c)) === stopKey)
+                // TODO(ts-migration): core's stop types and the engine's disagree (ids are numbers in one, text in the other), so they are cast
+                const stop = session.stops!.find((c) => typedId(bestOf(c as never)!) === stopKey)
 
                 // where its pin is
-                if (stop) showOnMap(pinPlacer(session.stops)(stop), 19)
+                if (stop) showOnMap(pinPlacer(session.stops!)(stop), 19)
             }
 
             editWarnings.appendChild(child)
@@ -316,7 +336,7 @@ const processRouteWarnings = (data) => {
                 `${SHOW_ME}<a class="btn secondary btn-outline-primary" href="${url}" target="_blank" rel="noopener">Open</a>`,
             )
 
-            child.querySelector("button.primary").onclick = () => {
+            child.querySelector<HTMLElement>("button.primary")!.onclick = () => {
                 // show me: the junction
                 if (warning.at) showOnMap(warning.at, 19)
             }
@@ -341,8 +361,8 @@ const processRouteWarnings = (data) => {
 
     // A card that shows its route part is itself the button for it: a click on it, or Enter or
     // Space when it has the focus, does what "Show me" did. Its other buttons do what they say.
-    for (const card of editWarnings.querySelectorAll(".warning")) {
-        const showMe = card.querySelector(".warning-actions > button.btn-primary")
+    for (const card of editWarnings.querySelectorAll<HTMLElement>(".warning")) {
+        const showMe = card.querySelector<HTMLElement>(".warning-actions > button.btn-primary")
         if (!showMe) continue
         showMe.remove()
         card.querySelector(".warning-actions:empty")?.remove()
@@ -350,7 +370,8 @@ const processRouteWarnings = (data) => {
         card.classList.add("warning-clickable")
         card.tabIndex = 0
         card.addEventListener("click", (e) => {
-            if (!e.target.closest(".warning-actions")) showMe.click()
+            // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+            if (!(e.target as Element).closest(".warning-actions")) showMe.click()
         })
         card.addEventListener("keydown", (e) => {
             if (e.target !== card || (e.key !== "Enter" && e.key !== " ")) return
@@ -379,21 +400,25 @@ const processRouteWarnings = (data) => {
     }
 }
 
+// What a list of warnings is drawn from: a route's, or one made here when
+// there is no route.
+type RouteWarnings = { warnings: Warning[]; relationCheck?: Route["relationCheck"]; relationCheckError?: CallError | undefined }
+
 // A calculation that takes longer than this gets a notice with a button to
 // stop it. Most take a few milliseconds; one of a tangled set of ways can
 // take longer than anyone would wait.
 const ROUTE_PROGRESS_DELAY = 1000 // milliseconds
 
-let routeProgressTimer = null
+let routeProgressTimer: ReturnType<typeof setTimeout> | null = null
 
-const showRouteProgress = (pending) => {
-    clearTimeout(routeProgressTimer)
+const showRouteProgress = (pending: boolean) => {
+    clearTimeout(routeProgressTimer!)
     routeProgressTimer = null
     editRouteProgress.classList.add("d-none")
     if (pending) routeProgressTimer = setTimeout(() => editRouteProgress.classList.remove("d-none"), ROUTE_PROGRESS_DELAY)
 }
 
-editRouteProgress.querySelector("button").onclick = () => routeQueue.cancel()
+editRouteProgress.querySelector("button")!.onclick = () => routeQueue.cancel()
 
 // A route was calculated, or could not be, or the one there was has gone
 // because something changed. Only a route of what is on the screen can be
@@ -417,7 +442,8 @@ session.on("route", ({ route, error, pending }) => {
         processRouteWarnings({
             warnings: [{ severity: SEVERITY_HIGH, code: "calculation_failed", message: `Route calculation failed: ${describeError(error)}`, extra: [] }],
         })
-    } else if (route) processRouteWarnings(route)
+    // TODO(ts-migration): the session's warnings type is looser than the engine's, so it is cast
+    } else if (route) processRouteWarnings(route as RouteWarnings)
     else {
         // a route on its way keeps the summary open (see processRouteWarnings);
         // without one coming, there is nothing to sum up
@@ -448,11 +474,11 @@ const startOver = () => {
 editStartOverBtn.onclick = startOver
 
 // The refresh button turns into a spinner while the map data downloads.
-const refreshTip = editRefreshBtn.dataset.tip
-const showRefreshing = (busy) => {
-    editRefreshBtn.querySelector(".icon").classList.toggle("d-none", busy)
-    editRefreshBtn.querySelector(".spinner-border").classList.toggle("d-none", !busy)
-    editRefreshBtn.dataset.tip = busy ? "Refreshing the map data…" : refreshTip
+const refreshTip = editRefreshBtn.dataset["tip"]
+const showRefreshing = (busy: boolean) => {
+    editRefreshBtn.querySelector(".icon")!.classList.toggle("d-none", busy)
+    editRefreshBtn.querySelector(".spinner-border")!.classList.toggle("d-none", !busy)
+    editRefreshBtn.dataset["tip"] = busy ? "Refreshing the map data…" : refreshTip
 }
 
 // Downloads the map data again (the same cells) and keeps the changes and

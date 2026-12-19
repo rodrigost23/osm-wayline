@@ -1,22 +1,23 @@
 // The undo and redo buttons and their keys. The changes themselves, and what
 // can be undone, are in the session.
-import { isAnyInView, moveToShow } from "./map.js"
-import { session } from "./session.js"
-import { currentView, onViewShown } from "./views.js"
+import { isAnyInView, moveToShow } from "./map.ts"
+import { session } from "./session.ts"
+import type { ResolvedEntry } from "./core/history.ts"
+import { currentView, onViewShown } from "./views.ts"
 
 // The bar over the map, at the top centre, shown while a relation is open (the edit view and the
 // summary): the buttons to undo and redo, how many changes there are, and the button to
-// discard them (which editView.js takes care of).
-const bar = document.getElementById("changes-bar")
-const undoBtn = bar.querySelector(".btn-undo")
-const redoBtn = bar.querySelector(".btn-redo")
-const discardBtn = bar.querySelector(".btn-start-over")
-const countElement = document.getElementById("changes-count")
+// discard them (which editView.ts takes care of).
+const bar = document.getElementById("changes-bar")!
+const undoBtn = bar.querySelector<HTMLButtonElement>(".btn-undo")!
+const redoBtn = bar.querySelector<HTMLButtonElement>(".btn-redo")!
+const discardBtn = bar.querySelector<HTMLButtonElement>(".btn-start-over")!
+const countElement = document.getElementById("changes-count")!
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
 
 // What a button says on hover, and to screen readers.
-const describe = (button, text) => {
+const describe = (button: HTMLElement, text: string): void => {
     button.title = text
     button.setAttribute("aria-label", text)
 }
@@ -33,7 +34,7 @@ const updateButtons = () => {
 const updateCount = () => {
     const { edited, undoCount } = session
     const text = !edited ? "No changes" : undoCount === 0 ? "Edited" : undoCount === 1 ? "1 change" : `${undoCount} changes`
-    countElement.querySelector(".changes-bar-text").textContent = text
+    countElement.querySelector(".changes-bar-text")!.textContent = text
     countElement.classList.toggle("changes-bar-count-edited", edited)
     discardBtn.disabled = !edited
 }
@@ -44,12 +45,12 @@ const updateBar = () => {
     updateCount()
 }
 
-for (const event of /** @type {const} */ (["history", "edit", "load", "clear"])) session.on(event, updateBar)
+for (const event of (["history", "edit", "load", "clear"] as const)) session.on(event, updateBar)
 onViewShown(updateBar)
 updateBar()
 
 // Moves the map to a change (as returned by the session) when none of it is in view.
-const showChange = (changes) => {
+const showChange = (changes: ResolvedEntry | null): void => {
     if (changes && changes.points.length > 0 && !isAnyInView(changes.points)) moveToShow(changes.points)
 }
 

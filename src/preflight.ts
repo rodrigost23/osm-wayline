@@ -3,9 +3,10 @@
 // message that says why, and loading stops here: a module that throws while it
 // loads keeps the modules after it from loading.
 import { missingCapabilities, PROBLEMS } from "./core/capabilities.ts"
+import type { Capability } from "./core/capabilities.ts"
 
 // Replaces the page with the messages for the given problems (keys of PROBLEMS).
-export const showStartupProblems = (problems) => {
+export const showStartupProblems = (problems: readonly Capability[]): void => {
     const container = document.createElement("div")
     container.className = "container py-5"
     container.style.maxWidth = "40em"

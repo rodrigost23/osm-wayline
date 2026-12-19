@@ -1,14 +1,49 @@
 // Everything that is drawn on the map, and the clicks on it. The modules that
-// hold the data (waysLayer.js, busStopsLayer.js, waysEndpoint.js) say what to
+// hold the data (waysLayer.ts, busStopsLayer.ts, waysEndpoint.ts) say what to
 // show; nothing here decides anything about the route.
+import type { AddLayerObject, CircleLayerSpecification, ExpressionSpecification, GeoJSONSource, LineLayerSpecification, MapMouseEvent, Point, SymbolLayerSpecification } from "maplibre-gl"
+import type { FeatureCollection, Feature } from "geojson"
 import { STOP_KINDS } from "./core/stops.ts"
-import { addOverlayLayer, isDarkBackground, map, mapReady, onDarkBackgroundChange, openPopup, toLngLat, UNDER_LABELS } from "./map.js"
-import { darken, platformColour, readableOnColour, routeColour, setRouteColourTag } from "./mapStyle.js"
+import type { StopKind } from "./core/stops.ts"
+import type { LatLng } from "./engine/geo.ts"
+import { addOverlayLayer, isDarkBackground, map, mapReady, onDarkBackgroundChange, openPopup, toLngLat, UNDER_LABELS } from "./map.ts"
+import { darken, platformColour, readableOnColour, routeColour, setRouteColourTag } from "./mapStyle.ts"
 import { createRouteFlow } from "./routeFlowLayer.ts"
+import type { LngLat } from "./routeFlowLayer.ts"
+
+// A way as the map draws it: oneway is 1 along the way, -1 against it, 0 both ways.
+export type MapWay = { id: string; latLngs: LatLng[]; member: boolean; oneway?: number | undefined }
+
+// A stop as the map draws it; name is HTML, shown on hover.
+export type MapStop = {
+    index: number
+    latLng: LatLng
+    member: boolean | null | undefined
+    name: string
+    checked?: boolean | null | undefined
+    warned?: boolean | undefined
+}
+
+// What the clicks on the map are handed to.
+export type MapHandlers = {
+    wayClick?: (id: string) => void
+    wayContextMenu?: (id: string, latLng: LatLng) => void
+    stopClick?: (index: number) => void
+    stopContextMenu?: (index: number, latLng: LatLng) => void
+}
+
+// What is under a point of the map.
+type Target = { stop?: MapStop | undefined; way?: MapWay | undefined } | null
+
+// [image name, file, width in pixels, file over a dark background (if not the same)]
+type Pin = [name: string, url: string, size: number, darkUrl?: string]
+// [image name, loaded SVG, width in pixels, loaded SVG over a dark background (if not the same)]
+type LoadedPin = [name: string, image: HTMLImageElement, size: number, dark: HTMLImageElement | "" | undefined]
+type MapImage = [name: string, data: ImageData, options: { pixelRatio: number }]
 
 // The colours that depend on the background: over a dark one, what is drawn
 // dark on a light one would be lost, and is drawn light instead. The route's own colour (its
-// colour tag, see mapStyle.js) is the same on both: it is what a member way, a stop's ring and
+// colour tag, see mapStyle.ts) is the same on both: it is what a member way, a stop's ring and
 // the arrowheads on the route are drawn in.
 const PALETTES = {
     light: { other: "#444", otherHover: "#000", otherArrow: "#000", checkedRing: "#1b1b1b" },
@@ -26,7 +61,7 @@ const HOVER_EXTRA_WIDTH = 2
 const NEAR = 4.5
 const FAR = 9
 
-const collection = (features = []) => ({ type: "FeatureCollection", features })
+const collection = (features: Feature[] = []): FeatureCollection => ({ type: "FeatureCollection", features })
 
 // What the sources hold; set before the map has loaded, it is drawn once it has.
 const data = { ways: collection(), stops: collection(), endpoints: collection(), turns: collection() }
@@ -34,17 +69,17 @@ let ready = false
 
 // (A source is missing for a moment while a new background is put in; it is
 // added again with this data then.)
-const push = (name) => {
-    if (ready) map.getSource(name)?.setData(data[name])
+const push = (name: keyof typeof data): void => {
+    if (ready) map.getSource<GeoJSONSource>(name)?.setData(data[name])
 }
 
 // --- what to show ---
 
-let shownWays = new Map() // id -> way
-let shownStops = [] // as given to showStops
+let shownWays = new Map<string, MapWay>() // id -> way
+let shownStops: MapStop[] = [] // as given to showStops
 
 // ways: [{ id, latLngs, member, oneway }], oneway: 1 along the way, -1 against it, 0 both ways
-export const showWays = (ways) => {
+export const showWays = (ways: MapWay[]): void => {
     shownWays = new Map(ways.map((way) => [way.id, way]))
     setHoveredWay(null)
     data.ways = collection(
@@ -60,13 +95,13 @@ export const showWays = (ways) => {
 // A pin for each vehicle (STOP_KINDS). Only a stop on the route shows its
 // vehicle: one that is not is a plain dot, the same for every vehicle, which
 // tells it apart by its shape and size as well as by its colour.
-const stopImage = (kind, member) => (member ? `stop-${kind}-on` : "stop-off")
+const stopImage = (kind: StopKind, member: boolean | null | undefined): string => (member ? `stop-${kind}-on` : "stop-off")
 
 // stops: [{ index, latLng, member, name, checked, warned }]; name is HTML,
 // shown on hover; checked: checked off in the summary, warned: named by a
 // warning, each drawn as a ring round the pin.
 // kind: the vehicle on the pins, one of STOP_KINDS (see stopKindOf).
-export const showStops = (stops, kind) => {
+export const showStops = (stops: MapStop[], kind: StopKind): void => {
     shownStops = stops
     hideTooltip()
     data.stops = collection(
@@ -80,27 +115,31 @@ export const showStops = (stops, kind) => {
 }
 
 // The first and the last way of the route: positions, or null.
-export const showEndpoints = (start, stop) => {
+export const showEndpoints = (start: LatLng | null, stop: LatLng | null): void => {
     data.endpoints = collection(
-        [
-            [start, "start"],
-            [stop, "finish"],
-        ]
+        (
+            [
+                [start, "start"],
+                [stop, "finish"],
+            // TODO(ts-migration): cast to [LatLng | null, string][], not checked
+            ] as [LatLng | null, string][]
+        )
             .filter(([latLng]) => latLng)
-            .map(([latLng, icon]) => ({ type: "Feature", properties: { icon }, geometry: { type: "Point", coordinates: toLngLat(latLng) } })),
+            .map(([latLng, icon]) => ({ type: "Feature", properties: { icon }, geometry: { type: "Point", coordinates: toLngLat(latLng!) } })),
     )
     push("endpoints")
 }
 
 // The turn-round points of the route: positions.
-export const showTurnPoints = (latLngs) => {
+export const showTurnPoints = (latLngs: LatLng[]): void => {
     data.turns = collection(latLngs.map((latLng) => ({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: toLngLat(latLng) } })))
     push("turns")
 }
 
 // The calculated route, drawn as a line of dashes moving along it; null for none.
-export const showRoute = (latLngs) => {
-    routePoints = latLngs?.length > 1 ? latLngs.map(toLngLat) : null
+export const showRoute = (latLngs: LatLng[] | null): void => {
+    // TODO(ts-migration): cast to LngLat[], not checked
+    routePoints = latLngs?.length! > 1 ? (latLngs!.map(toLngLat) as LngLat[]) : null
     flow.setRoute(routePoints)
     animateRoute()
 }
@@ -121,10 +160,10 @@ export const shownCounts = () => ({
 // --- clicks ---
 
 // { wayClick(id), wayContextMenu(id, latLng), stopClick(index), stopContextMenu(index, latLng) }
-const handlers = {}
-export const setMapHandlers = (more) => Object.assign(handlers, more)
+const handlers: MapHandlers = {}
+export const setMapHandlers = (more: MapHandlers): MapHandlers => Object.assign(handlers, more)
 
-const distanceToSegment = (p, a, b) => {
+const distanceToSegment = (p: Point, a: Point, b: Point): number => {
     const dx = b.x - a.x
     const dy = b.y - a.y
     const lengthSquared = dx * dx + dy * dy
@@ -132,19 +171,20 @@ const distanceToSegment = (p, a, b) => {
     return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
 }
 
-const distanceToWay = (point, way) => {
-    const pixels = way.latLngs.map((latLng) => map.project(toLngLat(latLng)))
+const distanceToWay = (point: Point, way: MapWay): number => {
+    // TODO(ts-migration): cast to LngLat, not checked
+    const pixels = way.latLngs.map((latLng) => map.project(toLngLat(latLng) as LngLat))
     let best = Number.POSITIVE_INFINITY
-    for (let i = 0; i + 1 < pixels.length; i++) best = Math.min(best, distanceToSegment(point, pixels[i], pixels[i + 1]))
+    for (let i = 0; i + 1 < pixels.length; i++) best = Math.min(best, distanceToSegment(point, pixels[i]!, pixels[i + 1]!))
     return best
 }
 
 // What is under a point of the map: { stop } (as given to showStops), { way } or null.
-const pick = (point) => {
+const pick = (point: Point): Target => {
     if (!ready) return null
 
     const stops = map.queryRenderedFeatures(point, { layers: ["stops-on", "stops-off"] })
-    if (stops.length > 0) return { stop: shownStops[stops[0].properties.position] }
+    if (stops.length > 0) return { stop: shownStops[stops[0]!.properties["position"]] }
 
     const reach = MEMBER_WIDTH / 2 + FAR
     const nearby = map.queryRenderedFeatures(
@@ -155,8 +195,8 @@ const pick = (point) => {
         { layers: ["ways-member", "ways-other"] },
     )
 
-    let best = null
-    for (const id of new Set(nearby.map((feature) => feature.properties.id))) {
+    let best: { way: MapWay; rank: number[] } | null = null
+    for (const id of new Set(nearby.map((feature) => feature.properties["id"]))) {
         const way = shownWays.get(id)
         if (!way) continue
         const distance = distanceToWay(point, way) - (way.member ? MEMBER_WIDTH : OTHER_WIDTH) / 2
@@ -168,29 +208,30 @@ const pick = (point) => {
     return best && { way: best.way }
 }
 
-let hoveredWayId = null
-const setHoveredWay = (id) => {
+let hoveredWayId: string | null = null
+const setHoveredWay = (id: string | null): void => {
     if (id === hoveredWayId) return
     if (ready && hoveredWayId !== null) map.removeFeatureState({ source: "ways", id: hoveredWayId })
     hoveredWayId = id
     if (ready && id !== null) map.setFeatureState({ source: "ways", id }, { hover: true })
 }
 
-let tooltip = null
-let tooltipStop = null
+let tooltip: (() => void) | null = null
+let tooltipStop: MapStop | null = null
 const hideTooltip = () => {
     tooltip?.()
     tooltip = null
     tooltipStop = null
 }
-const showTooltip = (stop) => {
+const showTooltip = (stop: MapStop): void => {
     if (stop === tooltipStop) return
     hideTooltip()
     tooltipStop = stop
-    tooltip = openPopup(stop.latLng, stop.name, { className: "map-tooltip", closeOnClick: false, offset: 14, anchor: "bottom" })
+    // TODO(ts-migration): cast to Parameters<typeof openPopup>[2], not checked
+    tooltip = openPopup(stop.latLng, stop.name, { className: "map-tooltip", closeOnClick: false, offset: 14, anchor: "bottom" } as Parameters<typeof openPopup>[2])
 }
 
-const latLngOf = (e) => [e.lngLat.lat, e.lngLat.lng]
+const latLngOf = (e: MapMouseEvent): LatLng => [e.lngLat.lat, e.lngLat.lng]
 
 map.on("mousemove", (e) => {
     const target = pick(e.point)
@@ -219,8 +260,8 @@ map.on("contextmenu", (e) => {
 
 // Rank arrays compare element by element.
 // (JavaScript compares arrays as strings, so this is done by hand.)
-const lessThan = (a, b) => {
-    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]
+const lessThan = (a: number[], b: number[]): boolean => {
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i]! < b[i]!
     return false
 }
 
@@ -236,10 +277,10 @@ const DASH_PERIOD_PX = 32
 const FLOW_ID = "route-flow"
 const flow = createRouteFlow(FLOW_ID, { color: [1, 1, 1], opacity: 0.72, width: 2.5, dashOn: 12, dashPeriod: DASH_PERIOD_PX })
 
-let routePoints = null // [lng, lat] along the route, or null for none
+let routePoints: LngLat[] | null = null // [lng, lat] along the route, or null for none
 let dashPhase = 0
-let dashLast = null
-let dashFrame = null
+let dashLast: number | null = null
+let dashFrame: number | null = null
 
 // pixels the dashes move per second, at the map's current zoom (Leaflet's zoom is MapLibre's plus one)
 const flowSpeed = () => {
@@ -249,7 +290,7 @@ const flowSpeed = () => {
     return diagonal / (1 + FLOW_DELAY / (3 * zoom))
 }
 
-const flowFrame = (now) => {
+const flowFrame = (now: number): void => {
     dashFrame = requestAnimationFrame(flowFrame)
     if (dashLast !== null) dashPhase = (dashPhase + ((now - dashLast) / 1000) * flowSpeed()) % DASH_PERIOD_PX
     dashLast = now
@@ -280,7 +321,8 @@ document.addEventListener("visibilitychange", animateRoute)
 // put it anywhere: it is taken out and added again in its place.
 const addFlowLayer = () => {
     if (map.getLayer(FLOW_ID)) map.removeLayer(FLOW_ID)
-    addOverlayLayer({ ...flow.layer, metadata: { [UNDER_LABELS]: true } })
+    // TODO(ts-migration): cast to AddLayerObject, not checked
+    addOverlayLayer({ ...flow.layer, metadata: { [UNDER_LABELS]: true } } as AddLayerObject)
 }
 
 // --- images and layers ---
@@ -291,16 +333,16 @@ const addFlowLayer = () => {
 // drawn less dense and enlarged, they come out blurred.
 
 // A square canvas for an image size pixels wide, and its pixels per pixel.
-const imageCanvas = (size, density) => {
+const imageCanvas = (size: number, density: number): [HTMLCanvasElement, number] => {
     const canvas = document.createElement("canvas")
     canvas.width = canvas.height = Math.max(1, Math.round(size * density))
     return [canvas, canvas.width / size]
 }
 
 // An arrowhead pointing right (along the line), size pixels long.
-const arrowImage = (color, density, size = 12) => {
+const arrowImage = (color: string, density: number, size: number = 12): [ImageData, { pixelRatio: number }] => {
     const [canvas, scale] = imageCanvas(size, density)
-    const context = canvas.getContext("2d")
+    const context = canvas.getContext("2d")!
     context.scale(scale, scale)
     context.fillStyle = color
     context.beginPath()
@@ -313,7 +355,7 @@ const arrowImage = (color, density, size = 12) => {
 }
 
 // An SVG file, ready to be drawn.
-const fetchSvgText = async (url) => {
+const fetchSvgText = async (url: string): Promise<string> => {
     const response = await fetch(url)
     if (!response.ok) throw new Error(`Could not load ${url} (${response.status})`)
     return response.text()
@@ -322,7 +364,7 @@ const fetchSvgText = async (url) => {
 // The text of an SVG file, ready to be drawn. It is handed over as a data: URL that says it is
 // SVG, so that it also works on a server that does not send the SVG content type. (Not a blob:
 // URL, which the page's content security policy blocks.)
-const imageOfSvg = async (text, name) => {
+const imageOfSvg = async (text: string, name: string): Promise<HTMLImageElement> => {
     const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`
 
     // not image.decode(): Firefox refuses to decode SVG that way
@@ -335,24 +377,25 @@ const imageOfSvg = async (text, name) => {
     return image
 }
 
-const loadSvg = async (url) => imageOfSvg(await fetchSvgText(url), url)
+const loadSvg = async (url: string): Promise<HTMLImageElement> => imageOfSvg(await fetchSvgText(url), url)
 
 // The pins of the stops on the route are filed in green; they are drawn in the platform colour
 // (the route's colour tag, or blue), with a glyph that reads on it.
 const FILED_PIN_FILL = "#0a9a1c"
-const isRoutePin = (name) => STOP_KINDS.some((kind) => name === stopImage(kind, true))
-const colouredPin = (text) => {
+const isRoutePin = (name: string): boolean => STOP_KINDS.some((kind) => name === stopImage(kind, true))
+const colouredPin = (text: string): string => {
     const fill = platformColour()
     const glyph = readableOnColour(fill)
     const coloured = text.replaceAll(`fill="${FILED_PIN_FILL}"`, `fill="${fill}"`)
     return glyph === "#fff" ? coloured : coloured.replaceAll('<path fill="#fff"', `<path fill="${glyph}"`)
 }
-const pinTexts = new Map() // name -> the file's text, of the pins that are coloured
+const pinTexts = new Map<string, string>() // name -> the file's text, of the pins that are coloured
 
 // Draws the pins of the route's stops again in the current colour.
-const recolourPins = async () => {
+const recolourPins = async (): Promise<void> => {
     loadedPins = await Promise.all(
-        loadedPins.map(async (pin) => (pinTexts.has(pin[0]) ? [pin[0], await imageOfSvg(colouredPin(pinTexts.get(pin[0])), pin[0]), ...pin.slice(2)] : pin)),
+        // TODO(ts-migration): cast to LoadedPin, not checked
+        loadedPins.map(async (pin) => (pinTexts.has(pin[0]) ? ([pin[0], await imageOfSvg(colouredPin(pinTexts.get(pin[0])!), pin[0]), ...pin.slice(2)] as LoadedPin) : pin)),
     ).catch((error) => {
         console.error(error)
         return loadedPins
@@ -361,17 +404,17 @@ const recolourPins = async () => {
 }
 
 // A loaded SVG file as a square image, size pixels wide.
-const svgImage = (image, size, density) => {
+const svgImage = (image: HTMLImageElement, size: number, density: number): [ImageData, { pixelRatio: number }] => {
     const [canvas, scale] = imageCanvas(size, density)
-    const context = canvas.getContext("2d")
+    const context = canvas.getContext("2d")!
     context.drawImage(image, 0, 0, canvas.width, canvas.height)
     return [context.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: scale }]
 }
 
 // [image name, file, width in pixels, file over a dark background (if not the
 // same)]: a stop that is not part of the route is drawn smaller
-const PINS = [
-    ...STOP_KINDS.map((kind) => [stopImage(kind, true), `${import.meta.env.BASE_URL}img/pins/stop_${kind}_on.svg`, 26]),
+const PINS: Pin[] = [
+    ...STOP_KINDS.map((kind): Pin => [stopImage(kind, true), `${import.meta.env.BASE_URL}img/pins/stop_${kind}_on.svg`, 26]),
     ["stop-off", `${import.meta.env.BASE_URL}img/pins/stop_off.svg`, 22, `${import.meta.env.BASE_URL}img/pins/stop_off_dark.svg`],
     ["start", `${import.meta.env.BASE_URL}img/pins/start.svg`, 24],
     ["finish", `${import.meta.env.BASE_URL}img/pins/finish.svg`, 24],
@@ -379,26 +422,26 @@ const PINS = [
 ]
 
 // [image name, colour]
-const arrows = () => [
+const arrows = (): [string, string][] => [
     ["arrow-member", darken(routeColour())],
     ["arrow-other", palette().otherArrow],
 ]
 
 // [image name, loaded SVG, width in pixels, loaded SVG over a dark background
 // (if not the same)], of the pins that could be loaded
-let loadedPins = []
+let loadedPins: LoadedPin[] = []
 
 // Where a pin can be shown from on the page, such as "start": the data: URL it
 // was loaded from, which shows at once; or its file, before it has loaded.
-export const pinSource = (name) =>
-    loadedPins.find(([pin]) => pin === name)?.[1].src ?? PINS.find(([pin]) => pin === name)[1]
+export const pinSource = (name: string): string =>
+    loadedPins.find(([pin]) => pin === name)?.[1].src ?? PINS.find(([pin]) => pin === name)![1]
 
 // Draws every image for the screen's pixel density now, replacing what there was.
 const drawImages = () => {
     const density = window.devicePixelRatio || 1
-    const images = [
-        ...arrows().map(([name, color]) => [name, ...arrowImage(color, density)]),
-        ...loadedPins.map(([name, image, size, dark]) => [name, ...svgImage((isDarkBackground() && dark) || image, size, density)]),
+    const images: MapImage[] = [
+        ...arrows().map(([name, color]): MapImage => [name, ...arrowImage(color, density)]),
+        ...loadedPins.map(([name, image, size, dark]): MapImage => [name, ...svgImage((isDarkBackground() && dark) || image, size, density)]),
     ]
     for (const [name, data, options] of images) {
         if (map.hasImage(name)) map.removeImage(name)
@@ -418,22 +461,23 @@ const redrawOnDensityChange = () => {
     )
 }
 
-const hover = ["boolean", ["feature-state", "hover"], false]
-const isMember = ["boolean", ["get", "member"], false]
+const hover: ExpressionSpecification = ["boolean", ["feature-state", "hover"], false]
+const isMember: ExpressionSpecification = ["boolean", ["get", "member"], false]
 
 mapReady.then(async () => {
     // a pin that cannot be loaded is missing from the map; the rest still works
     const pins = await Promise.all(
         PINS.map(([name, url, size, darkUrl]) =>
             Promise.all([fetchSvgText(url), darkUrl && loadSvg(darkUrl)])
-                .then(async ([text, dark]) => {
+                .then(async ([text, dark]): Promise<LoadedPin> => {
                     if (isRoutePin(name)) pinTexts.set(name, text)
                     return [name, await imageOfSvg(isRoutePin(name) ? colouredPin(text) : text, name), size, dark]
                 })
                 .catch((error) => console.error(error)),
         ),
     )
-    loadedPins = pins.filter(Boolean)
+    // TODO(ts-migration): cast to LoadedPin[], not checked
+    loadedPins = pins.filter(Boolean) as LoadedPin[]
     drawImages()
     redrawOnDensityChange()
     addOverlay()
@@ -442,7 +486,7 @@ mapReady.then(async () => {
     animateRoute()
 })
 
-// A new background (see showBaseLayer in map.js) mostly keeps what is drawn
+// A new background (see showBaseLayer in map.ts) mostly keeps what is drawn
 // over it. When MapLibre builds the whole style again instead, the images are
 // lost, and so may be the sources and layers: they are put back, with what
 // they showed.
@@ -451,7 +495,8 @@ map.on("style.load", () => {
     drawImages()
     if (!map.getSource("ways")) addOverlay()
     else {
-        for (const name of Object.keys(data)) push(name)
+        // TODO(ts-migration): cast to keyof typeof data, not checked
+        for (const name of Object.keys(data)) push(name as keyof typeof data)
         addFlowLayer()
     }
     applyPalette()
@@ -464,8 +509,8 @@ const addOverlay = () => {
     map.addSource("endpoints", { type: "geojson", data: data.endpoints })
     map.addSource("turns", { type: "geojson", data: data.turns })
 
-    const line = { "line-cap": "round", "line-join": "round" }
-    const icon = { "icon-allow-overlap": true, "icon-ignore-placement": true }
+    const line: LineLayerSpecification["layout"] = { "line-cap": "round", "line-join": "round" }
+    const icon: SymbolLayerSpecification["layout"] = { "icon-allow-overlap": true, "icon-ignore-placement": true }
     // the ways and the route go under the background's labels (see UNDER_LABELS)
     const underLabels = { metadata: { [UNDER_LABELS]: true } }
 
@@ -529,10 +574,10 @@ const addOverlay = () => {
     // roads. A pin on the route is 26 pixels across. Over the pins, so that no
     // pin next to it hides a part of a ring; a click goes to the pin under it
     // (see pick).
-    const isChecked = ["boolean", ["get", "checked"], false]
-    const isWarned = ["boolean", ["get", "warned"], false]
-    const ring = (color, width) => ({ "circle-opacity": 0, "circle-stroke-width": width, "circle-stroke-color": color })
-    const warnedRadius = ["case", isChecked, 18, 15]
+    const isChecked: ExpressionSpecification = ["boolean", ["get", "checked"], false]
+    const isWarned: ExpressionSpecification = ["boolean", ["get", "warned"], false]
+    const ring = (color: string, width: number): CircleLayerSpecification["paint"] => ({ "circle-opacity": 0, "circle-stroke-width": width, "circle-stroke-color": color })
+    const warnedRadius: ExpressionSpecification = ["case", isChecked, 18, 15]
     addOverlayLayer({ id: "stops-warned-edge", type: "circle", source: "stops", filter: isWarned, paint: { ...ring("#1b1b1b", 5), "circle-radius": warnedRadius } })
     addOverlayLayer({ id: "stops-warned", type: "circle", source: "stops", filter: isWarned, paint: { ...ring("#ffb000", 3), "circle-radius": warnedRadius } })
     addOverlayLayer({ id: "stops-checked", type: "circle", source: "stops", filter: isChecked, paint: { ...ring(palette().checkedRing, 3), "circle-radius": 14.5 } })
@@ -540,8 +585,8 @@ const addOverlay = () => {
 
 // a way the route does not use goes black under the pointer (white over a dark background); one
 // it uses goes deeper
-const otherColor = () => ["case", hover, palette().otherHover, palette().other]
-const memberColor = () => ["case", hover, darken(routeColour(), 0.75), routeColour()]
+const otherColor = (): ExpressionSpecification => ["case", hover, palette().otherHover, palette().other]
+const memberColor = (): ExpressionSpecification => ["case", hover, darken(routeColour(), 0.75), routeColour()]
 
 // Gives the overlay the colours for the background and the route. (While MapLibre builds a
 // new style its layers are missing, and "style.load" calls this once they are back.)
@@ -556,7 +601,7 @@ onDarkBackgroundChange(applyPalette)
 
 // The route's colour changed (its colour tag was set, changed or taken off): everything in it is
 // drawn again in the new one.
-export const setRouteColour = (value) => {
+export const setRouteColour = (value: string | null | undefined): void => {
     if (!setRouteColourTag(value) || !ready) return
     recolourPins().then(applyPalette)
 }

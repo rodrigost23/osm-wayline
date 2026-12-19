@@ -1,4 +1,4 @@
-// The tutorial (see tutorial.js): whether this visitor has been shown it,
+// The tutorial (see tutorial.ts): whether this visitor has been shown it,
 // when it opens by itself as the page loads, and moving between its steps.
 // No DOM, so it also runs under Node.
 import type { StartParams } from "./startParams.ts"
@@ -35,7 +35,7 @@ export const markSeen = (storage: Pick<Storage, "setItem"> | null | undefined): 
 // upload), and when the page comes back from signing in, which may show a
 // dialog of its own.
 // seen: from readSeen. start: from readStartParams.
-// loginReturn: from isLoginReturn in auth.js.
+// loginReturn: from isLoginReturn in auth.ts.
 export const opensOnLoad = ({ seen, start, loginReturn }: { seen: boolean; start: StartParams | null | undefined; loginReturn: boolean }): boolean =>
     !seen && !start?.load && !loginReturn
 
