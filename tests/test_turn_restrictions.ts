@@ -221,8 +221,9 @@ test("with a way that is allowed, the route takes that one", async () => {
 
     assert.deepEqual(wayIds(route), ["10", "16", "14"])
     assert.deepEqual(turnWarnings(route), [])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual(route.warnings.find((w) => w.code === "ways_not_used")!.extra, ["11", "13"])
+    const notUsed = route.warnings.find((w) => w.code === "ways_not_used")
+    assert.ok(notUsed, "some selected ways are not used")
+    assert.deepEqual(notUsed.extra, ["11", "13"])
 })
 
 test("without the restriction, the same selection goes by the longer way that covers more", async () => {
@@ -243,8 +244,7 @@ test("a member stop is a reason to make the turn", async () => {
 
     assert.deepEqual(wayIds(route), ["10", "11", "13", "14"])
     assert.deepEqual(
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        route.busStops.map((c) => c.platform!.name),
+        route.busStops.map((c) => c.platform?.name),
         ["Side Street"],
     )
     assert.deepEqual(
@@ -259,8 +259,9 @@ test("a restriction that keeps the route from a selected way is named with it", 
     const route = await engine.call("calc_route", calcInput(1, query))
 
     assert.deepEqual(wayIds(route), ["10", "11", "12"])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual(route.warnings.find((w) => w.code === "ways_not_used")!.extra, ["13"])
+    const notUsed = route.warnings.find((w) => w.code === "ways_not_used")
+    assert.ok(notUsed, "some selected ways are not used")
+    assert.deepEqual(notUsed.extra, ["13"])
     assert.deepEqual(turnWarnings(route), [
         {
             severity: 0,
@@ -295,8 +296,9 @@ test("the editing session keeps the restrictions with the map, and gives them to
     session.open(1)
     // TODO(ts-migration): the engine's query result does not match QueryResult in core, so it is cast
     session.load(query as unknown as QueryResult)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual(session.calcInput()!.restrictions, query.restrictions)
+    const input = session.calcInput()
+    assert.ok(input, "a relation is loaded")
+    assert.deepEqual(input.restrictions, query.restrictions)
     session.clear()
     assert.equal(session.calcInput(), null)
 })
@@ -338,8 +340,9 @@ test("a restriction with a via way is broken by the whole way through it", async
     // onto the crossing and the other way from there is another turn: not this restriction
     const definition = dividedRoad()
     definition.ways[22] = { nodes: [5, 6], tags: { ...ROAD, oneway: "yes" } }
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.relations[1]!.members = [20, 24, 22].map((id): Member => ["way", id, ""])
+    const relation = definition.relations[1]
+    assert.ok(relation, "the route relation is on the map")
+    relation.members = [20, 24, 22].map((id): Member => ["way", id, ""])
     const other = await load(definition)
     const allowed = await other.engine.call("calc_route", calcInput(1, other.query))
     assert.deepEqual(wayIds(allowed), ["20", "24", "22"])
@@ -412,10 +415,10 @@ test("when the limit is reached, the area is asked for in parts", async () => {
     ]
     const queries: number[][][] = []
     const transport = async (_method: string, _url: string, body: string | null) => {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const sql = new URLSearchParams(body!).get("data")
-        // TODO(ts-migration): cast to [number, number, number, number], not checked; a value is asserted not to be null or undefined, not checked
-        const boxes = [...sql!.matchAll(/ST_MakeEnvelope\(([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+),4326\)/g)].map((m) => m.slice(1, 5).map(Number) as [number, number, number, number])
+        const sql = body === null ? null : new URLSearchParams(body).get("data")
+        if (sql === null) throw new Error("a Postpass request carries its query in the data field")
+        // TODO(ts-migration): cast to [number, number, number, number], not checked
+        const boxes = [...sql.matchAll(/ST_MakeEnvelope\(([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+),4326\)/g)].map((m) => m.slice(1, 5).map(Number) as [number, number, number, number])
         queries.push(boxes)
         const inside = points.filter(([lon, lat]) => boxes.some(([minlon, minlat, maxlon, maxlat]) => minlon <= lon && lon <= maxlon && minlat <= lat && lat <= maxlat))
         return { status: 200, text: JSON.stringify({ result: inside.slice(0, RESTRICTIONS_LIMIT).map(([, , id]) => ({ osm_id: id })) }) }

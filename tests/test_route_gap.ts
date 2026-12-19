@@ -73,14 +73,14 @@ test("a missing way is a gap, said by the ways on either side and where it is", 
 
     const found = gaps(calculated)
     assert.equal(found.length, 1)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const gap = found[0]!
+    const [gap] = found
+    assert.ok(gap)
     assert.equal(gap.severity, 1)
     assert.equal(gap.message, "The route has a gap")
     assert.deepEqual(gap.extra, ["22", "24"])
     assert.deepEqual(gap.ways, ["22", "24"])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const [lat, lng] = gap.at!
+    assert.ok(gap.at, "the gap has a place")
+    const [lat, lng] = gap.at
     const [wantLat, wantLng] = between(NODES[3], NODES[4])
     assert.ok(Math.abs(lat - wantLat) < 1e-9 && Math.abs(lng - wantLng) < 1e-9, `${lat},${lng}`)
     // the two ends across it, to be marked on the map: where way 22 stops and way 24 starts
@@ -128,8 +128,9 @@ test("once the gap is mended, a way that is not used is reported again", async (
 
 test("ways that touch but cannot be driven are not a gap", async () => {
     const definition = street([21, 22, 23, 24, 25])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.ways[23]!.tags = { ...ROAD, oneway: "-1" }
+    const oneway = definition.ways[23]
+    assert.ok(oneway, "way 23 is on the map")
+    oneway.tags = { ...ROAD, oneway: "-1" }
     const world = makeWorld(definition)
     const engine = createEngine({ transport: world.transport })
     const query = await engine.call("query", { relationId: 1 })

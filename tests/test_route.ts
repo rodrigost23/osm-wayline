@@ -23,6 +23,8 @@ import type { XmlElement } from "./support/testMaps.ts"
 
 // A member of a relation on the made-up map: type, ref and role.
 type Member = [type: string, ref: number, role: string]
+// A made-up map with the route as relation 1, and tags on some of its nodes.
+type RouteMap = WorldMap & { nodeTags: Record<string, Tags>; relations: { 1: WorldMap["relations"][string] } }
 
 // A street running east along nodes 1-6, 100 m or so apart, with a side street
 // north from node 4 and another one south from node 3.
@@ -48,7 +50,7 @@ const NODES = {
 }
 const STOPS = { 101: PLATFORM("First"), 102: PLATFORM("Second"), 103: PLATFORM("Third") }
 
-const street = (overrides: Partial<WorldMap> = {}): WorldMap => ({
+const street = (overrides: Partial<RouteMap> = {}): RouteMap => ({
     nodes: NODES,
     nodeTags: STOPS,
     ways: {
@@ -93,12 +95,11 @@ test("loading cuts ways at intersections and finds the members", async () => {
             .map((way) => way.id),
         ["10", "11", "12"],
     )
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual([...query.ways["11"]!.connectedTo].sort(), ["10", "12", "13", "14"])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual(query.ways["10"]!.latLngs, [NODES[1], NODES[2], NODES[3]])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.ok(Math.abs(query.ways["11"]!.length - 90) < 5, String(query.ways["11"]!.length))
+    const way11 = query.ways["11"]
+    assert.ok(way11, "way 11 is loaded")
+    assert.deepEqual([...way11.connectedTo].sort(), ["10", "12", "13", "14"])
+    assert.deepEqual(query.ways["10"]?.latLngs, [NODES[1], NODES[2], NODES[3]])
+    assert.ok(Math.abs(way11.length - 90) < 5, String(way11.length))
 
     assert.equal(query.startWay.id, "10")
     assert.equal(query.stopWay.id, "12")
@@ -108,8 +109,7 @@ test("loading cuts ways at intersections and finds the members", async () => {
     assert.equal(query.dataSource, "Overpass")
 
     assert.equal(query.busStops.length, 3)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.ok(query.busStops.every((c) => c.platform!.member && c.stop === null))
+    assert.ok(query.busStops.every((c) => c.platform?.member && c.stop === null))
     // everything is inside the downloaded area
     assert.deepEqual(query.downloadTriggers, {})
 })
@@ -122,8 +122,7 @@ test("a route along the street", async () => {
     assert.ok(route.ways.every((w) => !w.reversed_latLngs))
     assert.deepEqual(route.latLngs, [NODES[1], NODES[2], NODES[3], NODES[4], NODES[5], NODES[6]])
     assert.deepEqual(
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        route.busStops.map((c) => c.platform!.name),
+        route.busStops.map((c) => c.platform?.name),
         ["First", "Second", "Third"],
     )
     assert.deepEqual(memberList(route), [
@@ -144,14 +143,14 @@ test("a long last way is reached", async () => {
     // the last way goes on for 1.8 km, with the last two stops along it
     definition.nodes = { ...NODES, 5: at(13), 6: at(23), 102: at(13, -0.1), 103: at(23, -0.1) }
     const { engine, query } = await load(definition)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.ok(query.ways["12"]!.length > 1700)
+    const way12 = query.ways["12"]
+    assert.ok(way12, "way 12 is loaded")
+    assert.ok(way12.length > 1700)
     const route = await engine.call("calc_route", calcInput(1, query))
 
     assert.deepEqual(wayIds(route), ["10", "11", "12"])
     assert.deepEqual(
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        route.busStops.map((c) => c.platform!.name),
+        route.busStops.map((c) => c.platform?.name),
         ["First", "Second", "Third"],
     )
     assert.deepEqual(messages(route), ["The route is unchanged"])
@@ -182,8 +181,8 @@ test("a route calculation can be stopped while it searches", async () => {
     // a search that never ends, other than by being stopped
     const routeSearch = (_input: RouteSearchInput, signal: AbortSignal | null) =>
         new Promise<FoundRoute>((_resolve, reject) => {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            signal!.addEventListener("abort", () => reject(new Error("stopped")))
+            assert.ok(signal, "the search is given a signal to stop it")
+            signal.addEventListener("abort", () => reject(new Error("stopped")))
             searching()
         })
     const engine = createEngine({ transport: makeWorld(definition).transport, routeSearch })
@@ -247,8 +246,7 @@ test("selected ways that do not lead to the end way do not make the search longe
         21: { nodes: [20, 21], tags: ROAD },
         22: { nodes: [7, 22], tags: ROAD },
     })
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    for (const id of [13, 14, 20, 21, 22]) definition.relations[1]!.members.push(["way", id, ""])
+    for (const id of [13, 14, 20, 21, 22]) definition.relations[1].members.push(["way", id, ""])
 
     assert.equal(await steps(definition), await steps(street()))
 })
@@ -324,8 +322,7 @@ test("a one-way street against the route stops it", async () => {
     const definition = street()
     definition.ways[11] = { nodes: [4, 3], tags: { ...ROAD, oneway: "yes" } }
     const { engine, query } = await load(definition)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(query.ways["11"]!.oneway, 1)
+    assert.partialDeepStrictEqual(query.ways["11"], { oneway: 1 })
     const route = await engine.call("calc_route", calcInput(1, query))
 
     assert.deepEqual(wayIds(route), ["10"])
@@ -341,12 +338,11 @@ test("a one-way street against the route stops it", async () => {
         route.warnings.map((w) => w.severity),
         [1, 1, 1, 1, 0],
     )
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual([...route.warnings[0]!.extra].sort(), ["11", "12"])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual([...route.warnings[2]!.extra].sort(), ["node/102", "node/103"])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual([...route.warnings[4]!.extra].sort(), ["node/102", "node/103"])
+    const [notUsed, , notReached, , farAway] = route.warnings
+    assert.ok(notUsed && notReached && farAway, "the warnings listed above")
+    assert.deepEqual([...notUsed.extra].sort(), ["11", "12"])
+    assert.deepEqual([...notReached.extra].sort(), ["node/102", "node/103"])
+    assert.deepEqual([...farAway.extra].sort(), ["node/102", "node/103"])
 })
 
 // https://github.com/watmildon/humPTy-osm/issues/17
@@ -405,8 +401,7 @@ test("a oneway=-1 street drawn against the route is driven along it", async () =
     const definition = street()
     definition.ways[11] = { nodes: [4, 3], tags: { ...ROAD, oneway: "-1" } }
     const { engine, query } = await load(definition)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(query.ways["11"]!.oneway, -1)
+    assert.partialDeepStrictEqual(query.ways["11"], { oneway: -1 })
     const route = await engine.call("calc_route", calcInput(1, query))
 
     assert.deepEqual(wayIds(route), ["10", "11", "12"])
@@ -437,8 +432,7 @@ test("a route of one one-way way is driven only the way it goes", async () => {
         ways: { 10: { nodes: [1, 2, 3], tags: { ...ROAD, ...tags } } },
         relations: { 1: { tags: ROUTE_TAGS, members: [["node", 101, "platform"], ["node", 102, "platform"], ["way", 10, ""]] } },
     })
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const stopNames = (route: CalcRoute) => route.busStops.map((c) => c.platform!.tags["name"])
+    const stopNames = (route: CalcRoute) => route.busStops.map((c) => c.platform?.tags["name"])
     for (const [tags, reversed, stops] of [
         [{}, true, ["East", "West"]],
         // east, so the stops come in that order
@@ -503,8 +497,7 @@ test("a reversible street is driven either way", async () => {
         const definition = street()
         definition.ways[11] = { nodes, tags: { ...ROAD, oneway: "reversible" } }
         const { engine, query } = await load(definition)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        assert.equal(query.ways["11"]!.oneway, 0)
+        assert.partialDeepStrictEqual(query.ways["11"], { oneway: 0 })
         const route = await engine.call("calc_route", calcInput(1, query))
         assert.deepEqual(wayIds(route), ["10", "11", "12"], String(nodes))
     }
@@ -512,8 +505,7 @@ test("a reversible street is driven either way", async () => {
 
 test("a member way off the route is reported", async () => {
     const definition = street()
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.relations[1]!.members.splice(4, 0, ["way", 13, ""])
+    definition.relations[1].members.splice(4, 0, ["way", 13, ""])
     const { engine, query } = await load(definition)
     assert.equal(query.stopWay.id, "12")
     const route = await engine.call("calc_route", calcInput(1, query))
@@ -528,10 +520,8 @@ test("a member way off the route is reported", async () => {
 // end of the list instead of in its place.
 const reordered = (wayIds: number[]) => {
     const definition = street()
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const members = definition.relations[1]!.members.filter(([type]) => type !== "way")
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.relations[1]!.members = [...members, ...wayIds.map((id): Member => ["way", id, ""])]
+    const members = definition.relations[1].members.filter(([type]) => type !== "way")
+    definition.relations[1].members = [...members, ...wayIds.map((id): Member => ["way", id, ""])]
     return definition
 }
 
@@ -565,8 +555,7 @@ test("ways that lead up to a misplaced start are said to", async () => {
 test("an unused way at a route that ends at a dead end is only unused", async () => {
     // as in "a member way off the route is reported", with the side street at the end
     const definition = street()
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.relations[1]!.members.push(["way", 14, ""])
+    definition.relations[1].members.push(["way", 14, ""])
     const { engine, query } = await load(definition)
     assert.equal(query.stopWay.id, "14")
     const route = await engine.call("calc_route", calcInput(1, query, { stopWay: "12" }))
@@ -582,7 +571,7 @@ test("an unused way at a route that ends at a dead end is only unused", async ()
 // A street east along nodes 1-4 that is divided between 2 and 3: 11 is the
 // eastbound carriageway, 15 the westbound one, by way of node 9 to the north.
 // The relation has both, as when a road is split into two and both halves stay.
-const divided = (north: number): WorldMap => ({
+const divided = (north: number): RouteMap => ({
     nodes: { 1: at(0), 2: at(1), 3: at(2), 4: at(3), 9: at(1.5, north), 101: at(0.5, -0.1), 102: at(2.5, -0.1) },
     nodeTags: { 101: PLATFORM("First"), 102: PLATFORM("Second") },
     ways: {
@@ -627,10 +616,8 @@ test("the same for a long loop", async () => {
 
     assert.deepEqual(wayIds(route), ["10", "11", "12"])
     const warning = route.warnings.find((w) => w.code === "ways_not_used")
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(warning!.severity, 1)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual(warning!.extra, ["15"])
+    assert.partialDeepStrictEqual(warning, { severity: 1 })
+    assert.deepEqual(warning?.extra, ["15"])
 })
 
 // The loop is a road through a transit centre, with a bay of the route on it:
@@ -638,10 +625,8 @@ test("the same for a long loop", async () => {
 test("a loop that serves a stop is not reported", async () => {
     const definition = divided(0.5)
     definition.nodes[103] = at(1.6, 0.6)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.nodeTags![103] = PLATFORM("Transit Center Bay 1")
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.relations[1]!.members.splice(1, 0, ["node", 103, "platform"])
+    definition.nodeTags[103] = PLATFORM("Transit Center Bay 1")
+    definition.relations[1].members.splice(1, 0, ["node", 103, "platform"])
     const { engine, query } = await load(definition)
     const route = await engine.call("calc_route", calcInput(1, query))
 
@@ -653,8 +638,7 @@ test("a loop that serves a stop is not reported", async () => {
 test("a stop by the loop that is not a member does not count", async () => {
     const definition = divided(0.5)
     definition.nodes[103] = at(1.6, 0.6)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.nodeTags![103] = PLATFORM("Other direction")
+    definition.nodeTags[103] = PLATFORM("Other direction")
     const { engine, query } = await load(definition)
     const route = await engine.call("calc_route", calcInput(1, query))
 
@@ -680,8 +664,7 @@ const withBlock = () => {
         23: { nodes: [22, 7], tags: ROAD },
     })
     // before the last way, which stays the end of the route
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.relations[1]!.members.splice(5, 0, ...[13, 20, 21, 22, 23].map((id): Member => ["way", id, ""]))
+    definition.relations[1].members.splice(5, 0, ...[13, 20, 21, 22, 23].map((id): Member => ["way", id, ""]))
     return definition
 }
 
@@ -703,14 +686,12 @@ test("a way driven out and back for a stop is not reported", async () => {
     const definition = withBlock()
     definition.nodes[104] = at(1.5, -2.1)
     definition.nodeTags = { ...definition.nodeTags, 104: PLATFORM("Round the block") }
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.relations[1]!.members.splice(1, 0, ["node", 104, "platform"])
+    definition.relations[1].members.splice(1, 0, ["node", 104, "platform"])
     const { engine, query } = await load(definition)
     const route = await engine.call("calc_route", calcInput(1, query))
 
     assert.equal(wayIds(route).filter((id) => id === "13").length, 2)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.ok(route.busStops.some((c) => c.platform!.name === "Round the block"))
+    assert.ok(route.busStops.some((c) => c.platform?.name === "Round the block"))
     assert.ok(!route.warnings.some((w) => w.code === "doubled_back"))
 })
 
@@ -721,12 +702,10 @@ const downAndBack = ({ stop }: { stop: boolean }) => {
     const definition = street()
     definition.nodes = { ...definition.nodes, 20: at(2, -2), 104: at(1.9, -0.5) }
     definition.ways[15] = { nodes: [7, 20], tags: ROAD }
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.relations[1]!.members.splice(4, 0, ...[13, 15, 15, 13].map((id): Member => ["way", id, ""]))
+    definition.relations[1].members.splice(4, 0, ...[13, 15, 15, 13].map((id): Member => ["way", id, ""]))
     if (stop) {
         definition.nodeTags = { ...definition.nodeTags, 104: PLATFORM("Down the side street") }
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        definition.relations[1]!.members.splice(1, 0, ["node", 104, "platform"])
+        definition.relations[1].members.splice(1, 0, ["node", 104, "platform"])
     }
     return definition
 }
@@ -738,8 +717,7 @@ test("a stop on the way out is what the trip is for, also when the route drives 
 
     assert.deepEqual(wayIds(route), ["10", "13", "15", "15", "13", "11", "12"])
     assert.deepEqual(
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        route.busStops.map((c) => c.platform!.name),
+        route.busStops.map((c) => c.platform?.name),
         ["First", "Down the side street", "Second", "Third"],
     )
     // neither the way with the stop nor the way beyond it, driven only to turn round
@@ -751,8 +729,9 @@ test("a trip out and back with no stop on it is reported, with every way of it",
     const route = await engine.call("calc_route", calcInput(1, query))
 
     assert.deepEqual(wayIds(route), ["10", "13", "15", "15", "13", "11", "12"])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual([...route.warnings.find((w) => w.code === "doubled_back")!.extra].sort(), ["13", "15"])
+    const doubledBack = route.warnings.find((w) => w.code === "doubled_back")
+    assert.ok(doubledBack, "the trip out and back is reported")
+    assert.deepEqual([...doubledBack.extra].sort(), ["13", "15"])
 })
 
 test("a trip with no stop is reported also when it is off a trip that has one", async () => {
@@ -762,10 +741,8 @@ test("a trip with no stop is reported also when it is off a trip that has one", 
     definition.nodes = { ...definition.nodes, 30: at(0, -2), 104: at(1.5, -2.1) }
     definition.nodeTags = { ...definition.nodeTags, 104: PLATFORM("Round the block") }
     definition.ways[30] = { nodes: [21, 30], tags: ROAD }
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.relations[1]!.members.splice(1, 0, ["node", 104, "platform"])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.relations[1]!.members.splice(-1, 0, ["way", 30, ""])
+    definition.relations[1].members.splice(1, 0, ["node", 104, "platform"])
+    definition.relations[1].members.splice(-1, 0, ["way", 30, ""])
     const { engine, query } = await load(definition)
     const route = await engine.call("calc_route", { ...calcInput(1, query), turnNodes: [30] })
 
@@ -782,8 +759,7 @@ test("a stop the route does not pass is reported", async () => {
     const definition = street()
     definition.nodes[104] = at(3, 2)
     definition.nodeTags = { ...STOPS, 104: PLATFORM("Far Away") }
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.relations[1]!.members.unshift(["node", 104, "platform"])
+    definition.relations[1].members.unshift(["node", 104, "platform"])
     const { engine, query } = await load(definition)
     const route = await engine.call("calc_route", calcInput(1, query))
 
@@ -791,14 +767,12 @@ test("a stop the route does not pass is reported", async () => {
     assert.deepEqual(wayIds(route), ["10", "11", "12"])
     // it is still a member, placed at the nearest way, and flagged
     assert.ok(messages(route).includes("Some stops are far away"), messages(route).join())
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual(route.warnings.find((w) => w.message === "Some stops are far away")!.extra, ["node/104"])
+    assert.deepEqual(route.warnings.find((w) => w.message === "Some stops are far away")?.extra, ["node/104"])
 })
 
 test("existing roles are kept where they fit, and new members get the standard ones", async () => {
     const definition = street()
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.relations[1]!.members = [
+    definition.relations[1].members = [
         ["node", 101, "platform"],
         ["node", 102, "platform_on_demand"],
         ["way", 10, "forward"],
@@ -878,8 +852,7 @@ test("using part of a way splits it, in every relation it belongs to", async () 
 
     assert.deepEqual(wayIds(route), ["20_1_3"])
     assert.deepEqual(
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        route.extraWaysToUpdate!.map((way) => way.id),
+        route.extraWaysToUpdate?.map((way) => way.id),
         ["20_2_3", "20_3_3"],
     )
     assert.deepEqual(memberList(route).slice(-1), ["way/20_1_2:"])
@@ -919,8 +892,8 @@ test("using part of a way splits it, in every relation it belongs to", async () 
 
     // The query for those relations lists the split way.
     const parentsQuery = world.requests.map((r) => new URLSearchParams(r.body ?? "").get("data")).find((q) => q?.includes("(rel(bw);.r;)"))
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.ok(parentsQuery!.includes("way(20);(rel(bw);.r;)->.r;"), parentsQuery!)
+    assert.ok(parentsQuery, "the relations of the split way are asked for")
+    assert.ok(parentsQuery.includes("way(20);(rel(bw);.r;)->.r;"), parentsQuery)
 
     // Building the change again gives the same document.
     // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
@@ -933,15 +906,15 @@ test("a split way that changed on OpenStreetMap is a conflict", async () => {
     const route = await engine.call("calc_route", calcInput(1, query, { deselect: new Set(["20_2_3", "20_3_3"]), stopWay: "20_1_3" }))
 
     // someone else splits the way in the meantime: way 20 is now just the first piece
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.ways[20]!.nodes = [1, 2, 3]
+    const way20 = definition.ways[20]
+    assert.ok(way20, "way 20 is on the map")
+    way20.nodes = [1, 2, 3]
     engine.clearCaches()
     // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
-    const result = await engine.dispatch("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(result.error!.status, 409)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.ok(result.error!.detail.includes("Way 20 was modified"), result.error!.detail)
+    const { error } = await engine.dispatch("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">)
+    assert.ok(error, "the change is refused")
+    assert.equal(error.status, 409)
+    assert.ok(error.detail.includes("Way 20 was modified"), error.detail)
     assert.ok(world.requests.length > 0)
 })
 
@@ -957,19 +930,17 @@ test("a split way that got a node on OpenStreetMap is a conflict, wherever the n
         const { engine, query } = await load(definition)
         const route = await engine.call("calc_route", calcInput(1, query, { deselect: new Set(["20_2_3", "20_3_3"]), stopWay: "20_1_3" }))
 
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        definition.ways[20]!.nodes = nodes
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        definition.ways[20]!.version = 3
+        const way20 = definition.ways[20]
+        assert.ok(way20, "way 20 is on the map")
+        way20.nodes = nodes
+        way20.version = 3
         engine.clearCaches()
         // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
         const { error } = await engine.dispatch("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">)
 
         assert.equal(error?.code, "way_conflict", nodes.join())
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        assert.equal(error!.status, 409)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        assert.deepEqual(error!.element, { type: "way", id: 20 })
+        assert.partialDeepStrictEqual(error, { status: 409 })
+        assert.deepEqual(error?.element, { type: "way", id: 20 })
     }
 })
 
@@ -978,10 +949,10 @@ test("a split way whose tags changed on OpenStreetMap is split with its new tags
     const { engine, query } = await load(definition)
     const route = await engine.call("calc_route", calcInput(1, query, { deselect: new Set(["20_2_3", "20_3_3"]), stopWay: "20_1_3" }))
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.ways[20]!.tags = { ...ROAD, name: "Renamed", maxspeed: "30" }
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.ways[20]!.version = 3
+    const way20 = definition.ways[20]
+    assert.ok(way20, "way 20 is on the map")
+    way20.tags = { ...ROAD, name: "Renamed", maxspeed: "30" }
+    way20.version = 3
     engine.clearCaches()
     // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
     const osc = await engine.call("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">)
@@ -1006,24 +977,19 @@ test("a relation that changed on OpenStreetMap since it was loaded is a conflict
     assert.match(await engine.call("download_osm_change", change), /<relation id="1"[^>]* version="3"/)
 
     // someone else adds a member
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.relations[1]!.members.push(["way", 13, ""])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.relations[1]!.version = 4
+    definition.relations[1].members.push(["way", 13, ""])
+    definition.relations[1].version = 4
     engine.clearCaches()
 
     for (const method of ["download_osm_change", "upload_osm"]) {
         // TODO(ts-migration): cast to "download_osm_change" | "upload_osm", not checked
         const { error } = await engine.dispatch(method as "download_osm_change" | "upload_osm", { ...change, accessToken: "token" })
         assert.equal(error?.code, "relation_conflict", method)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        assert.equal(error!.status, 409)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        assert.deepEqual(error!.element, { type: "relation", id: 1 })
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        assert.ok(error!.detail.includes("Relation 1 was modified") && error!.detail.includes("version 3, now 4"), error!.detail)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        assert.ok(!error!.detail.includes("Refresh the map data"), error!.detail)
+        assert.ok(error, method)
+        assert.equal(error.status, 409)
+        assert.deepEqual(error.element, { type: "relation", id: 1 })
+        assert.ok(error.detail.includes("Relation 1 was modified") && error.detail.includes("version 3, now 4"), error.detail)
+        assert.ok(!error.detail.includes("Refresh the map data"), error.detail)
     }
 
     // without a version to compare with, the relation is taken as it is now
@@ -1034,14 +1000,14 @@ test("a relation that changed on OpenStreetMap since it was loaded is a conflict
 test("incomplete pieces of a split way are refused", async () => {
     const { engine, query } = await load(longWay())
     const route = await engine.call("calc_route", calcInput(1, query, { deselect: new Set(["20_2_3", "20_3_3"]), stopWay: "20_1_3" }))
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    route.extraWaysToUpdate = route.extraWaysToUpdate!.slice(0, 1)
+    const extraWays = route.extraWaysToUpdate
+    assert.ok(extraWays, "the route splits way 20")
+    route.extraWaysToUpdate = extraWays.slice(0, 1)
     // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
-    const result = await engine.dispatch("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(result.error!.status, 400)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.ok(result.error!.detail.startsWith("Split ways are not complete"), result.error!.detail)
+    const { error } = await engine.dispatch("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">)
+    assert.ok(error, "the change is refused")
+    assert.equal(error.status, 400)
+    assert.ok(error.detail.startsWith("Split ways are not complete"), error.detail)
 })
 
 test("a roundtrip's path ends where it starts", async () => {
@@ -1294,16 +1260,17 @@ test("which roundtrip stop is listed at both ends, from the member list and the 
     // list it at both ends
     assert.deepEqual(stops(buildMembers(route(open, ["1", "2"], { closed: true }), listed("2"))), ["1", "2"])
     const paired = route(open, ["1", "2"], { closed: true })
-    // TODO(ts-migration): cast to Stop, not checked; a value is asserted not to be null or undefined, not checked
-    paired.busStops[1]!.stop = { id: "9", type: "node" } as Stop
-    const pair = [
+    const [, second] = paired.busStops
+    assert.ok(second, "the route has a second stop")
+    // TODO(ts-migration): cast to Stop, not checked
+    second.stop = { id: "9", type: "node" } as Stop
+    const pair: [RelationMember, RelationMember] = [
         { id: "9", type: "node", role: "stop" },
         { id: "2", type: "node", role: "platform" },
     ]
     assert.deepEqual(stops(buildMembers(paired, pair)), ["1", "9", "2"])
     // nor the stop position at one end and the platform at the other
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual(stops(buildMembers(paired, [pair[0]!, ...listed("1"), pair[1]!])), ["1", "9", "2"])
+    assert.deepEqual(stops(buildMembers(paired, [pair[0], ...listed("1"), pair[1]])), ["1", "9", "2"])
     // the same id as another type is another object
     assert.deepEqual(stops(buildMembers(ring, [...listed("3", "1"), { id: "3", type: "way", role: "platform" }])), ["1", "2", "3"])
     // ways and other members do not count, only stops and platforms
@@ -1349,8 +1316,17 @@ const streetWithMore = (members: Member[], tags = ROUTE_TAGS) =>
     })
 const collectionOf = (query: MethodResult<"query">, id: string): RouteStop | undefined => query.busStops.find((c) => c.platform?.id === id || c.stop?.id === id)
 const select = (query: MethodResult<"query">, ...ids: string[]) => {
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    for (const id of ids) collectionOf(query, id)!.platform!.member = true
+    for (const id of ids) {
+        const platform = collectionOf(query, id)?.platform
+        assert.ok(platform, `${id} is a platform of the route`)
+        platform.member = true
+    }
+}
+// The choice made in the editor for a stop: entry and exit, entry only or exit only.
+const choose = (query: MethodResult<"query">, id: string, entryExit: string) => {
+    const collection = collectionOf(query, id)
+    assert.ok(collection, `${id} is a stop of the route`)
+    collection.entryExit = entryExit
 }
 
 test("a stop that was first loses its automatic entry only when a stop is added before it", async () => {
@@ -1686,9 +1662,8 @@ test("entry only and exit only on a roundtrip: kept where the relation has them,
         ["1:platform_entry_only", "1:platform_exit_only"],
         ["1:platform_exit_only", "1:platform_entry_only"],
         ["1:platform_entry_only", "1:platform_entry_only"],
-    ])
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        assert.deepEqual(roles(route(["2", "1", "3"]), listed(terminusRoles[0]!, "2:platform", "3:platform", terminusRoles[1]!)), ["2:platform", "1:platform", "3:platform"])
+    ] satisfies [string, string][])
+        assert.deepEqual(roles(route(["2", "1", "3"]), listed(terminusRoles[0], "2:platform", "3:platform", terminusRoles[1])), ["2:platform", "1:platform", "3:platform"])
     // a route with that stop alone
     assert.deepEqual(roles(route(["1"]), listed("1:platform_entry_only", "2:platform", "1:platform_exit_only")), ["1:platform_entry_only", "1:platform_exit_only"])
     // only listings as a stop position or platform are read, and each as what it is
@@ -1707,9 +1682,8 @@ test("entry only and exit only on a roundtrip: kept where the relation has them,
         ["entry_and_exit", "platform"],
         ["entry_only", "platform_entry_only"],
         ["exit_only", "platform_exit_only"],
-    ]) {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const chosen = route(["1", "2", "3"], { choices: { 1: choice! } })
+    ] satisfies [string, string][]) {
+        const chosen = route(["1", "2", "3"], { choices: { 1: choice } })
         assert.deepEqual(roles(chosen, listed("1:platform_entry_only", "2:platform", "3:platform", "1:platform_exit_only")), [`1:${role}`, "2:platform", "3:platform", `1:${role}`])
     }
 })
@@ -1760,25 +1734,20 @@ test("the choice made in the editor overrides the rest, for the stop position an
             ["node", 103, "platform_exit_only"],
         ]),
     )
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    collectionOf(query, "101")!.entryExit = "entry_and_exit"
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    collectionOf(query, "102")!.entryExit = "entry_only"
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    collectionOf(query, "103")!.entryExit = "entry_only"
+    choose(query, "101", "entry_and_exit")
+    choose(query, "102", "entry_only")
+    choose(query, "103", "entry_only")
     let route = await engine.call("calc_route", calcInput(1, query))
     assert.deepEqual(stopMembersOf(route), ["node/101:platform", "node/102:platform_entry_only", "node/103:platform_entry_only"])
 
     // an unknown choice is no choice
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    collectionOf(query, "102")!.entryExit = "sometimes"
+    choose(query, "102", "sometimes")
     route = await engine.call("calc_route", calcInput(1, query))
     assert.equal(stopMembersOf(route)[1], "node/102:platform_exit_only")
 
     // a pair, on a roundtrip that lists it at both ends: both, at both ends
     const loop = await load(square(SOUTH_AT_BOTH_ENDS))
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    collectionOf(loop.query, "101")!.entryExit = "exit_only"
+    choose(loop.query, "101", "exit_only")
     route = await loop.engine.call("calc_route", { ...calcInput(1, loop.query), stopWay: "13" })
     assert.deepEqual(stopMembersOf(route), [
         "node/5:stop_exit_only",
@@ -1798,8 +1767,7 @@ test("a turning circle lets the route turn around", async () => {
         ways: { 10: { nodes: [1, 2], tags: ROAD }, 11: { nodes: [2, 3], tags: ROAD } },
         relations: { 1: { tags: ROUTE_TAGS, members: [["node", 101, "platform"], ["node", 102, "platform"], ["way", 10, ""], ["way", 11, ""]] } },
     })
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(query.ways["11"]!.turn_in_place_end, true)
+    assert.partialDeepStrictEqual(query.ways["11"], { turn_in_place_end: true })
     const route = await engine.call("calc_route", { ...calcInput(1, query), startWay: "10", stopWay: "10" })
 
     // way 11 is driven to its end and back, and listed out and back
@@ -1811,8 +1779,7 @@ test("a turning circle lets the route turn around", async () => {
     assert.deepEqual(memberList(route).slice(-4), ["way/10:", "way/11:", "way/11:", "way/10:"])
     // each platform is passed on its own side of the street
     assert.deepEqual(
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        route.busStops.map((c) => c.platform!.name),
+        route.busStops.map((c) => c.platform?.name),
         ["Out", "Back"],
     )
 })
@@ -1837,8 +1804,7 @@ test("a split way out to a turning circle is listed out and back", async () => {
     // the whole of way 20 each time
     assert.deepEqual(memberList(route).slice(-4), ["way/10:", "way/20:", "way/20:", "way/10:"])
     assert.deepEqual(
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        route.busStops.map((c) => c.platform!.name),
+        route.busStops.map((c) => c.platform?.name),
         ["Out", "Back"],
     )
 })
@@ -1873,8 +1839,7 @@ const withStopDownTheSideStreet = (wayMembers: number[]) => {
     const definition = street()
     definition.nodes[104] = at(2.1, -0.9)
     definition.nodeTags = { ...STOPS, 104: PLATFORM("Down the side street") }
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.relations[1]!.members = [
+    definition.relations[1].members = [
         ...[101, 104, 102, 103].map((id): Member => ["node", id, "platform"]),
         ...wayMembers.map((id): Member => ["way", id, ""]),
     ]
@@ -1886,8 +1851,7 @@ test("a way the relation lists twice in a row is driven out and back", async () 
     const { engine, query } = await load(withStopDownTheSideStreet([10, 13, 13, 11, 12]))
     // the route turns round at the end of way 13 that way 10 does not touch
     assert.deepEqual(query.turnNodes, [7])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(query.ways["13"]!.turn_in_place_end, false, "the map has nothing there")
+    assert.partialDeepStrictEqual(query.ways["13"], { turn_in_place_end: false }, "the map has nothing there")
 
     const route = await engine.call("calc_route", calcInput(1, query))
     assert.deepEqual(wayIds(route), ["10", "13", "13", "11", "12"])
@@ -1897,8 +1861,7 @@ test("a way the relation lists twice in a row is driven out and back", async () 
     )
     assert.deepEqual(memberList(route).slice(-5), ["way/10:", "way/13:", "way/13:", "way/11:", "way/12:"])
     assert.deepEqual(
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        route.busStops.map((c) => c.platform!.name),
+        route.busStops.map((c) => c.platform?.name),
         ["First", "Down the side street", "Second", "Third"],
     )
     assert.deepEqual(route.warnings.filter(isHigh), [])
@@ -1911,10 +1874,8 @@ test("without a turn-round point the route does not double back", async () => {
     const route = await engine.call("calc_route", { ...calcInput(1, query), turnNodes: [] })
 
     assert.deepEqual(wayIds(route), ["10", "11", "12"])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual(route.warnings.find((w) => w.code === "ways_not_used")!.extra, ["13"])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual(route.warnings.find((w) => w.code === "stops_not_reached")!.extra, ["node/104"])
+    assert.deepEqual(route.warnings.find((w) => w.code === "ways_not_used")?.extra, ["13"])
+    assert.deepEqual(route.warnings.find((w) => w.code === "stops_not_reached")?.extra, ["node/104"])
 })
 
 test("a turn-round point the user marks lets the route double back", async () => {
@@ -1931,8 +1892,7 @@ test("a turn-round point the user marks lets the route double back", async () =>
     assert.deepEqual(route.warnings.filter(isHigh), [])
 
     // the ways given are left as they were
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(query.ways["13"]!.turn_in_place_end, false)
+    assert.partialDeepStrictEqual(query.ways["13"], { turn_in_place_end: false })
 })
 
 test("a turn-round point can be at a junction", async () => {
@@ -1966,8 +1926,7 @@ test("a turn-round point does nothing on a one-way way, or where the route has n
 test("a marked turn taken for no stop is reported like any other", async () => {
     // the side street is on the route, with no stop down it
     const definition = street()
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.relations[1]!.members.splice(4, 0, ["way", 13, ""], ["way", 13, ""])
+    definition.relations[1].members.splice(4, 0, ["way", 13, ""], ["way", 13, ""])
     const { engine, query } = await load(definition)
     assert.deepEqual(query.turnNodes, [7])
     const route = await engine.call("calc_route", calcInput(1, query))
@@ -2048,8 +2007,7 @@ test("where traffic keeps to the left, stops are served from the left", async ()
     // north on the way out, south on the way back: the other way round from
     // "a turning circle lets the route turn around"
     assert.deepEqual(
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        route.busStops.map((c) => c.platform!.name),
+        route.busStops.map((c) => c.platform?.name),
         ["North", "South"],
     )
 })
@@ -2106,8 +2064,7 @@ test("a stop is next to the way closest to its line, not to the points along it"
 
     assert.deepEqual(wayIds(route), ["20", "21", "22", "23"])
     assert.deepEqual(
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        route.busStops.map((c) => c.platform!.name),
+        route.busStops.map((c) => c.platform?.name),
         ["Depot", "Hill", "Terminus"],
     )
     assert.deepEqual(messages(route), ["The route is unchanged"])
@@ -2159,8 +2116,7 @@ test("a stop at a junction the route passes twice is served where it is on the k
 
     assert.deepEqual(wayIds(route), ["30", "31", "32", "33", "34", "31", "35"])
     assert.deepEqual(
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        route.busStops.map((c) => c.platform!.name),
+        route.busStops.map((c) => c.platform?.name),
         ["Loop", "Corner", "End"],
     )
     assert.deepEqual(messages(route), ["The route is unchanged"])
@@ -2255,12 +2211,15 @@ test("how much the path turns into each way that can follow, in the direction of
                 [5, [at(0), at(-1)]],
             ].map(([id, latLngs]) => [id, { id, latLngs, oneway: 0, connectedTo: [1, 2, 3, 4, 5].filter((other) => other !== id) }]),
         )
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        Object.assign(ways.get(1)!, first.extra)
+        const firstWay = ways.get(1)
+        assert.ok(firstWay, "way 1 is among the ways")
+        Object.assign(firstWay, first.extra)
         // TODO(ts-migration): types disagree here and the cast hides it; check and remove
         const graph = buildGraph(ways as never)
-        // TODO(ts-migration): types disagree here and the cast hides it; check and remove; a value is asserted not to be null or undefined, not checked
-        return Object.fromEntries(selectNeighbors(graph.get(1 as never)![firstNode]).map(([neighbor, turn]) => [neighbor.way.id, Math.round(turn)]))
+        // TODO(ts-migration): types disagree here and the cast hides it; check and remove
+        const firstEnds = graph.get(1 as never)
+        assert.ok(firstEnds, "way 1 is in the graph")
+        return Object.fromEntries(selectNeighbors(firstEnds[firstNode]).map(([neighbor, turn]) => [neighbor.way.id, Math.round(turn)]))
     }
 
     // drawn east, and drawn west and driven against the way it is drawn
@@ -2268,8 +2227,7 @@ test("how much the path turns into each way that can follow, in the direction of
         assert.deepEqual(Object.keys(turns).sort(), ["2", "3", "4"])
         assert.equal(turns[2], 0)
         assert.equal(turns[3], 90)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        assert.ok(turns[4]! > 150, `nearly straight back turns ${turns[4]}`)
+        assert.ok(turns[4] !== undefined && turns[4] > 150, `nearly straight back turns ${turns[4]}`)
     }
 
     // where the bus may turn round at the end of way 1, way 5 is reached by
@@ -2309,16 +2267,15 @@ test("a conflict says which error it is, and does not name the page's buttons", 
     const { engine, query } = await load(definition)
     const route = await engine.call("calc_route", calcInput(1, query, { deselect: new Set(["20_2_3", "20_3_3"]), stopWay: "20_1_3" }))
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.ways[20]!.nodes = [1, 2, 3]
+    const way20 = definition.ways[20]
+    assert.ok(way20, "way 20 is on the map")
+    way20.nodes = [1, 2, 3]
     engine.clearCaches()
     // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
     const { error } = await engine.dispatch("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">)
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(error!.code, "way_conflict")
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(error!.status, 409)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.ok(!error!.detail.includes("Refresh the map data"), error!.detail)
+    assert.ok(error, "the change is refused")
+    assert.equal(error.code, "way_conflict")
+    assert.equal(error.status, 409)
+    assert.ok(!error.detail.includes("Refresh the map data"), error.detail)
 })

@@ -108,8 +108,7 @@ test("a stop without a name of its own keeps the name of its stop area", async (
     ]
     const { stopCollections } = await source._queryRelation(1, null, [{ x: 0, y: 0 }], "bus", async () => [])
     assert.deepEqual(
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        stopCollections.map((c) => c.stop!.name),
+        stopCollections.map((c) => c.stop?.name),
         ["Area"],
     )
 })

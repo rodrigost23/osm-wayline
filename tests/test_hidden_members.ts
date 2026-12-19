@@ -109,12 +109,7 @@ for (const [source, settings] of SOURCES) {
         // shown, on the route, though it has no name and no public_transport tag
         const unnamed = collectionWith(query, "node/201")
         assert.ok(unnamed, "the unnamed platform is shown")
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        assert.equal(unnamed.platform!.member, true)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        assert.equal(unnamed.platform!.name, "")
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        assert.equal(unnamed.platform!.public_transport, "platform")
+        assert.partialDeepStrictEqual(unnamed.platform, { member: true, name: "", public_transport: "platform" })
         assert.equal(collectionWith(query, "node/301"), undefined, "a member that is no stop is not shown")
 
         // the user takes stop 102 off the route
@@ -225,8 +220,7 @@ test("a stop of the relation outside the downloaded area is shown, is said to be
 
     const far = collectionWith(query, "node/401")
     assert.ok(far, "shown")
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(far.platform!.member, true)
+    assert.partialDeepStrictEqual(far.platform, { member: true })
 
     // it is placed by the nearest point of the route, here its end, and only
     // said to be far away (low): it does not keep the route from being finished
@@ -257,8 +251,8 @@ test("the relation's stops are read in one request, and its ways that are no roa
     const reads = world.requests.filter((r) => r.url.includes("api.openstreetmap.org")).map((r) => new URL(r.url).pathname.replace(/^\/api/, ""))
     assert.deepEqual(reads, ["/0.6/relations.json", "/0.6/ways.json", "/0.6/nodes.json"])
     const ways = world.requests.find((r) => r.url.includes("/0.6/ways.json"))
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(new URL(ways!.url).searchParams.get("ways"), "20")
+    assert.ok(ways, "the ways are read")
+    assert.equal(new URL(ways.url).searchParams.get("ways"), "20")
 })
 
 test("a stop position shared by two platforms, listed without either, gets a collection of its own", async () => {
@@ -275,14 +269,12 @@ test("a stop position shared by two platforms, listed without either, gets a col
     // two bays on either side of the street, served from the stop position at node 3
     definition.nodes = { ...NODES, 601: at(2, -0.1), 602: at(2, 0.1) }
     definition.nodeTags = { ...NODE_TAGS, 3: { public_transport: "stop_position", name: "Hub" }, 601: PLATFORM("Hub"), 602: PLATFORM("Hub") }
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    delete definition.nodeTags![201]
+    delete definition.nodeTags[201]
     const { engine, query } = await load(definition)
 
     const withStop = query.busStops.filter((c) => c.stop && keyOf(c.stop) === "node/3")
     assert.deepEqual(
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        withStop.map((c) => [c.platform ? keyOf(c.platform) : null, Boolean((c.platform ?? c.stop)!.member)]),
+        withStop.map((c) => (c.platform === null ? [null, Boolean(c.stop.member)] : [keyOf(c.platform), Boolean(c.platform.member)])),
         [
             ["node/601", false],
             ["node/602", false],
@@ -347,8 +339,7 @@ test("an unnamed stop position of the relation is not discarded next to named st
     const stop = (id: number, name: string, publicTransport: string, east: number) => stopFromData({ type: "node", id, lat: at(east)[0], lon: at(east)[1], tags: { public_transport: publicTransport, ...(name && { name }) } })
     const stops = [stop(1, "Main", "platform", 0), stop(2, "", "stop_position", 0.1), stop(3, "", "stop_position", 0.2)]
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const ids = (collections: Collection[]) => collections.flatMap((c) => [c.platform, c.stop]).filter(Boolean).map((s) => s!.id).sort()
+    const ids = (collections: Collection[]) => collections.flatMap((c) => [c.platform, c.stop]).filter((s) => s !== null).map((s) => s.id).sort()
     assert.deepEqual(ids(buildStopCollections(stops)), ["1"])
     assert.deepEqual(ids(buildStopCollections(stops, new Set(["node/3"]))), ["1", "3"])
 })
@@ -356,9 +347,9 @@ test("an unnamed stop position of the relation is not discarded next to named st
 // ---------- where hidden members go ----------
 
 const relation = (...list: string[]): RelationMember[] => list.map((text) => {
-    const [key, role = ""] = text.split(":")
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const [type, id] = key!.split("/")
+    // split gives at least one part: the text before the first colon
+    const [key = "", role = ""] = text.split(":")
+    const [type, id] = key.split("/")
     // TODO(ts-migration): cast to RelationMember, not checked
     return { type, id, role } as RelationMember
 })
@@ -537,10 +528,9 @@ test("a stop position on the route alone and in a pair the user picks is listed 
     definition.nodeTags = { ...NODE_TAGS, 5: { public_transport: "stop_position", name: "Second" } }
     const { engine, query } = await load(definition)
     const pair = query.busStops.find((c) => c.platform && c.stop && keyOf(c.platform) === "node/102")
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(keyOf(pair!.stop!), "node/5")
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.ok(!pair!.platform!.member)
+    assert.ok(pair?.platform && pair.stop, "platform 102 is in a pair")
+    assert.equal(keyOf(pair.stop), "node/5")
+    assert.ok(!pair.platform.member)
 
     // the user puts the pair on the route
     const picked = {
@@ -555,10 +545,15 @@ test("a stop position on the route alone and in a pair the user picks is listed 
 
 test("a platform on the route alone and in a pair the user picks is listed once, with that stop position", async () => {
     const { engine, query } = await load(street())
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const platform = collectionWith(query, "node/102")!.platform
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const position = (id: number, member: boolean) => ({ ...stopFromData({ type: "node", id, lat: NODES[id]![0], lon: NODES[id]![1], tags: { public_transport: "stop_position", name: "Second" } }), member })
+    const collection = collectionWith(query, "node/102")
+    assert.ok(collection, "platform 102 is shown")
+    const { platform } = collection
+    const position = (id: number, member: boolean) => {
+        const latLng = NODES[id]
+        assert.ok(latLng, `node ${id} is on the map`)
+        const [lat, lon] = latLng
+        return { ...stopFromData({ type: "node", id, lat, lon, tags: { public_transport: "stop_position", name: "Second" } }), member }
+    }
     // a platform between two tracks: a pair with each stop position, and one of its own
     const island = (pickedPair: boolean) => ({
         ...query,
@@ -592,8 +587,9 @@ test("a road that the relation lists with a platform role stays a way member, on
         ["way", 12, ""],
     ]
     const definition = street({ members })
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    delete definition.nodeTags![201]
+    const { nodeTags } = definition
+    assert.ok(nodeTags, "the street has node tags")
+    delete nodeTags[201]
     const { engine, query } = await load(definition)
     assert.equal(collectionWith(query, "way/11"), undefined)
 
@@ -656,9 +652,9 @@ test("the stops on a roundtrip's first way go by type and id", () => {
 // ---------- which stop an unnamed stop position or platform goes with ----------
 
 const members2 = (...list: string[]) => list.map((text) => {
-    const [key, role = ""] = text.split(":")
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const [type, id] = key!.split("/")
+    // split gives at least one part: the text before the first colon
+    const [key = "", role = ""] = text.split(":")
+    const [type, id] = key.split("/")
     // TODO(ts-migration): cast to Member, not checked
     return [type, Number(id), role] as Member
 })
@@ -726,8 +722,8 @@ test("an unnamed platform of the relation pairs with its named stop position", a
     const { route, query } = await unchangedRoute(definition)
 
     const pair = collectionWith(query, "node/102")
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(pair!.stop && keyOf(pair!.stop), "node/5")
+    assert.ok(pair, "platform 102 is shown")
+    assert.equal(pair.stop && keyOf(pair.stop), "node/5")
     assert.deepEqual(memberList(route), members.map(([type, ref, role]) => `${type}/${ref}:${role}`))
     assert.ok(codes(route).includes("unchanged"), JSON.stringify(codes(route)))
 })

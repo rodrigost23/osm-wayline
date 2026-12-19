@@ -183,12 +183,9 @@ test("data more than 30 minutes behind is stale, and the text says what that mea
         text: "The Overpass data is 31 min old. Recent map changes are missing, and uploading may undo or conflict with them.",
         stale: true,
     })
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(age(119)!.text.startsWith("The Overpass data is 119 min old."), true)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(age(120)!.text.startsWith("The Overpass data is 2 hours old."), true)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(age(60 * 49)!.text.startsWith("The Overpass data is 49 hours old."), true)
+    assert.equal(age(119)?.text.startsWith("The Overpass data is 119 min old."), true)
+    assert.equal(age(120)?.text.startsWith("The Overpass data is 2 hours old."), true)
+    assert.equal(age(60 * 49)?.text.startsWith("The Overpass data is 49 hours old."), true)
 })
 
 test("with Postpass only the index can be behind", () => {

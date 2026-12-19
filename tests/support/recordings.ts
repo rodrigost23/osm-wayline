@@ -22,14 +22,16 @@ const overpassKey = (query: string): string => `overpass:${createHash("sha256").
 
 const osmKey = (method: string, url: string): string => {
     const { pathname, searchParams } = new URL(url)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const parts = [...searchParams].map(([k, v]) => [k, v.split(",").sort().join(",")]).sort((a, b) => (a[0]! < b[0]! ? -1 : 1))
+    const parts = [...searchParams].map(([k, v]): [string, string] => [k, v.split(",").sort().join(",")]).sort((a, b) => (a[0] < b[0] ? -1 : 1))
     return `osm:${method} ${pathname.replace(/^\/api/, "")}?${parts.map(([k, v]) => `${k}=${v}`).join("&")}`
 }
 
 export const requestKey = (method: string, url: string, body: string | null): string => {
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    if (body?.startsWith("data=")) return overpassKey(new URLSearchParams(body).get("data")!)
+    if (body?.startsWith("data=")) {
+        const query = new URLSearchParams(body).get("data")
+        if (query === null) throw new Error("An Overpass request without its query")
+        return overpassKey(query)
+    }
     return osmKey(method, url)
 }
 
@@ -50,9 +52,9 @@ export const replayTransport =
     (fixture: Recording): Transport =>
     async (method, url, body) => {
     const key = requestKey(method, url, body)
-    if (!(key in fixture)) throw new Error(`No recorded response for ${key.slice(0, 80)}`)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    return { status: 200, text: fixture[key]! }
+    const text = fixture[key]
+    if (text === undefined) throw new Error(`No recorded response for ${key.slice(0, 80)}`)
+    return { status: 200, text }
 }
 
 export const recordTransport =

@@ -43,9 +43,6 @@ export type WorldMap = {
 // A box as the queries give it: minlat, minlon, maxlat, maxlon.
 type Box = [minlat: number, minlon: number, maxlat: number, maxlon: number]
 
-// The lists of elements the API reads several of at once.
-type ElementList = "nodes" | "ways" | "relations"
-
 // A request the engine made.
 export type WorldRequest = { method: string; url: string; body: string | null; headers: Record<string, string> }
 
@@ -79,64 +76,93 @@ export const codes = (route: Pick<CalcRoute, "warnings">): string[] => route.war
 
 const inBox = ([lat, lon]: LatLng, [minlat, minlon, maxlat, maxlon]: Box): boolean => minlat <= lat && lat <= maxlat && minlon <= lon && lon <= maxlon
 
+// A box as a query writes it: "minlat,minlon,maxlat,maxlon".
+const boxOf = (text: string | undefined): Box => {
+    const [minlat, minlon, maxlat, maxlon] = text?.split(",").map(Number) ?? []
+    if (minlat === undefined || minlon === undefined || maxlat === undefined || maxlon === undefined) throw new Error(`Not a box: ${text}`)
+    return [minlat, minlon, maxlat, maxlon]
+}
+
+// The query of a request to Overpass or Postpass, which is sent as a form.
+const queryOf = (body: string | null): string => {
+    const query = body === null ? null : new URLSearchParams(body).get("data")
+    if (query === null) throw new Error("A request to Overpass or Postpass without a query")
+    return query
+}
+
 export const makeWorld = ({ nodes, nodeTags = {}, ways, relations }: WorldMap): { transport: Transport; requests: WorldRequest[] } => {
     const requests: WorldRequest[] = []
 
-    const relationJson = (id: number | string) => ({
-        type: "relation",
-        id: Number(id),
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        version: relations[id]!.version ?? 3,
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        members: relations[id]!.members.map(([type, ref, role]) => ({ type, ref, role })),
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        tags: relations[id]!.tags,
-    })
+    // The objects of the map by id: the map's relations and ways name only
+    // objects it has, and so do the requests the engine makes.
+    const relationOf = (id: number | string) => {
+        const relation = relations[id]
+        if (!relation) throw new Error(`Relation ${id} is not in the world`)
+        return relation
+    }
+    const wayOf = (id: number | string) => {
+        const way = ways[id]
+        if (!way) throw new Error(`Way ${id} is not in the world`)
+        return way
+    }
+    const nodeOf = (id: number | string) => {
+        const node = nodes[id]
+        if (!node) throw new Error(`Node ${id} is not in the world`)
+        return node
+    }
 
-    const relationXml = (id: number | string) => ({
-        "@id": String(id),
-        "@visible": "true",
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        "@version": String(relations[id]!.version ?? 3),
-        "@changeset": "5",
-        "@timestamp": "2026-01-01T00:00:00Z",
-        "@user": "u",
-        "@uid": "7",
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        member: relations[id]!.members.map(([type, ref, role]) => ({ "@type": type, "@ref": String(ref), "@role": role })),
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        tag: Object.entries(relations[id]!.tags).map(([k, v]) => ({ "@k": k, "@v": v })),
-    })
+    const relationJson = (id: number | string) => {
+        const relation = relationOf(id)
+        return {
+            type: "relation",
+            id: Number(id),
+            version: relation.version ?? 3,
+            members: relation.members.map(([type, ref, role]) => ({ type, ref, role })),
+            tags: relation.tags,
+        }
+    }
 
-    const wayXml = (id: number | string) => ({
-        "@id": String(id),
-        "@visible": "true",
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        "@version": String(ways[id]!.version ?? 2),
-        "@changeset": "4",
-        "@timestamp": "2026-01-01T00:00:00Z",
-        "@user": "u",
-        "@uid": "7",
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        nd: ways[id]!.nodes.map((n) => ({ "@ref": String(n) })),
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        tag: Object.entries(ways[id]!.tags).map(([k, v]) => ({ "@k": k, "@v": v })),
-    })
+    const relationXml = (id: number | string) => {
+        const relation = relationOf(id)
+        return {
+            "@id": String(id),
+            "@visible": "true",
+            "@version": String(relation.version ?? 3),
+            "@changeset": "5",
+            "@timestamp": "2026-01-01T00:00:00Z",
+            "@user": "u",
+            "@uid": "7",
+            member: relation.members.map(([type, ref, role]) => ({ "@type": type, "@ref": String(ref), "@role": role })),
+            tag: Object.entries(relation.tags).map(([k, v]) => ({ "@k": k, "@v": v })),
+        }
+    }
+
+    const wayXml = (id: number | string) => {
+        const way = wayOf(id)
+        return {
+            "@id": String(id),
+            "@visible": "true",
+            "@version": String(way.version ?? 2),
+            "@changeset": "4",
+            "@timestamp": "2026-01-01T00:00:00Z",
+            "@user": "u",
+            "@uid": "7",
+            nd: way.nodes.map((n) => ({ "@ref": String(n) })),
+            tag: Object.entries(way.tags).map(([k, v]) => ({ "@k": k, "@v": v })),
+        }
+    }
 
     const boxesOf = (query: string, statement: string): Box[] =>
-        // TODO(ts-migration): cast to Box, not checked; a value is asserted not to be null or undefined, not checked
-        [...query.matchAll(new RegExp(`${statement.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\(([-\\d.,]+)\\)`, "g"))].map((m) => m[1]!.split(",").map(Number) as Box)
+        [...query.matchAll(new RegExp(`${statement.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\(([-\\d.,]+)\\)`, "g"))].map((m) => boxOf(m[1]))
 
     const overpass = (query: string): string => {
         // the bounds of the relation's ways
-        const bounds = query.match(/^\[out:json\]\[timeout:\d+\];rel\((\d+)\);way\(r\);out ids bb qt;$/)
-        if (bounds) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const elements = relations[bounds[1]!]!.members
-                .filter(([type]) => type === "way")
+        const boundsId = query.match(/^\[out:json\]\[timeout:\d+\];rel\((\d+)\);way\(r\);out ids bb qt;$/)?.[1]
+        if (boundsId !== undefined) {
+            const elements = relationOf(boundsId)
+                .members.filter(([type]) => type === "way")
                 .map(([, ref]) => {
-                    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                    const points = ways[ref]!.nodes.map((n) => nodes[n]!)
+                    const points = wayOf(ref).nodes.map((n) => nodeOf(n))
                     return {
                         type: "way",
                         id: ref,
@@ -154,40 +180,30 @@ export const makeWorld = ({ nodes, nodeTags = {}, ways, relations }: WorldMap): 
         // the routes with a way in a box, and their route masters
         const routesIn = query.match(/^\[out:json\]\[timeout:\d+\];rel\["public_transport:version"="2"\]\[type~"[^"]+"\]\(([-\d.,]+)\)->\.r;/)
         if (routesIn) {
-            // TODO(ts-migration): cast to Box, not checked; a value is asserted not to be null or undefined, not checked
-            const box = routesIn[1]!.split(",").map(Number) as Box
-            const ids = Object.keys(relations).map(Number)
-            const routeIds = ids.filter((id) => {
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                const { tags, members } = relations[id]!
+            const box = boxOf(routesIn[1])
+            const routes = Object.entries(relations).filter(([, { tags, members }]) => {
                 if (tags["public_transport:version"] !== "2" || !/^(disused:|was:)?route$/.test(tags["type"] ?? "")) return false
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                return members.some(([type, ref]) => type === "way" && ways[ref]!.nodes.some((n) => inBox(nodes[n]!, box)))
+                return members.some(([type, ref]) => type === "way" && wayOf(ref).nodes.some((n) => inBox(nodeOf(n), box)))
             })
-            const masterIds = ids.filter(
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                (id) => relations[id]!.tags["type"] === "route_master" && relations[id]!.members.some(([type, ref]) => type === "relation" && routeIds.includes(ref)),
-            )
+            const routeIds = routes.map(([id]) => Number(id))
+            const masterIds = Object.entries(relations)
+                .filter(([, { tags, members }]) => tags["type"] === "route_master" && members.some(([type, ref]) => type === "relation" && routeIds.includes(ref)))
+                .map(([id]) => Number(id))
             const elements = [
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                ...routeIds.map((id) => ({ type: "relation", id, tags: relations[id]!.tags })),
+                ...routes.map(([id, { tags }]) => ({ type: "relation", id: Number(id), tags })),
                 ...masterIds.map((id) => ({ ...relationJson(id), version: undefined })),
             ]
             return JSON.stringify({ osm3s: { timestamp_osm_base: "2026-01-01T00:00:00Z" }, elements })
         }
 
         // the relations of ways that are split
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const splitWayIds = [...query.matchAll(/way\((\d+)\);\(rel\(bw\)/g)].map((m) => Number(m[1]!))
+        const splitWayIds = [...query.matchAll(/way\((\d+)\);\(rel\(bw\)/g)].map((m) => Number(m[1]))
         if (splitWayIds.length > 0) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const parentIds = Object.keys(relations).filter((id) => relations[id]!.members.some(([type, ref]) => type === "way" && splitWayIds.includes(ref)))
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const memberWays = new Set(parentIds.flatMap((id) => relations[id]!.members.filter(([type]) => type === "way").map(([, ref]) => ref)))
+            const parents = Object.entries(relations).filter(([, { members }]) => members.some(([type, ref]) => type === "way" && splitWayIds.includes(ref)))
+            const memberWays = new Set(parents.flatMap(([, { members }]) => members.filter(([type]) => type === "way").map(([, ref]) => ref)))
             const elements = [
-                ...parentIds.map((id) => ({ ...relationJson(id), timestamp: "2026-01-01T00:00:00Z", changeset: 5, uid: 7, user: "u" })),
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                ...[...memberWays].map((id) => ({ type: "way", id: Number(id), nodes: ways[id]!.nodes })),
+                ...parents.map(([id]) => ({ ...relationJson(id), timestamp: "2026-01-01T00:00:00Z", changeset: 5, uid: 7, user: "u" })),
+                ...[...memberWays].map((id) => ({ type: "way", id: Number(id), nodes: wayOf(id).nodes })),
             ]
             return JSON.stringify({ osm3s: { timestamp_osm_base: "2026-01-01T00:00:00Z" }, elements })
         }
@@ -195,18 +211,26 @@ export const makeWorld = ({ nodes, nodeTags = {}, ways, relations }: WorldMap): 
         // the map in the given boxes
         // roads, or for a tram route the track of the kinds the query asks for
         const track = query.match(/way\[railway~"\^\(([^)]*)\)\$"\]/)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const asked = track ? (way: { tags: Tags }) => track[1]!.split("|").includes(way.tags["railway"]!) : (way: { tags: Tags }) => way.tags["highway"]
+        const trackKinds = track?.[1]?.split("|")
+        const asked = trackKinds
+            ? (way: { tags: Tags }) => {
+                  const railway = way.tags["railway"]
+                  return railway !== undefined && trackKinds.includes(railway)
+              }
+            : (way: { tags: Tags }) => way.tags["highway"]
         const roadBoxes = boxesOf(query, track ? track[0] : "way[highway][!footway]")
         const count = { type: "count" }
         const foundWays = Object.entries(ways)
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            .filter(([, way]) => asked(way) && way.nodes.some((n) => roadBoxes.some((box) => inBox(nodes[n]!, box))))
+            .filter(([, way]) => asked(way) && way.nodes.some((n) => roadBoxes.some((box) => inBox(nodeOf(n), box))))
             .map(([id, way]) => ({ type: "way", id: Number(id), nodes: way.nodes, tags: way.tags }))
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const wayNodes = [...new Set(foundWays.flatMap((way) => way.nodes))].map((n) => ({ type: "node", id: n, lat: nodes[n]![0], lon: nodes[n]![1] }))
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const tagged = Object.entries(nodeTags).map(([id, tags]) => ({ type: "node", id: Number(id), lat: nodes[id]![0], lon: nodes[id]![1], tags }))
+        const wayNodes = [...new Set(foundWays.flatMap((way) => way.nodes))].map((n) => {
+            const [lat, lon] = nodeOf(n)
+            return { type: "node", id: n, lat, lon }
+        })
+        const tagged = Object.entries(nodeTags).map(([id, tags]) => {
+            const [lat, lon] = nodeOf(id)
+            return { type: "node", id: Number(id), lat, lon, tags }
+        })
         const turningCircles = tagged.filter((n) => n.tags["highway"] === "turning_circle" && roadBoxes.some((box) => inBox([n.lat, n.lon], box)))
         // a bus route's stops are asked for named or not, a tram route's by name
         const stops = tagged.filter((n) => n.tags["public_transport"] && (n.tags["name"] || query.includes(`[public_transport=${n.tags["public_transport"]}](`)))
@@ -214,11 +238,10 @@ export const makeWorld = ({ nodes, nodeTags = {}, ways, relations }: WorldMap): 
         // the turn restrictions of those ways, where the query asks for them
         if (query.includes('rel(bw)[type~"^restriction"]->.t;')) {
             const found = new Set(foundWays.map((way) => way.id))
-            const restrictions = Object.keys(relations).filter(
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                (id) => (relations[id]!.tags["type"] ?? "").startsWith("restriction") && relations[id]!.members.some(([type, ref]) => type === "way" && found.has(ref)),
+            const restrictions = Object.entries(relations).filter(
+                ([, { tags, members }]) => (tags["type"] ?? "").startsWith("restriction") && members.some(([type, ref]) => type === "way" && found.has(ref)),
             )
-            elements.push(...restrictions.map((id) => ({ ...relationJson(id), version: undefined })), count)
+            elements.push(...restrictions.map(([id]) => ({ ...relationJson(id), version: undefined })), count)
         }
         return JSON.stringify({ osm3s: { timestamp_osm_base: "2026-01-01T00:00:00Z" }, elements })
     }
@@ -228,17 +251,14 @@ export const makeWorld = ({ nodes, nodeTags = {}, ways, relations }: WorldMap): 
         if (sql.includes("planet_osm_rels")) {
             // the turn restrictions of the roads; of the other relations, none
             if (sql.includes('{"type":"restriction"}'))
-                result = Object.keys(relations)
-                    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                    .filter((id) => relations[id]!.tags["type"] === "restriction" && relations[id]!.members.some(([type, ref]) => type === "way" && ways[ref]?.tags["highway"]))
-                    .map((id) => ({ osm_id: Number(id) }))
+                result = Object.entries(relations)
+                    .filter(([, { tags, members }]) => tags["type"] === "restriction" && members.some(([type, ref]) => type === "way" && ways[ref]?.tags["highway"]))
+                    .map(([id]) => ({ osm_id: Number(id) }))
         } else if (sql.includes("postpass_line")) {
             // roads, or the track of the kinds the request asks for
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const track = [...sql.matchAll(/"railway":"([^"]+)"/g)].map((m) => m[1]!)
+            const track = [...sql.matchAll(/"railway":"([^"]+)"/g)].map((m) => m[1])
             result = Object.entries(ways)
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                .filter(([, way]) => (track.length > 0 ? track.includes(way.tags["railway"]!) : way.tags["highway"]))
+                .filter(([, way]) => (track.length > 0 ? track.includes(way.tags["railway"]) : way.tags["highway"]))
                 .map(([id]) => ({ osm_id: Number(id) }))
         }
         else
@@ -251,49 +271,54 @@ export const makeWorld = ({ nodes, nodeTags = {}, ways, relations }: WorldMap): 
     const transport: Transport = async (method, url, body, headers) => {
         requests.push({ method, url, body, headers })
 
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (url === POSTPASS_URL) return { status: 200, text: postpass(new URLSearchParams(body!).get("data")!) }
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (!url.startsWith(OSM)) return { status: 200, text: overpass(new URLSearchParams(body!).get("data")!) }
+        if (url === POSTPASS_URL) return { status: 200, text: postpass(queryOf(body)) }
+        if (!url.startsWith(OSM)) return { status: 200, text: overpass(queryOf(body)) }
 
         const parsed = new URL(url)
         const path = parsed.pathname.replace(/^\/api/, "")
         // several at once, as the API does: one unknown id fails the whole call
         const known = { nodes, ways, relations }
+        // the ids a request for several objects asks for
+        const idsOf = (list: string): string[] => {
+            const ids = parsed.searchParams.get(list)
+            if (ids === null) throw new Error(`A request for ${list} without their ids`)
+            return ids.split(",")
+        }
         const jsonOf = {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            nodes: (id: number | string) => ({ type: "node", id: Number(id), lat: nodes[id]![0], lon: nodes[id]![1], ...(nodeTags[id]! && { tags: nodeTags[id]! }) }),
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            ways: (id: number | string) => ({ type: "way", id: Number(id), version: ways[id]!.version ?? 2, nodes: ways[id]!.nodes, tags: ways[id]!.tags }),
+            nodes: (id: number | string) => {
+                const [lat, lon] = nodeOf(id)
+                const tags = nodeTags[id]
+                return { type: "node", id: Number(id), lat, lon, ...(tags && { tags }) }
+            },
+            ways: (id: number | string) => {
+                const way = wayOf(id)
+                return { type: "way", id: Number(id), version: way.version ?? 2, nodes: way.nodes, tags: way.tags }
+            },
             relations: relationJson,
         }
-        const multi = path.match(/^\/0\.6\/(nodes|ways|relations)\.json$/)
-        if (multi) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const ids = parsed.searchParams.get(multi[1]!)!.split(",")
-            // TODO(ts-migration): cast to ElementList, not checked
-            if (ids.some((id) => !(id in known[multi[1] as ElementList]))) return { status: 404, text: "" }
-            // TODO(ts-migration): cast to ElementList, not checked
-            return { status: 200, text: JSON.stringify({ elements: ids.map(jsonOf[multi[1] as ElementList] as (id: string) => object) }) }
+        const list = path.match(/^\/0\.6\/(nodes|ways|relations)\.json$/)?.[1]
+        if (list === "nodes" || list === "ways" || list === "relations") {
+            const ids = idsOf(list)
+            if (ids.some((id) => !(id in known[list]))) return { status: 404, text: "" }
+            return { status: 200, text: JSON.stringify({ elements: ids.map((id) => jsonOf[list](id)) }) }
         }
-        const full = path.match(/^\/0\.6\/relation\/(\d+)\/full\.json$/)
-        if (full) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            if (!(full[1]! in relations)) return { status: 404, text: "" }
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const members = relations[full[1]!]!.members
+        const fullId = path.match(/^\/0\.6\/relation\/(\d+)\/full\.json$/)?.[1]
+        if (fullId !== undefined) {
+            const relation = relations[fullId]
+            if (!relation) return { status: 404, text: "" }
+            const { members } = relation
             const wayIds = members.filter(([type]) => type === "way").map(([, ref]) => ref)
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const nodeIds = new Set([...members.filter(([type]) => type === "node").map(([, ref]) => ref), ...wayIds.flatMap((id) => ways[id]!.nodes)])
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const elements = [...[...nodeIds].map(jsonOf.nodes), ...wayIds.map(jsonOf.ways), relationJson(full[1]!)]
+            const nodeIds = new Set([...members.filter(([type]) => type === "node").map(([, ref]) => ref), ...wayIds.flatMap((id) => wayOf(id).nodes)])
+            const elements = [...[...nodeIds].map(jsonOf.nodes), ...wayIds.map(jsonOf.ways), relationJson(fullId)]
             return { status: 200, text: JSON.stringify({ elements }) }
         }
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (path === "/0.6/relations") return { status: 200, text: buildXml({ osm: { "@version": "0.6", relation: [relationXml(parsed.searchParams.get("relations")!)] } }) }
+        if (path === "/0.6/relations") {
+            const id = parsed.searchParams.get("relations")
+            if (id === null) throw new Error("A request for relations without their ids")
+            return { status: 200, text: buildXml({ osm: { "@version": "0.6", relation: [relationXml(id)] } }) }
+        }
         if (path === "/0.6/ways") {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const ids = parsed.searchParams.get("ways")!.split(",")
+            const ids = idsOf("ways")
             return { status: 200, text: buildXml({ osm: { "@version": "0.6", way: ids.map((id) => wayXml(id)) } }) }
         }
         return { status: 404, text: "Not found" }

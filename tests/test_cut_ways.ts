@@ -126,9 +126,10 @@ const routeOf = (path: number[], extra: number[]) => ({
 test("the uploaded pieces join the editor pieces between the cuts", () => {
   const cut = cutForUpload(routeOf([2, 3, 4, 5, -4, -3], [6, 1]));
   assert.deepEqual([...cut.splitWays], [20]);
+  const piecesOf20 = cut.piecesByWay.get(20);
+  assert.ok(piecesOf20, "way 20 is cut into pieces");
   assert.deepEqual(
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    [...cut.piecesByWay.get(20)!],
+    [...piecesOf20],
     [
       [1, "20_1_5"],
       [2, "20_2_5"],
@@ -176,9 +177,12 @@ const ringStartBefore14 = (
   beforeWay: RingWay | null,
   afterWay: RingWay | null,
 ) => {
-  const touches = (way: RingWay, node: number | undefined) =>
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    way.nd[0]!["@ref"] === node || way.nd.at(-1)!["@ref"] === node;
+  const touches = (way: RingWay, node: number | undefined) => {
+    const first = way.nd[0];
+    const last = way.nd.at(-1);
+    if (!first || !last) throw new Error("a way has nodes");
+    return first["@ref"] === node || last["@ref"] === node;
+  };
   if (beforeWay) {
     const found = pieceNodes.findIndex((nodes) => touches(beforeWay, nodes[0]));
     return found >= 0 ? found : 0;
@@ -346,11 +350,13 @@ const createdWays = (change: Change) =>
   (change.create.way ?? []).map((way) => [way["@id"], refs(way)]);
 const modifiedWays = (change: Change) =>
   (change.modify.way ?? []).map((way) => [way["@id"], refs(way)]);
-const relationMembers = (change: Change, id: number) =>
-  change.modify.relation
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    .find((r) => r["@id"] === String(id))!
-    .member.map((m) => `${m["@type"]}/${m["@ref"]}:${m["@role"]}`);
+const relationMembers = (change: Change, id: number) => {
+  const relation = change.modify.relation.find((r) => r["@id"] === String(id));
+  assert.ok(relation, `relation ${id} is modified`);
+  return relation.member.map(
+    (m) => `${m["@type"]}/${m["@ref"]}:${m["@role"]}`,
+  );
+};
 const others = (except: number[]) =>
   new Set(
     [1, 2, 3, 4, 5, 6]
@@ -384,11 +390,14 @@ test("a way of many pieces used at one end is cut once, and joined again beyond"
   assert.deepEqual(modifiedWays(change), [["20", [1, 2, 3]]]);
   assert.deepEqual(createdWays(change), [["-1", [3, 4, 5, 6, 7]]]);
   // together they are the way as it was
+  const modified = change.modify.way?.[0];
+  const created = change.create.way?.[0];
+  assert.ok(modified && created, "way 20 is modified and a new way created");
+  const original = definition.ways[20];
+  assert.ok(original, "way 20 is in the map");
   assert.deepEqual(
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    [...refs(change.modify.way![0]!), ...refs(change.create.way![0]!).slice(1)],
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.ways[20]!.nodes,
+    [...refs(modified), ...refs(created).slice(1)],
+    original.nodes,
   );
   assert.deepEqual(relationMembers(change, 1).slice(-1), ["way/20:"]);
 
@@ -426,12 +435,11 @@ test("a member list that does not fit the cut is refused, never uploaded", async
       tags: query.tags,
     // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
     } as MethodModel<"download_osm_change">);
-    assert.equal(error?.status, 400, wrong);
+    assert.ok(error, wrong);
+    assert.equal(error.status, 400, wrong);
     assert.ok(
-      // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-      error!.detail.startsWith("The member list does not fit the route"),
-      // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-      error!.detail,
+      error.detail.startsWith("The member list does not fit the route"),
+      error.detail,
     );
   }
 });
@@ -469,8 +477,9 @@ test("where nothing is joined, new ways are numbered as before", async () => {
   // before: the members' pieces first, then the other pieces in order, the first piece keeping the id
   const before = new Map();
   let next = -1;
-  // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-  for (const item of [...route.members, ...route.extraWaysToUpdate!]) {
+  const extra = route.extraWaysToUpdate;
+  assert.ok(extra, "the route lists the other pieces of its ways");
+  for (const item of [...route.members, ...extra]) {
     const [, k] = String(item.id).split("_");
     if (k === undefined || before.has(item.id)) continue;
     before.set(item.id, k === "1" ? "20" : String(next--));
@@ -782,12 +791,11 @@ test("a member list that names the right pieces in the wrong places is refused",
     tags: query.tags,
   // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
   } as MethodModel<"download_osm_change">);
-  assert.equal(error?.status, 400);
+  assert.ok(error);
+  assert.equal(error.status, 400);
   assert.ok(
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    error!.detail.startsWith("The member list does not fit the route"),
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    error!.detail,
+    error.detail.startsWith("The member list does not fit the route"),
+    error.detail,
   );
 });
 
@@ -854,8 +862,9 @@ test("a way that meets itself is cut where the route enters and leaves its loop"
     loop.map((id, i) => [String(-1 - i), nodesOf[id]]),
   );
   // street 30 meets each of them at an end
-  // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-  for (const way of change.create.way!)
+  const createdWayList = change.create.way;
+  assert.ok(createdWayList, "new ways are created");
+  for (const way of createdWayList)
     assert.ok([refs(way)[0], refs(way).at(-1)].includes(4));
 });
 
@@ -966,8 +975,9 @@ test("a selected piece the route does not drive is joined into the pieces like a
     route.warnings.some((w) => w.code === "ways_not_used"),
     JSON.stringify(route.warnings.map((w) => w.code)),
   );
-  // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-  assert.ok(route.extraWaysToUpdate!.some((way) => way.id === "20_2_3"));
+  const extra = route.extraWaysToUpdate;
+  assert.ok(extra, "the route lists the other pieces of its ways");
+  assert.ok(extra.some((way) => way.id === "20_2_3"));
   // the pieces of way 20 only: not the selected whole way, nor pieces of a way off the path
   assert.ok(
     query.ways["50_1_2"]?.member && query.ways["33"]?.member,
@@ -975,8 +985,8 @@ test("a selected piece the route does not drive is joined into the pieces like a
   );
   assert.deepEqual(
     (
-      // TODO(ts-migration): cast to {, not checked; a value is asserted not to be null or undefined, not checked
-      route.extraWaysToUpdate! as {
+      // TODO(ts-migration): cast to {, not checked
+      extra as {
         id: string | number;
         nodes: number[];
         member?: boolean;

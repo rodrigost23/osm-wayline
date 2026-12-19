@@ -82,8 +82,9 @@ for (const [source, settings] of SOURCES) {
         assert.ok(!codes(without).includes("members_not_loaded"))
 
         // the branch can be driven on as well
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        query.ways["13"]!.member = true
+        const branchWay = query.ways["13"]
+        assert.ok(branchWay, "the branch is loaded")
+        branchWay.member = true
         const branch = await engine.call("calc_route", calcInput(1, query, { deselect: new Set(["12"]), stopWay: "13" }))
         assert.deepEqual(wayIds(branch), ["10", "11", "13"])
     })
@@ -96,8 +97,8 @@ for (const [source, settings] of SOURCES) {
         assert.deepEqual(wayIds(route), ["10", "11", "12"])
         assert.equal(memberList(route).at(-1), "way/14:")
         const hidden = route.warnings.find((w) => w.code === "members_not_loaded")
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        assert.deepEqual(hidden!.extra, ["way/14"])
+        assert.ok(hidden, "a member is not loaded")
+        assert.deepEqual(hidden.extra, ["way/14"])
     })
 }
 
@@ -109,8 +110,9 @@ test("a light rail route is still not one this editor edits", () => {
 test("a bus route does not load track", async () => {
     const definition = line({ route: ROUTE_TAGS })
     definition.ways[20] = { nodes: [1, 8, 2], tags: { highway: "residential" } }
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.relations[1]!.members = [["way", 20, ""]]
+    const relation = definition.relations[1]
+    assert.ok(relation, "the route relation is on the map")
+    relation.members = [["way", 20, ""]]
     for (const [, settings] of SOURCES) {
         const { query } = await load(definition, settings)
         assert.deepEqual(Object.keys(query.ways), ["20"])

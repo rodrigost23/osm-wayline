@@ -66,7 +66,7 @@ const cleanup = async () => {
     } catch {}
 }
 
-const fail = async (message: string) => {
+const fail = async (message: string): Promise<never> => {
     console.error(`FAIL: ${message}`)
     await cleanup()
     process.exit(1)
@@ -83,18 +83,17 @@ type CdpReply = {
 type DebugTarget = { type: string; webSocketDebuggerUrl: string }
 
 // connect to the page
-let target: DebugTarget | null | undefined = null
-for (let attempt = 0; attempt < 50 && !target; attempt++) {
+let found: DebugTarget | null | undefined = null
+for (let attempt = 0; attempt < 50 && !found; attempt++) {
     await sleep(200)
     try {
         const targets = await (await fetch(`http://127.0.0.1:${debugPort}/json/list`)).json()
-        target = targets.find((t: DebugTarget) => t.type === "page")
+        found = targets.find((t: DebugTarget) => t.type === "page")
     } catch {}
 }
-if (!target) await fail("could not connect to the browser")
+const target = found ?? (await fail("could not connect to the browser"))
 
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const socket = new WebSocket(target!.webSocketDebuggerUrl)
+const socket = new WebSocket(target.webSocketDebuggerUrl)
 await new Promise((resolve, reject) => {
     socket.onopen = resolve
     socket.onerror = reject
@@ -112,13 +111,14 @@ socket.onmessage = (event) => {
         waiting.get(message.id)?.(message)
         waiting.delete(message.id)
     } else if (message.method === "Runtime.consoleAPICalled") {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const text = message.params!.args.map((a) => a.value ?? a.description ?? "").join(" ")
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        consoleLines.push(`[${message.params!.type}] ${text}`)
+        const params = message.params
+        if (!params) throw new Error(`${message.method} came without its params`)
+        const text = params.args.map((a) => a.value ?? a.description ?? "").join(" ")
+        consoleLines.push(`[${params.type}] ${text}`)
     } else if (message.method === "Runtime.exceptionThrown") {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const details = message.params!.exceptionDetails
+        const params = message.params
+        if (!params) throw new Error(`${message.method} came without its params`)
+        const details = params.exceptionDetails
         pageErrors.push(details.exception?.description ?? details.text)
     }
 }
@@ -280,8 +280,9 @@ if (usePostpass !== state.dataAge.includes("Postpass"))
 if (screenshotPath) {
     await sleep(1500) // let map tiles arrive
     const shot = await send("Page.captureScreenshot", { format: "png" })
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    writeFileSync(screenshotPath, Buffer.from(shot.result!.data!, "base64"))
+    const data = shot.result?.data
+    if (data === undefined) throw new Error("the browser sent no screenshot")
+    writeFileSync(screenshotPath, Buffer.from(data, "base64"))
     console.log(`     screenshot saved`)
 }
 
@@ -421,8 +422,9 @@ if (JSON.stringify(tags.changes) !== JSON.stringify({ name: "Smoke <b>test</b>",
 if (!tags.problem.includes("type")) await fail(`changing the tag type says "${tags.problem}"`)
 if (screenshotPath) {
     const shot = await send("Page.captureScreenshot", { format: "png" })
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    writeFileSync(screenshotPath.replace(/(\.\w+)?$/, "-tags$1"), Buffer.from(shot.result!.data!, "base64"))
+    const data = shot.result?.data
+    if (data === undefined) throw new Error("the browser sent no screenshot")
+    writeFileSync(screenshotPath.replace(/(\.\w+)?$/, "-tags$1"), Buffer.from(data, "base64"))
 }
 const editTitle = await evaluate(`document.querySelector("#view-edit .route-title").innerText`)
 if (editTitle !== "Smoke <b>test</b>") await fail(`with the name changed, the title is "${editTitle}"`)

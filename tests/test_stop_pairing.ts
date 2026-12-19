@@ -245,7 +245,8 @@ type Placed = ReturnType<typeof wayWithOutline> & { lat: number; lon: number }
 test("a platform way downloaded with its outline is at the middle of its bounds, and its stop does not carry the outline", () => {
     // TODO(ts-migration): cast to Placed[], not checked
     const [element] = preprocessElements([wayWithOutline()]) as Placed[]
-    const stop = stopFromData(element!)
+    assert.ok(element, "the way is kept")
+    const stop = stopFromData(element)
 
     assert.ok(Math.abs(stop.latLng[0] - -22.87596805) < 1e-9)
     assert.ok(Math.abs(stop.latLng[1] - -43.405285) < 1e-9)
@@ -258,8 +259,9 @@ test("preprocessing twice gives the same middle", () => {
     // the elements are held by a cache and come back through here again
     // TODO(ts-migration): cast to Placed[], not checked
     const [once] = preprocessElements([wayWithOutline()]) as Placed[]
-    const [twice] = preprocessElements([once!]) as Placed[]
-    assert.deepEqual([twice!.lat, twice!.lon], [once!.lat, once!.lon])
+    assert.ok(once, "the way is kept")
+    const [twice] = preprocessElements([once])
+    assert.partialDeepStrictEqual(twice, { lat: once.lat, lon: once.lon })
 })
 
 test("the outline of a platform way is kept by its id, and not of a node or a relation", () => {
@@ -323,9 +325,7 @@ const platformPairs = async (definition: WorldMap, settings: SourceSettings): Pr
     const query = await engine.call("query", { relationId: 1 })
     // TODO(ts-migration): cast to the collections the fake world gives, not checked
     return (query.busStops as { platform: { id: string } | null; stop: { id: string } | null }[])
-        .filter((c) => c.platform)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        .map((c) => `${c.platform!.id}+${c.stop?.id ?? "-"}`)
+        .flatMap((c) => (c.platform ? [`${c.platform.id}+${c.stop?.id ?? "-"}`] : []))
 }
 
 for (const [source, settings] of SOURCES) {

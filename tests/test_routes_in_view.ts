@@ -82,13 +82,13 @@ test("one Overpass query asks for the routes and their masters", async () => {
     await engine.call("routes_in_view", { bounds: WEST })
 
     assert.equal(world.requests.length, 1)
+    const body = world.requests[0]?.body
+    assert.ok(typeof body === "string", "the query is sent as the request body")
     assert.equal(
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        new URLSearchParams(world.requests[0]!.body!).get("data"),
+        new URLSearchParams(body).get("data"),
         '[out:json][timeout:60];rel["public_transport:version"="2"][type~"^(disused:|was:)?route$"](47.590000,-122.350000,47.610000,-122.320000)->.r;.r out tags qt;rel(br.r)[type=route_master];out body qt;',
     )
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(buildRoutesInBoxQuery(WEST, 60), new URLSearchParams(world.requests[0]!.body!).get("data"))
+    assert.equal(buildRoutesInBoxQuery(WEST, 60), new URLSearchParams(body).get("data"))
 })
 
 test("a box that is too large is refused before anything is asked", async () => {
@@ -101,8 +101,7 @@ test("a box that is too large is refused before anything is asked", async () => 
     ]) {
         const { ok, error } = await engine.dispatch("routes_in_view", { bounds })
         assert.equal(ok, false)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        assert.deepEqual([error!.status, error!.code], [400, "area_too_large"])
+        assert.partialDeepStrictEqual(error, { status: 400, code: "area_too_large" })
     }
     assert.equal(world.requests.length, 0)
 
@@ -125,10 +124,9 @@ test("a box that is not one is a bad request", async () => {
     ]) {
         const { ok, error } = await engine.dispatch("routes_in_view", { bounds })
         assert.equal(ok, false, JSON.stringify(bounds))
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        assert.equal(error!.status, 400, JSON.stringify(bounds))
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        assert.equal(error!.code, undefined, JSON.stringify(bounds))
+        assert.ok(error, JSON.stringify(bounds))
+        assert.equal(error.status, 400, JSON.stringify(bounds))
+        assert.equal(error.code, undefined, JSON.stringify(bounds))
     }
     assert.equal(world.requests.length, 0)
 
@@ -165,8 +163,7 @@ test("tags that are not text are left out", () => {
     // tags as JSON can give them
     // TODO(ts-migration): cast to unknown as Tags, not checked
     const { routes } = summarizeRoutes([{ id: 1, tags: { ...ROUTE_TAGS, ref: 5, name: null, from: ["a"] } as unknown as Tags }], [])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual([routes[0]!.ref, routes[0]!.name, routes[0]!.from, routes[0]!.vehicle], ["", "", "", "bus"])
+    assert.partialDeepStrictEqual(routes[0], { ref: "", name: "", from: "", vehicle: "bus" })
 })
 
 // --- Postpass ---
@@ -178,8 +175,8 @@ const postpassEngine = async (rows: object[], masterRows: object[] = []) => {
     const queries: string[] = []
     const transport: Transport = async (_method, url, body) => {
         if (url !== POSTPASS) throw new Error("unexpected request to a server other than Postpass")
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const sql = new URLSearchParams(body!).get("data")!
+        const sql = body === null ? null : new URLSearchParams(body).get("data")
+        if (sql === null) throw new Error("a Postpass request carries its query in the data field")
         queries.push(sql)
         const result = sql.includes("route_master") ? masterRows : rows
         return { status: 200, text: JSON.stringify({ postpass_properties: { timestamp: "2026-01-01T00:00:00Z" }, result }) }

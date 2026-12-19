@@ -73,23 +73,19 @@ test("setting the members marks platform and stop position alike, and clears the
 })
 
 test("a pair is matched by its platform or by its stop position", () => {
-    const stops: StopCollection[] = [{ platform: platform(1, false), stop: position(2, false) }]
+    const pair: StopCollection = { platform: platform(1, false), stop: position(2, false) }
+    const stops: StopCollection[] = [pair]
 
     setStopMembers(stops, ["node,2"])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(isStopMember(stops[0]!), true)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(stops[0]!.platform!.member, true)
+    assert.equal(isStopMember(pair), true)
+    assert.equal(pair.platform?.member, true)
 
     setStopMembers(stops, ["node,1"])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(isStopMember(stops[0]!), true)
+    assert.equal(isStopMember(pair), true)
 
     setStopMembers(stops, ["node,7"])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(isStopMember(stops[0]!), false)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(stops[0]!.stop!.member, false)
+    assert.equal(isStopMember(pair), false)
+    assert.equal(pair.stop?.member, false)
 })
 
 test("a stop position on the route stays on it when a download finds its platform", () => {
@@ -98,13 +94,12 @@ test("a stop position on the route stays on it when a download finds its platfor
     const keys = stopMemberKeys(loaded)
 
     // more map: the engine pairs it with the platform across the road
-    const again: StopCollection[] = [{ platform: platform(9, false, "way"), stop: position(4, false) }]
+    const pair: StopCollection = { platform: platform(9, false, "way"), stop: position(4, false) }
+    const again: StopCollection[] = [pair]
     setStopMembers(again, keys)
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(isStopMember(again[0]!), true)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(stopElement(again[0]!), again[0]!.platform, "though it is now known by the platform")
+    assert.equal(isStopMember(pair), true)
+    assert.equal(stopElement(pair), pair.platform, "though it is now known by the platform")
 })
 
 test("a pair on the route is followed by its platform when the stop position goes to another", () => {
@@ -137,8 +132,7 @@ test("of two platforms served from one stop position, only the one on the route 
     setStopMembers(again, keys)
 
     assert.deepEqual(again.map(isStopMember), [true, false])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual(again.map((c) => c.stop!.member), [true, false])
+    assert.deepEqual(again.map((c) => c.stop?.member), [true, false])
 })
 
 test("the key of a collection names both of its elements", () => {
@@ -243,10 +237,8 @@ test("the entry and exit choices are remembered by collection key, and found aga
 test("a choice is not handed on to another pairing of a platform, nor over its own choice", () => {
     // platform 1 between two tracks: with stop position 2 on the route, entry
     // only; with stop position 3 off it, exit only. Then 3 is replaced by 4.
-    const before: StopCollection[] = [
-        { platform: platform(1, true), stop: position(2, true), entryExit: "entry_only" },
-        { platform: platform(1, false), stop: position(3, false), entryExit: "exit_only" },
-    ]
+    const entryOnTheRoute: StopCollection = { platform: platform(1, true), stop: position(2, true), entryExit: "entry_only" }
+    const before: StopCollection[] = [entryOnTheRoute, { platform: platform(1, false), stop: position(3, false), entryExit: "exit_only" }]
     const again: StopCollection[] = [
         { platform: platform(1, false), stop: position(2, false) },
         { platform: platform(1, false), stop: position(4, false) },
@@ -260,8 +252,7 @@ test("a choice is not handed on to another pairing of a platform, nor over its o
 
     // the same when the pairing that went was on the route: it hands its
     // choice to the new one, never over the one that is there as it was
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const onRoute: StopCollection[] = [before[0]!, { ...before[1], platform: platform(1, true), stop: position(3, true) }]
+    const onRoute: StopCollection[] = [entryOnTheRoute, { ...before[1], platform: platform(1, true), stop: position(3, true) }]
     const later: StopCollection[] = [
         { platform: platform(1, false), stop: position(2, false) },
         { platform: platform(1, false), stop: position(4, false) },

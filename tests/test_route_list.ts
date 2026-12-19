@@ -61,10 +61,10 @@ test("route numbers sort as numbers, then letters, and routes without one come l
 })
 
 test("a route is called by its name, or else by its ends, or else by its id", () => {
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(routeTitle(FOUND.routes[0]!), "Bus 10: Northgate")
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(routeTitle(FOUND.routes[3]!), "Depot → Harbour")
+    const [named, , , withEnds] = FOUND.routes
+    assert.ok(named && withEnds, "the routes found are listed")
+    assert.equal(routeTitle(named), "Bus 10: Northgate")
+    assert.equal(routeTitle(withEnds), "Depot → Harbour")
     assert.equal(routeTitle(route(9, { from: "Only one end" })), "Relation 9")
 })
 
@@ -82,16 +82,13 @@ test("variants are grouped under their master, and lines are in the order of the
             [null, "", [5]],
         ],
     )
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual([groups[1]!.name, groups[1]!.network, groups[1]!.vehicle], ["Bus 10", "Metro", "bus"])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(groups[3]!.vehicle, "tram")
+    assert.partialDeepStrictEqual(groups[1], { name: "Bus 10", network: "Metro", vehicle: "bus" })
+    assert.partialDeepStrictEqual(groups[3], { vehicle: "tram" })
 })
 
 test("a master without a number or a network takes those of its first route", () => {
     const [group] = groupRoutes({ routes: [route(1, { ref: "7", network: "Metro", masterId: 50 })], masters: [{ id: 50, ref: "", name: "", network: "", routeIds: [1] }] })
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual([group!.ref, group!.network], ["7", "Metro"])
+    assert.partialDeepStrictEqual(group, { ref: "7", network: "Metro" })
 })
 
 test("typing narrows the list to routes with every word, in the route or in its line", () => {
@@ -112,8 +109,7 @@ test("typing narrows the list to routes with every word, in the route or in its 
     assert.deepEqual(ids("nothing like it"), [])
 
     const [line] = filterGroups(groups, "10 stadium")
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual([line!.masterId, line!.name], [50, "Bus 10"])
+    assert.partialDeepStrictEqual(line, { masterId: 50, name: "Bus 10" })
 })
 
 test("what was found is said in a line", () => {

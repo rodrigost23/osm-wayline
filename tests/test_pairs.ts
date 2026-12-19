@@ -14,8 +14,19 @@ const position = (id: number, member: boolean | null = false): StopElement => ({
 const bay = (id: number, member: boolean | null = false): StopElement => ({ type: "way", id, member, latLng: latLngOf(id), name: `Bay ${id}` })
 
 const keys = (stops: StopCollection[]) => stops.map(collectionKey)
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const members = (session: Session) => Object.fromEntries(session.stops!.map((c) => [collectionKey(c), Boolean((c.platform ?? c.stop)!.member)]))
+// the stops of the session's relation, which is loaded
+const stopsOf = (session: Session): StopCollection[] => {
+    const loaded = session.loaded()
+    assert.ok(loaded, "a relation is loaded")
+    return loaded.stops
+}
+// the draft of the session, which has a relation loaded and edited
+const draftOf = (session: Session) => {
+    const saved = session.toDraft()
+    assert.ok(saved, "the session has a draft")
+    return saved
+}
+const members = (session: Session) => Object.fromEntries(stopsOf(session).map((c) => [collectionKey(c), Boolean(c.platform === null ? c.stop.member : c.platform.member)]))
 // what the user sees of the stops: every collection with its elements' membership and its choice
 const snapshot = (session: Session) => JSON.parse(JSON.stringify(session.stops))
 
@@ -30,9 +41,11 @@ test("a platform paired with another platform's stop position takes it, and leav
     const stops = applyPairs(base, { "way,1": "node,12" })
 
     assert.deepEqual(keys(stops), ["way,1+node,12", "way,2", "node,11"])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(stops[0]!.stop!.member, true, "the stop position goes with its platform")
-    assert.equal(stops[2]!.stop!.member, false, "a stop position left on its own is off the route")
+    const paired = stops[0]?.stop
+    const alone = stops[2]?.stop
+    assert.ok(paired && alone, "both stop positions are there")
+    assert.equal(paired.member, true, "the stop position goes with its platform")
+    assert.equal(alone.member, false, "a stop position left on its own is off the route")
     assert.deepEqual(keys(base), ["way,1+node,11", "way,2+node,12"], "the engine's collections are left as they were")
 })
 
@@ -45,9 +58,11 @@ test("a platform unpaired stands alone, and so does its stop position", () => {
     const base: StopCollection[] = [{ platform: bay(1, true), stop: position(11, true) }]
     const stops = applyPairs(base, { "way,1": null })
     assert.deepEqual(keys(stops), ["way,1", "node,11"])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(stops[0]!.platform!.member, true)
-    assert.equal(stops[1]!.stop!.member, false)
+    const platformAlone = stops[0]?.platform
+    const stopAlone = stops[1]?.stop
+    assert.ok(platformAlone && stopAlone, "the platform and the stop position are there")
+    assert.equal(platformAlone.member, true)
+    assert.equal(stopAlone.member, false)
 })
 
 test("a platform the engine put with two stop positions ends up in one collection", () => {
@@ -64,8 +79,9 @@ test("of two platforms that share a stop position, the other one loses it", () =
 
     const stops = applyPairs(base, { "way,602": "node,500" })
     assert.deepEqual(keys(stops), ["way,601", "way,602+node,500"])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.notEqual(stops[1]!.stop, shared, "elements are copies")
+    const taker = stops[1]
+    assert.ok(taker, "the platform that takes the stop position is there")
+    assert.notEqual(taker.stop, shared, "elements are copies")
 })
 
 test("a pair whose platform or stop position is not loaded is left for later", () => {
@@ -75,8 +91,10 @@ test("a pair whose platform or stop position is not loaded is left for later", (
 
     assert.deepEqual(stops, base)
     assert.notEqual(stops[0], base[0])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.notEqual(stops[0]!.platform, base[0]!.platform)
+    const [copy] = stops
+    const [original] = base
+    assert.ok(copy && original, "both have a first collection")
+    assert.notEqual(copy.platform, original.platform)
 })
 
 test("pairs give the same stops whatever order they were made in", () => {
@@ -118,23 +136,23 @@ test("a pairing is a change: the stops are made anew, and undo and redo give bac
     const before = snapshot(session)
     events.length = 0
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const changes = session.commit(pairEntry("Pair Bay 301 with Stop 202", "way,301", "node,202", session))!
+    const changes = session.commit(pairEntry("Pair Bay 301 with Stop 202", "way,301", "node,202", session))
+    assert.ok(changes, "the pairing is recorded")
 
     assert.deepEqual(changes.pairs, [["way,301", { stop: "node,202" }]])
     assert.equal(changes.rebuiltStops, session.stops)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual(keys(session.stops!), ["node,101", "way,301+node,202", "way,302", "node,203", "node,201"])
+    assert.deepEqual(keys(stopsOf(session)), ["node,101", "way,301+node,202", "way,302", "node,203", "node,201"])
     assert.deepEqual(members(session), { "node,101": true, "way,301+node,202": true, "way,302": true, "node,203": false, "node,201": false })
     assert.deepEqual(session.pairs, { "way,301": "node,202" })
     assert.ok(changes.points.length > 0)
     assert.deepEqual(events.map(([event]) => event), ["edit"])
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(events[0]![1].changes, changes)
+    const [edit] = events
+    assert.ok(edit, "the edit is announced")
+    assert.equal(edit[1].changes, changes)
     const after = snapshot(session)
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const undone = session.undo()!
+    const undone = session.undo()
+    assert.ok(undone, "there is a change to undo")
     assert.deepEqual(undone.pairs, [["way,301", null]])
     assert.deepEqual(snapshot(session), before)
     assert.deepEqual(session.pairs, {})
@@ -147,17 +165,19 @@ test("a pairing is a change: the stops are made anew, and undo and redo give bac
 test("the stop position takes its platform's membership", () => {
     // platform 302 off the route, stop position 203 alone on it
     const stops = pairedStops()
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    stops[2]!.platform!.member = false
-    stops[2]!.stop!.member = false
-    stops[3]!.stop!.member = true
+    const [, , pair302, alone203] = stops
+    assert.ok(pair302?.platform && pair302.stop && alone203?.stop, "platform 302 is paired and stop position 203 stands alone")
+    pair302.platform.member = false
+    pair302.stop.member = false
+    alone203.stop.member = true
     const { session } = opened(result({ stops }))
     const before = snapshot(session)
 
     session.commit(pairEntry("Pair Bay 302 with Stop 203", "way,302", "node,203", session))
     assert.deepEqual(members(session), { "node,101": true, "way,301+node,201": true, "way,302+node,203": false, "node,202": false })
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(session.stops![2]!.stop!.member, false)
+    const paired302 = stopsOf(session)[2]?.stop
+    assert.ok(paired302, "platform 302 has a stop position")
+    assert.equal(paired302.member, false)
 
     session.undo()
     assert.deepEqual(snapshot(session), before)
@@ -183,14 +203,14 @@ test("an unpaired platform keeps its membership, and its stop position goes off 
 
 test("a platform's entry and exit choice stays with it", () => {
     const { session } = opened()
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    session.commit(entryExitEntry("Set Bay 301 to exit only", session.stops![1]!, "exit_only"))
+    const bay301 = stopsOf(session)[1]
+    assert.ok(bay301, "bay 301 is a stop")
+    session.commit(entryExitEntry("Set Bay 301 to exit only", bay301, "exit_only"))
     const before = snapshot(session)
 
     session.commit(pairEntry("Pair Bay 301 with Stop 203", "way,301", "node,203", session))
     assert.deepEqual(
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        session.stops!.map((c) => [collectionKey(c), c.entryExit ?? null]),
+        stopsOf(session).map((c) => [collectionKey(c), c.entryExit ?? null]),
         [
             ["node,101", null],
             ["way,301+node,203", "exit_only"],
@@ -198,8 +218,9 @@ test("a platform's entry and exit choice stays with it", () => {
             ["node,201", null],
         ],
     )
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual(session.calcInput()!.busStops.find((c) => c.platform?.id === 301)!.entryExit, "exit_only")
+    const input = session.calcInput()
+    assert.ok(input, "the route can be calculated")
+    assert.partialDeepStrictEqual(input.busStops.find((c) => c.platform?.id === 301), { entryExit: "exit_only" })
 
     session.undo()
     assert.deepEqual(snapshot(session), before)
@@ -210,16 +231,15 @@ test("a stop position another platform was paired with by hand leaves that platf
     session.commit(pairEntry("Pair Bay 301 with Stop 203", "way,301", "node,203", session))
     const before = snapshot(session)
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const changes = session.commit(pairEntry("Pair Bay 302 with Stop 203", "way,302", "node,203", session))!
+    const changes = session.commit(pairEntry("Pair Bay 302 with Stop 203", "way,302", "node,203", session))
+    assert.ok(changes, "the pairing is recorded")
 
     assert.deepEqual(changes.pairs, [
         ["way,302", { stop: "node,203" }],
         ["way,301", { stop: null }],
     ])
     assert.deepEqual(session.pairs, { "way,301": null, "way,302": "node,203" })
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual(keys(session.stops!), ["node,101", "way,301", "way,302+node,203", "node,201", "node,202"])
+    assert.deepEqual(keys(stopsOf(session)), ["node,101", "way,301", "way,302+node,203", "node,201", "node,202"])
 
     session.undo()
     assert.deepEqual(snapshot(session), before)
@@ -243,8 +263,9 @@ test("a stop taken off the route after a pairing is undone in order", () => {
     const before = snapshot(session)
 
     session.commit(pairEntry("Pair Bay 301 with Stop 203", "way,301", "node,203", session))
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    session.commit(stopEntry("Remove stop", session.stops![1]!, false))
+    const pair301 = stopsOf(session)[1]
+    assert.ok(pair301, "platform 301 is a stop")
+    session.commit(stopEntry("Remove stop", pair301, false))
     assert.equal(members(session)["way,301+node,203"], false)
 
     session.undo()
@@ -277,8 +298,7 @@ test("more map keeps the pairs, also where the engine pairs differently", () => 
     // undo takes the pair off, and the engine's pairing is back
     session.undo()
     assert.deepEqual(session.pairs, {})
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual(keys(session.stops!), ["node,101", "way,301+node,202", "way,302+node,201", "node,203"])
+    assert.deepEqual(keys(stopsOf(session)), ["node,101", "way,301+node,202", "way,302+node,201", "node,203"])
     assert.deepEqual(members(session), { "node,101": true, "way,301+node,202": true, "way,302+node,201": true, "node,203": false })
 })
 
@@ -288,13 +308,11 @@ test("a pair waits for the download that brings its stop position", () => {
 
     // stop position 203 is not in this result
     session.load(result({ stops: pairedStops().slice(0, 3), fetchMerge: true }))
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual(keys(session.stops!), ["node,101", "way,301+node,201", "way,302+node,202"])
+    assert.deepEqual(keys(stopsOf(session)), ["node,101", "way,301+node,201", "way,302+node,202"])
     assert.deepEqual(session.pairs, { "way,301": "node,203" })
 
     session.load(result({ stops: pairedStops(), fetchMerge: true }))
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual(keys(session.stops!), ["node,101", "way,301+node,203", "way,302+node,202", "node,201"])
+    assert.deepEqual(keys(stopsOf(session)), ["node,101", "way,301+node,203", "way,302+node,202", "node,201"])
     assert.equal(members(session)["way,301+node,203"], true, "the platform was on the route")
 })
 
@@ -305,8 +323,7 @@ test("loading the relation as on OpenStreetMap drops the pairs", () => {
     session.load(result({ stops: pairedStops() }))
 
     assert.deepEqual(session.pairs, {})
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual(keys(session.stops!), keys(pairedStops()))
+    assert.deepEqual(keys(stopsOf(session)), keys(pairedStops()))
 })
 
 test("a draft keeps the pairs, and restores them with what can be undone", () => {
@@ -315,8 +332,7 @@ test("a draft keeps the pairs, and restores them with what can be undone", () =>
     session.commit(pairEntry("Unpair Bay 301", "way,301", null, session))
     const saved = snapshot(session)
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const { draft, history } = session.toDraft()!
+    const { draft, history } = draftOf(session)
     assert.deepEqual(draft.pairs, { "way,301": null, "way,302": "node,203" })
 
     const restored = createSession()
@@ -334,41 +350,41 @@ test("a draft keeps the pairs, and restores them with what can be undone", () =>
 
 test("a draft without pairs is as it was, and an unreadable one is left out", () => {
     const { session } = opened()
-    session.commit(stopEntry("Remove stop", session.stops![0]!, false))
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(Object.hasOwn(session.toDraft()!.draft, "pairs"), false)
+    const first = stopsOf(session)[0]
+    assert.ok(first, "stop 101 is there")
+    session.commit(stopEntry("Remove stop", first, false))
+    assert.equal(Object.hasOwn(draftOf(session).draft, "pairs"), false)
 
     const restored = createSession()
     restored.open(5)
-    // TODO(ts-migration): a draft with unreadable pairs, cast on purpose; the ! is asserted, not checked
-    const draft = { ...session.toDraft()!.draft, pairs: { "way,301": 5, "way,302": "node,203" } as any }
+    // TODO(ts-migration): a draft with unreadable pairs, cast on purpose
+    const draft = { ...draftOf(session).draft, pairs: { "way,301": 5, "way,302": "node,203" } as any }
     restored.load(result({ stops: pairedStops(), fetchMerge: true }), draft)
     assert.deepEqual(restored.pairs, { "way,302": "node,203" })
 
     const other = createSession()
     other.open(5)
-    // TODO(ts-migration): a draft with unreadable pairs, cast on purpose; the ! is asserted, not checked
-    other.load(result({ stops: pairedStops(), fetchMerge: true }), { ...session.toDraft()!.draft, pairs: ["way,301"] as any })
+    // TODO(ts-migration): a draft with unreadable pairs, cast on purpose
+    other.load(result({ stops: pairedStops(), fetchMerge: true }), { ...draftOf(session).draft, pairs: ["way,301"] as any })
     assert.deepEqual(other.pairs, {})
-    assert.deepEqual(keys(other.stops!), keys(pairedStops()))
+    assert.deepEqual(keys(stopsOf(other)), keys(pairedStops()))
 })
 
 test("a pair is not on the route only because its stop position was on the route alone", () => {
     const stops: StopCollection[] = [platform(101, true), { platform: bay(301, false), stop: null }, { platform: null, stop: position(201, true) }]
     const { session } = opened(result({ stops }))
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    session.commit(stopEntry("Remove stop", session.stops![0]!, false))
+    const first = stopsOf(session)[0]
+    assert.ok(first, "stop 101 is there")
+    session.commit(stopEntry("Remove stop", first, false))
 
     // as a draft could hold it: the stop position on the route alone, and
     // paired with its platform since
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const draft = { ...session.toDraft()!.draft, stops: ["node,201"], pairs: { "way,301": "node,201" } }
+    const draft = { ...draftOf(session).draft, stops: ["node,201"], pairs: { "way,301": "node,201" } }
     const restored = createSession()
     restored.open(5)
     restored.load(result({ stops, fetchMerge: true }), draft)
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual(keys(restored.stops!), ["node,101", "way,301+node,201"])
+    assert.deepEqual(keys(stopsOf(restored)), ["node,101", "way,301+node,201"])
     assert.deepEqual(members(restored), { "node,101": false, "way,301+node,201": false })
 })
 

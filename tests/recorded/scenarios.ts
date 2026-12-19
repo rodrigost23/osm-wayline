@@ -42,8 +42,8 @@ const pickTruncation = (calcResult: MethodResult<"calc_route">): [string, Set<st
 
 const pickMergeTargets = (queryResult: MethodResult<"query">) => {
     const ids = Object.keys(queryResult.downloadTriggers).sort()
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    return ids.length > 0 ? queryResult.downloadTriggers[ids[0]!] : null
+    const [first] = ids
+    return first !== undefined ? queryResult.downloadTriggers[first] : null
 }
 
 // Runs every step for one relation. -> { results: { step: result } }

@@ -31,12 +31,12 @@ test("a rectangle of download cells becomes one box", () => {
     const [bbs, expanded] = optimizeCellsAndGetBbs(cells)
     assert.equal(bbs.length, 1)
     assert.equal(expanded.length, 1)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.ok(Math.abs(bbs[0]!.minlon - -0.02) < 1e-12 && Math.abs(bbs[0]!.maxlon - 0.02) < 1e-12)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.ok(Math.abs(bbs[0]!.minlat - 0.05) < 1e-12 && Math.abs(bbs[0]!.maxlat - 0.08) < 1e-12)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.ok(expanded[0]!.minlat < bbs[0]!.minlat && expanded[0]!.maxlon > bbs[0]!.maxlon)
+    const [box] = bbs
+    const [grown] = expanded
+    assert.ok(box && grown)
+    assert.ok(Math.abs(box.minlon - -0.02) < 1e-12 && Math.abs(box.maxlon - 0.02) < 1e-12)
+    assert.ok(Math.abs(box.minlat - 0.05) < 1e-12 && Math.abs(box.maxlat - 0.08) < 1e-12)
+    assert.ok(grown.minlat < box.minlat && grown.maxlon > box.maxlon)
 })
 
 test("merged boxes cover every cell once and nothing else", () => {

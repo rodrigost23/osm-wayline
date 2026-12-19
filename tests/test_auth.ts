@@ -40,16 +40,18 @@ const { login, completeLogin } = await import("../src/auth.ts")
 
 test("login sends the directory address as the redirect URI when the page is opened as .../index.html", async () => {
     await login()
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const target = new URL(assigned.at(-1)!)
+    const address = assigned.at(-1)
+    assert.ok(address !== undefined, "login goes to an address")
+    const target = new URL(address)
     assert.equal(target.searchParams.get("redirect_uri"), "https://watmildon.github.io/humPTy-osm/")
 })
 
 test("login sends the directory address as the redirect URI when the page is opened as .../", async () => {
     openAt("https://watmildon.github.io/humPTy-osm/")
     await login()
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const target = new URL(assigned.at(-1)!)
+    const address = assigned.at(-1)
+    assert.ok(address !== undefined, "login goes to an address")
+    const target = new URL(address)
     assert.equal(target.searchParams.get("redirect_uri"), "https://watmildon.github.io/humPTy-osm/")
 })
 
@@ -64,13 +66,10 @@ test("the token exchange uses the same redirect URI", async () => {
     }
     const error = await completeLogin()
     assert.equal(error, null)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(tokenRequest!.url, "https://www.openstreetmap.org/oauth2/token")
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(tokenRequest!.options.body.get("redirect_uri"), "https://watmildon.github.io/humPTy-osm/")
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(tokenRequest!.options.body.get("code"), "abc")
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(tokenRequest!.options.body.get("code_verifier"), "verifier")
+    assert.ok(tokenRequest, "a token is asked for")
+    assert.equal(tokenRequest.url, "https://www.openstreetmap.org/oauth2/token")
+    assert.equal(tokenRequest.options.body.get("redirect_uri"), "https://watmildon.github.io/humPTy-osm/")
+    assert.equal(tokenRequest.options.body.get("code"), "abc")
+    assert.equal(tokenRequest.options.body.get("code_verifier"), "verifier")
     assert.equal(replacedUrl, "/humPTy-osm/?relation=5")
 })

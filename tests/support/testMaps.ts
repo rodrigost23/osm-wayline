@@ -70,6 +70,13 @@ export const caseIds = (map: WorldMap): number[] =>
         .map((r) => Number(r.tags["_test_id"]))
         .sort((a, b) => a - b)
 
+// A way of a test map, by its id in the world: its relations and ways name only ways it has.
+const wayOf = (map: TestMap, id: number | string) => {
+    const way = map.ways[id]
+    if (!way) throw new Error(`Way ${id} is not in the test map`)
+    return way
+}
+
 // What running a case changes: { deselect, stopWay } for calcInput.
 const editOf = async (
     engine: Engine,
@@ -78,30 +85,30 @@ const editOf = async (
     route: Relation,
     query: MethodResult<"query">,
 ): Promise<{ deselect: Set<string>; stopWay?: string }> => {
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const wId = route.members.find(([type, ref]) => type === "way" && map.ways[ref]!.tags["name"]?.startsWith("W "))?.[1]
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const splitNode = wId && map.ways[wId]!.nodes.find((n) => map.nodeTags[n]?.["_test_split"])
+    const wId = route.members.find(([type, ref]) => type === "way" && wayOf(map, ref).tags["name"]?.startsWith("W "))?.[1]
+    const splitNode = wId && wayOf(map, wId).nodes.find((n) => map.nodeTags[n]?.["_test_split"])
     if (!splitNode) {
         // the pieces the route does not use
         const found = await engine.call("calc_route", calcInput(Number(routeId), query))
         const used = new Set(found.ways.map((routeWay) => routeWay.way.id))
         return { deselect: new Set(Object.values(query.ways).filter((way) => way.member && !used.has(way.id)).map((way) => way.id)) }
     }
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const splitLon = map.nodes[splitNode]![1]
+    const splitPoint = map.nodes[splitNode]
+    if (!splitPoint) throw new Error(`Node ${splitNode} is not in the test map`)
+    const splitLon = splitPoint[1]
     const pieces = Object.values(query.ways).filter((way) => way.id.split("_")[0] === String(wId))
     const kept = pieces.filter((piece) => piece.latLngs.every(([, lon]) => lon <= splitLon + 1e-9))
     const stopWay = kept.find((piece) => piece.latLngs.some(([, lon]) => Math.abs(lon - splitLon) < 1e-9))
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    return { deselect: new Set(pieces.filter((piece) => !kept.includes(piece)).map((piece) => piece.id)), stopWay: stopWay!.id }
+    if (!stopWay) throw new Error(`No piece of way ${wId} ends at its _test_split node ${splitNode}`)
+    return { deselect: new Set(pieces.filter((piece) => !kept.includes(piece)).map((piece) => piece.id)), stopWay: stopWay.id }
 }
 
 // Runs a case. -> { routeId, engine, query, calculated, warnings: { label: code }, change }
 // change is null with { change: false }, which stops before building it.
 export const runCase = async (map: TestMap, testId: number | string, { change: buildChange = true }: { change?: boolean } = {}) => {
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const [routeId, route] = Object.entries(map.relations).find(([, r]) => isCaseRoute(r) && r.tags["_test_id"] === String(testId))!
+    const found = Object.entries(map.relations).find(([, r]) => isCaseRoute(r) && r.tags["_test_id"] === String(testId))
+    if (!found) throw new Error(`The test map has no case ${testId}`)
+    const [routeId, route] = found
     const world = makeWorld(map)
     const engine = createEngine({ transport: world.transport })
     const query = await engine.call("query", { relationId: Number(routeId) })
@@ -112,8 +119,11 @@ export const runCase = async (map: TestMap, testId: number | string, { change: b
     const warnings: Record<string, string> = {}
     for (const warning of calculated.warnings) {
         if (warning.code !== WARNING_RELATION_INVALID && warning.code !== WARNING_RELATION_NOT_UPDATED) continue
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        warnings[map.relations[warning.extra[0]!]!.tags["_test_label"]!] = warning.code
+        // the relation it is about: every other relation of a case has a _test_label
+        const [relationId] = warning.extra
+        const label = relationId === undefined ? undefined : map.relations[relationId]?.tags["_test_label"]
+        if (label === undefined) throw new Error(`A ${warning.code} warning is about relation ${relationId}, which has no _test_label`)
+        warnings[label] = warning.code
     }
 
     // the osmChange as parsed
@@ -172,8 +182,8 @@ export const buildAfterMap = async (url: URL): Promise<string> => {
         const fileId = (id: number | string) => createdIds.get(String(id)) ?? fromPositive(id)
 
         for (const way of change.modify.way ?? []) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const target = wayById.get(fromPositive(way["@id"]))!
+            const target = wayById.get(fromPositive(way["@id"]))
+            if (!target) throw new Error(`The change modifies way ${way["@id"]}, which is not in the map`)
             target.nodes = way.nd.map((nd: XmlElement) => fromPositive(nd["@ref"]))
             mark(target, "modified")
         }
@@ -185,20 +195,22 @@ export const buildAfterMap = async (url: URL): Promise<string> => {
             // after the way it was split from (the names are unique in a case), and its other pieces
             const name = tagsOf(way)["name"]
             let at = after.way.findIndex((w) => w.tags.some(([k, v]) => k === "name" && v === name)) + 1
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            while (at < after.way.length && after.way[at]!.tags.some(([k, v]) => k === "_test_change" && v === "created")) at += 1
+            while (after.way[at]?.tags.some(([k, v]) => k === "_test_change" && v === "created")) at += 1
             after.way.splice(at, 0, created)
             wayById.set(created.id, created)
         }
         for (const relation of change.modify.relation ?? []) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const target = relationById.get(fromPositive(relation["@id"]))!
+            const target = relationById.get(fromPositive(relation["@id"]))
+            if (!target) throw new Error(`The change modifies relation ${relation["@id"]}, which is not in the map`)
             target.members = relation.member.map((m: XmlElement) => [m["@type"], fileId(m["@ref"]), m["@role"]])
             mark(target, "modified")
         }
         const labels = Object.entries(warnings).map(([label, code]) => `${label} ${code}`)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (labels.length > 0) relationById.get(fromPositive(routeId))!.tags.push(["_test_warnings", labels.join("; ")])
+        if (labels.length > 0) {
+            const route = relationById.get(fromPositive(routeId))
+            if (!route) throw new Error(`Route ${routeId} is not in the map`)
+            route.tags.push(["_test_warnings", labels.join("; ")])
+        }
     }
 
     return writeOsm(after, `${osm["@generator"]}, after the engine`)

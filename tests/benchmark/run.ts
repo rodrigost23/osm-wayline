@@ -36,8 +36,7 @@ export type Run = { limit: number; extraLimit: number; results: Record<string, R
 const gather = async (calls: (() => Promise<void>)[], limit: number): Promise<void> => {
     let next = 0
     const worker = async () => {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        while (next < calls.length) await calls[next++]!()
+        for (let call = calls[next++]; call !== undefined; call = calls[next++]) await call()
     }
     await Promise.all(Array.from({ length: Math.min(limit, calls.length) }, worker))
 }
@@ -119,6 +118,17 @@ const OUTCOMES: Record<string, string> = {
 }
 const worded = (outcome: string): string => OUTCOMES[outcome] ?? outcome
 
+// A relation measured with extra ways: its path is the same as mapped, and
+// ways that are not on it join two junctions of it.
+type WithExtra = Result & { extra: { ways: number; one: Record<string, number>; all: { outcome: string; steps: number } } }
+const hasExtraWays = (result: Result): result is WithExtra => {
+    const extra = result.extra
+    if (!extra) throw new Error(`relation ${result.id}: the extra ways are not measured`)
+    if (extra.ways === 0) return false
+    if (!extra.one || !extra.all) throw new Error(`relation ${result.id}: the searches with extra ways are not measured`)
+    return true
+}
+
 // The summary of a run, as text.
 export const summarize = ({ limit, extraLimit, results }: Run): string => {
     const all = Object.values(results)
@@ -126,8 +136,7 @@ export const summarize = ({ limit, extraLimit, results }: Run): string => {
     const measured = all.filter((result) => !result.error)
     const walks = measured.filter((result) => result.mapped === "ok")
     const same = walks.filter((result) => result.path === "same")
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const withExtra = same.filter((result) => result.extra!.ways > 0)
+    const withExtra = same.filter(hasExtraWays)
     const notRecorded = RELATIONS.filter(([relationId]) => !haveRecording(relationId)).length
 
     const out: string[] = []
@@ -156,10 +165,14 @@ export const summarize = ({ limit, extraLimit, results }: Run): string => {
 
     const bySteps = [...measured].sort((a, b) => a.steps - b.steps)
     if (bySteps.length > 0) {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const at = (share: number): Result => bySteps[Math.min(bySteps.length - 1, Math.floor(share * bySteps.length))]!
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        out.push(`\nSteps of those searches: half under ${number(at(0.5).steps)}, nine in ten under ${number(at(0.9).steps)}, the most ${number(bySteps.at(-1)!.steps)} (${bySteps.at(-1)!.id})`)
+        const at = (share: number): Result => {
+            const result = bySteps[Math.min(bySteps.length - 1, Math.floor(share * bySteps.length))]
+            if (!result) throw new Error("no relation is measured")
+            return result
+        }
+        // the last, with the most steps
+        const most = at(1)
+        out.push(`\nSteps of those searches: half under ${number(at(0.5).steps)}, nine in ten under ${number(at(0.9).steps)}, the most ${number(most.steps)} (${most.id})`)
         const many = bySteps.filter((result) => result.steps > 100_000).reverse()
         if (many.length > 0) out.push(`  Over 100,000: ${many.map((result) => `${result.id} (${number(result.steps)}, ${(result.ms / 1000).toFixed(1)} s)`).join(", ")}`)
     }
@@ -172,14 +185,12 @@ export const summarize = ({ limit, extraLimit, results }: Run): string => {
     if (doubling.length > 0) out.push(`\nThe route drives ways out and back for no stop in ${doubling.length} relation(s): ${ids(doubling)}`)
 
     const one = new Map<string, number>()
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    for (const result of withExtra) for (const [outcome, count] of Object.entries(result.extra!.one!)) one.set(outcome, (one.get(outcome) ?? 0) + count)
+    for (const result of withExtra) for (const [outcome, count] of Object.entries(result.extra.one)) one.set(outcome, (one.get(outcome) ?? 0) + count)
     const searches = [...one.values()].reduce((sum, count) => sum + count, 0)
     out.push(`\nWith one extra way selected (${searches} searches on ${withExtra.length} relations), the path is`)
     out.push(lines([...one].sort((a, b) => b[1] - a[1]).map(([outcome, count]) => [worded(outcome), count])))
     out.push(`\nWith all extra ways selected (${withExtra.length} relations), the path is`)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    out.push(lines(tally(withExtra.map((result) => worded(result.extra!.all!.outcome)))))
+    out.push(lines(tally(withExtra.map((result) => worded(result.extra.all.outcome)))))
 
     return out.join("\n")
 }
@@ -205,34 +216,26 @@ export const compare = (first: Run, second: Run): string => {
             if (before !== after) differences.push(`${name}: ${before || "-"} -> ${after || "-"}`)
         }
 
-        if (state(a) !== "measured" || state(b) !== "measured") {
+        if (!a || !b || state(a) !== "measured" || state(b) !== "measured") {
             if (state(a) !== state(b)) differences.push(`${state(a)} -> ${state(b)}`)
         } else {
             // both are measured
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            differ("way members", a!.mapped, b!.mapped)
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            differ("path", a!.path, b!.path)
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            differ("turn restrictions broken", a!.warnings?.["turn_restriction_broken"], b!.warnings?.["turn_restriction_broken"])
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            differ("ways driven out and back for no stop", a!.warnings?.["doubled_back"], b!.warnings?.["doubled_back"])
+            differ("way members", a.mapped, b.mapped)
+            differ("path", a.path, b.path)
+            differ("turn restrictions broken", a.warnings?.["turn_restriction_broken"], b.warnings?.["turn_restriction_broken"])
+            differ("ways driven out and back for no stop", a.warnings?.["doubled_back"], b.warnings?.["doubled_back"])
             // what is only measured where the path is the same as mapped
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            if (a!.path === "same" && b!.path === "same") {
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                differ("stop members", a!.stopList, b!.stopList)
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                differ("one extra way", extraOne(a!), extraOne(b!))
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                differ("all extra ways", a!.extra!.all?.outcome, b!.extra!.all?.outcome)
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                if (stepsDiffer(a!.extra!.all?.steps, b!.extra!.all?.steps))
-                    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                    differences.push(`steps with all extra ways: ${number(a!.extra!.all!.steps)} -> ${number(b!.extra!.all!.steps)}`)
+            if (a.path === "same" && b.path === "same") {
+                if (!a.extra || !b.extra) throw new Error(`relation ${relationId}: the extra ways of a path that is the same are not measured`)
+                differ("stop members", a.stopList, b.stopList)
+                differ("one extra way", extraOne(a), extraOne(b))
+                const allBefore = a.extra.all
+                const allAfter = b.extra.all
+                differ("all extra ways", allBefore?.outcome, allAfter?.outcome)
+                if (allBefore && allAfter && stepsDiffer(allBefore.steps, allAfter.steps))
+                    differences.push(`steps with all extra ways: ${number(allBefore.steps)} -> ${number(allAfter.steps)}`)
             }
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            if (stepsDiffer(a!.steps, b!.steps)) differences.push(`steps: ${number(a!.steps)} -> ${number(b!.steps)}`)
+            if (stepsDiffer(a.steps, b.steps)) differences.push(`steps: ${number(a.steps)} -> ${number(b.steps)}`)
         }
 
         if (differences.length === 0) continue
@@ -248,10 +251,10 @@ export const compare = (first: Run, second: Run): string => {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
     const [mode, ...rest] = process.argv.slice(2)
     const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8"))
-    const option = (name: string): string | null => {
+    // the value given after the option, undefined where none is, or null where the option is not given
+    const option = (name: string): string | null | undefined => {
         const at = rest.indexOf(name)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        return at === -1 ? null : rest.splice(at, 2)[1]!
+        return at === -1 ? null : rest.splice(at, 2)[1]
     }
 
     if (mode === "record") process.exit((await record()) ? 1 : 0)
@@ -266,9 +269,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         })
         console.log(summarize(result))
         if (rest[0]) writeFileSync(rest[0], JSON.stringify(result))
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    } else if (mode === "compare" && rest.length === 2) console.log(compare(readJson(rest[0]!), readJson(rest[1]!)))
-    else {
+    } else if (mode === "compare" && rest.length === 2) {
+        const [before, after] = rest
+        if (before === undefined || after === undefined) throw new Error("compare takes two files")
+        console.log(compare(readJson(before), readJson(after)))
+    } else {
         console.error("usage: run.ts record | run [out.json] [--limit steps] [--extra-limit steps] [--only id,id] | compare a.json b.json")
         process.exit(2)
     }

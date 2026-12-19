@@ -67,8 +67,9 @@ const transport = async (method: string, url: string, body: string | null, heade
     // TODO(ts-migration): cast to number, not checked
     if (status !== 200) return { status: status as number, text: "error page" }
     // the relations of split ways, or nothing
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const elements = new URLSearchParams(body!).get("data")!.includes("rel(bw)") ? PARENT_ELEMENTS : []
+    const query = body === null ? null : new URLSearchParams(body).get("data")
+    if (query === null) throw new Error("an Overpass request carries its query in the data field")
+    const elements = query.includes("rel(bw)") ? PARENT_ELEMENTS : []
     return { status: 200, text: JSON.stringify({ osm3s: { timestamp_osm_base: "2026-01-01T00:00:00Z" }, elements }) }
 }
 
@@ -111,8 +112,7 @@ test("Overpass falls back to the next endpoint", async () => {
         engine.clearCaches()
         overpassStatus = { "https://a.example/api": failure }
         const result = await engine.dispatch("query", { relationId: 1 })
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        assert.equal(result.error!.status, 400, String(failure))
+        assert.partialDeepStrictEqual(result.error, { status: 400 }, String(failure))
         assert.deepEqual(overpassRequests(), ["https://a.example/api", "https://b.example/api"], String(failure))
     }
 })
@@ -142,8 +142,7 @@ test("the relations of split ways: a failed answer is not taken for none", async
         overpassStatus = { "https://a.example/api": failure, "https://b.example/api": failure }
         const result = await engine.dispatch("check_split_relations", { relationId: 1, route: SPLITTING_ROUTE })
         assert.equal(result.ok, false, String(failure))
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        assert.equal(result.error!.status, failure === "remark" ? 504 : 502, String(failure))
+        assert.partialDeepStrictEqual(result.error, { status: failure === "remark" ? 504 : 502 }, String(failure))
     }
     requests = []
     overpassStatus = {}
@@ -172,18 +171,15 @@ test("Overpass errors are explained without URLs", async () => {
 
 test("the Overpass query is sent as a form field", async () => {
     await engine.dispatch("query", { relationId: 1 })
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const request = requests.find((r) => r.body?.startsWith("data="))!
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(new URLSearchParams(request.body!).get("data"), "[out:json][timeout:60];rel(1);way(r);out ids bb qt;")
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.ok(request.headers["Content-Type"]!.startsWith("application/x-www-form-urlencoded"))
+    const request = requests.find((r): r is SentRequest & { body: string } => r.body !== null && r.body.startsWith("data="))
+    assert.ok(request, "an Overpass query was sent")
+    assert.equal(new URLSearchParams(request.body).get("data"), "[out:json][timeout:60];rel(1);way(r);out ids bb qt;")
+    assert.ok(request.headers["Content-Type"]?.startsWith("application/x-www-form-urlencoded"))
 })
 
 test("an invalid Overpass URL is rejected", async () => {
     const result = await engine.dispatch("configure", { overpassUrls: ["ftp://a.example/api"] })
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(result.error!.status, 400)
+    assert.partialDeepStrictEqual(result.error, { status: 400 })
 })
 
 test("relations that cannot be edited are refused", async () => {
@@ -191,8 +187,7 @@ test("relations that cannot be edited are refused", async () => {
     assert.deepEqual((await engine.dispatch("query", { relationId: 1 })).error, { status: 404, detail: "Relation not found" })
     engine.clearCaches()
     relationStatus = 410
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal((await engine.dispatch("query", { relationId: 1 })).error!.status, 410)
+    assert.partialDeepStrictEqual((await engine.dispatch("query", { relationId: 1 })).error, { status: 410 })
 
     assert.equal(getRouteType({ type: "route", route: "bus", "public_transport:version": "2" }), "bus")
     assert.equal(getRouteType({ type: "route", route: "trolleybus", "public_transport:version": "2" }), "bus")
@@ -203,8 +198,8 @@ test("relations that cannot be edited are refused", async () => {
 })
 
 test("unknown methods and broken requests are reported, not thrown", async () => {
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove; a value is asserted not to be null or undefined, not checked
-    assert.equal((await engine.dispatch("nope" as never, {} as never)).error!.status, 500)
+    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
+    assert.partialDeepStrictEqual((await engine.dispatch("nope" as never, {} as never)).error, { status: 500 })
     // TODO(ts-migration): types disagree here and the cast hides it; check and remove
     const result = await engine.dispatch("calc_route", { relationId: 1, startWay: "1", stopWay: "1", ways: {}, busStops: [], tags: {} } as never)
     assert.deepEqual(result.error, { status: 400, detail: "Start way not in ways" })
@@ -228,16 +223,14 @@ test("download of the change", async () => {
 test("upload requires a login", async () => {
     // TODO(ts-migration): types disagree here and the cast hides it; check and remove
     const result = await engine.dispatch("upload_osm", { relationId: 1, route: ROUTE, tags: ROUTE.tags } as never)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(result.error!.status, 401)
+    assert.partialDeepStrictEqual(result.error, { status: 401 })
     assert.ok(!requests.some((r) => r.method === "PUT"))
 })
 
 test("upload with a rejected token", async () => {
     // TODO(ts-migration): types disagree here and the cast hides it; check and remove
     const result = await engine.dispatch("upload_osm", { relationId: 1, route: ROUTE, tags: ROUTE.tags, accessToken: "bad" } as never)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(result.error!.status, 401)
+    assert.partialDeepStrictEqual(result.error, { status: 401 })
     assert.ok(!requests.some((r) => r.method === "PUT"))
 })
 
@@ -259,15 +252,15 @@ test("upload sequence", async () => {
     // reading the relation and the ways does not need the token
     assert.ok(requests.filter((r) => r.url.includes("/0.6/relations")).every((r) => !r.headers["Authorization"]))
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const changeset = writes[0]!.body!
+    const changeset = writes[0]?.body
+    assert.ok(typeof changeset === "string", "the changeset is created with a body")
     assert.ok(changeset.includes('k="comment" v="Updated route: Bus 1, #1"'), changeset)
     assert.ok(changeset.includes('k="created_by" v="HumPTy-osm '))
     assert.ok(changeset.includes('k="changesets_count" v="42"'))
     assert.ok(changeset.includes('k="host" v="W"'))
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const upload = writes[1]!.body!
+    const upload = writes[1]?.body
+    assert.ok(typeof upload === "string", "the changes are uploaded with a body")
     assert.ok(upload.includes('<relation id="1" version="3" changeset="123">'), upload)
     assert.ok(!upload.includes(CHANGESET_ID_PLACEHOLDER))
     assert.ok(!upload.includes("\n\t"))

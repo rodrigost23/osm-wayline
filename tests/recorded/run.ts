@@ -63,8 +63,9 @@ const topupTransport =
     const key = requestKey(method, url, body)
     if (key in fixture) {
         added.find((entry) => entry.key === key)?.steps.add(step())
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        return { status: 200, text: fixture[key]! }
+        const recorded = fixture[key]
+        if (recorded === undefined) throw new Error(`The recording has no answer for ${key.slice(0, 80)}`)
+        return { status: 200, text: recorded }
     }
 
     const { origin, pathname } = new URL(url)
@@ -100,22 +101,25 @@ const topupAll = async (known: Results = {}): Promise<boolean> => {
         const counted: Pick<Engine, "dispatch"> = { dispatch: (...args) => (calls++, engine.dispatch(...args)) }
         const { results } = await runRelation(counted, relationId)
         const names = Object.keys(results)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const failedBefore = (name: string | undefined): boolean => Boolean(results[name!]?.error) && known[relationId]?.[name!]?.error === results[name!].error
+        // the name of a step by its number, if it is one
+        const nameOf = (step: number | null): string | undefined => (step === null ? undefined : names[step])
+        const failedBefore = (name: string | undefined): boolean => name !== undefined && Boolean(results[name]?.error) && known[relationId]?.[name]?.error === results[name].error
         const failed = names.filter((name) => results[name]?.error)
         // nothing is added for a step that failed: what only such steps used goes again
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const kept = added.filter(({ steps }) => [...steps].some((step) => !failed.includes(names[step!]!)))
+        const kept = added.filter(({ steps }) =>
+            [...steps].some((step) => {
+                const name = nameOf(step)
+                return name === undefined || !failed.includes(name)
+            }),
+        )
         const dropped = added.filter((entry) => !kept.includes(entry))
         for (const { key } of dropped) delete fixture[key]
         console.error(`${relationId} (${description}): ${kept.length} added, ${refused.length} refused, ${failed.length} step(s) failed`)
         for (const { key } of kept) console.error(`    added   ${key.slice(0, 120)}`)
         for (const { key } of dropped) console.error(`    dropped ${key.slice(0, 120)} (used only in steps that failed)`)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        for (const { key, step } of refused) console.error(`    refused ${key.slice(0, 120)} (in ${names[step!] ?? "?"}${failedBefore(names[step!]) ? ", which failed so before" : ""})`)
+        for (const { key, step } of refused) console.error(`    refused ${key.slice(0, 120)} (in ${nameOf(step) ?? "?"}${failedBefore(nameOf(step)) ? ", which failed so before" : ""})`)
         for (const name of failed) console.error(`    ${name}: ${results[name].error.slice(0, 120)}${failedBefore(name) ? " (failed so before)" : ""}`)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (refused.some(({ step }) => !failedBefore(names[step!])) || failed.some((name) => !failedBefore(name))) ok = false
+        if (refused.some(({ step }) => !failedBefore(nameOf(step))) || failed.some((name) => !failedBefore(name))) ok = false
         fixtures[relationId] = fixture
     }
     if (!ok) {
@@ -146,17 +150,21 @@ const compare = (first: Results, second: Results, floatTolerance = 1e-9): number
     return failures
 }
 
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replaceAll("\\", "/").split("/").pop()!)) {
+// the file name of the script that node was started with
+const started = process.argv[1]?.replaceAll("\\", "/").split("/").pop()
+if (process.argv[1] && started !== undefined && import.meta.url.endsWith(started)) {
     const [mode, ...rest] = process.argv.slice(2)
     const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8"))
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    if (mode === "compare") process.exit(compare(readJson(rest[0]!), readJson(rest[1]!)) ? 1 : 0)
-    else if (mode === "topup") {
+    if (mode === "compare") {
+        const [before, after] = rest
+        if (before === undefined || after === undefined) throw new Error("compare takes two files")
+        process.exit(compare(readJson(before), readJson(after)) ? 1 : 0)
+    } else if (mode === "topup") {
         const knownAt = rest.indexOf("--known")
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        process.exit((await topupAll(knownAt === -1 ? {} : readJson(rest[knownAt + 1]!))) ? 0 : 1)
+        const knownPath = knownAt === -1 ? null : rest[knownAt + 1]
+        if (knownPath === undefined) throw new Error("--known takes a file")
+        process.exit((await topupAll(knownPath === null ? {} : readJson(knownPath))) ? 0 : 1)
     }
     else if (mode === "record" || mode === "replay") {
         const results = await runAll(mode)

@@ -19,8 +19,18 @@ import type { Tags } from "../src/engine/tags.ts"
 import type { TestMap, XmlElement } from "./support/testMaps.ts"
 
 // The ways of a case are named "W (Test 3)" and so on.
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const shortName = (tags: Tags) => tags["name"]!.split(" ")[0]
+const shortName = (tags: Tags) => {
+    const name = tags["name"]
+    assert.ok(name !== undefined, "a way of the test maps has a name")
+    return name.split(" ")[0]
+}
+
+// The test map at this place in TEST_MAPS.
+const testMapAt = (index: number) => {
+    const url = TEST_MAPS[index]
+    assert.ok(url, `TEST_MAPS has a map at ${index}`)
+    return loadMap(url).map
+}
 
 // Runs a case: its warnings, and the other relations in the change as
 // { label: [members] }. A way that is not split is its name ("X"). A piece of
@@ -33,20 +43,25 @@ const relationsAfter = async (map: TestMap, testId: number | string) => {
     const { routeId, warnings, change } = await runCase(map, testId)
 
     const changedWays = new Map([...(change.modify.way ?? []), ...(change.create?.way ?? [])].map((way) => [Number(way["@id"]), way]))
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const coords = (nodeId: number | string) => map.nodes[Number(nodeId)]!
+    const coords = (nodeId: number | string) => {
+        const node = map.nodes[Number(nodeId)]
+        assert.ok(node, `node ${nodeId} is on the map`)
+        return node
+    }
     const pieceLabel = (piece: XmlElement) => {
         const name = tagsOf(piece)["name"]
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const original = Object.values(map.ways).find((way) => way.tags["name"] === name)! // the names are unique
+        const original = Object.values(map.ways).find((way) => way.tags["name"] === name) // the names are unique
+        assert.ok(original, `a way named ${name} is on the map`)
         const nodes: LatLng[] = piece.nd.map((nd: XmlElement) => coords(nd["@ref"]))
         if (original.nodes[0] === original.nodes.at(-1)) {
             const ring = original.nodes.slice(1).map(coords)
             const centre = (k: 0 | 1) => ring.reduce((sum, c) => sum + c[k], 0) / ring.length
             const [lat0, lon0] = [centre(0), centre(1)]
             const compass = ([lat, lon]: LatLng) => COMPASS[(Math.round(Math.atan2(lat - lat0, lon - lon0) / (Math.PI / 4)) + 8) % 8]
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            return `${shortName(tagsOf(piece))}:${compass(nodes[0]!)}-${compass(nodes.at(-1)!)}`
+            const first = nodes[0]
+            const last = nodes.at(-1)
+            assert.ok(first && last, "a piece has nodes")
+            return `${shortName(tagsOf(piece))}:${compass(first)}-${compass(last)}`
         }
         const westLon = Math.min(...original.nodes.map((n) => coords(n)[1]))
         const xs = nodes.map(([, lon]) => Math.round((lon - westLon) / 0.0012))
@@ -56,16 +71,20 @@ const relationsAfter = async (map: TestMap, testId: number | string) => {
         if (member["@type"] === "node") return "node"
         const id = Number(member["@ref"])
         const way = changedWays.get(id)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (!way) return map.ways[id]!.tags["name"] ? shortName(map.ways[id]!.tags) : "way"
+        if (!way) {
+            const original = map.ways[id]
+            assert.ok(original, `way ${id} is on the map`)
+            return original.tags["name"] ? shortName(original.tags) : "way"
+        }
         return pieceLabel(way)
     }
 
     const relations: Record<string, string[]> = {}
     for (const relation of change.modify.relation) {
         if (relation["@id"] === routeId) continue
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        relations[map.relations[relation["@id"]]!.tags["_test_label"]!] = relation.member.map((m: XmlElement) => `${m["@role"] || "-"}:${label(m)}`)
+        const testLabel = map.relations[relation["@id"]]?.tags["_test_label"]
+        assert.ok(testLabel !== undefined, `relation ${relation["@id"]} has a _test_label`)
+        relations[testLabel] = relation.member.map((m: XmlElement) => `${m["@role"] || "-"}:${label(m)}`)
     }
     return { warnings, relations }
 }
@@ -113,8 +132,7 @@ const SUPPORTED: Record<string, Expected> = {
     20: { title: "tunnel with a junction inside", relations: { A: ["through:W:0-2", "through:W:2-4", "through:Y", "portal:node", "portal:node"] } },
 }
 
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const supportedMap = loadMap(TEST_MAPS[0]!).map
+const supportedMap = testMapAt(0)
 for (const [testId, expected] of Object.entries(SUPPORTED)) {
     test(`supported ${testId}: ${expected.title}`, async () => {
         const { warnings, relations } = await relationsAfter(supportedMap, testId)
@@ -148,8 +166,7 @@ const UNSUPPORTED: Record<string, Expected> = {
     18: { title: "restriction of one member", warning: INVALID },
 }
 
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const invalidMap = loadMap(TEST_MAPS[1]!).map
+const invalidMap = testMapAt(1)
 for (const [testId, expected] of Object.entries(UNSUPPORTED)) {
     test(`not updated ${testId}: ${expected.title}`, async () => {
         const { warnings, relations } = await relationsAfter(invalidMap, testId)
@@ -161,10 +178,9 @@ for (const [testId, expected] of Object.entries(UNSUPPORTED)) {
 test("the warnings stop the route from being finished, and uploading refuses", async () => {
     const { engine, routeId, calculated, query } = await runCase(invalidMap, 1, { change: false })
     const warning = calculated.warnings.find((w) => w.code === WARNING_RELATION_INVALID)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(warning!.severity, 1) // high
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.match(warning!.message, /restriction \d+, which is broken: the from way \d+ does not start or end at the via node/)
+    assert.ok(warning, "the broken restriction is warned about")
+    assert.equal(warning.severity, 1) // high
+    assert.match(warning.message, /restriction \d+, which is broken: the from way \d+ does not start or end at the via node/)
 
     await assert.rejects(
         engine.call("upload_osm", { relationId: Number(routeId), route: calculated, tags: query.tags, accessToken: "token" }),
@@ -199,12 +215,15 @@ const ROUNDABOUTS: Record<string, Expected> = {
 // roundabouts are drawn clockwise, the routes go round them clockwise, and the
 // arm N is the south arm Y.
 const MIRROR: Record<string, string> = { n: "s", s: "n", ne: "se", se: "ne", nw: "sw", sw: "nw", N: "Y", Y: "N" }
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const mirrored = (label: string) => label.replace(/(?<=[-:])(ne|se|nw|sw|n|s|N|Y)(?=-|$)/g, (point) => MIRROR[point]!)
+const mirrored = (label: string) =>
+    label.replace(/(?<=[-:])(ne|se|nw|sw|n|s|N|Y)(?=-|$)/g, (point) => {
+        const opposite = MIRROR[point]
+        if (opposite === undefined) throw new Error(`no mirror image for ${point}`)
+        return opposite
+    })
 
 for (const [index, lhd] of [false, true].entries()) {
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const map = loadMap(TEST_MAPS[2 + index]!).map
+    const map = testMapAt(2 + index)
     for (const [testId, expected] of Object.entries(ROUNDABOUTS)) {
         const relations = Object.fromEntries(Object.entries(expected.relations ?? {}).map(([label, members]) => [label, lhd ? members.map(mirrored) : members]))
         test(`roundabout${lhd ? ", left-hand traffic," : ""} ${testId}: ${expected.title}`, async () => {
@@ -217,8 +236,8 @@ for (const [index, lhd] of [false, true].entries()) {
 
 for (const url of TEST_MAPS) {
     const name = url.pathname.split("/").at(-1)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    test(`${name!.replace(/\.osm$/, "-after.osm")} is what the engine makes of ${name}`, async () => {
+    assert.ok(name !== undefined, `${url} names a file`)
+    test(`${name.replace(/\.osm$/, "-after.osm")} is what the engine makes of ${name}`, async () => {
         const stored = readFileSync(afterUrl(url), "utf8").replace(/\r\n/g, "\n")
         assert.equal(stored, await buildAfterMap(url), "out of date: run node tools/build-after-maps.ts and review the difference")
     })

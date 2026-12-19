@@ -66,14 +66,12 @@ test("a piece covering selected and unselected pieces follows the larger part", 
     const before = [piece("100_1_2", [1, 2, 3, 4], true), piece("100_2_2", [4, 5])]
     const mostlySelected = loaded(piece("100", [1, 2, 3, 4, 5]))
     carryOverMembership(before, mostlySelected)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(mostlySelected["100"]!.member, true)
+    assert.partialDeepStrictEqual(mostlySelected["100"], { member: true })
 
     const before2 = [piece("100_1_2", [1, 2], true), piece("100_2_2", [2, 3, 4, 5])]
     const mostlyNot = loaded(piece("100", [1, 2, 3, 4, 5]))
     carryOverMembership(before2, mostlyNot)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(mostlyNot["100"]!.member, false)
+    assert.partialDeepStrictEqual(mostlyNot["100"], { member: false })
 })
 
 test("newly downloaded ways are not selected", () => {
@@ -110,15 +108,13 @@ test("an endpoint moves to the new piece covering most of it", () => {
     const start = piece("100_3_3", [6, 7, 8, 9])
     const ways = loaded(piece("100_3_4", [6, 7]), piece("100_4_4", [7, 8, 9]), piece("200", [6, 7]))
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(findPiece(start, ways)!.id, "100_4_4")
+    assert.partialDeepStrictEqual(findPiece(start, ways), { id: "100_4_4" })
 })
 
 test("an endpoint without nodes is found by ID, or not at all", () => {
     const ways = loaded(piece("100_1_2", [1, 2]))
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(findPiece({ id: "100_1_2" }, ways)!.id, "100_1_2")
+    assert.partialDeepStrictEqual(findPiece({ id: "100_1_2" }, ways), { id: "100_1_2" })
     assert.equal(findPiece({ id: "100_2_2" }, ways), null)
     assert.equal(findPiece(piece("500", [15, 16]), ways), null)
 })
@@ -158,8 +154,8 @@ test("a node is found on the loaded pieces, and a piece's nearer end from a posi
     assert.equal(nodeLatLng(null, 1), null)
 
     // nodes 3, 4 and 9: a position at node 5 is nearer to its start
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const way = ways["100_2_2"]!
+    const way = ways["100_2_2"]
+    assert.ok(way, "way 100 has a second piece")
     assert.deepEqual(nearerEnd(way, latLngOf(5)), { node: 3, latLng: latLngOf(3) })
     assert.deepEqual(nearerEnd(way, latLngOf(7)), { node: 9, latLng: latLngOf(9) })
     assert.deepEqual(nearerEnd(way, latLngOf(3)), { node: 3, latLng: latLngOf(3) })

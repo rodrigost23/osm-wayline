@@ -21,6 +21,18 @@ export type MappedWalk = { walk?: Step[]; problem?: string; member?: number; way
 // An OSM way of the relation: its pieces in order, and its nodes (see mappedWalk).
 type OsmWay = { pieces: DownloadedWay[]; nodes: number[]; closed: boolean; oneway: number }
 
+// The first and the last node of a way, which every way has.
+const firstNode = (nodes: number[]): number => {
+    const node = nodes[0]
+    if (node === undefined) throw new Error("a way has no nodes")
+    return node
+}
+const lastNode = (nodes: number[]): number => {
+    const node = nodes.at(-1)
+    if (node === undefined) throw new Error("a way has no nodes")
+    return node
+}
+
 // What measureRelation gives (see there).
 export type Measurement = {
     id: number
@@ -67,9 +79,12 @@ export const mappedWalk = (ways: Record<string, DownloadedWay>, members: { type:
     for (const way of Object.values(ways)) {
         // TODO(ts-migration): cast to [string, string?], not checked
         const [base, number] = way.id.split("_") as [string, string?]
-        if (!piecesOf.has(base)) piecesOf.set(base, [])
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        piecesOf.get(base)!.push([Number(number ?? 1), way])
+        let numbered = piecesOf.get(base)
+        if (!numbered) {
+            numbered = []
+            piecesOf.set(base, numbered)
+        }
+        numbered.push([Number(number ?? 1), way])
     }
     // an OSM way: its pieces in order, and its nodes
     const wayOf = (ref: string): OsmWay | null => {
@@ -78,12 +93,12 @@ export const mappedWalk = (ways: Record<string, DownloadedWay>, members: { type:
         const pieces = numbered.sort((a, b) => a[0] - b[0]).map(([, piece]) => piece)
         const nodes: number[] = []
         for (const piece of pieces) nodes.push(...(nodes.length > 0 ? piece.nodes.slice(1) : piece.nodes))
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        return { pieces, nodes, closed: nodes[0] === nodes.at(-1), oneway: pieces[0]!.oneway }
+        const [firstPiece] = pieces
+        if (!firstPiece) throw new Error(`way ${ref} has no pieces`)
+        return { pieces, nodes, closed: nodes[0] === nodes.at(-1), oneway: firstPiece.oneway }
     }
     // the nodes at which a way can be entered or left
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const endsOf = (way: OsmWay) => new Set(way.closed ? way.nodes : [way.nodes[0]!, way.nodes.at(-1)!])
+    const endsOf = (way: OsmWay) => new Set(way.closed ? way.nodes : [firstNode(way.nodes), lastNode(way.nodes)])
 
     const walk: Step[] = []
     let at: number | null = null // the node the path has reached
@@ -105,20 +120,17 @@ export const mappedWalk = (ways: Record<string, DownloadedWay>, members: { type:
             if (index === -1) return problem("has a gap")
             for (let taken = 0; taken === 0 || !nextEnds.has(at); taken++) {
                 if (taken === way.pieces.length) return problem("has a gap", i + 1)
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                const piece = way.pieces[index++ % way.pieces.length]!
+                const piece = way.pieces[index++ % way.pieces.length]
+                if (!piece) throw new Error(`way ${ref} has no pieces`)
                 walk.push([piece.id, true])
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                at = piece.nodes.at(-1)!
+                at = lastNode(piece.nodes)
             }
             previous = way
             continue
         }
 
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const first = way.nodes[0]!
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const last = way.nodes.at(-1)!
+        const first = firstNode(way.nodes)
+        const last = lastNode(way.nodes)
         let forward: boolean
         if (at === first) forward = true
         else if (at === last) forward = false
@@ -126,18 +138,17 @@ export const mappedWalk = (ways: Record<string, DownloadedWay>, members: { type:
             // joined or left part-way along, which takes a way that is cut there
             if (way.nodes.includes(at)) return problem("has a whole way where only a part is driven")
             // a way before it, which ended at `at`
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            if (previous!.nodes.includes(first) || previous!.nodes.includes(last)) return problem("has a whole way where only a part is driven", i - 1)
+            if (!previous) throw new Error("the path has reached a node with no way before it")
+            if (previous.nodes.includes(first) || previous.nodes.includes(last)) return problem("has a whole way where only a part is driven", i - 1)
             return problem("has a gap")
         }
         // the first way: towards the second
-        else if (!nextEnds) forward = true
+        else if (!next || !nextEnds) forward = true
         else if (refs[i + 1] === ref) forward = true // out and back
         else if (nextEnds.has(last)) forward = true
         else if (nextEnds.has(first)) forward = false
         else if (way.nodes.some((node) => nextEnds.has(node))) return problem("has a whole way where only a part is driven")
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        else if (next!.nodes.includes(first) || next!.nodes.includes(last)) return problem("has a whole way where only a part is driven", i + 1)
+        else if (next.nodes.includes(first) || next.nodes.includes(last)) return problem("has a whole way where only a part is driven", i + 1)
         else return problem("has a gap", i + 1)
 
         if (way.oneway === (forward ? -1 : 1)) return problem("drives a one-way way against its direction")
@@ -148,9 +159,19 @@ export const mappedWalk = (ways: Record<string, DownloadedWay>, members: { type:
     return { walk }
 }
 
+// The ids of the first and the last piece of a path.
+const endsOfWalk = (walk: Step[]): [start: string, end: string] => {
+    const first = walk[0]
+    const last = walk.at(-1)
+    if (!first || !last) throw new Error("the way members make an empty path")
+    return [first[0], last[0]]
+}
+
 const keyOf = ([wayId, forward]: Step): string => `${wayId}:${forward ? "+" : "-"}`
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const samePath = (a: Step[], b: Step[]): boolean => a.length === b.length && a.every((step, i) => keyOf(step) === keyOf(b[i]!))
+const samePath = (a: Step[], b: Step[]): boolean => {
+    const keys = b.map(keyOf)
+    return a.length === keys.length && a.every((step, i) => keyOf(step) === keys[i])
+}
 
 // What became of the path when ways were added to the selection.
 // path: the path found with them; reference: the path without them; added:
@@ -238,35 +259,32 @@ export const measureRelation = async (
         )
 
     const mapped = mappedWalk(query.ways, relation.members)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const start = mapped.walk ? mapped.walk[0]![0] : query.startWay.id
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const end = mapped.walk ? mapped.walk.at(-1)![0] : query.stopWay.id
+    const [start, end] = mapped.walk ? endsOfWalk(mapped.walk) : [query.startWay.id, query.stopWay.id]
     const route = await calculate(start, end)
 
     // the search has run
+    const searched = input
+    const counted = count
+    if (!searched || !counted) throw new Error("the route search did not run")
     const result: Measurement = {
         id: relationId,
         name: query.nameOrRef,
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        pieces: input!.ways.size,
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        stops: input!.collections.length,
+        pieces: searched.ways.size,
+        stops: searched.collections.length,
         mapped: mapped.problem ?? "ok",
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        steps: count!.steps,
+        steps: counted.steps,
         ms: Math.round(ms),
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        stopped: Boolean(count!.stopped),
+        stopped: Boolean(counted.stopped),
         warnings: {},
     }
     for (const warning of route.warnings) result.warnings[warning.code] = (result.warnings[warning.code] ?? 0) + warning.extra.length
     if (mapped.problem) return { ...result, at: { member: mapped.member, way: mapped.way } }
+    const walk = mapped.walk
+    if (!walk) throw new Error("the way members are a path, so their walk is given")
 
     const found = route.ways.map((routeWay): Step => [routeWay.way.id, !routeWay.reversed_latLngs])
     result.defaultEnds = query.startWay.id === start && query.stopWay.id === end
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    result.path = count!.stopped ? "limit" : samePath(found, mapped.walk!) ? "same" : "different"
+    result.path = counted.stopped ? "limit" : samePath(found, walk) ? "same" : "different"
     if (result.path !== "same") return result
 
     const stopKeys = <M extends { type: string; role: string }>(members: M[], idOf: (member: M) => string | number): string[] => members.filter((member) => !isRouteWay(member)).map((member) => `${member.type}/${idOf(member)}`)
@@ -278,25 +296,27 @@ export const measureRelation = async (
 
     // the ways that join two junctions of the route, and are not on it
     const junctions = new Set<number>()
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    for (const [wayId] of mapped.walk!) for (const node of [query.ways[wayId]!.nodes[0]!, query.ways[wayId]!.nodes.at(-1)!]) junctions.add(node)
-    const extraWays = Object.values(query.ways).filter(
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        (way) => !way.member && way.nodes[0] !== way.nodes.at(-1) && junctions.has(way.nodes[0]!) && junctions.has(way.nodes.at(-1)!),
-    )
+    for (const [wayId] of walk) {
+        const way = query.ways[wayId]
+        if (!way) throw new Error(`way ${wayId} of the path is not loaded`)
+        for (const node of [firstNode(way.nodes), lastNode(way.nodes)]) junctions.add(node)
+    }
+    const extraWays = Object.values(query.ways).filter((way) => {
+        const first = way.nodes[0]
+        const last = way.nodes.at(-1)
+        return !way.member && first !== last && first !== undefined && last !== undefined && junctions.has(first) && junctions.has(last)
+    })
     result.extra = { ways: extraWays.length }
     if (extraWays.length === 0) return result
 
     const searchWith = (added: DownloadedWay[]) => {
         // the ways as query gave them
-        // TODO(ts-migration): cast to Map<string, DownloadedWay>, not checked; a value is asserted not to be null or undefined, not checked
-        const ways = new Map(input!.ways as Map<string, DownloadedWay>)
+        // TODO(ts-migration): cast to Map<string, DownloadedWay>, not checked
+        const ways = new Map(searched.ways as Map<string, DownloadedWay>)
         for (const way of added) ways.set(way.id, { ...way, member: true })
         const trial: { steps: number; limit: number; stopped?: boolean } = { steps: 0, limit: extraLimit }
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const path = searchRoute(ways, start, end, input!.collections, input!.restrictions, trial).path
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const outcome = trial.stopped ? "limit" : outcomeOf(path, mapped.walk!, new Set(added.map((way) => way.id)), end)
+        const path = searchRoute(ways, start, end, searched.collections, searched.restrictions, trial).path
+        const outcome = trial.stopped ? "limit" : outcomeOf(path, walk, new Set(added.map((way) => way.id)), end)
         return { outcome, steps: trial.steps }
     }
 

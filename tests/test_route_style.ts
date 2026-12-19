@@ -55,10 +55,8 @@ test("the layers read only the source and the layers of the tiles", () => {
     for (const style of STYLES)
         for (const layer of style.layers) {
             if (layer.type === "background") continue
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            assert.ok(layer.source! in style.sources, layer.id)
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            assert.ok(SHORTBREAD_LAYERS.has(layer["source-layer"]!), `${layer.id}: ${layer["source-layer"]}`)
+            assert.ok(layer.source !== undefined && layer.source in style.sources, layer.id)
+            assert.ok(layer["source-layer"] !== undefined && SHORTBREAD_LAYERS.has(layer["source-layer"]), `${layer.id}: ${layer["source-layer"]}`)
         }
 })
 

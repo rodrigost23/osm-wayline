@@ -38,12 +38,15 @@ const street = (wayMembers = [10, 11, 12], ways: WorldMap["ways"] = {}): WorldMa
 // The relation's way members as a path, on the map as the engine loads it.
 const walkOf = async (definition: WorldMap) => {
     const query = await createEngine({ transport: makeWorld(definition).transport }).call("query", { relationId: 1 })
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const members = definition.relations[1]!.members.map(([type, ref, role]) => ({ type, ref, role }))
+    const relation = definition.relations[1]
+    assert.ok(relation, "the route relation is on the map")
+    const members = relation.members.map(([type, ref, role]) => ({ type, ref, role }))
     return mappedWalk(query.ways, members)
 }
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const steps = (walk: MappedWalk["walk"]) => walk!.map(([wayId, forward]) => `${wayId}${forward ? "+" : "-"}`)
+const steps = (walk: MappedWalk["walk"]) => {
+    assert.ok(walk, "the way members make a path")
+    return walk.map(([wayId, forward]) => `${wayId}${forward ? "+" : "-"}`)
+}
 
 test("way members in the order they are driven are a path", async () => {
     assert.deepEqual(steps((await walkOf(street())).walk), ["10+", "11+", "12+"])
@@ -61,8 +64,9 @@ test("a way that the editor cuts into pieces is its pieces, in the order driven"
     definition.nodes[9] = at(-1)
     assert.deepEqual(steps((await walkOf(definition)).walk), ["11+", "10_1_2+", "10_2_2+", "12+"])
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    definition.relations[1]!.members = [["way", 12, ""], ["way", 10, ""], ["way", 11, ""]]
+    const relation = definition.relations[1]
+    assert.ok(relation, "the route relation is on the map")
+    relation.members = [["way", 12, ""], ["way", 10, ""], ["way", 11, ""]]
     assert.deepEqual(steps((await walkOf(definition)).walk), ["12-", "10_2_2-", "10_1_2-", "11-"])
 })
 
@@ -155,17 +159,19 @@ test("measuring with extra ways selected", async () => {
     const result = await measureRelation(1, makeWorld(definition).transport)
 
     assert.equal(result.path, "same")
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(result.extra!.ways, 1)
+    const extra = result.extra
+    assert.ok(extra, "the extra ways are measured")
+    assert.equal(extra.ways, 1)
     // which outcome is for the search to decide: one search with the way, and
     // the same search again for "all"
-    // TODO(ts-migration): cast to [[string, number], ...[string, number][]], not checked; a value is asserted not to be null or undefined, not checked
-    const [[outcome, count], ...others] = Object.entries(result.extra!.one!) as [[string, number], ...[string, number][]]
+    const one = extra.one
+    assert.ok(one, "the extra way is tried on its own")
+    // TODO(ts-migration): cast to [[string, number], ...[string, number][]], not checked
+    const [[outcome, count], ...others] = Object.entries(one) as [[string, number], ...[string, number][]]
     assert.equal(count, 1)
     assert.deepEqual(others, [])
     assert.ok(["unchanged", "alternative", "loop", "other"].includes(outcome), outcome)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.deepEqual(result.extra!.all, { outcome, steps: result.extra!.oneSteps })
+    assert.deepEqual(extra.all, { outcome, steps: extra.oneSteps })
 })
 
 test("measuring a relation whose members are not a path still searches, between the ends the editor picks", async () => {
