@@ -163,7 +163,7 @@ const renderDraftsList = () => {
         discard.className = "route-row-action"
         discard.title = "Discard these changes"
         discard.setAttribute("aria-label", `Discard your unsaved changes to relation ${draft.relationId}`)
-        discard.innerHTML = '<span class="ph ph-x" aria-hidden="true"></span>'
+        discard.innerHTML = '<span class="icon" aria-hidden="true">close</span>'
         discard.onclick = () => {
             if (!confirm(`Discard your unsaved changes to relation ${draft.relationId}?`)) return
             removeDraft(draft.relationId)

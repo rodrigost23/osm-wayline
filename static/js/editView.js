@@ -29,7 +29,6 @@ import { onDraftChangedElsewhere, onDraftSaveFailure, saveCurrentDraft } from ".
 import { loadRelation } from "./loadView.js"
 import { showOnMap } from "./map.js"
 import { showMessage } from "./messageBox.js"
-import { downloadOsmChange } from "./oscDownload.js"
 import { refreshMapData, routeQueue } from "./queues.js"
 import { session } from "./session.js"
 import { revealNextStop } from "./submitView.js"
@@ -46,15 +45,11 @@ const editDataAge = document.getElementById("edit-data-age")
 const editDraftNotice = document.getElementById("edit-draft-notice")
 const editFinish = document.querySelector("#view-edit .edit-finish")
 const editSubmitBtn = editFinish.querySelector(".btn-next")
-const editExportBtn = editFinish.querySelector(".btn-export")
 
-// Finishing (on to the summary and the upload) needs a route without high
-// warnings. Exporting the .osc file only needs a route, with a change in it:
-// it is the way out when the editor cannot get a route right, to finish it in
-// another editor.
-const setFinishButtons = ({ canFinish, canExport }) => {
+// Reviewing (on to the summary and the upload) needs a route without high
+// warnings. The .osc file is downloaded from the summary.
+const setFinishButtons = ({ canFinish }) => {
     editSubmitBtn.disabled = !canFinish
-    editExportBtn.disabled = !canExport
 }
 
 // --- unsaved changes ---
@@ -343,8 +338,7 @@ const processRouteWarnings = (data) => {
 
     // the failures of a calculation come without a route
     const canFinish = highestSeverityLevel === SEVERITY_LOW && data.relationCheck !== "pending"
-    const canExport = Boolean(data.ways) && highestSeverityLevel !== SEVERITY_UNCHANGED
-    setFinishButtons({ canFinish, canExport })
+    setFinishButtons({ canFinish })
 
     // The summary stays open through changes made while it is shown, as long
     // as the route can still be finished: only the edit view shows what
@@ -403,7 +397,7 @@ session.on("route", ({ route, error, pending }) => {
         // a route on its way keeps the summary open (see processRouteWarnings);
         // without one coming, there is nothing to sum up
         if (currentView() === "submit" && !pending) switchView("edit")
-        setFinishButtons({ canFinish: false, canExport: false })
+        setFinishButtons({ canFinish: false })
 
         // the warnings shown are about the route that has gone
         for (const button of editWarnings.querySelectorAll("button")) button.disabled = true
@@ -431,7 +425,7 @@ editStartOverBtn.onclick = startOver
 // The refresh button turns into a spinner while the map data downloads.
 const refreshTip = editRefreshBtn.dataset.tip
 const showRefreshing = (busy) => {
-    editRefreshBtn.querySelector(".ph").classList.toggle("d-none", busy)
+    editRefreshBtn.querySelector(".icon").classList.toggle("d-none", busy)
     editRefreshBtn.querySelector(".spinner-border").classList.toggle("d-none", !busy)
     editRefreshBtn.dataset.tip = busy ? "Refreshing the map data…" : refreshTip
 }
@@ -458,4 +452,3 @@ editRefreshBtn.onclick = () => {
 }
 
 editSubmitBtn.onclick = () => switchView("submit")
-editExportBtn.onclick = () => downloadOsmChange(editExportBtn)

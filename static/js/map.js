@@ -213,6 +213,7 @@ export const map = createMap({
         customAttribution: [
             '<a href="https://maplibre.org/" target="_blank" rel="noopener">MapLibre</a>',
             '<a href="https://pinhead.ink/" target="_blank" rel="noopener">Pinhead</a>',
+            '<a href="https://fonts.google.com/icons" target="_blank" rel="noopener">Material Symbols</a>',
         ],
     },
     // a flat map with north up
@@ -342,7 +343,7 @@ const control = (element) => ({
 const layerControl = createElementFromHTML(`
     <div class="maplibregl-ctrl maplibregl-ctrl-group layer-control">
         <button type="button" title="Map layers" aria-label="Map layers" aria-expanded="false" aria-controls="layer-panel">
-            <img src="static/img/icons/layers.svg" height="20" alt="">
+            <span class="icon" aria-hidden="true">layers</span>
         </button>
         <div id="layer-panel" class="layer-panel d-none">
             <fieldset>

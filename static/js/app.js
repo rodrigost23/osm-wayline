@@ -3,6 +3,7 @@ import "./preflight.js" // first: it stops the page in a browser that cannot run
 import { config } from "../../config.js"
 import { completeLogin, fetchUser, getAccessToken, isLoginReturn, loginAvailable, logout } from "./auth.js"
 import { showMessage } from "./messageBox.js"
+import "./tooltips.js"
 import { applySettings } from "./settings.js"
 import { showTutorialOnLoad } from "./tutorial.js"
 import { readStartParams } from "./core/startParams.js"
@@ -39,10 +40,10 @@ const element = (tag, className, text) => {
 const menuItem = (menu, { text, icon, href, onClick, modal }) => {
     const li = document.createElement("li")
     const row = element(href ? "a" : "button", "dropdown-item")
-    if (icon) row.appendChild(element("span", `ph ph-${icon} menu-item-icon`))
+    if (icon) row.appendChild(element("span", `icon menu-item-icon${icon === "help" ? " icon-primary" : ""}`, icon))
     row.appendChild(element("span", "menu-item-text", text))
     // a link that leaves this page says so
-    if (href) row.appendChild(element("span", "ph ph-external menu-item-external"))
+    if (href) row.appendChild(element("span", "icon menu-item-external", "open_in_new"))
     if (href) {
         row.href = href
         row.target = "_blank"
@@ -63,7 +64,7 @@ const menuDivider = (menu) => menu.appendChild(element("li", "dropdown-divider")
 
 // the picture, or a symbol when there is none or it does not load
 const chipPicture = (user) => {
-    const symbol = () => element("span", `ph ph-person account-chip-dot`)
+    const symbol = () => element("span", "icon account-chip-dot", "person")
     if (!user?.img?.href) return symbol()
     const img = element("img", "account-chip-avatar")
     img.src = user.img.href
@@ -94,7 +95,7 @@ const renderChip = ({ user = null, checking = false } = {}) => {
 
         const login = element("button", "account-chip-toggle")
         login.type = "button"
-        login.append(element("span", "ph ph-login account-chip-login-icon"), "Log in")
+        login.append(element("span", "icon account-chip-login-icon", "login"), "Log in")
         login.title = "Signing in is only needed to upload"
         // imported here, not at the top: it needs the editor, which loads below
         login.onclick = async () => (await import("./loginReturn.js")).loginAndReturn()
@@ -134,7 +135,7 @@ const helpBox = document.getElementById("help-box")
 
 const renderHelp = () => {
     const toggle = element("button", "help-button")
-    toggle.appendChild(element("span", "ph ph-more"))
+    toggle.appendChild(element("span", "icon", "more_horiz"))
     toggle.type = "button"
     toggle.dataset.bsToggle = "dropdown"
     toggle.setAttribute("aria-expanded", "false")
@@ -151,7 +152,7 @@ const renderHelp = () => {
     menu.appendChild(brand)
 
     menuItem(menu, { text: "How to use", icon: "help", modal: "#tutorial-modal" })
-    menuItem(menu, { text: "Settings", icon: "sliders", modal: "#settings-modal" })
+    menuItem(menu, { text: "Settings", icon: "tune", modal: "#settings-modal" })
     if (config.repositoryUrl) menuItem(menu, { text: "Source code", icon: "code", href: config.repositoryUrl.replace(/\/$/, "") })
 
     helpBox.appendChild(menu)

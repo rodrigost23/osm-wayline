@@ -1,5 +1,10 @@
 /* The order matters: theme.css overrides Bootstrap, MapLibre's rules come before ours, and
-   style.css is last. Vite follows these imports, so the page links one file. */
+   style.css is last. Vite follows these imports, so the page links one file. The fonts are
+   from npm and served by this site (--wl-font-* in theme.css name them). */
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/schibsted-grotesk";
+@import "@fontsource-variable/spline-sans-mono";
+@import "@material-symbols/font-400/outlined.css";
 @import "bootstrap/dist/css/bootstrap.min.css";
 @import "./theme.css";
 @import "maplibre-gl/dist/maplibre-gl.css";

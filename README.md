@@ -35,8 +35,9 @@ bugs here, not to the original. Here is a non-exhaustive list of features and ar
 
 ## Credits
 
-Map by [MapLibre GL JS](https://maplibre.org/). Pins and icons from
-[Pinhead](https://pinhead.ink/). Map data ©
+Map by [MapLibre GL JS](https://maplibre.org/). Pins from
+[Pinhead](https://pinhead.ink/), icons from
+[Material Symbols](https://fonts.google.com/icons). Map data ©
 [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
 Working on the code or running your own copy? See [DEVELOPING.md](DEVELOPING.md).

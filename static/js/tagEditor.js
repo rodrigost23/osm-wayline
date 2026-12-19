@@ -50,7 +50,7 @@ const createRow = (key) => {
     const original = element("div", "original")
     const buttonCell = element("td", "tag-button")
     const button = element("button", "btn btn-sm btn-link")
-    const icon = element("span", "ph")
+    const icon = element("span", "icon")
 
     input.type = "text"
     input.spellcheck = false
@@ -102,7 +102,7 @@ const createRow = (key) => {
         // no button for a tag that cannot be taken off: the value gets its place
         buttonCell.classList.toggle("d-none", !editing || needed)
         valueCell.colSpan = needed ? 2 : 1
-        icon.className = `ph ${removed ? "ph-undo" : "ph-x"}`
+        icon.textContent = removed ? "undo" : "close"
         button.classList.toggle("invisible", empty)
         button.title = removed ? `Put the tag ${key} back` : `Remove the tag ${key}`
         button.setAttribute("aria-label", button.title)
@@ -138,7 +138,7 @@ const render = () => {
     tableElement.classList.toggle("d-none", !editing && rows.length === 0)
     addRow.classList.toggle("d-none", !editing)
     toggleBtn.querySelector(".label").innerText = editing ? "Done" : "Edit tags"
-    toggleBtn.querySelector(".ph").className = `ph ${editing ? "ph-checkmark" : "ph-pencil"}`
+    toggleBtn.querySelector(".icon").textContent = editing ? "check" : "edit"
 }
 
 // --- a new tag ---

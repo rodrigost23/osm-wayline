@@ -102,7 +102,7 @@ const processRouteStops = (data) => {
         // the spine of the route runs through the numbers: not above the first, nor under the last
         const item = createElementFromHTML(`
         <div class="route-summary-item${index === 0 ? " route-summary-item-first" : ""}${index === data.busStops.length - 1 ? " route-summary-item-last" : ""}">
-            <button type="button" class="stop-icon"><span class="stop-number">${index + 1}</span><span class="ph ph-checkmark"></span></button>
+            <button type="button" class="stop-icon"><span class="stop-number">${index + 1}</span><span class="icon">check</span></button>
             <div class="stop-name">${styleStopName(stopNameHtml(collection))}</div>
             <div class="stop-info">${badge(collection.stop, "S", "stop-info-stop", "This stop has a stopping position", "No stopping position")}${badge(collection.platform, "P", "stop-info-platform", "This stop has a platform", "No platform")}</div>
         </div>`)

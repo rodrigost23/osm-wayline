@@ -53,9 +53,9 @@
   --wl-section: 32px;
 
   /* ---- type ---- */
-  --wl-font-display: "Schibsted Grotesk", system-ui, sans-serif;
-  --wl-font-body: "Inter", system-ui, sans-serif;
-  --wl-font-code: "Spline Sans Mono", ui-monospace, monospace;
+  --wl-font-display: "Schibsted Grotesk Variable", system-ui, sans-serif;
+  --wl-font-body: "Inter Variable", system-ui, sans-serif;
+  --wl-font-code: "Spline Sans Mono Variable", ui-monospace, monospace;
 
   /* ---- motion ---- */
   --wl-dur-state: 100ms;

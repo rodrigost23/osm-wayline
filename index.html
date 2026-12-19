@@ -52,6 +52,19 @@
          login or the account (app.js), and the help and settings button. Signing in is only
          needed to upload. -->
     <div class="account-chip">
+      <!-- The changes made, while a relation is open: undo, redo, discard (undoButtons.js,
+           editView.js). On a wide window it is at the top centre of the map instead. -->
+      <div class="changes-bar d-none" id="changes-bar" role="toolbar" aria-label="Changes">
+        <button type="button" class="changes-bar-btn btn-undo" aria-label="Nothing to undo" title="Nothing to undo" disabled><span
+            class="icon" aria-hidden="true">undo</span></button>
+        <button type="button" class="changes-bar-btn btn-redo" aria-label="Nothing to redo" title="Nothing to redo" disabled><span
+            class="icon" aria-hidden="true">redo</span></button>
+        <span class="changes-bar-divider" aria-hidden="true"></span>
+        <span class="changes-bar-count" id="changes-count" role="status"><span class="changes-bar-text">No changes</span></span>
+        <span class="changes-bar-divider" aria-hidden="true"></span>
+        <button type="button" class="changes-bar-btn btn-start-over" aria-label="Discard your changes"
+          title="Discard your changes and load the relation again" disabled><span class="icon" aria-hidden="true">delete</span></button>
+      </div>
       <div class="draft-chip d-none" id="draft-chip" role="status">
         <span class="draft-chip-dot" aria-hidden="true"></span>
         <span class="draft-chip-text">Saved locally</span>
@@ -62,20 +75,6 @@
         <span class="account-pill-divider" aria-hidden="true"></span>
         <div class="dropdown" id="help-box"></div>
       </div>
-    </div>
-
-    <!-- Top centre, over the map, while a relation is open: the changes made, to undo, redo or
-         discard (undoButtons.js, editView.js). -->
-    <div class="changes-bar d-none" id="changes-bar" role="toolbar" aria-label="Changes">
-      <button type="button" class="changes-bar-btn btn-undo" aria-label="Nothing to undo" title="Nothing to undo" disabled><span
-          class="ph ph-undo" aria-hidden="true"></span></button>
-      <button type="button" class="changes-bar-btn btn-redo" aria-label="Nothing to redo" title="Nothing to redo" disabled><span
-          class="ph ph-redo" aria-hidden="true"></span></button>
-      <span class="changes-bar-divider" aria-hidden="true"></span>
-      <span class="changes-bar-count" id="changes-count" role="status"><span class="changes-bar-text">No changes</span></span>
-      <span class="changes-bar-divider" aria-hidden="true"></span>
-      <button type="button" class="changes-bar-btn btn-start-over" aria-label="Discard your changes"
-        title="Discard your changes and load the relation again" disabled><span class="ph ph-trash" aria-hidden="true"></span></button>
     </div>
 
     <div class="map-wrapper">
@@ -92,7 +91,7 @@
             <div class="body entry">
               <form class="entry-search" id="load-relation-form">
                 <div class="entry-field">
-                  <span class="ph ph-search entry-field-icon" aria-hidden="true"></span>
+                  <span class="icon entry-field-icon" aria-hidden="true">search</span>
                   <input type="text" class="form-control" id="relation-id-input" name="relation-id" inputmode="numeric"
                     placeholder="Relation ID" aria-label="Relation ID" required>
                 </div>
@@ -102,7 +101,7 @@
 
               <div id="find-routes">
                 <div class="entry-actions">
-                  <button type="button" class="btn-tonal btn-find-routes"><span class="ph ph-locate" aria-hidden="true"></span><span
+                  <button type="button" class="btn-tonal btn-find-routes"><span class="icon" aria-hidden="true">my_location</span><span
                       class="btn-label">Find in view</span></button>
                 </div>
                 <div class="entry-status d-none" id="find-routes-status"></div>
@@ -126,12 +125,12 @@
           <header class="title title-route view-header-route">
             <div class="view-header-bar edit-toolbar" role="toolbar" aria-label="Relation">
               <button type="button" class="btn btn-outline-secondary btn-back" aria-label="Select another route"
-                data-tip="Select another route"><span class="ph ph-arrow-left" aria-hidden="true"></span></button>
+                data-tip="Select another route"><span class="icon" aria-hidden="true">arrow_back</span></button>
               <span class="view-header-id">relation <span class="relation-id"></span></span>
               <a class="btn btn-outline-secondary btn-osm relation-url" target="_blank" rel="noopener" aria-label="Open on OpenStreetMap"
-                data-tip="Open on OpenStreetMap"><span class="ph ph-external" aria-hidden="true"></span></a>
+                data-tip="Open on OpenStreetMap"><span class="icon" aria-hidden="true">open_in_new</span></a>
               <button type="button" class="btn btn-outline-secondary btn-refresh" aria-label="Refresh the map data"
-                data-tip="Refresh the map data, keeping your changes"><span class="ph ph-refresh" aria-hidden="true"></span><span
+                data-tip="Refresh the map data, keeping your changes"><span class="icon" aria-hidden="true">refresh</span><span
                   class="spinner-border d-none" aria-hidden="true"></span></button>
             </div>
             <div class="view-header-title">
@@ -170,21 +169,19 @@
                         aria-label="Key of a new tag" spellcheck="false" autocomplete="off" autocapitalize="none"></td>
                     <td class="value"><input class="form-control form-control-sm" type="text" name="tag-value" placeholder="value"
                         aria-label="Value of a new tag" spellcheck="false" autocomplete="off"></td>
-                    <td class="tag-button"><button type="button" class="btn btn-sm btn-link" title="Add the tag" aria-label="Add the tag"><span class="ph ph-plus" aria-hidden="true"></span></button></td>
+                    <td class="tag-button"><button type="button" class="btn btn-sm btn-link" title="Add the tag" aria-label="Add the tag"><span class="icon" aria-hidden="true">add</span></button></td>
                   </tr>
                 </tbody>
               </table>
               <div class="small text-danger mb-1 d-none" id="edit-tags-problem" role="alert"></div>
-              <button type="button" class="btn btn-sm btn-outline-secondary w-100" id="edit-tags-toggle"><span class="ph ph-pencil"
-                  aria-hidden="true"></span> <span class="label">Edit tags</span></button>
+              <button type="button" class="btn btn-sm btn-outline-secondary w-100" id="edit-tags-toggle"><span class="icon"
+                  aria-hidden="true">edit</span> <span class="label">Edit tags</span></button>
             </div>
           </div>
           <!-- outside the tabs: the review is possible from either -->
           <div class="view-footer">
-            <div class="btn-group w-100 edit-finish" role="group" aria-label="Review or export">
-              <button class="btn btn-primary btn-next" disabled>Review &amp; upload</button>
-              <button class="btn btn-outline-primary btn-export flex-grow-0" disabled aria-label="Download your changes as an .osc file"
-                title="Download your changes as an .osc file, to finish them in another editor such as JOSM"><span class="ph ph-floppy" aria-hidden="true"></span></button>
+            <div class="edit-finish">
+              <button class="btn btn-primary btn-next w-100" disabled>Review &amp; upload</button>
             </div>
           </div>
         </div>
@@ -193,10 +190,10 @@
           <header class="title title-route view-header-route">
             <div class="view-header-bar edit-toolbar" role="toolbar" aria-label="Relation">
               <button type="button" class="btn btn-outline-secondary btn-back" aria-label="Back to editing"
-                data-tip="Back to editing"><span class="ph ph-arrow-left" aria-hidden="true"></span></button>
+                data-tip="Back to editing"><span class="icon" aria-hidden="true">arrow_back</span></button>
               <span class="view-header-id">review · relation <span class="relation-id"></span></span>
               <a class="btn btn-outline-secondary btn-osm relation-url" target="_blank" rel="noopener" aria-label="Open on OpenStreetMap"
-                data-tip="Open on OpenStreetMap"><span class="ph ph-external" aria-hidden="true"></span></a>
+                data-tip="Open on OpenStreetMap"><span class="icon" aria-hidden="true">open_in_new</span></a>
             </div>
             <div class="view-header-title">
               <span class="line-badge d-none"></span>
@@ -213,7 +210,7 @@
                 </button>
               </div>
               <div>
-                <button class="btn btn-sm btn-secondary btn-download w-100"><span class="ph ph-floppy" aria-hidden="true"></span> Download .osc</button>
+                <button class="btn btn-sm btn-secondary btn-download w-100"><span class="icon" aria-hidden="true">download</span> Download .osc</button>
               </div>
             </div>
           </div>
@@ -365,17 +362,14 @@
           <section class="tutorial-step" aria-labelledby="tutorial-step-5" hidden>
             <div class="tutorial-illustration" aria-hidden="true">
               <div class="tutorial-buttons">
-                <span class="btn btn-sm btn-outline-secondary w-100 mb-2"><span class="ph ph-pencil"></span> Edit tags</span>
-                <span class="btn-group w-100 edit-finish">
-                  <span class="btn btn-primary">Review &amp; upload</span>
-                  <span class="btn btn-outline-primary btn-export flex-grow-0"><span class="ph ph-floppy"></span></span>
-                </span>
-                <span class="ph ph-arrow-left tutorial-then"></span>
+                <span class="btn btn-sm btn-outline-secondary w-100 mb-2"><span class="icon">edit</span> Edit tags</span>
+                <span class="btn btn-primary w-100">Review &amp; upload</span>
+                <span class="icon tutorial-then">arrow_back</span>
                 <span class="btn btn-primary w-100 mb-1">
                   <img src="static/img/brands/openstreetmap.svg" class="icon-on-dark" alt="" height="20">
                   Upload to OSM
                 </span>
-                <span class="btn btn-sm btn-secondary w-100"><span class="ph ph-floppy"></span> Download .osc</span>
+                <span class="btn btn-sm btn-secondary w-100"><span class="icon">download</span> Download .osc</span>
               </div>
             </div>
             <h6 class="fw-bold" id="tutorial-step-5">Review and upload</h6>
@@ -389,10 +383,10 @@
         <!-- back, a dot for each step (made by tutorial.js), forward -->
         <div class="modal-footer tutorial-footer">
           <button type="button" class="btn btn-light tutorial-arrow tutorial-back invisible" title="Back" aria-label="Previous step"
-            disabled><span class="ph ph-arrow-left" aria-hidden="true"></span></button>
+            disabled><span class="icon" aria-hidden="true">arrow_back</span></button>
           <div class="tutorial-dots"></div>
           <button type="button" class="btn btn-primary tutorial-arrow tutorial-next" title="Next" aria-label="Next step"><span
-              class="ph ph-arrow-right" aria-hidden="true"></span></button>
+              class="icon" aria-hidden="true">arrow_forward</span></button>
           <div class="visually-hidden tutorial-indicator" aria-live="polite"></div>
         </div>
 

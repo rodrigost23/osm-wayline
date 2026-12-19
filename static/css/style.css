@@ -136,15 +136,14 @@
   flex: 1 1 auto;
 }
 
-/* the check, a Pinhead mask like the others (see .ph) */
+/* the check, a symbol of the icon font (see .icon) */
 .layer-panel .form-check::after {
-  content: "";
+  content: "check";
   flex: none;
-  width: 14px;
-  height: 14px;
-  background-color: currentColor;
-  -webkit-mask: url("../img/icons/checkmark.svg") center / contain no-repeat;
-  mask: url("../img/icons/checkmark.svg") center / contain no-repeat;
+  font-family: "Material Symbols Outlined";
+  font-size: 18px;
+  line-height: 1;
+  font-feature-settings: "liga";
   visibility: hidden;
 }
 
@@ -454,8 +453,7 @@
 
 /* The buttons of the edit view and the summary: one bar of icons. Each says what it does on hover
    or keyboard focus, from its data-tip. Disabled buttons say it too (Bootstrap
-   turns their pointer events off). The tips of the outer buttons are lined up
-   with the bar's ends, so that they stay inside the menu. */
+   turns their pointer events off). The tip itself is made by tooltips.js. */
 
 /* in the header band, quiet icon buttons: the way back at the left, the actions at the right */
 .edit-toolbar {
@@ -500,19 +498,6 @@
   margin-left: auto;
 }
 
-/* Next to "Finish editing": the button to export the .osc file, with an icon
-   that fills it. */
-
-.edit-finish .btn-export {
-  padding: 0 .6rem;
-  font-size: 1.6rem;
-  line-height: 1;
-}
-
-.edit-finish .btn-export .ph {
-  vertical-align: middle;
-}
-
 .edit-toolbar .spinner-border {
   width: 1em;
   height: 1em;
@@ -520,16 +505,12 @@
   vertical-align: -0.14em;
 }
 
-.edit-toolbar .btn[data-tip]:hover::after,
-.edit-toolbar .btn[data-tip]:focus-visible::after {
-  content: attr(data-tip);
-  position: absolute;
-  z-index: 10;
-  top: calc(100% + 4px);
-  left: 50%;
-  transform: translateX(-50%);
+/* the tooltip of tooltips.js: in the body, over everything */
+.tip {
+  position: fixed;
+  z-index: 2000;
   width: max-content;
-  max-width: 200px;
+  max-width: min(240px, calc(100vw - 16px));
   padding: 3px 7px;
   border-radius: 4px;
   background: #212529;
@@ -537,20 +518,11 @@
   font-size: .75rem;
   line-height: 1.3;
   text-align: left;
-  white-space: normal;
   pointer-events: none;
 }
 
-.edit-toolbar .btn-back[data-tip]::after {
-  left: 0;
-  transform: none;
-}
-
-.edit-toolbar .btn-osm[data-tip]::after,
-.edit-toolbar .btn-refresh[data-tip]::after {
-  left: auto;
-  right: 0;
-  transform: none;
+.tip[hidden] {
+  display: none;
 }
 
 /* Load or find: a search-style field with Load beside it, then a tonal action */
@@ -612,7 +584,7 @@
   transition: background-color var(--wl-dur-state) var(--wl-ease-state);
 }
 
-.btn-tonal .ph {
+.btn-tonal .icon {
   font-size: 16px;
   color: var(--wl-primary);
 }
@@ -806,8 +778,11 @@
   right: var(--wl-panel-inset);
   z-index: 1000;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: var(--wl-gutter-sm);
+  max-width: calc(100vw - 2 * var(--wl-panel-inset));
 }
 
 /* One pill, 36px: the login (or the account), a hairline, and the round "⋯" button that opens the
@@ -829,11 +804,7 @@
 /* The bar of the changes: a pill like the account's, at the top centre of the map that the panel
    leaves open: undo and redo, how many changes there are, and the button to discard them. */
 .changes-bar {
-  position: fixed;
-  top: var(--wl-panel-inset);
-  left: calc(50% + (var(--wl-panel-width) + var(--wl-panel-inset)) / 2);
-  transform: translateX(-50%);
-  z-index: 1000;
+  flex: none;
   display: flex;
   align-items: center;
   height: 36px;
@@ -842,6 +813,17 @@
   background: var(--wl-surface);
   box-shadow: var(--wl-shadow-chip);
   white-space: nowrap;
+}
+
+/* with room for it, the bar is in the middle of the map that the panel leaves open */
+@media (min-width: 1800px) {
+  .changes-bar {
+    position: fixed;
+    top: var(--wl-panel-inset);
+    left: calc(50% + (var(--wl-panel-width) + var(--wl-panel-inset)) / 2);
+    transform: translateX(-50%);
+    z-index: 1000;
+  }
 }
 
 .changes-bar-btn {
@@ -1027,7 +1009,7 @@
   color: var(--wl-on-surface-variant);
 }
 
-.menu-item-icon.ph-help {
+.menu-item-icon.icon-primary {
   color: var(--wl-primary);
 }
 
@@ -1073,8 +1055,14 @@
 
 /* "Saved locally · Clear": the changes are kept in this browser, with no sign-in. */
 .draft-chip {
+  gap: var(--wl-gutter-sm);
   padding: 0 var(--wl-gutter-xs) 0 var(--wl-gutter-md);
   font-weight: 500;
+  white-space: nowrap;
+}
+
+.draft-chip-text {
+  font-size: .8125rem;
 }
 
 .draft-chip-dot {
@@ -1258,12 +1246,12 @@
   border-color: var(--wl-primary);
 }
 
-.route-summary-item .stop-icon .ph-checkmark,
+.route-summary-item .stop-icon .icon,
 .route-summary-item-checked .stop-icon .stop-number {
   display: none;
 }
 
-.route-summary-item-checked .stop-icon .ph-checkmark {
+.route-summary-item-checked .stop-icon .icon {
   display: inline-block;
 }
 
@@ -1366,206 +1354,84 @@ body.uploading {
 }
 
 /* ICONS
-   One-colour symbols from Pinhead (static/img/icons), drawn in the colour of
-   the text around them: <span class="ph ph-info"></span>. */
+   Material Symbols (Outlined), a font from npm: the name of the symbol is the text,
+   <span class="icon">undo</span>, and it takes the colour of the text around it. The
+   warning and notice marks are the same font in a ::before. */
 
-.ph,
+.icon,
 .warning-message::before,
 .notice-warning::before {
+  font-family: "Material Symbols Outlined";
+  font-weight: normal;
+  font-style: normal;
+  font-size: 1.25em;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
   display: inline-block;
-  width: 1em;
-  height: 1em;
-  vertical-align: -0.14em;
-  background-color: currentColor;
-  -webkit-mask: center / contain no-repeat;
-  mask: center / contain no-repeat;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: -0.22em;
+  font-feature-settings: "liga";
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
 }
 
-/* The mask needs a foreground fill even when the browser forces backgrounds. */
+/* the layers button of the map */
+.layer-control > button .icon {
+  font-size: 20px;
+  vertical-align: middle;
+}
+
+/* MapLibre draws its zoom and locate buttons with pictures of its own, heavier than the
+   icon font of the rest: they get the font's symbols, at the size of the layers button */
+.maplibregl-ctrl button.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon,
+.maplibregl-ctrl button.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon,
+.maplibregl-ctrl button.maplibregl-ctrl-geolocate .maplibregl-ctrl-icon {
+  background-image: none !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon::before,
+.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon::before,
+.maplibregl-ctrl-geolocate .maplibregl-ctrl-icon::before {
+  font-family: "Material Symbols Outlined";
+  font-size: 20px;
+  line-height: 1;
+  font-feature-settings: "liga";
+}
+
+.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon::before { content: "add"; }
+.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon::before { content: "remove"; }
+.maplibregl-ctrl-geolocate .maplibregl-ctrl-icon::before { content: "my_location"; }
+
+.maplibregl-ctrl-geolocate:disabled .maplibregl-ctrl-icon::before { content: "location_disabled"; }
+.maplibregl-ctrl-geolocate-active .maplibregl-ctrl-icon::before,
+.maplibregl-ctrl-geolocate-waiting .maplibregl-ctrl-icon::before,
+.maplibregl-ctrl-geolocate-background .maplibregl-ctrl-icon::before { color: var(--wl-primary); }
+.maplibregl-ctrl-geolocate-active-error .maplibregl-ctrl-icon::before,
+.maplibregl-ctrl-geolocate-background-error .maplibregl-ctrl-icon::before { color: var(--wl-error); }
+
+.warning-message::before {
+  content: "info";
+}
+
+.notice-warning::before {
+  content: "priority_high";
+}
+
+/* the OpenStreetMap logo is a picture, which the browser leaves as it is: dark on a light
+   theme in forced colours, light on a dark one */
 @media (forced-colors: active) {
-  .ph,
-  .warning-message::before,
-  .notice-warning::before {
-    forced-color-adjust: none;
-    background-color: CanvasText;
-  }
-
-  a .ph { background-color: LinkText; }
-  button .ph { background-color: ButtonText; }
-  button:disabled .ph { background-color: GrayText; }
-
-  /* Dark pictures rather than masks, which the browser leaves as they are: the
-     dialogs' close button, the OpenStreetMap logo and the layers icon. Dark on a light theme,
-     also where the logo is otherwise light, and light on a dark one. */
-  img[src$="/openstreetmap.svg"],
-  img[src$="/layers.svg"] { filter: none; }
+  img[src$="/openstreetmap.svg"] { filter: none; }
   .layer-panel { border: 1px solid CanvasText; }
 }
 
 @media (forced-colors: active) and (prefers-color-scheme: dark) {
   .btn-close,
-  img[src$="/openstreetmap.svg"],
-  img[src$="/layers.svg"] { filter: invert(1); }
-}
-
-.ph-info,
-.warning-message::before {
-  -webkit-mask-image: url("../img/icons/info_i.svg");
-  mask-image: url("../img/icons/info_i.svg");
-}
-
-.ph-warning,
-.notice-warning::before {
-  -webkit-mask-image: url("../img/icons/exclamation_point.svg");
-  mask-image: url("../img/icons/exclamation_point.svg");
-}
-
-/* these two are not from Pinhead: see the comments in the files */
-.ph-gear {
-  -webkit-mask-image: url("../img/icons/gear.svg");
-  mask-image: url("../img/icons/gear.svg");
-}
-
-.ph-github {
-  -webkit-mask-image: url("../img/brands/github.svg");
-  mask-image: url("../img/brands/github.svg");
-}
-
-/* The icons of the new interface. The first six are from Pinhead; the other six are drawn for
-   this site in its style (see the comments in the files). */
-.ph-help {
-  -webkit-mask-image: url("../img/icons/question_mark.svg");
-  mask-image: url("../img/icons/question_mark.svg");
-}
-
-.ph-locate {
-  -webkit-mask-image: url("../img/icons/crosshair.svg");
-  mask-image: url("../img/icons/crosshair.svg");
-}
-
-.ph-refresh {
-  -webkit-mask-image: url("../img/icons/arrows_recirculating.svg");
-  mask-image: url("../img/icons/arrows_recirculating.svg");
-}
-
-.ph-search {
-  -webkit-mask-image: url("../img/icons/magnifying_glass_for_search_ui.svg");
-  mask-image: url("../img/icons/magnifying_glass_for_search_ui.svg");
-}
-
-.ph-external {
-  -webkit-mask-image: url("../img/icons/arrow_top_right_from_square_outline.svg");
-  mask-image: url("../img/icons/arrow_top_right_from_square_outline.svg");
-}
-
-.ph-login {
-  -webkit-mask-image: url("../img/icons/arrow_right_to_rectangle_tall_outline.svg");
-  mask-image: url("../img/icons/arrow_right_to_rectangle_tall_outline.svg");
-}
-
-.ph-more {
-  -webkit-mask-image: url("../img/icons/three_dots.svg");
-  mask-image: url("../img/icons/three_dots.svg");
-}
-
-.ph-sliders {
-  -webkit-mask-image: url("../img/icons/sliders.svg");
-  mask-image: url("../img/icons/sliders.svg");
-}
-
-.ph-code {
-  -webkit-mask-image: url("../img/icons/code_brackets.svg");
-  mask-image: url("../img/icons/code_brackets.svg");
-}
-
-.ph-drag {
-  -webkit-mask-image: url("../img/icons/drag_handle.svg");
-  mask-image: url("../img/icons/drag_handle.svg");
-}
-
-.ph-copy {
-  -webkit-mask-image: url("../img/icons/copy.svg");
-  mask-image: url("../img/icons/copy.svg");
-}
-
-.ph-chevron-right {
-  -webkit-mask-image: url("../img/icons/chevron_right.svg");
-  mask-image: url("../img/icons/chevron_right.svg");
-}
-
-.ph-person {
-  -webkit-mask-image: url("../img/icons/person.svg");
-  mask-image: url("../img/icons/person.svg");
-}
-
-.ph-x {
-  -webkit-mask-image: url("../img/icons/x_cross.svg");
-  mask-image: url("../img/icons/x_cross.svg");
-}
-
-.ph-plus {
-  -webkit-mask-image: url("../img/icons/plus.svg");
-  mask-image: url("../img/icons/plus.svg");
-}
-
-.ph-checkmark {
-  -webkit-mask-image: url("../img/icons/checkmark.svg");
-  mask-image: url("../img/icons/checkmark.svg");
-}
-
-.ph-pencil {
-  -webkit-mask-image: url("../img/icons/pencil.svg");
-  mask-image: url("../img/icons/pencil.svg");
-}
-
-.ph-floppy {
-  -webkit-mask-image: url("../img/icons/three_inch_floppy_disk.svg");
-  mask-image: url("../img/icons/three_inch_floppy_disk.svg");
-}
-
-.ph-arrow-left,
-.ph-arrow-right {
-  -webkit-mask-image: url("../img/icons/arrow_left.svg");
-  mask-image: url("../img/icons/arrow_left.svg");
-}
-
-.ph-arrow-right {
-  transform: scaleX(-1);
-}
-
-.ph-undo,
-.ph-redo {
-  -webkit-mask-image: url("../img/icons/undo.svg");
-  mask-image: url("../img/icons/undo.svg");
-}
-
-.ph-redo {
-  transform: scaleX(-1);
-}
-
-.ph-download {
-  -webkit-mask-image: url("../img/icons/arrow_down_to_down_bracket.svg");
-  mask-image: url("../img/icons/arrow_down_to_down_bracket.svg");
-}
-
-.ph-trash {
-  -webkit-mask-image: url("../img/icons/trash_can.svg");
-  mask-image: url("../img/icons/trash_can.svg");
-}
-
-.ph-stop-bus {
-  -webkit-mask-image: url("../img/icons/bus_with_destination_display.svg");
-  mask-image: url("../img/icons/bus_with_destination_display.svg");
-}
-
-.ph-stop-trolleybus {
-  -webkit-mask-image: url("../img/icons/bus_with_destination_display_and_pantograph.svg");
-  mask-image: url("../img/icons/bus_with_destination_display_and_pantograph.svg");
-}
-
-.ph-stop-tram {
-  -webkit-mask-image: url("../img/icons/tram_with_destination_display_and_pantograph_on_tram_track.svg");
-  mask-image: url("../img/icons/tram_with_destination_display_and_pantograph_on_tram_track.svg");
+  img[src$="/openstreetmap.svg"] { filter: invert(1); }
 }
 
 /* THE TUTORIAL
@@ -1724,8 +1590,7 @@ body.uploading {
 }
 
 /* white as on the panel, not the grey of the picture */
-.tutorial-buttons .btn-outline-secondary,
-.tutorial-buttons .btn-export {
+.tutorial-buttons .btn-outline-secondary {
   background: white;
 }
 
@@ -1859,13 +1724,13 @@ body.uploading {
 }
 
 .route-group > summary::after {
-  content: "";
+  content: "chevron_right";
   flex: none;
-  width: 14px;
-  height: 14px;
-  background-color: var(--wl-on-surface-variant);
-  -webkit-mask: url("../img/icons/chevron_right.svg") center / contain no-repeat;
-  mask: url("../img/icons/chevron_right.svg") center / contain no-repeat;
+  font-family: "Material Symbols Outlined";
+  font-size: 18px;
+  line-height: 1;
+  font-feature-settings: "liga";
+  color: var(--wl-on-surface-variant);
   transition: transform var(--wl-dur-state) var(--wl-ease-state);
 }
 

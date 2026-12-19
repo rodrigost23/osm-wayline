@@ -246,7 +246,6 @@ const summary = await evaluate(`(async () => JSON.stringify({
     blockingWarnings: document.querySelectorAll("#edit-warnings .warning-HIGH, #edit-warnings .warning-UNCHANGED").length,
     finishShown: ${visible("#view-edit .btn-next")},
     canFinish: ${enabled("#view-edit .btn-next")},
-    canExport: ${enabled("#view-edit .btn-export")},
     stopMarkers: (await import("/static/js/mapView.js")).shownCounts().stops,
     mapReady: (await import("/static/js/mapView.js")).shownCounts().ready,
     pinImages: (await import("/static/js/mapView.js")).shownCounts().pinImages,
@@ -411,12 +410,7 @@ if (editTitle !== "Smoke <b>test</b>") await fail(`with the name changed, the ti
 await clickToggle()
 console.log(`     tags shown after editing: ${await evaluate(`JSON.stringify([...document.querySelectorAll("#edit-tags tr")].map((tr) => tr.innerText.replace(/\\s+/g, " ").trim()))`)}`)
 await waitFor("route calculated with the changed tags", `(async () => Boolean((await import("/static/js/session.js")).session.route?.tagChanges))()`, 60000)
-await waitFor("export possible with the changed tags", enabled("#view-edit .btn-export"), 60000)
-await evaluate(`window.__osc = null; document.querySelector("#view-edit .btn-export").click()`)
-await waitFor("osmChange file with the changed tags", `window.__osc !== null`, 60000)
-const relationXml = (await evaluate(`window.__osc`)).split(`<relation id="${relationId}"`)[1]?.split("</relation>")[0] ?? ""
-if (!relationXml.includes('k="name" v="Smoke &lt;b&gt;test&lt;/b&gt;"') || !relationXml.includes('k="smoke_test" v="yes"') || relationXml.includes('k="to"'))
-    await fail(`the file does not have the changed tags: ${relationXml.slice(relationXml.indexOf("<tag"))}`)
+await waitFor("review possible with the changed tags", enabled("#view-edit .btn-next"), 60000)
 for (let i = 0; i < 3; i++) await evaluate(`document.querySelector("#changes-bar .btn-undo").click()`)
 if (Object.keys((await tagsNow()).changes).length !== 0) await fail("undo left changed tags")
 await waitFor("route calculated with the tags put back", `(async () => { const { route } = (await import("/static/js/session.js")).session; return Boolean(route) && !route.tagChanges && route.relationCheck !== "pending" })()`, 60000)
@@ -430,10 +424,6 @@ const downloadOsc = async (description, selector) => {
         await fail(`${description}: the generated file is not an osmChange for this relation`)
     console.log(`     ${osc.length} characters, ${(osc.match(/<member /g) ?? []).length} members`)
 }
-
-// the way out to another editor: it works whatever the warnings
-if (state.canExport) await downloadOsc("osmChange file built from the edit view", "#view-edit .btn-export")
-else console.log("     route unchanged; export from the edit view not exercised")
 
 if (state.canFinish) {
     // the stops are the first tab of the edit view (the tags tab was chosen above)

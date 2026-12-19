@@ -12,7 +12,7 @@ const dotsElement = modalElement.querySelector(".tutorial-dots")
 const indicator = modalElement.querySelector(".tutorial-indicator")
 const backButton = modalElement.querySelector(".tutorial-back")
 const nextButton = modalElement.querySelector(".tutorial-next")
-const nextIcon = nextButton.querySelector(".ph")
+const nextIcon = nextButton.querySelector(".icon")
 
 let current = 0
 let openedOnLoad = false
@@ -49,7 +49,7 @@ const showStep = (index) => {
 
     // after the last step the forward button is a tick, which closes the dialog
     const last = current === steps.length - 1
-    nextIcon.className = `ph ${last ? "ph-checkmark" : "ph-arrow-right"}`
+    nextIcon.textContent = last ? "check" : "arrow_forward"
     nextButton.title = last ? "Done" : "Next"
     nextButton.setAttribute("aria-label", last ? "Done" : "Next step")
 }

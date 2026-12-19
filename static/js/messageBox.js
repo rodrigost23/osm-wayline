@@ -8,7 +8,7 @@ const messageModalBody = messageModalSelector.querySelector(".modal-body")
 const messageModalFooter = messageModalSelector.querySelector(".modal-footer")
 
 // The symbol in front of the title, by colour.
-const ICONS = { danger: "x", success: "checkmark", warning: "warning" }
+const ICONS = { danger: "close", success: "check", warning: "warning" }
 // colours that white text cannot be read on
 const LIGHT = new Set(["warning"])
 
@@ -26,7 +26,7 @@ export const showMessage = (color, title, body, { actions = [] } = {}) => {
     messageModalHeader.classList.add(`bg-${color}`)
     messageModalHeader.classList.toggle("text-white", !LIGHT.has(color))
     messageModalHeader.classList.toggle("text-dark", LIGHT.has(color))
-    const icon = ICONS[color] ? `<span class="ph ph-${ICONS[color]}" aria-hidden="true"></span> ` : ""
+    const icon = ICONS[color] ? `<span class="icon" aria-hidden="true">${ICONS[color]}</span> ` : ""
     messageModalTitle.innerHTML = icon + title
     messageModalBody.innerHTML = body
 
