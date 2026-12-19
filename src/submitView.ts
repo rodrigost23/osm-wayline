@@ -200,12 +200,18 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
                     target="_blank" rel="noopener">${letter}</a>`
                 : `<span class="stop-badge stop-badge-missing" title="${missingTitle}">${letter}</span>`
 
+        // the stop area, as a relation to link to: the platform's, else the stop position's
+        const stopArea = (collection: StopCollection): StopElement | null => {
+            const area = collection.platform?.stopArea ?? collection.stop?.stopArea ?? null
+            return area === null ? null : { type: "relation", id: area }
+        }
+
         // the spine of the route runs through the numbers: not above the first, nor under the last
         const item = createElementFromHTML(`
         <div class="route-summary-item${index === 0 ? " route-summary-item-first" : ""}${index === data.busStops.length - 1 ? " route-summary-item-last" : ""}">
             <button type="button" class="stop-icon"><span class="stop-number">${index + 1}</span><span class="icon">check</span></button>
             <div class="stop-name">${styleStopName(stopNameHtml(collection))}</div>
-            <div class="stop-info">${badge(collection.stop, "S", "stop-info-stop", "This stop has a stopping position", "No stopping position")}${badge(collection.platform, "P", "stop-info-platform", "This stop has a platform", "No platform")}</div>
+            <div class="stop-info">${badge(collection.stop, "S", "stop-info-stop", "This stop has a stopping position", "No stopping position")}${badge(collection.platform, "P", "stop-info-platform", "This stop has a platform", "No platform")}${badge(stopArea(collection), "A", "stop-info-area", "This stop is in a stop area", "No stop area")}</div>
         </div>`)
 
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked

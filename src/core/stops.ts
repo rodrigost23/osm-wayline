@@ -31,6 +31,8 @@ export type StopElement = {
     groupName?: string
     highway?: string | null
     public_transport?: string
+    // the stop area relation it is a member of, if any
+    stopArea?: number | null
     // a platform mapped as a way: its points (see engine/stops.ts)
     outline?: [number, number][] | undefined
 }

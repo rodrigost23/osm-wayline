@@ -24,6 +24,8 @@ export type Stop = {
     groupName: string
     highway: string | null
     public_transport: string
+    // the stop area relation it is a member of, or null
+    stopArea: number | null
     // a platform mapped as a way: its points, to draw it as the line it is
     // and to measure to its nearest point (see nearestOnOutline)
     outline?: LatLng[]
@@ -77,7 +79,7 @@ export const roleDisagrees = (role: string, kind: string): boolean => {
 const compareStrings = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
 // data: an element with lat, lon and tags, as Overpass returns it
-export const stopFromData = (data: { id: number; type: string; lat: number; lon: number; tags: Tags }): Stop => {
+export const stopFromData = (data: { id: number; type: string; lat: number; lon: number; tags: Tags; stopArea?: number }): Stop => {
     const tags = data.tags
 
     let name = (tags["name"] ?? "").trim()
@@ -113,6 +115,7 @@ export const stopFromData = (data: { id: number; type: string; lat: number; lon:
         groupName: groupName,
         highway: tags["highway"] ?? null,
         public_transport: tags["public_transport"],
+        stopArea: data.stopArea ?? null,
     }
 }
 

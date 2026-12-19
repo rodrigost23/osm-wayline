@@ -22,7 +22,8 @@ import type { TurnRestriction } from "./turnRestrictions.ts"
 // for. A way or relation output with its center has it under "center", which
 // preprocessElements copies into lat and lon. One output with its geometry
 // (out geom) has its "bounds" instead, and a way its points under "geometry".
-type Tagged = { type: string; id: number; tags: Tags }
+// stopArea: the stop area relation the element is a member of, if any (see mergeRelationsTags)
+type Tagged = { type: string; id: number; tags: Tags; stopArea?: number }
 export type WayElement = Tagged & { nodes: number[] }
 export type NodeElement = { type: string; id: number; lat: number; lon: number }
 type Point = { lat: number; lon: number }
@@ -309,6 +310,8 @@ const mergeRelationsTags = (relations: RelationElement[], elements: Tagged[], ro
             const element = elementMap.get(memberKey(member))
             if (!element) continue // outside of the downloaded area
             element.tags = { ...relation.tags, ...element.tags, public_transport: publicTransport }
+            // the lowest id wins where a stop is in more than one stop area
+            element.stopArea ??= relation.id
         }
     }
 }

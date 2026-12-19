@@ -1719,6 +1719,16 @@
   color: var(--wl-primary);
 }
 
+.stop-info-area {
+  background: var(--wl-stop-area-bg);
+  color: var(--wl-stop-area-fg);
+}
+
+.stop-info-area:hover {
+  background: var(--wl-stop-area-hover);
+  color: var(--wl-stop-area-fg);
+}
+
 /* A member of the relation that the route cannot use as it is, in its place among the stops: a
    red row with a "!" on a red spine, what is wrong with it, and Replace and Remove, after the
    design's stop list. */
