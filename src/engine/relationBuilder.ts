@@ -554,7 +554,8 @@ export type ChangeSummary = {
         reordered: boolean
     }
     // the ways cut: those that keep their id with fewer nodes, and the new ways made of the rest
-    ways: { modified: number; created: number }
+    // (modified: the ids of the first kind)
+    ways: { modified: string[]; created: number }
     // other relations that hold a way that is cut, and are changed to hold its pieces
     relationsUpdated: number
 }
@@ -746,7 +747,7 @@ export const buildOsmChangeWithSummary = async (
             .filter((key) => tagsBefore[key] !== tags[key])
             .map((key) => ({ key, before: tagsBefore[key] ?? null, after: tags[key] ?? null })),
         members: summarizeMembers(membersBefore, relationData.member),
-        ways: { modified: change.osmChange.modify.way.length, created: change.osmChange.create.way.length },
+        ways: { modified: change.osmChange.modify.way.map((way) => String(way["@id"])), created: change.osmChange.create.way.length },
         // the relation itself is the last of the relations the change modifies
         relationsUpdated: change.osmChange.modify.relation.length - 1,
     }

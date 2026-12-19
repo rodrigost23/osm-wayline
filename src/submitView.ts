@@ -376,27 +376,34 @@ type ReviewLine = { kind: "add" | "del" | "note"; text: string }
 // edits: the route also puts the members in order, and can change the tags.
 type Summary = MethodResult<"review_osm_change">
 
-const memberText = (member: { type: string; ref: string; role: string }): string => `${member.type}/${member.ref}${member.role ? ` (${member.role})` : ""}`
+// A member as the design writes it: "node 4091283 (role: stop)". A way that is made by cutting
+// another has an id that is not yet its own (a negative one): "new way".
+const memberText = ({ type, ref, role }: { type: string; ref: string; role: string }): string =>
+    `${type === "way" && ref.startsWith("-") ? "new way" : `${type} ${ref}`}${role ? ` (role: ${role})` : ""}`
 
-const summaryLines = (summary: Summary): { tags: ReviewLine[]; members: ReviewLine[] } => {
-    const tags = summary.tags.flatMap(({ key, before, after }): ReviewLine[] => [
-        ...(before !== null ? [{ kind: "del" as const, text: `${key}=${before}` }] : []),
-        ...(after !== null ? [{ kind: "add" as const, text: `${key}=${after}` }] : []),
-    ])
+// The rows of the change, in the order a reader looks for them: the tags, the members (a role that
+// changes is the row it was and the row it is), the ways that are cut, the other relations; and
+// how many changes they are (a role that changes is one change, two rows).
+const summaryLines = (summary: Summary): { lines: ReviewLine[]; count: number } => {
     const { added, removed, roleChanged, reordered } = summary.members
-    const members: ReviewLine[] = [
+    const cut = summary.ways.modified
+    const lines: ReviewLine[] = [
+        ...summary.tags.flatMap(({ key, before, after }): ReviewLine[] => [
+            ...(before !== null ? [{ kind: "del" as const, text: `${key}=${before}` }] : []),
+            ...(after !== null ? [{ kind: "add" as const, text: `${key}=${after}` }] : []),
+        ]),
         ...removed.map((member): ReviewLine => ({ kind: "del", text: memberText(member) })),
+        ...roleChanged.flatMap(({ type, ref, before, after }): ReviewLine[] => [
+            { kind: "del", text: memberText({ type, ref, role: before }) },
+            { kind: "add", text: memberText({ type, ref, role: after }) },
+        ]),
         ...added.map((member): ReviewLine => ({ kind: "add", text: memberText(member) })),
-        ...roleChanged.map(({ type, ref, before, after }): ReviewLine => ({ kind: "note", text: `${type}/${ref}: role "${before}" → "${after}"` })),
-        ...(reordered ? [{ kind: "note" as const, text: "The members are put in the route's order" }] : []),
-        ...(summary.ways.modified + summary.ways.created > 0
-            ? [{ kind: "note" as const, text: `Ways are cut where the route uses part of them: ${summary.ways.modified} changed, ${summary.ways.created} new` }]
-            : []),
-        ...(summary.relationsUpdated > 0
-            ? [{ kind: "note" as const, text: `${summary.relationsUpdated} other ${summary.relationsUpdated === 1 ? "relation holds" : "relations hold"} a way that is cut, and ${summary.relationsUpdated === 1 ? "is" : "are"} updated` }]
-            : []),
+        ...(reordered ? [{ kind: "note" as const, text: "members put in the route's order" }] : []),
+        ...cut.map((id): ReviewLine => ({ kind: "add", text: `split way ${id}` })),
+        ...(summary.relationsUpdated > 0 ? [{ kind: "note" as const, text: `${summary.relationsUpdated} other ${summary.relationsUpdated === 1 ? "relation" : "relations"} updated for the split ways` }] : []),
     ]
-    return { tags, members }
+    const count = summary.tags.length + removed.length + roleChanged.length + added.length + (reordered ? 1 : 0) + cut.length
+    return { lines, count }
 }
 
 const reviewBlock = (lines: ReviewLine[], className: string, label: string): HTMLElement | null => {
@@ -497,22 +504,17 @@ const renderReview = (ask = true): void => {
 
     const edits = session.changeLabels.map((label): ReviewLine => ({ kind: "note", text: label }))
     const worked = summary !== null ? summaryLines(summary) : null
-    const tags = worked?.tags ?? []
-    const members = worked?.members ?? []
     const waiting = summary === null && summaryProblem === null && session.route !== null
-    const count = worked ? new Set(tags.map(({ text }) => text.split("=")[0])).size + members.length : edits.length
+    // the engine's account of the change; the edits made stand in for it while it is worked out
+    // and when it cannot be
+    const count = worked ? worked.count : edits.length
+    const lines = worked ? worked.lines : edits
     reviewName.textContent = waiting ? "Working out the changes…" : count === 0 ? "No changes" : count === 1 ? "1 change" : `${count} changes`
     reviewNone.classList.toggle("d-none", waiting || count !== 0 || summaryProblem !== null)
 
     const problem: ReviewLine[] = summaryProblem === null ? [] : [{ kind: "note", text: `The change could not be worked out: ${summaryProblem}` }]
-    reviewDiff.replaceChildren(
-        ...[
-            reviewBlock(problem, "review-problem", "Problem"),
-            reviewBlock(tags, "review-tags", "Tags"),
-            reviewBlock(members, "review-members", "Members"),
-            reviewBlock(edits, "review-edits", "Edits made"),
-        ].filter((block) => block !== null),
-    )
+    const box = reviewBlock([...problem, ...lines], "review-changes", "Changes")
+    reviewDiff.replaceChildren(...(box ? [box] : []))
 
     const errors = session.route?.warnings.filter((warning) => warning.severity === SEVERITY_HIGH).length ?? 0
     reviewErrors.classList.toggle("d-none", errors === 0)
