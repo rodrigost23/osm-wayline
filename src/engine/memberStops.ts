@@ -8,22 +8,35 @@
 // are shown and can be kept, changed or removed like any other stop. What is
 // read here is the same for both download sources.
 import { center } from "./geo.ts"
+import type { LatLng } from "./geo.ts"
 import { gatherLimited } from "./openstreetmap.ts"
+import type { OpenStreetMap } from "./openstreetmap.ts"
+import type { OsmRelation } from "./osm.ts"
 import { PLATFORM, STOP_POSITION, isStopRole, memberKey, typedId } from "./stops.ts"
+import type { Tags } from "./tags.ts"
+
+export type StopKind = typeof PLATFORM | typeof STOP_POSITION
+
+// A member stop as the download gives stops.
+export type MemberStop = { type: string; id: number; lat: number; lon: number; tags: Tags }
+
+// An element as the OpenStreetMap API gives it.
+type ApiElement = { type: string; id: number; tags?: Tags; nodes?: number[] }
+type ApiNode = ApiElement & { lat: number; lon: number }
 
 // Whether a member is a platform or a stop position: by its tags (a bus stop
 // is a platform), and when they do not say, by its role. null: neither.
-export const memberStopKind = (tags, role) => {
-    const publicTransport = tags.public_transport
+export const memberStopKind = (tags: Tags, role: string): StopKind | null => {
+    const publicTransport = tags["public_transport"]
     if (publicTransport === PLATFORM || publicTransport === STOP_POSITION) return publicTransport
-    if (tags.highway === "bus_stop" || tags.highway === "platform" || tags.railway === "platform") return PLATFORM
-    if (tags.railway === "tram_stop") return STOP_POSITION
+    if (tags["highway"] === "bus_stop" || tags["highway"] === "platform" || tags["railway"] === "platform") return PLATFORM
+    if (tags["railway"] === "tram_stop") return STOP_POSITION
     if (/^platform(_|$)/.test(role)) return PLATFORM
     if (/^stop(_|$)/.test(role)) return STOP_POSITION
     return null
 }
 
-const ascending = (a, b) => a - b
+const ascending = (a: number, b: number): number => a - b
 
 // The relation's members that are stops or platforms, as the download gives
 // stops: { type, id, lat, lon, tags }, with the kind in tags.public_transport.
@@ -33,38 +46,38 @@ const ascending = (a, b) => a - b
 // are not roads. A road is never a stop, whatever its role: it stays a way
 // member, with its role. A member that is gone is left out; a failed read
 // fails the whole.
-export const fetchMemberStops = async (osm, relation, roadIds) => {
+export const fetchMemberStops = async (osm: OpenStreetMap, relation: Pick<OsmRelation, "members">, roadIds: Set<number>): Promise<MemberStop[]> => {
     // the role of each member: a stop or platform role if it has one
-    const roles = new Map()
+    const roles = new Map<string, string>()
     for (const member of relation.members ?? []) {
         const key = memberKey(member)
         const known = roles.get(key)
         if (known === undefined || (!isStopRole(known) && isStopRole(member.role))) roles.set(key, member.role)
     }
-    const roleOf = (element) => roles.get(typedId(element)) ?? ""
+    const roleOf = (element: ApiElement): string => roles.get(typedId(element)) ?? ""
 
-    const wanted = { node: [], way: [], relation: [] }
-    for (const [key, role] of roles) {
-        const [type, ref] = key.split("/")
+    const wanted: Record<"node" | "way" | "relation", number[]> = { node: [], way: [], relation: [] }
+    for (const [key] of roles) {
+        const [type, ref] = key.split("/") as [string, string]
         const id = Number(ref)
         if (!(type in wanted) || (type === "way" && roadIds.has(id))) continue
-        wanted[type].push(id)
+        wanted[type as keyof typeof wanted].push(id)
     }
 
-    const kindOf = (element) => memberStopKind(element.tags ?? {}, roleOf(element))
+    const kindOf = (element: ApiElement): StopKind | null => memberStopKind(element.tags ?? {}, roleOf(element))
 
-    const ways = wanted.way.length > 0 ? await osm.fetchElements("ways", wanted.way) : new Map()
-    const relations = wanted.relation.length > 0 ? await osm.fetchElements("relations", wanted.relation) : new Map()
+    const ways: Map<number, ApiElement> = wanted.way.length > 0 ? await osm.fetchElements("ways", wanted.way) : new Map()
+    const relations: Map<number, ApiElement> = wanted.relation.length > 0 ? await osm.fetchElements("relations", wanted.relation) : new Map()
     const stopWays = [...ways.values()].filter((way) => kindOf(way) !== null).sort((a, b) => a.id - b.id)
     const stopRelations = [...relations.values()].filter((r) => kindOf(r) !== null).sort((a, b) => a.id - b.id)
 
     const nodeIds = [...wanted.node, ...stopWays.flatMap((way) => way.nodes ?? [])]
-    const nodes = nodeIds.length > 0 ? await osm.fetchElements("nodes", nodeIds) : new Map()
+    const nodes: Map<number, ApiNode> = nodeIds.length > 0 ? await osm.fetchElements("nodes", nodeIds) : new Map()
     // relations shown as a point (multipolygon platforms); rare, so one call each
     const fulls = await gatherLimited(stopRelations.map((r) => () => osm.getRelationFull(r.id)))
 
-    const result = []
-    const add = (element, latLng) => {
+    const result: MemberStop[] = []
+    const add = (element: ApiElement, latLng: LatLng | null): void => {
         const kind = kindOf(element)
         if (kind === null || latLng === null) return
         result.push({ type: element.type, id: element.id, lat: latLng[0], lon: latLng[1], tags: { ...element.tags, public_transport: kind } })
@@ -75,6 +88,6 @@ export const fetchMemberStops = async (osm, relation, roadIds) => {
         if (node) add(node, [node.lat, node.lon])
     }
     for (const [i, r] of stopRelations.entries()) add(r, center((fulls[i] ?? []).filter((e) => e.type === "node")))
-    for (const way of stopWays) add(way, center((way.nodes ?? []).map((n) => nodes.get(n)).filter(Boolean)))
+    for (const way of stopWays) add(way, center((way.nodes ?? []).map((n) => nodes.get(n)).filter(Boolean) as ApiNode[]))
     return result
 }

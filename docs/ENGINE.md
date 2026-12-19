@@ -63,9 +63,9 @@ it:
 | Subject | File |
 |---|---|
 | What is downloaded for a route, the track a tram route runs on, how `oneway` tags are read, merging download cells | [overpass.js](../src/engine/overpass.js), [postpass.js](../src/engine/postpass.js) |
-| The relation's own stops and platforms, whatever the download found | [memberStops.js](../src/engine/memberStops.js) |
+| The relation's own stops and platforms, whatever the download found | [memberStops.ts](../src/engine/memberStops.ts) |
 | Pairing stop positions with platforms, and which of them are on the route | [stops.ts](../src/engine/stops.ts) |
-| The path search: which paths it looks at, what makes one better than another, turning round, and the order of stops along the path | [route.js](../src/engine/route.js), [stopsOnPath.js](../src/engine/stopsOnPath.js) |
+| The path search: which paths it looks at, what makes one better than another, turning round, and the order of stops along the path | [route.js](../src/engine/route.js), [stopsOnPath.ts](../src/engine/stopsOnPath.ts) |
 | Turn-round points: where the route turns round and drives back the way it came. The map's turning circles, a way the relation lists twice in a row, and the points the user marks | [turnPoints.ts](../src/engine/turnPoints.ts), [route.js](../src/engine/route.js) |
 | Turn restrictions: which hold for a bus, and how they are read from the download. The route breaks one only to reach its end or a member stop, and then with a warning | [turnRestrictions.ts](../src/engine/turnRestrictions.ts), [route.js](../src/engine/route.js) |
 | The member list: its order, stop roles, a stop listed at both ends of a roundtrip, members that were not loaded. The osmChange | [relationBuilder.js](../src/engine/relationBuilder.js) |
@@ -113,7 +113,7 @@ relation works like this
 
 1. The relation and its member ways come from the OpenStreetMap API, which gives the area to
    download. So do the relation's own stops and platforms, as with Overpass
-   ([memberStops.js](../src/engine/memberStops.js)).
+   ([memberStops.ts](../src/engine/memberStops.ts)).
 2. Three SQL queries ask Postpass for ids only: the ways a bus or tram can use, the objects that
    may be stops or platforms, and the stop areas they belong to. For a bus route a fourth asks
    for the turn restrictions of those ways.

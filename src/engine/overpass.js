@@ -486,7 +486,7 @@ export class Overpass {
     // version: the relation's version, so that a changed relation is not
     // answered from the cache. memberStops: (Set of the OSM ids of the ways
     // downloaded as roads) -> promise of the relation's own stops and
-    // platforms, as the download gives stops (see memberStops.js). They are
+    // platforms, as the download gives stops (see memberStops.ts). They are
     // shown whatever their name, kind or place. memberWays: the OSM ids of the
     // relation's route ways (its way members that are not stops or platforms),
     // which are loaded when they are roads, whatever their access tags (see

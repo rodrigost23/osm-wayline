@@ -5,7 +5,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createEngine } from "../src/engine/engine.js"
-import { memberStopKind } from "../src/engine/memberStops.js"
+import { memberStopKind } from "../src/engine/memberStops.ts"
 import { buildMembers, keepHiddenMembers } from "../src/engine/relationBuilder.js"
 import { buildStopCollections, stopFromData } from "../src/engine/stops.ts"
 import { parseXml } from "../src/engine/xml.ts"

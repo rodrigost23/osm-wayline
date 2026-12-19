@@ -5,7 +5,7 @@ import { test } from "node:test"
 import { bboxContains } from "../src/engine/geo.ts"
 import { optimizeCellsAndGetBbs } from "../src/engine/overpass.js"
 import { connectedComponents } from "../src/engine/spatial.ts"
-import { sortStopsOnPath } from "../src/engine/stopsOnPath.js"
+import { sortStopsOnPath } from "../src/engine/stopsOnPath.ts"
 import { makeRandom } from "./support/random.ts"
 
 const GRID = 0.01
