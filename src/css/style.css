@@ -1552,7 +1552,7 @@
   bottom: 0;
   left: calc(16px + 12px - 2px); /* the middle of the 24px number, less half the line */
   width: 4px;
-  background: var(--wl-primary);
+  background: var(--route-colour, var(--wl-primary));
 }
 
 .route-summary-item-first::before {
@@ -1659,7 +1659,7 @@
 /* a number not checked yet has the ring of the route */
 .route-summary-item:not(.route-summary-item-checked) .stop-icon {
   border-width: 2px;
-  border-color: var(--wl-primary);
+  border-color: var(--route-colour, var(--wl-primary));
 }
 
 .route-summary-item .stop-icon .icon,

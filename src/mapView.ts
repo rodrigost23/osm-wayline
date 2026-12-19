@@ -290,6 +290,16 @@ const setHoveredPair = (position: number | null): void => {
     if (ready && position !== null) for (const source of PAIR_PARTS) map.setFeatureState({ source, id: position }, { hover: true })
 }
 
+// The stop under the pointer, whether or not it has a pair: its platform pin turns opaque
+// (see the stops layers, which read pinHover; the pair's ring keeps to hover).
+let hoveredPin: number | null = null
+const setHoveredPin = (position: number | null): void => {
+    if (position === hoveredPin) return
+    if (ready && hoveredPin !== null) map.removeFeatureState({ source: "stops", id: hoveredPin })
+    hoveredPin = position
+    if (ready && position !== null) map.setFeatureState({ source: "stops", id: position }, { pinHover: true })
+}
+
 let tooltip: (() => void) | null = null
 let tooltipStop: MapStop | null = null
 const hideTooltip = () => {
@@ -311,6 +321,7 @@ map.on("mousemove", (e) => {
     const target = pick(e.point)
     setHoveredWay(target?.way ? target.way.id : null)
     setHoveredPair(target?.stop && (target.stop.line || target.stop.stopAt) ? shownStops.indexOf(target.stop) : null)
+    setHoveredPin(target?.stop ? shownStops.indexOf(target.stop) : null)
     if (target?.stop) showTooltip(target.stop)
     else hideTooltip()
     map.getCanvas().style.cursor = target ? "pointer" : ""
@@ -319,6 +330,7 @@ map.on("mousemove", (e) => {
 map.on("mouseout", () => {
     setHoveredWay(null)
     setHoveredPair(null)
+    setHoveredPin(null)
     hideTooltip()
 })
 
@@ -557,6 +569,8 @@ const redrawOnDensityChange = () => {
 }
 
 const hover: ExpressionSpecification = ["boolean", ["feature-state", "hover"], false]
+// the stop under the pointer, paired or not (see setHoveredPin)
+const pinHovered: ExpressionSpecification = ["boolean", ["feature-state", "pinHover"], false]
 const isMember: ExpressionSpecification = ["boolean", ["get", "member"], false]
 
 mapReady.then(async () => {
@@ -691,7 +705,8 @@ const addOverlay = () => {
             filter: onSide,
             ...zoom,
             layout: line,
-            paint: { "line-color": pairColor(), "line-width": 2, "line-dasharray": [1.5, 1] },
+            // dashes are in units of the line's width: equal dashes and gaps, so that the gaps show
+            paint: { "line-color": pairColor(), "line-width": 2.5, "line-dasharray": [1.25, 1.25] },
         })
         addOverlayLayer({
             id: `platform-ways-${side}`,
@@ -724,6 +739,17 @@ const addOverlay = () => {
                 "circle-stroke-color": stopPositionColor(),
             },
         })
+        // behind a platform not on the route: its pin's background, which is see-through, turns
+        // solid under the pointer
+        if (side === "off")
+            addOverlayLayer({
+                id: "platform-backdrop-off",
+                type: "circle",
+                source: "stops",
+                filter: ["all", onSide, isPlatform],
+                ...zoom,
+                paint: { "circle-radius": 11, "circle-color": palette().stopFill, "circle-opacity": ["case", pinHovered, 1, 0] },
+            })
         addOverlayLayer({ id: `stops-${side}`, type: "symbol", source: "stops", filter: ["all", onSide, isPlatform], ...zoom, layout: { ...icon, "icon-image": ["get", "icon"] } })
     }
     addOverlayLayer({ id: "endpoints", type: "symbol", source: "endpoints", layout: { ...icon, "icon-image": ["get", "icon"] } })
@@ -753,10 +779,10 @@ const addOverlay = () => {
 // it uses goes deeper
 const otherColor = (): ExpressionSpecification => ["case", hover, palette().otherHover, palette().other]
 const memberColor = (): ExpressionSpecification => ["case", hover, darken(routeColour(), 0.75), routeColour()]
-// The tether and circle of a pair: blue (the design's colour for what is selected) when the
-// route calls there, grey when not, and amber under the pointer, as the ring round its pin.
+// The tether and circle of a pair: the route's colour when the route calls there, grey when not,
+// and amber under the pointer, as the ring round its pin.
 const PAIR_HOVER = "#ffc107"
-const pairColor = (): ExpressionSpecification => ["case", hover, PAIR_HOVER, isMember, MAP.selected, palette().neutral]
+const pairColor = (): ExpressionSpecification => ["case", hover, PAIR_HOVER, isMember, routeColour(), palette().neutral]
 // a platform mapped as a way: in the colour of the platform pins when the route stops there
 const platformWayColor = (): ExpressionSpecification => ["case", hover, PAIR_HOVER, isMember, platformColour(), palette().neutral]
 // the ring of a stop position on its own: the route's colour when the route stops there
@@ -783,6 +809,9 @@ onDarkBackgroundChange(applyPalette)
 // The route's colour changed (its colour tag was set, changed or taken off): everything in it is
 // drawn again in the new one.
 export const setRouteColour = (value: string | null | undefined): void => {
-    if (!setRouteColourTag(value) || !ready) return
+    const changed = setRouteColourTag(value)
+    // the stop list takes the route's colour too (see --route-colour in style.css)
+    document.documentElement.style.setProperty("--route-colour", routeColour())
+    if (!changed || !ready) return
     recolourPins().then(applyPalette)
 }
