@@ -37,8 +37,9 @@ worker.onmessage = (e) => {
         return
     }
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const { resolve, reject } = pending.get(message.id)!
+    const waiting = pending.get(message.id)
+    if (!waiting) throw new Error(`The engine answered call ${message.id}, which is not waiting`)
+    const { resolve, reject } = waiting
     pending.delete(message.id)
 
     const envelope = message.envelope

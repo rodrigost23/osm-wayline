@@ -148,8 +148,8 @@ const closestWay = (
     let best: { index: number; distance: number } | null = null
     for (const [way, [, index]] of closest) {
         // every way with a candidate coordinate was measured
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const distance = distances.get(way)!
+        const distance = distances.get(way)
+        if (distance === undefined) throw new Error("A way near the point was not measured")
         if (!best || distance < best.distance || (distance === best.distance && index > best.index)) best = { index, distance }
     }
     return best
@@ -207,8 +207,8 @@ export const sortStopsOnPath = (
         if (!alongStopPosition) continue
         const range: [PathWay, number, number] = [way, first, coordinates.length]
         for (const key of new Set(way.latLngs.map(latLngKey))) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            if (waysAt.has(key)) waysAt.get(key)!.push(range)
+            const here = waysAt.get(key)
+            if (here) here.push(range)
             else waysAt.set(key, [range])
         }
     }

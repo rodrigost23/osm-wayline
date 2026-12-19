@@ -475,8 +475,11 @@ const pinTexts = new Map<string, string>() // name -> the file's text, of the pi
 // Draws the pins of the route's stops again in the current colour.
 const recolourPins = async (): Promise<void> => {
     loadedPins = await Promise.all(
-        // TODO(ts-migration): cast to LoadedPin, not checked; a value is asserted not to be null or undefined, not checked
-        loadedPins.map(async (pin) => (pinTexts.has(pin[0]) ? ([pin[0], await imageOfSvg(colouredPin(pinTexts.get(pin[0])!), pin[0]), ...pin.slice(2)] as LoadedPin) : pin)),
+        loadedPins.map(async (pin) => {
+            const text = pinTexts.get(pin[0])
+            // TODO(ts-migration): cast to LoadedPin, not checked
+            return text !== undefined ? ([pin[0], await imageOfSvg(colouredPin(text), pin[0]), ...pin.slice(2)] as LoadedPin) : pin
+        }),
     ).catch((error) => {
         console.error(error)
         return loadedPins

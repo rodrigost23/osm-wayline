@@ -30,7 +30,7 @@ export type StopElement = MemberStop & { center?: Point; bounds?: Bbox }
 export type RelationElement = Tagged & { members: OsmMember[] }
 
 // A piece of a way, cut where it meets others (see organizeWays).
-type WayPiece = Omit<WayElement, "id"> & { id: string; turnInPlaceStart: boolean; turnInPlaceEnd: boolean }
+type WayPiece = Omit<WayElement, "id"> & { id: string; turnInPlaceStart: boolean; turnInPlaceEnd: boolean; connectedTo: Set<string> }
 
 // The grid cells downloaded so far, a set for each download, and the
 // editing session they were downloaded in.
@@ -319,8 +319,7 @@ const splitWayOnIntersection = (way: WayElement, nodeCounts: Map<number, number>
     for (const node of way.nodes) {
         current.push(node)
         // every node of the ways is counted
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (nodeCounts.get(node)! > 1 && current.length > 1) {
+        if ((nodeCounts.get(node) ?? 0) > 1 && current.length > 1) {
             segments.push(current)
             current = [node]
         }
@@ -330,19 +329,15 @@ const splitWayOnIntersection = (way: WayElement, nodeCounts: Map<number, number>
 }
 
 // Cuts the ways at the nodes they share. Returns:
-//   pieces: the ways' pieces, with "id" and "nodes" replaced, and turnInPlaceStart/End
-//   connectedTo: Map of piece id -> Set of the piece ids it shares a node with
+//   pieces: the ways' pieces, with "id" and "nodes" replaced, turnInPlaceStart/End,
+//           and connectedTo: the Set of the piece ids it shares a node with
 //   idMap: Map of OSM way id -> piece ids, in order
-const organizeWays = (
-    ways: WayElement[],
-    turnInPlaceNodes: Set<number>,
-): { pieces: WayPiece[]; connectedTo: Map<string, Set<string>>; idMap: Map<number, string[]> } => {
+const organizeWays = (ways: WayElement[], turnInPlaceNodes: Set<number>): { pieces: WayPiece[]; idMap: Map<number, string[]> } => {
     const nodeCounts = new Map<number, number>()
     for (const way of ways) for (const node of way.nodes) nodeCounts.set(node, (nodeCounts.get(node) ?? 0) + 1)
 
-    const nodeToPieces = new Map<number, Set<string>>()
+    const nodeToPieces = new Map<number, Set<WayPiece>>()
     const pieces: WayPiece[] = []
-    const connectedTo = new Map<string, Set<string>>()
     const idMap = new Map<number, string[]>()
 
     for (const way of ways) {
@@ -360,29 +355,27 @@ const organizeWays = (
                 turnInPlaceStart: turnInPlaceNodes.has(segment[0]!),
                 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 turnInPlaceEnd: turnInPlaceNodes.has(segment[segment.length - 1]!),
+                connectedTo: new Set<string>(),
             })
             pieceIds.push(id)
-            connectedTo.set(id, new Set())
         }
     }
 
     for (const piece of pieces) {
         for (const node of piece.nodes) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            if (nodeCounts.get(node)! <= 1) continue
+            // every node of the ways is counted
+            if ((nodeCounts.get(node) ?? 0) <= 1) continue
             let others = nodeToPieces.get(node)
-            if (!others) nodeToPieces.set(node, (others = new Set<string>()))
+            if (!others) nodeToPieces.set(node, (others = new Set<WayPiece>()))
             for (const other of others) {
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                connectedTo.get(piece.id)!.add(other)
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                connectedTo.get(other)!.add(piece.id)
+                piece.connectedTo.add(other.id)
+                other.connectedTo.add(piece.id)
             }
-            others.add(piece.id)
+            others.add(piece)
         }
     }
 
-    return { pieces, connectedTo, idMap }
+    return { pieces, idMap }
 }
 
 // Removes duplicates (the last one wins) and puts the center of ways and
@@ -687,14 +680,14 @@ export class Overpass {
         const nodesMap = new Map(nodeElements.map((e) => [e.id, e]))
         const turnInPlaceNodes = new Set(turnInPlaceElements.map((e) => e.id))
 
-        const { pieces, connectedTo, idMap } = organizeWays(roadElements, turnInPlaceNodes)
+        const { pieces, idMap } = organizeWays(roadElements, turnInPlaceNodes)
 
         const ways = new Map<string, DownloadedWay>()
         for (const piece of pieces) {
             const latLngs = piece.nodes.map((nodeId): LatLng => {
                 // the nodes of the ways are downloaded
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                const node = nodesMap.get(nodeId)!
+                const node = nodesMap.get(nodeId)
+                if (!node) throw new Error(`Node ${nodeId} of way ${piece.id} was not downloaded`)
                 return [node.lat, node.lon]
             })
             if (!isLine(latLngs)) throw new Error("A way needs at least two nodes")
@@ -706,8 +699,7 @@ export class Overpass {
                 roundabout: isRoundabout(piece.tags),
                 nodes: piece.nodes,
                 latLngs: latLngs,
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                connectedTo: [...connectedTo.get(piece.id)!],
+                connectedTo: [...piece.connectedTo],
                 turn_in_place_start: piece.turnInPlaceStart,
                 turn_in_place_end: piece.turnInPlaceEnd,
                 length: length,
@@ -816,8 +808,8 @@ export class Overpass {
         const relations = new Map<number, XmlParent[]>()
         const ways: Parents["ways"] = new Map()
         for (const wayId of wayIds) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const entry = entries.get(wayId)!
+            const entry = entries.get(wayId)
+            if (!entry) throw new Error(`The parents of way ${wayId} were not found`)
             if (entry.relations.length > 0) relations.set(wayId, entry.relations)
             for (const [id, way] of entry.ways) ways.set(id, way)
         }

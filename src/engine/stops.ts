@@ -328,9 +328,9 @@ export const buildStopCollections = (stops: Stop[], memberKeys: Set<string> = ne
 
         // discard unnamed if in area with named; never discard platforms, or
         // the relation's own stops
-        if (nameGroups.size > 1 && nameGroups.has("")) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const unnamed = nameGroups.get("")!.filter((s) => s.public_transport === PLATFORM || memberKeys.has(typedId(s)))
+        const unnamedGroup = nameGroups.get("")
+        if (nameGroups.size > 1 && unnamedGroup) {
+            const unnamed = unnamedGroup.filter((s) => s.public_transport === PLATFORM || memberKeys.has(typedId(s)))
             if (unnamed.length > 0) nameGroups.set("", unnamed)
             else nameGroups.delete("")
         }
@@ -362,8 +362,9 @@ export const buildStopCollections = (stops: Stop[], memberKeys: Set<string> = ne
 
             for (const [expandKey, matches] of expandData) {
                 const expandNumbers = extractNumbers(expandKey)
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                const expandGroup = nameGroups.get(expandKey)!
+                // a group is only taken out once it has been expanded
+                const expandGroup = nameGroups.get(expandKey)
+                if (!expandGroup) throw new Error(`The name group ${expandKey} is gone before it was expanded`)
                 const expandKinds = new Set(expandGroup.map((s) => s.public_transport))
                 let expanded = false
 
@@ -388,8 +389,9 @@ export const buildStopCollections = (stops: Stop[], memberKeys: Set<string> = ne
 
                 for (const [targetKey] of matches) {
                     if (!canExpandInto(targetKey) || (inOrderToo && reordered(expandKey, targetKey))) continue
-                    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                    nameGroups.get(targetKey)!.push(...expandGroup)
+                    const targetGroup = nameGroups.get(targetKey)
+                    if (!targetGroup) throw new Error(`The name group ${targetKey} is gone`)
+                    targetGroup.push(...expandGroup)
                     expanded = true
                 }
 
@@ -420,10 +422,17 @@ export const buildStopCollections = (stops: Stop[], memberKeys: Set<string> = ne
             for (const x of unnamedMembers)
                 for (const y of members) {
                     if (y.public_transport === x.public_transport) continue
+                    // every one of them is in a name group, which has its kinds
                     const yKey = groupOf.get(y)
-                    // two unnamed ones: the pair once
-                    // TODO(ts-migration): cast to string, not checked; a value is asserted not to be null or undefined, not checked
-                    if (yKey === "" ? typedId(y) < typedId(x) : kindsOf.get(yKey as string)!.has(x.public_transport)) continue
+                    if (yKey === undefined) throw new Error(`Stop ${typedId(y)} is in no name group`)
+                    if (yKey === "") {
+                        // two unnamed ones: the pair once
+                        if (typedId(y) < typedId(x)) continue
+                    } else {
+                        const yKinds = kindsOf.get(yKey)
+                        if (!yKinds) throw new Error(`The name group ${yKey} has no kinds`)
+                        if (yKinds.has(x.public_transport)) continue
+                    }
                     const distance = haversineDistance(x.latLng, y.latLng)
                     if (distance <= BUS_COLLECTION_SEARCH_AREA) candidates.push([distance, x, y])
                 }
@@ -451,9 +460,9 @@ export const buildStopCollections = (stops: Stop[], memberKeys: Set<string> = ne
         // add it to the relation. What finds no match stands alone, so that
         // every one of them can be chosen
         // (https://github.com/watmildon/humPTy-osm/issues/20).
-        if (nameGroups.has("")) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const unnamed = nameGroups.get("")!.sort((a, b) => compareStrings(typedId(a), typedId(b)))
+        const unnamedLeft = nameGroups.get("")
+        if (unnamedLeft) {
+            const unnamed = unnamedLeft.sort((a, b) => compareStrings(typedId(a), typedId(b)))
             nameGroups.delete("")
             const others = unnamed.filter((s) => !memberKeys.has(typedId(s)))
             const stopPositions = others.filter((s) => s.public_transport === STOP_POSITION)

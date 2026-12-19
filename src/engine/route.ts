@@ -216,17 +216,19 @@ export const buildGraph = (ways: Map<string, RouteWay>): Graph => {
             for (const connectedId of way.connectedTo) {
                 const connected = ways.get(connectedId)
                 if (!connected) continue // not a member
+                // every member is in the graph
+                const connectedNodes = graph.get(connectedId)
+                if (!connectedNodes) throw new Error(`Way ${connectedId} is not in the graph`)
                 // entered at its first node it is driven forwards, at its last backwards
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                if (sameLatLng(latLng, connected.latLngs[0]) && connected.oneway !== -1) connections.push(graph.get(connectedId)!.start)
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                else if (sameLatLng(latLng, last(connected.latLngs)) && connected.oneway !== 1) connections.push(graph.get(connectedId)!.end)
+                if (sameLatLng(latLng, connected.latLngs[0]) && connected.oneway !== -1) connections.push(connectedNodes.start)
+                else if (sameLatLng(latLng, last(connected.latLngs)) && connected.oneway !== 1) connections.push(connectedNodes.end)
             }
             return connections
         }
 
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const { start, end } = graph.get(way.id)!
+        const nodes = graph.get(way.id)
+        if (!nodes) throw new Error(`Way ${way.id} is not in the graph`)
+        const { start, end } = nodes
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const closed = sameLatLng(way.latLngs[0], last(way.latLngs))
 
@@ -351,8 +353,8 @@ const stopId = (entry: StopOnPath): string => typedId(bestOf(entry.collection)!)
 const turnRules = (graph: Graph, restrictions: Pick<TurnRestriction, "id" | "kind" | "from" | "via" | "to">[]): Rules => {
     const rules: Rules = new Map()
     const add = (node: GraphNode, rule: Rule): void => {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (rules.has(node)) rules.get(node)!.push(rule)
+        const nodeRules = rules.get(node)
+        if (nodeRules) nodeRules.push(rule)
         else rules.set(node, [rule])
     }
 
@@ -396,16 +398,17 @@ const nodesOnTheWay = (graph: Graph, from: GraphNode[], endWayId: string): Set<G
         if (reached.has(node)) continue
         reached.add(node)
         for (const next of node.opposite.connectedTo) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            if (before.has(next)) before.get(next)!.push(node)
+            const nextBefore = before.get(next)
+            if (nextBefore) nextBefore.push(node)
             else before.set(next, [node])
             todo.push(next)
         }
     }
 
     const onTheWay = new Set<GraphNode>()
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const { start, end } = graph.get(endWayId)!
+    const endNodes = graph.get(endWayId)
+    if (!endNodes) throw new Error(`The end way ${endWayId} is not a member`)
+    const { start, end } = endNodes
     todo = [start, end].filter((node) => reached.has(node))
     while (todo.length > 0) {
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
@@ -641,10 +644,10 @@ const search = (
 
     // the start way is driven in the directions it may be: forwards from its
     // first node, backwards from its last (https://github.com/watmildon/humPTy-osm/issues/36)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const startWay = ways.get(startWayId)!
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const { start, end } = graph.get(startWayId)!
+    const startWay = ways.get(startWayId)
+    const startNodes = graph.get(startWayId)
+    if (!startWay || !startNodes) throw new Error(`The start way ${startWayId} is not a member`)
+    const { start, end } = startNodes
     const from: GraphNode[] = []
     if (startWay.oneway !== -1) from.push(start)
     if (startWay.oneway !== 1) from.push(end)
@@ -683,8 +686,11 @@ const search = (
 // ways: Map of id -> way, the members only.
 // -> { ways: [{ way, reversed_latLngs }], latLngs, busStops, tags }
 export const finalizeRoute = (found: Pick<FoundRoute, "path" | "visitedStops">, ways: Map<string, RouteWay>, collections: Collection[], tags: Tags): Route => {
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const routeWays = found.path.map(([wayId, forward]) => ({ way: ways.get(wayId)!, reversed_latLngs: !forward }))
+    const routeWays = found.path.map(([wayId, forward]) => {
+        const way = ways.get(wayId)
+        if (!way) throw new Error(`Way ${wayId} of the path is not a member`)
+        return { way, reversed_latLngs: !forward }
+    })
 
     const latLngs: LatLng[] = []
     for (const [i, routeWay] of routeWays.entries()) {
@@ -699,8 +705,9 @@ export const finalizeRoute = (found: Pick<FoundRoute, "path" | "visitedStops">, 
 
     // in the order in which the route reaches them
     for (const [id] of [...found.visitedStops].sort((a, b) => a[1] - b[1])) {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        let collection = collectionById.get(id)!
+        const reached = collectionById.get(id)
+        if (!reached) throw new Error(`Stop ${id} that the path reaches is not one of the stops`)
+        let collection = reached
         // a stop position that the route does not pass over is left out
         if (collection.stop && !onRoute.has(latLngKey(collection.stop.latLng))) collection = { ...collection, stop: null }
         if (!collection.platform && !collection.stop) continue

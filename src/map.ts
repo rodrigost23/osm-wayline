@@ -168,8 +168,9 @@ const asBaseStyle = ({ center, zoom, bearing, pitch, ...style }: StyleJson, attr
 // url -> promise of the style.json; one that failed is fetched again next time
 const fetchedStyles: Map<string, Promise<StyleJson>> = new Map()
 const fetchStyle = (url: string): Promise<StyleJson> => {
-    if (!fetchedStyles.has(url)) {
-        const style = fetch(url).then(
+    let style = fetchedStyles.get(url)
+    if (!style) {
+        style = fetch(url).then(
             async (response) => {
                 if (!response.ok) throw new Error(`Its map style could not be downloaded (HTTP ${response.status}).`)
                 return response.json()
@@ -181,8 +182,7 @@ const fetchStyle = (url: string): Promise<StyleJson> => {
         style.catch(() => fetchedStyles.delete(url))
         fetchedStyles.set(url, style)
     }
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    return fetchedStyles.get(url)!
+    return style
 }
 
 const baseStyle = async (name: BaseLayerName) => {

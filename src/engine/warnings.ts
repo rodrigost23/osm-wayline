@@ -105,14 +105,18 @@ const turnRestrictionWarnings = (
     const named = (id: number): string => (valueOf.has(id) ? `${id} (${valueOf.get(id)})` : String(id))
     // where the from way of the restriction ends
     const turnAt = (id: number): LatLng | null => {
-        const from = restrictions.find((restriction) => restriction.id === id && ways.has(restriction.from[0]))?.from
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        return from ? (from[1] ? lastPoint(ways.get(from[0])!.latLngs) : ways.get(from[0])!.latLngs[0]) : null
+        for (const restriction of restrictions) {
+            if (restriction.id !== id) continue
+            const [fromId, forward] = restriction.from
+            const fromWay = ways.get(fromId)
+            if (fromWay) return forward ? lastPoint(fromWay.latLngs) : fromWay.latLngs[0]
+        }
+        return null
     }
     const collect = (byId: Map<number, string[]>, id: number, wayIds: string[]): void => {
-        if (!byId.has(id)) byId.set(id, [])
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        for (const wayId of wayIds) if (!byId.get(id)!.includes(wayId)) byId.get(id)!.push(wayId)
+        let collected = byId.get(id)
+        if (!collected) byId.set(id, (collected = []))
+        for (const wayId of wayIds) if (!collected.includes(wayId)) collected.push(wayId)
     }
 
     const brokenWays = new Map<number, string[]>()
@@ -137,13 +141,19 @@ const turnRestrictionWarnings = (
             const way = ways.get(to[0])
             if (way && unused.has(way.id) && way.oneway !== (to[1] ? -1 : 1)) collect(avoidedWays, id, [way.id])
         } else if (via.length === 0) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const fromWay = ways.get(from[0])!
+            // the route drives it, so it is a member
+            const fromWay = ways.get(from[0])
+            if (!fromWay) throw new Error(`Way ${from[0]} that the route drives is not a member`)
             const turn = turnAt(id)
             if (turn === null) throw new Error(`the from way of restriction ${id} is not a member`)
             const point = latLngKey(turn)
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const others = fromWay.connectedTo.filter((wayId) => wayId !== to[0] && unused.has(wayId) && entersAt(ways.get(wayId)!, point))
+            const others = fromWay.connectedTo.filter((wayId) => {
+                if (wayId === to[0] || !unused.has(wayId)) return false
+                // the unused ways are members
+                const way = ways.get(wayId)
+                if (!way) throw new Error(`Unused way ${wayId} is not a member`)
+                return entersAt(way, point)
+            })
             if (others.length > 0) collect(avoidedWays, id, others)
         }
     }
@@ -240,8 +250,13 @@ const misplacedEnds = (route: BuiltRoute, ways: Map<string, RouteWay>, unusedWay
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const startWayId = routeIds[0]!
     const endReached = routeIds.includes(endWayId)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const lengthOf = (group: string[]): number => group.reduce((sum, id) => sum + (ways.get(id)!.length ?? 0), 0)
+    // the unused ways are members
+    const lengthOf = (group: string[]): number =>
+        group.reduce((sum, id) => {
+            const way = ways.get(id)
+            if (!way) throw new Error(`Unused way ${id} is not a member`)
+            return sum + (way.length ?? 0)
+        }, 0)
 
     // One of each at most, from the longest group down: two places to end
     // would not say which. On a short route, as a roundtrip that has lost its
@@ -326,17 +341,18 @@ const routeGaps = (route: BuiltRoute, ways: Map<string, RouteWay>, endWayId: str
         }
         pieces.push(piece)
     }
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const from = pieceOf.get(startWayId)!
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const to = pieceOf.get(endWayId)!
+    // every member is in a piece
+    const from = pieceOf.get(startWayId)
+    const to = pieceOf.get(endWayId)
+    if (from === undefined || to === undefined) throw new Error("The start or end way is in no piece")
     if (from === to) return []
 
     // the ends of the ways of each piece, where another piece could have met it
     const endsOf = (piece: string[]): [string, LatLng][] =>
         piece.flatMap((id) => {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const latLngs = ways.get(id)!.latLngs
+            const way = ways.get(id)
+            if (!way) throw new Error(`Way ${id} of a piece is not a member`)
+            const latLngs = way.latLngs
             return [[id, latLngs[0]] as const, [id, lastPoint(latLngs)] as const]
         })
     const ends = pieces.map(endsOf)

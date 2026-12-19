@@ -87,9 +87,9 @@ const cutsOf = (stretches: Stretch[]): Map<number, { count: number; bounds: numb
     const cuts = new Map<number, { count: number; points: Set<number> }>()
     for (const stretch of stretches) {
         if (stretch.id !== undefined) continue
-        if (!cuts.has(stretch.wayId)) cuts.set(stretch.wayId, { count: stretch.count, points: new Set([0, stretch.count]) })
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const { points } = cuts.get(stretch.wayId)!
+        let cut = cuts.get(stretch.wayId)
+        if (!cut) cuts.set(stretch.wayId, (cut = { count: stretch.count, points: new Set([0, stretch.count]) }))
+        const { points } = cut
         points.add(Math.min(stretch.first, stretch.last) - 1)
         points.add(Math.max(stretch.first, stretch.last))
     }
@@ -111,8 +111,10 @@ export const cutMemberIds = (path: PathEntry[]): string[] => {
             result.push(stretch.id)
             continue
         }
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const { bounds } = cuts.get(stretch.wayId)!
+        // every stretch of a way in pieces has its cuts
+        const cut = cuts.get(stretch.wayId)
+        if (!cut) throw new Error(`Way ${stretch.wayId} has no cuts`)
+        const { bounds } = cut
         if (bounds.length === 2) {
             result.push(String(stretch.wayId))
             continue
@@ -171,8 +173,12 @@ export const cutForUpload = (route: { ways: PathEntry[]; extraWaysToUpdate?: Edi
             start = end
             const id = elementId(wayId, k, total)
             // every one is there, as checked above
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            pieces.set(id, { id, nodes: joinedNodes(held.map((editorId) => editorPieces.get(editorId)!)) })
+            const heldPieces = held.map((editorId) => {
+                const piece = editorPieces.get(editorId)
+                if (!piece) throw new Error(`Split ways are not complete: way ${wayId} lacks ${editorId}`)
+                return piece
+            })
+            pieces.set(id, { id, nodes: joinedNodes(heldPieces) })
             numbered.set(k, id)
             for (const editorId of held) pieceOf.set(editorId, id)
         }

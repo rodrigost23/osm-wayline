@@ -119,9 +119,16 @@ const findStartStopWays = (
         if (pieceIds.length === 1) return pieceIds[0]!
 
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        for (const pieceId of [pieceIds[0]!, pieceIds.at(-1)!])
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            if (ways.get(pieceId)!.connectedTo.filter((id) => ways.get(id)!.member).length <= 1) return pieceId
+        for (const pieceId of [pieceIds[0]!, pieceIds.at(-1)!]) {
+            const piece = ways.get(pieceId)
+            if (!piece) throw new Error(`Way ${pieceId} was not downloaded`)
+            const memberNeighbours = piece.connectedTo.filter((id) => {
+                const connected = ways.get(id)
+                if (!connected) throw new Error(`Way ${id} was not downloaded`)
+                return connected.member
+            })
+            if (memberNeighbours.length <= 1) return pieceId
+        }
 
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         return pieceIds[pieceIds.length >> 1]!

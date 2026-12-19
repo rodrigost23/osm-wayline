@@ -34,8 +34,12 @@ export const WAY_ROLES = ["", "forward", "backward", "route"]
 export const relationTurnNodes = (relation: OsmRelation, ways: Map<string, { nodes: number[] }>, idMap: Map<number, string[]>): number[] => {
     const refs = relation.members.filter((m) => m.type === "way" && WAY_ROLES.includes(m.role)).map((m) => m.ref)
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const nodesOf = (ref: number) => (idMap.get(ref) ?? []).flatMap((pieceId) => ways.get(pieceId)!.nodes)
+    const nodesOf = (ref: number) =>
+        (idMap.get(ref) ?? []).flatMap((pieceId) => {
+            const piece = ways.get(pieceId)
+            if (!piece) throw new Error(`Way ${pieceId} is in the way ids but not in the ways`)
+            return piece.nodes
+        })
     // the end of the way that the other way does not touch, or null; nodes is not empty
     const farEnd = (nodes: number[], other: number[]): number | null => {
         const touching = new Set(other)

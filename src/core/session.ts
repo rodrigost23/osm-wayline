@@ -277,11 +277,10 @@ export const createSession = () => {
     return {
         // Returns a function that removes the listener again.
         on<E extends keyof SessionEvents>(event: E, listener: Listener<E>): () => void {
-            if (!listeners.has(event)) listeners.set(event, new Set())
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            listeners.get(event)!.add(listener)
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            return () => listeners.get(event)!.delete(listener)
+            let eventListeners = listeners.get(event)
+            if (!eventListeners) listeners.set(event, (eventListeners = new Set()))
+            eventListeners.add(listener)
+            return () => eventListeners.delete(listener)
         },
 
         get relationId() {

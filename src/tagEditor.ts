@@ -147,10 +147,10 @@ const render = () => {
     for (const row of rows) {
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         if (editing && isNeededTag(session.tags!, row.key) && !wanted.includes(addRow)) wanted.push(addRow)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        shownRows.get(row.key)!.update(row)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        wanted.push(shownRows.get(row.key)!.row)
+        const view = shownRows.get(row.key)
+        if (!view) throw new Error(`The tag ${row.key} has no row`)
+        view.update(row)
+        wanted.push(view.row)
     }
 
     if (!wanted.includes(addRow)) wanted.push(addRow)

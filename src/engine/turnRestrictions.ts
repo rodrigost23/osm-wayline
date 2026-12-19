@@ -73,14 +73,19 @@ export const busRestriction = (tags: Tags): BusRestriction | null => {
 // ways: Map of piece id -> { nodes }; idMap: Map of way id -> its piece ids, in order.
 // Every piece in idMap is in ways, and every piece has nodes.
 export const buildTurnRestrictions = (relations: OsmRelation[], ways: Map<string, { nodes: number[] }>, idMap: Map<number, string[]>): TurnRestriction[] => {
+    const pieceNodes = (pieceId: string): number[] => {
+        const piece = ways.get(pieceId)
+        if (!piece) throw new Error(`Way ${pieceId} is in the way ids but not in the ways`)
+        return piece.nodes
+    }
     // the way's first and last node, or null for a way that is not there or is closed
     const endsOf = (wayId: number): { pieceIds: string[]; first: number; last: number } | null => {
         const pieceIds = idMap.get(wayId)
         if (!pieceIds?.length) return null
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const first = ways.get(pieceIds[0]!)!.nodes[0]!
+        const first = pieceNodes(pieceIds[0]!)[0]!
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const last = ways.get(pieceIds.at(-1)!)!.nodes.at(-1)!
+        const last = pieceNodes(pieceIds.at(-1)!).at(-1)!
         return first === last ? null : { pieceIds, first, last }
     }
     // The piece of the way at the node, driven towards the node (arriving)

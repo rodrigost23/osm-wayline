@@ -319,21 +319,19 @@ export const keepHiddenMembers = (members: RelationMember[], relationMembers: Re
     // the hidden members after each index (-1: at the start)
     const after = new Map<number, RelationMember[]>()
     const seen = new Map<string, number>()
-    const before: string[] = [] // the occurrences of the members before, not hidden
+    let index = -1 // where the last of the members before, not hidden, that is in the list ends
     for (const member of relationMembers) {
         const key = typedId(member)
         const n = seen.get(key) ?? 0
         seen.set(key, n + 1)
         if (!isHidden(member)) {
-            before.push(`${key}#${n}`)
+            const end = ends.get(`${key}#${n}`)
+            if (end !== undefined) index = end
             continue
         }
-        const anchor = before.findLast((occurrence) => ends.has(occurrence))
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const index = anchor === undefined ? -1 : ends.get(anchor)!
-        if (!after.has(index)) after.set(index, [])
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        after.get(index)!.push({ id: member.id, type: member.type, role: member.role })
+        let hidden = after.get(index)
+        if (!hidden) after.set(index, (hidden = []))
+        hidden.push({ id: member.id, type: member.type, role: member.role })
     }
 
     const result = [...(after.get(-1) ?? [])]
@@ -370,13 +368,21 @@ const updateRelationsAfterSplit = (
     const kinds = new Map<number, Kind | null>() // relation id -> its kind, once it has been looked at
 
     // the pieces of each split way, in order, with the ids they get
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const orderedPieces = (wayId: number): string[] => [...piecesByWay.get(wayId)!].sort((a, b) => a[0] - b[0]).map(([, id]) => id)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const pieceLists = new Map<number | string, Piece[]>(splitWays.map((wayId) => [wayId, orderedPieces(wayId).map((id) => ({ id: uniqueIds.get(id) ?? id, nodes: wayById.get(id)!.nodes }))]))
+    const orderedPieces = (wayId: number): string[] => {
+        const numbered = piecesByWay.get(wayId)
+        if (!numbered) throw new Error(`Split way ${wayId} has no pieces`)
+        return [...numbered].sort((a, b) => a[0] - b[0]).map(([, id]) => id)
+    }
+    // the nodes of a piece of a split way
+    const pieceNodes = (pieceId: string): number[] => {
+        const piece = wayById.get(pieceId)
+        if (!piece) throw new Error(`Piece ${pieceId} of a split way is not one of the pieces`)
+        return piece.nodes
+    }
+    const pieceLists = new Map<number | string, Piece[]>(splitWays.map((wayId) => [wayId, orderedPieces(wayId).map((id) => ({ id: uniqueIds.get(id) ?? id, nodes: pieceNodes(id) }))]))
     const nodesOf = (wayId: number | string): number[] | null => {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (pieceLists.has(wayId)) return joinedNodes(pieceLists.get(wayId)!)
+        const pieceList = pieceLists.get(wayId)
+        if (pieceList) return joinedNodes(pieceList)
         const way = parents.ways.get(wayId)
         return way?.nd?.length ? way.nd.map((nd) => Number(nd["@ref"])) : null
     }
@@ -435,9 +441,9 @@ const updateRelationsAfterSplit = (
                 const role = member["@role"]
                 const ordered = [...pieces]
                 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                let firstNode = wayById.get(ordered[0]!)!.nodes[0]!
+                let firstNode = pieceNodes(ordered[0]!)[0]!
                 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                let lastNode = wayById.get(ordered[ordered.length - 1]!)!.nodes.at(-1)!
+                let lastNode = pieceNodes(ordered[ordered.length - 1]!).at(-1)!
 
                 const beforeWay = neighbourWay(memberIndex - 1)
                 const afterWay = neighbourWay(memberIndex + 1)
@@ -461,8 +467,7 @@ const updateRelationsAfterSplit = (
                 // covered before. A circular way goes round once, from where
                 // ringStart says; any other way in order (reversed above to
                 // fit the members around it).
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                const start = firstNode === lastNode ? ringStart(ordered.map((pieceId) => wayById.get(pieceId)!.nodes), beforeWay, afterWay) : 0
+                const start = firstNode === lastNode ? ringStart(ordered.map((pieceId) => pieceNodes(pieceId)), beforeWay, afterWay) : 0
                 for (const pieceId of [...ordered.slice(start), ...ordered.slice(0, start)]) insert(pieceId)
             }
         }
@@ -568,8 +573,10 @@ export const buildOsmChange = async (
     // editor pieces they hold, then any left: where nothing is joined, that
     // is the numbering of the editor pieces
     for (const member of route.members) if (member.type === "way" && pieces.has(String(member.id))) give(String(member.id))
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    for (const way of route.extraWaysToUpdate ?? []) if (pieceOf.has(String(way.id))) give(pieceOf.get(String(way.id))!)
+    for (const way of route.extraWaysToUpdate ?? []) {
+        const pieceId = pieceOf.get(String(way.id))
+        if (pieceId !== undefined) give(pieceId)
+    }
     for (const pieceId of pieces.keys()) give(pieceId)
 
     // TODO(ts-migration): cast to number, not checked
@@ -606,17 +613,20 @@ export const buildOsmChange = async (
 
             // The pieces are of the way as it was downloaded. They replace
             // its nodes, so it must still have those nodes, in that order.
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const numbered = piecesByWay.get(wayId)!
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const downloaded = joinedNodes([...numbered.keys()].sort((a, b) => a - b).map((extraNum) => pieces.get(numbered.get(extraNum)!)!))
+            const numbered = piecesByWay.get(wayId)
+            if (!numbered) throw new Error(`OpenStreetMap sent way ${wayId}, which is not split`)
+            const pieceOfWay = (pieceId: string): { id: string; nodes: number[] } => {
+                const piece = pieces.get(pieceId)
+                if (!piece) throw new Error(`Piece ${pieceId} of way ${wayId} is not one of the pieces`)
+                return piece
+            }
+            const downloaded = joinedNodes([...numbered].sort((a, b) => a[0] - b[0]).map(([, pieceId]) => pieceOfWay(pieceId)))
             const current = [wayData.nd ?? []].flat().map((nd: XmlNd) => Number(nd["@ref"]))
             if (current.length !== downloaded.length || current.some((nodeId, i) => nodeId !== downloaded[i]))
                 throw new ApiError(409, `Conflict: Way ${wayId} was modified on OpenStreetMap after it was downloaded.`, ERROR_WAY_CONFLICT, { type: "way", id: wayId })
 
             for (const [extraNum, pieceId] of numbered) {
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                const piece = pieces.get(pieceId)!
+                const piece = pieceOfWay(pieceId)
                 const newData = { ...wayData, nd: piece.nodes.map((nodeId) => ({ "@ref": nodeId })) }
 
                 if (extraNum === 1) {

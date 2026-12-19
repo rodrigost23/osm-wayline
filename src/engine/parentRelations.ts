@@ -156,9 +156,9 @@ type Junction = { node?: Id; fromEnd?: number | null | undefined; toEnd?: number
 const checkRelation = (kind: Kind, tags: Tags, members: Member[], nodesOf: NodesOf): Problem | { junction: Junction; problem?: undefined } => {
     const byRole = new Map<string, Member[]>()
     for (const member of members) {
-        if (!byRole.has(member.role)) byRole.set(member.role, [])
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        byRole.get(member.role)!.push(member)
+        let withRole = byRole.get(member.role)
+        if (!withRole) byRole.set(member.role, (withRole = []))
+        withRole.push(member)
     }
     const role = (name: string) => byRole.get(name) ?? []
 
@@ -289,10 +289,9 @@ export const updateMembers = (kind: Kind, tags: Tags, members: Member[], nodesOf
     // TODO(ts-migration): cast to { junction: Junction }, not checked
     const { junction } = checked as { junction: Junction }
 
-    // the one piece of a way that starts or ends at the node
-    const pieceAt = (wayId: Id, node: Id | null | undefined): Piece | null => {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const found = pieces.get(wayId)!.filter((piece) => hasEnd(piece.nodes, node))
+    // the one piece of a way that starts or ends at the node, of its pieces
+    const pieceAt = (wayPieces: Piece[], node: Id | null | undefined): Piece | null => {
+        const found = wayPieces.filter((piece) => hasEnd(piece.nodes, node))
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         return found.length === 1 ? found[0]! : null
     }
@@ -300,13 +299,12 @@ export const updateMembers = (kind: Kind, tags: Tags, members: Member[], nodesOf
     const result: Member[] = []
     let changed = false
     for (const member of members) {
-        if (member.type !== "way" || !pieces.has(member.ref)) {
+        const wayPieces = member.type === "way" ? pieces.get(member.ref) : undefined
+        if (!wayPieces) {
             result.push(member)
             continue
         }
         changed = true
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const wayPieces = pieces.get(member.ref)!
 
         if (member.role === "via") {
             // all pieces, in the direction of travel: a via way is on the line
@@ -320,7 +318,7 @@ export const updateMembers = (kind: Kind, tags: Tags, members: Member[], nodesOf
         }
 
         const node = junction.node ?? (member.role === "from" ? junction.fromEnd : junction.toEnd)
-        const piece = pieceAt(member.ref, node)
+        const piece = pieceAt(wayPieces, node)
         if (piece === null) return unsupported(`no single piece of way ${member.ref} meets the junction`)
         result.push({ ...member, ref: piece.id })
     }
