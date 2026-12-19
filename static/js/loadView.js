@@ -50,7 +50,7 @@ const showOpening = (openingId = null) => {
     openingProgress.classList.toggle("view-progress-active", opening)
 
     // while it opens, the rest of the view waits, dimmed
-    for (const element of [findRoutes, entryLists]) {
+    for (const element of [findRoutes, entryLists, draftsElement]) {
         element.inert = opening
         element.classList.toggle("is-waiting", opening)
     }

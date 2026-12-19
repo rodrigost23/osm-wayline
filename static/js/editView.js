@@ -56,25 +56,32 @@ const setFinishButtons = ({ canFinish }) => {
 
 const showDraftNotice = (alertClass, text, { discardButton = false } = {}) => {
     editDraftNotice.innerHTML = ""
-    editDraftNotice.className = `small py-1 px-2 mb-2 alert ${alertClass}`
+    editDraftNotice.className = `alert notice-card ${alertClass}`
 
+    const icon = document.createElement("span")
+    icon.className = "icon"
+    icon.setAttribute("aria-hidden", "true")
+    icon.textContent = alertClass === "alert-warning" ? "warning" : "info"
+
+    const body = document.createElement("div")
+    body.className = "notice-message"
     const message = document.createElement("div")
-    if (alertClass === "alert-warning") message.className = "notice-warning"
     message.innerText = text
-    editDraftNotice.appendChild(message)
+    body.appendChild(message)
 
     if (discardButton) {
         const button = document.createElement("button")
-        button.className = "btn btn-sm btn-outline-danger mt-1"
+        button.className = "btn btn-sm"
         button.innerText = "Discard my changes"
         button.onclick = () => startOver()
-        editDraftNotice.appendChild(button)
+        body.appendChild(button)
     }
+    editDraftNotice.append(icon, body)
 }
 
 const hideDraftNotice = () => {
     editDraftNotice.innerHTML = ""
-    editDraftNotice.className = "small py-1 px-2 mb-2 d-none"
+    editDraftNotice.className = "d-none"
 }
 
 const showRestoredNotice = (draft, currentVersion) => {
@@ -154,7 +161,7 @@ const processDataAge = (data) => {
         return
     }
 
-    editDataAge.innerText = age.text
+    document.getElementById("edit-data-age-text").innerText = age.text
     editDataAge.classList.toggle("d-none", !age.stale)
 }
 
@@ -213,9 +220,14 @@ const removeUnusedWays = (wayIds) => {
 const SEVERITY_TEXT = { [SEVERITY_LOW]: "LOW", [SEVERITY_HIGH]: "HIGH", [SEVERITY_UNCHANGED]: "UNCHANGED" }
 
 // A warning in the list: its message, and the buttons beside it, if any (both HTML).
+const WARNING_ICONS = { LOW: "warning", HIGH: "error", UNCHANGED: "info" }
+
 const warningCard = (severityText, messageHtml, buttonsHtml = "") => {
-    const buttons = buttonsHtml ? `<div class="btn-group-vertical ms-2">${buttonsHtml}</div>` : ""
-    return createElementFromHTML(`<div class="warning warning-${severityText}"><div class="warning-message">${messageHtml}</div>${buttons}</div>`)
+    const buttons = buttonsHtml ? `<div class="warning-actions">${buttonsHtml}</div>` : ""
+    const icon = `<span class="icon" aria-hidden="true">${WARNING_ICONS[severityText] ?? "warning"}</span>`
+    return createElementFromHTML(
+        `<div class="warning warning-${severityText}">${icon}<div class="warning-body"><div class="warning-message">${messageHtml}</div>${buttons}</div></div>`,
+    )
 }
 
 const SHOW_ME = '<button class="btn primary btn-primary">Show me</button>'

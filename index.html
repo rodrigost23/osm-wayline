@@ -116,14 +116,15 @@
               </div>
             </div>
 
-            <!-- the form above stays; only these lists scroll -->
+            <!-- the form above stays; only the routes found scroll -->
             <div class="entry-lists" id="entry-lists">
               <div class="route-list d-none" id="find-routes-list"></div>
+            </div>
 
-              <div class="d-none" id="drafts">
-                <div class="section-label">Unsaved changes</div>
-                <div class="route-list" id="drafts-list"></div>
-              </div>
+            <!-- the unsaved changes stay at the bottom, whatever the list above holds -->
+            <div class="d-none entry-drafts" id="drafts">
+              <div class="section-label">Unsaved changes</div>
+              <div class="route-list" id="drafts-list"></div>
             </div>
           </div>
         </div>
@@ -156,13 +157,17 @@
           <div class="body view-scroll pt-0">
             <!-- the notices and the warnings of the route are at the top of the stops -->
             <div id="edit-panel-stops" role="tabpanel" aria-labelledby="edit-tab-stops">
-              <div class="small py-1 px-2 mb-2 d-none" id="edit-draft-notice"></div>
+              <div class="d-none" id="edit-draft-notice"></div>
 
-              <div class="small py-1 px-2 mb-2 alert alert-warning notice-warning d-none" id="edit-data-age"></div>
+              <div class="alert alert-warning notice-card d-none" id="edit-data-age">
+                <span class="icon" aria-hidden="true">warning</span>
+                <div class="notice-message" id="edit-data-age-text"></div>
+              </div>
 
-              <div class="warning d-none" id="edit-route-progress">
-                <div>Still calculating the route…</div>
-                <button class="btn primary btn-outline-secondary ms-2">Cancel</button>
+              <div class="warning warning-UNCHANGED d-none" id="edit-route-progress">
+                <span class="icon" aria-hidden="true">sync</span>
+                <div class="warning-body"><div class="warning-message">Still calculating the route…</div></div>
+                <button class="btn primary btn-sm">Cancel</button>
               </div>
 
               <div id="edit-warnings"></div>

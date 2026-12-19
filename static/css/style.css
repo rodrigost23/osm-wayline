@@ -414,6 +414,21 @@
   overscroll-behavior: contain;
 }
 
+/* the unsaved changes: pinned under the routes found, never more than a third of the panel (they
+   scroll inside that when there are more) */
+.entry-drafts {
+  flex: none;
+  max-height: 33%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--wl-outline-variant);
+  background: var(--wl-surface);
+}
+
+.entry-drafts .route-list {
+  border-top: 0;
+}
+
 /* what waits while a relation is opened, as in the design: dimmed, except the row that was
    clicked (below) */
 .is-waiting .btn-tonal,
@@ -819,28 +834,62 @@
   text-decoration: line-through;
 }
 
-.warning {
-  background: #f2f2f2;
-  padding: 6px 6px 6px 10px;
-  border: 1px dashed transparent;
-  border-radius: 5px;
+/* THE WARNING CARDS
+   A warning of the route, as the design's banner: a tinted card with a hairline in its own colour,
+   an icon, the message at 12px, and the actions under it. Amber is a warning the route can be
+   uploaded with, red one that stops it, blue (UNCHANGED) a route that is as it was. The colours are
+   the container tokens, so a dark theme follows. */
+.warning,
+.alert.notice-card {
+  --warning-accent: var(--wl-warning);
+  --warning-bg: var(--wl-warning-container);
+  --warning-fg: var(--wl-on-warning-container);
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
+  gap: var(--wl-gutter-sm);
+  margin: 0;
+  padding: var(--wl-gutter-sm) var(--wl-gutter-md);
+  border: 1px solid color-mix(in srgb, var(--warning-accent) 30%, transparent);
+  border-radius: var(--bs-border-radius-md, 6px);
+  background: var(--warning-bg);
+  color: var(--warning-fg);
+  font-size: .75rem;
+  line-height: 16px;
 }
 
-.warning:not(:last-child) {
-  margin-bottom: .5em;
+.warning:not(:last-child),
+.alert.notice-card:not(:last-child) {
+  margin-bottom: var(--wl-gutter-sm);
 }
 
-.warning-message::before,
-.notice-warning::before {
-  content: "";
-  margin-right: .3em;
+.warning-HIGH {
+  --warning-accent: var(--wl-error);
+  --warning-bg: var(--wl-error-container);
+  --warning-fg: var(--wl-on-error-container);
 }
 
-.warning-LOW {
-  color: #f62;
+.warning-UNCHANGED {
+  --warning-accent: var(--wl-primary);
+  --warning-bg: var(--wl-primary-soft);
+  --warning-fg: var(--wl-on-surface);
+}
+
+.warning > .icon,
+.notice-card > .icon {
+  flex: none;
+  /* the icon sits on the first line of the text */
+  margin-top: 0;
+  font-size: 16px;
+  color: var(--warning-accent);
+}
+
+.warning-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.warning-message {
+  overflow-wrap: anywhere;
 }
 
 .warning-members {
@@ -848,23 +897,75 @@
   padding-left: 1.2em;
 }
 
-.warning-HIGH {
-  color: #f22;
-  border-color: #f22;
+.warning-members a {
+  color: inherit;
+  text-decoration: underline;
 }
 
-.warning-UNCHANGED {
-  color: #46f;
+.warning-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wl-gutter-xs, 4px);
+  margin-top: var(--wl-gutter-sm);
 }
 
-.warning .btn.primary {
-  font-size: 0.8em;
-  padding: 0.2em 0.8em;
+/* the actions of a card: small, on the card's own colour, the first one the main one */
+.warning .btn {
+  --bs-btn-padding-x: 10px;
+  --bs-btn-padding-y: 0;
+  --bs-btn-font-size: .75rem;
+  --bs-btn-font-weight: 600;
+  --bs-btn-color: var(--warning-fg);
+  --bs-btn-bg: var(--wl-surface);
+  --bs-btn-border-color: color-mix(in srgb, var(--warning-accent) 30%, transparent);
+  --bs-btn-hover-color: var(--warning-fg);
+  --bs-btn-hover-bg: var(--wl-surface-container);
+  --bs-btn-hover-border-color: color-mix(in srgb, var(--warning-accent) 50%, transparent);
+  --bs-btn-active-color: var(--warning-fg);
+  --bs-btn-active-bg: var(--wl-surface-high);
+  --bs-btn-active-border-color: var(--warning-accent);
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  letter-spacing: .4px;
+  white-space: nowrap;
 }
 
-.warning .btn.secondary {
-  font-size: 0.7em;
-  padding: 0.08em 0.8em;
+.warning .btn.btn-primary {
+  --bs-btn-color: var(--wl-on-primary);
+  --bs-btn-bg: var(--wl-primary);
+  --bs-btn-border-color: var(--wl-primary);
+  --bs-btn-hover-color: var(--wl-on-primary);
+  --bs-btn-hover-bg: var(--wl-primary-hover);
+  --bs-btn-hover-border-color: var(--wl-primary-hover);
+  --bs-btn-active-color: var(--wl-on-primary);
+  --bs-btn-active-bg: var(--wl-primary-hover);
+  --bs-btn-active-border-color: var(--wl-primary-hover);
+}
+
+/* "Still calculating the route…": the card with its one action beside the text */
+#edit-route-progress {
+  align-items: center;
+}
+
+#edit-route-progress .warning-body {
+  flex: 1 1 auto;
+}
+
+/* the notices over the list: the draft that was restored, data that is old, and so on */
+.notice-card .notice-message {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.notice-card .btn {
+  margin-top: var(--wl-gutter-sm);
+}
+
+.alert.notice-card.alert-secondary {
+  --warning-accent: var(--wl-outline);
+  --warning-bg: var(--wl-surface-low);
+  --warning-fg: var(--wl-on-surface-variant);
 }
 
 /* The top of the map, to the right of the panel: the bar of the changes in the middle of what the
@@ -1461,9 +1562,7 @@ body.uploading {
    <span class="icon">undo</span>, and it takes the colour of the text around it. The
    warning and notice marks are the same font in a ::before. */
 
-.icon,
-.warning-message::before,
-.notice-warning::before {
+.icon {
   font-family: "Material Symbols Outlined";
   font-weight: normal;
   font-style: normal;
@@ -1516,14 +1615,6 @@ body.uploading {
 .maplibregl-ctrl-geolocate-background .maplibregl-ctrl-icon::before { color: var(--wl-primary); }
 .maplibregl-ctrl-geolocate-active-error .maplibregl-ctrl-icon::before,
 .maplibregl-ctrl-geolocate-background-error .maplibregl-ctrl-icon::before { color: var(--wl-error); }
-
-.warning-message::before {
-  content: "info";
-}
-
-.notice-warning::before {
-  content: "priority_high";
-}
 
 /* the OpenStreetMap logo is a picture, which the browser leaves as it is: dark on a light
    theme in forced colours, light on a dark one */
