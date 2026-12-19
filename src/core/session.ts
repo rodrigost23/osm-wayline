@@ -32,7 +32,7 @@
 //   epoch     goes up when a relation is opened or closed. Map data is only
 //             taken in during the epoch it was asked for.
 import { buildCalcInput } from "../engine/calcInput.ts"
-import { splitsWays } from "../engine/relationBuilder.js"
+import { splitsWays } from "../engine/relationBuilder.ts"
 import { applyTagChanges, effectiveTagChanges, nameOrRefOf } from "../engine/tags.ts"
 import type { TurnRestriction } from "../engine/turnRestrictions.ts"
 import type { NewDraft } from "./drafts.ts"

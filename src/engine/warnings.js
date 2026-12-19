@@ -25,7 +25,7 @@ import {
 } from "./codes.ts"
 import { latLngKey } from "./geo.ts"
 import { relationLabel } from "./parentRelations.ts"
-import { endsWhereItStarts, isRoundtrip } from "./relationBuilder.js"
+import { endsWhereItStarts, isRoundtrip } from "./relationBuilder.ts"
 import { bestOf, typedId } from "./stops.ts"
 import { sortStopsOnPath } from "./stopsOnPath.ts"
 import { DESCRIPTIVE_KEYS } from "./tags.ts"

@@ -52,7 +52,7 @@ texts are English and for people: tell cases apart by the code. `createEngine({ 
 replaces the network, which is how the tests run it on recorded and made-up data. The parts can
 be used on their own too: [route.ts](../src/engine/route.ts) is the path search,
 [stops.ts](../src/engine/stops.ts) pairs stops with platforms,
-[relationBuilder.js](../src/engine/relationBuilder.js) builds the member list and the
+[relationBuilder.ts](../src/engine/relationBuilder.ts) builds the member list and the
 osmChange.
 
 ## Where the rules are written down
@@ -68,7 +68,7 @@ it:
 | The path search: which paths it looks at, what makes one better than another, turning round, and the order of stops along the path | [route.ts](../src/engine/route.ts), [stopsOnPath.ts](../src/engine/stopsOnPath.ts) |
 | Turn-round points: where the route turns round and drives back the way it came. The map's turning circles, a way the relation lists twice in a row, and the points the user marks | [turnPoints.ts](../src/engine/turnPoints.ts), [route.ts](../src/engine/route.ts) |
 | Turn restrictions: which hold for a bus, and how they are read from the download. The route breaks one only to reach its end or a member stop, and then with a warning | [turnRestrictions.ts](../src/engine/turnRestrictions.ts), [route.ts](../src/engine/route.ts) |
-| The member list: its order, stop roles, a stop listed at both ends of a roundtrip, members that were not loaded. The osmChange | [relationBuilder.js](../src/engine/relationBuilder.js) |
+| The member list: its order, stop roles, a stop listed at both ends of a roundtrip, members that were not loaded. The osmChange | [relationBuilder.ts](../src/engine/relationBuilder.ts) |
 | The relation's tags and the user's changes to them: what a tag can be changed to, what a new key may look like, and that only changed tags are touched on upload | [tags.ts](../src/engine/tags.ts) |
 | How the ways a route uses are cut for upload | [cutWays.ts](../src/engine/cutWays.ts) |
 | The other relations of a way that is cut | [parentRelations.ts](../src/engine/parentRelations.ts) |

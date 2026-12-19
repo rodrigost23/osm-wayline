@@ -11,7 +11,7 @@ export type InputElement = { type: string; id: string | number; member?: boolean
 export type InputCollection = { platform?: InputElement | null | undefined; stop?: InputElement | null | undefined }
 
 // What the user can choose for a stop, which overrides every other rule for
-// its role (relationBuilder.js, buildMembers): served both ways (the plain
+// its role (relationBuilder.ts, buildMembers): served both ways (the plain
 // role), entry only or exit only. A collection carries the choice as
 // `entryExit`; one without it gets its role by those rules.
 export const ENTRY_EXIT_CHOICES = ["entry_and_exit", "entry_only", "exit_only"]

@@ -46,6 +46,7 @@ import type { TurnRestriction } from "./turnRestrictions.ts"
 // backward only, 0 both ways. connectedTo: the ids of the ways it shares a
 // node with. length: in metres.
 export type RouteWay = PathWay & {
+    nodes: number[]
     oneway: number
     roundabout: boolean
     length: number
