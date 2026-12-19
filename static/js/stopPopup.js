@@ -2,13 +2,14 @@
 // there, for a stop on the route, and a button that opens the stop on
 // OpenStreetMap.
 import { typedId } from "./engine/stops.js"
+import { menuDivider, menuHtml, menuItem, setMenuHeading } from "./mapMenu.js"
 import { openInOpenStreetMap, openPopup } from "./map.js"
 
 let closePopup = null
 let entryExitShown = null // the entryExit of the popup that is open, as given
 
 // The choices of entry and exit at a stop (see ENTRY_EXIT_CHOICES), as the popup shows them.
-const CHOICE_TEXT = { entry_and_exit: "Entry and exit", entry_only: "Entry only", exit_only: "Exit only" }
+const CHOICE_TEXT = { entry_and_exit: "Board & exit", entry_only: "Board only (entry_only)", exit_only: "Exit only (exit_only)" }
 
 export function clearBusStopsPopup() {
     closePopup?.()
@@ -31,37 +32,40 @@ export function markEntryExit(choice) {
 // entryExit: for a stop on the route, { choice, choose(choice) }: the choice
 // in effect (or null when it is not known yet), and what to do when the user
 // picks one. null for other stops, which get no choices.
-export function showContextMenu(latLng, stop, entryExit = null) {
+export function showContextMenu(latLng, stop, entryExit = null, position = null) {
     clearBusStopsPopup()
     entryExitShown = entryExit
 
-    // Each button in a box of its own: the popup's button style draws a
-    // line between buttons side by side, which these are not.
+    // the passengers' choices, as radio items: the one in effect is checked, and picking it again changes nothing
     const choices = entryExit
-        ? `
-            <div class="d-grid gap-1 p-2 pb-1" role="group" aria-label="Passengers at this stop">
-                ${Object.entries(CHOICE_TEXT)
-                    .map(([choice, text]) => {
-                        const active = choice === entryExit.choice
-                        return `<div class="d-grid"><button class="btn btn-sm btn-outline-primary${active ? " active" : ""}" data-choice="${choice}" aria-pressed="${active}">${text}</button></div>`
-                    })
-                    .join("")}
-            </div>`
+        ? Object.entries(CHOICE_TEXT)
+              .map(([choice, text]) => {
+                  const active = choice === entryExit.choice
+                  return menuItem({
+                      role: "menuitemradio",
+                      label: text,
+                      className: active ? "is-active active" : "",
+                      trailing: active ? '<span class="material-symbols-outlined map-menu-check" aria-hidden="true">check</span>' : "",
+                      attrs: `data-choice="${choice}" aria-checked="${active}"`,
+                  })
+              })
+              .join("") + menuDivider
         : ""
 
     closePopup = openPopup(
         latLng,
-        `${choices}
-            <div class="btn-group text-center d-flex justify-content-center">
-                <button class="btn btn-sm btn-light d-flex flex-column align-items-center flex-grow-0" id="bs-open-osm">
-                    <img class="mb-1" src="static/img/brands/openstreetmap.svg" width="24" height="24" alt="OpenStreetMap logo">
-                    <div>Inspect</div>
-                </button>
-            </div>`,
-        { className: "popup-sm" },
+        menuHtml(
+            "Stop actions",
+            `${choices}${menuItem({ id: "bs-open-osm", icon: "open_in_new", label: "Inspect in OpenStreetMap" })}`,
+        ),
+        { className: "popup-menu" },
     )
+    // the position on the route, when it is on one, and the name, as the design's "05 · Denfert-Rochereau"
+    const heading = [position ? String(position).padStart(2, "0") : "", stop.name || typedId(stop)].filter(Boolean).join(" · ")
+    setMenuHeading(closePopup.element, heading)
 
-    const openOsmButton = document.getElementById("bs-open-osm")
+    const content = closePopup.element
+    const openOsmButton = content.querySelector("#bs-open-osm")
 
     openOsmButton.onclick = () => {
         openInOpenStreetMap(typedId(stop))
@@ -69,7 +73,7 @@ export function showContextMenu(latLng, stop, entryExit = null) {
     }
 
     // picking the choice in effect changes nothing
-    for (const button of document.querySelectorAll("button[data-choice]")) {
+    for (const button of content.querySelectorAll("button[data-choice]")) {
         button.onclick = () => {
             const choice = button.dataset.choice
             const changed = choice !== entryExit.choice

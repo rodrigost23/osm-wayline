@@ -140,6 +140,6 @@ setMapHandlers({
               }
             : null
         choicesFor = entryExit ? index : null
-        showContextMenu(latLng, stop, entryExit)
+        showContextMenu(latLng, stop, entryExit, entryExit ? index + 1 : null)
     },
 })

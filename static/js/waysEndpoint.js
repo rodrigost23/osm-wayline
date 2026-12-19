@@ -1,10 +1,11 @@
 // The line of the calculated route on the map, its start, its end and its
 // turn-round points, and the menu on a way that sets them.
 import { endpointEntry, turnEntry } from "./core/history.js"
+import { menuDivider, menuHtml, menuItem, setMenuHeading } from "./mapMenu.js"
 import { endpointPositions, nearerEnd, nodeLatLng } from "./core/wayPieces.js"
 import { baseWayId } from "./engine/elementId.js"
 import { openInOpenStreetMap, openPopup } from "./map.js"
-import { pinSource, showEndpoints, showRoute, showTurnPoints } from "./mapView.js"
+import { showEndpoints, showRoute, showTurnPoints } from "./mapView.js"
 import { session } from "./session.js"
 
 let closePopup = null
@@ -64,15 +65,12 @@ function clearPopup() {
 export function showContextMenu(latLng, way) {
     clearPopup()
 
-    const inspectButton = `
-        <button class="btn btn-sm btn-light d-flex flex-column align-items-center" id="ep-open-osm">
-            <img class="mb-1" src="static/img/brands/openstreetmap.svg" width="24" height="24" alt="OpenStreetMap logo">
-            <div>Inspect</div>
-        </button>`
+    const inspectItem = menuItem({ id: "ep-open-osm", icon: "open_in_new", label: "Inspect in OpenStreetMap" })
 
     if (!way.member) {
-        closePopup = openPopup(latLng, `<div class="btn-group text-center">${inspectButton}</div>`, { className: "popup-sm" })
-        document.getElementById("ep-open-osm").onclick = () => inspect(way)
+        closePopup = openPopup(latLng, menuHtml("Way actions", inspectItem), { className: "popup-menu" })
+        setMenuHeading(closePopup.element, `way ${baseWayId(way.id)}`)
+        closePopup.element.querySelector("#ep-open-osm").onclick = () => inspect(way)
         return
     }
 
@@ -86,32 +84,26 @@ export function showContextMenu(latLng, way) {
           ? "The route no longer turns round at the nearer end of this road"
           : "The route may turn round at the nearer end of this road and drive back along it"
 
-    // The map's own copies of the pins, already loaded, so they show at once.
     closePopup = openPopup(
         latLng,
-        `
-            <div class="btn-group text-center">
-                <button class="btn btn-sm btn-light d-flex flex-column align-items-center" id="ep-set-start">
-                    <img class="mb-1" src="${pinSource("start")}" width="24" height="24" alt="">
-                    <div>Set <b>START</b></div>
-                </button>
-                <button class="btn btn-sm btn-light d-flex flex-column align-items-center" id="ep-set-stop">
-                    <img class="mb-1" src="${pinSource("finish")}" width="24" height="24" alt="">
-                    <div>Set <b>END</b></div>
-                </button>
-                <button class="btn btn-sm btn-light d-flex flex-column align-items-center" id="ep-set-turn" title="${turnTitle}"${canTurn ? "" : " disabled"}>
-                    <img class="mb-1" src="${pinSource("turn")}" width="24" height="24" alt="">
-                    <div>${turns ? "Remove" : "Add"} <b>U-TURN</b></div>
-                </button>
-                ${inspectButton}
-            </div>`,
-        { className: "popup-sm" },
+        menuHtml(
+            "Way actions",
+            `${menuItem({ id: "ep-set-start", icon: "start", label: "Set as start of route", className: "is-start" })}
+             ${menuItem({ id: "ep-set-stop", icon: "sports_score", label: "Set as end of route", className: "is-end" })}
+             ${menuItem({ id: "ep-set-turn", icon: "u_turn_left", label: `${turns ? "Remove" : "Add"} U-turn`, attrs: `title="${turnTitle}"${canTurn ? "" : " disabled"}` })}
+             ${menuDivider}
+             ${inspectItem}`,
+        ),
+        { className: "popup-menu" },
     )
+    setMenuHeading(closePopup.element, `way ${baseWayId(way.id)}`)
 
-    const setStartButton = document.getElementById("ep-set-start")
-    const setStopButton = document.getElementById("ep-set-stop")
-    const setTurnButton = document.getElementById("ep-set-turn")
-    const openOsmButton = document.getElementById("ep-open-osm")
+    // scoped to this popup, not the document, as the menus of the map are closed and opened again
+    const content = closePopup.element
+    const setStartButton = content.querySelector("#ep-set-start")
+    const setStopButton = content.querySelector("#ep-set-stop")
+    const setTurnButton = content.querySelector("#ep-set-turn")
+    const openOsmButton = content.querySelector("#ep-open-osm")
 
     setStartButton.onclick = () => {
         clearPopup()

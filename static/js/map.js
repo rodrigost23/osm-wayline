@@ -320,13 +320,16 @@ export const fitToBounds = (bounds) => {
 
 // --- popups ---
 
-// A popup with the given HTML at a position. Returns a function that closes it.
+// A popup with the given HTML at a position. Returns a function that closes it, which has the
+// popup's element as `element`, so that its contents can be wired up without a document-wide lookup.
 export const openPopup = (latLng, html, { className = "", closeOnClick = true, offset = 0, anchor } = {}) => {
     const popup = new maplibregl.Popup({ closeButton: false, closeOnClick, className, offset, anchor, maxWidth: "none" })
         .setLngLat(toLngLat(latLng))
         .setHTML(html)
         .addTo(map)
-    return () => popup.remove()
+    const close = () => popup.remove()
+    close.element = popup.getElement()
+    return close
 }
 
 // --- controls ---

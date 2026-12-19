@@ -225,6 +225,118 @@
   border-left: 1px solid #ddd;
 }
 
+/* the right-click menus of the map, after "Way actions" and "Stop and platform actions" */
+.popup-menu .maplibregl-popup-content {
+  min-width: 224px;
+  max-width: 320px;
+  padding: 6px;
+  border-radius: 8px;
+  background: var(--wl-surface);
+  box-shadow: 0 12px 32px -6px rgba(15, 23, 42, .14);
+}
+
+.map-menu {
+  display: flex;
+  flex-direction: column;
+}
+
+.map-menu-heading {
+  padding: 6px 10px;
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--wl-on-surface-variant);
+  font-family: var(--bs-font-monospace);
+  font-size: .75rem;
+  line-height: 16px;
+}
+
+.map-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wl-gutter-sm);
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--bs-border-radius-sm);
+  background: transparent;
+  color: var(--wl-on-surface);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.map-menu-item:hover:not(:disabled),
+.map-menu-item:focus-visible {
+  background: var(--wl-surface-container);
+}
+
+.map-menu-item:focus-visible {
+  outline: 2px solid var(--wl-primary);
+  outline-offset: -2px;
+}
+
+.map-menu-item:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.map-menu-label {
+  display: flex;
+  align-items: center;
+  gap: var(--wl-gutter-sm);
+}
+
+.map-menu-label .material-symbols-outlined,
+.map-menu-label > svg {
+  flex: none;
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: var(--wl-primary);
+}
+
+.map-menu-item.is-start .material-symbols-outlined {
+  color: var(--wl-success);
+}
+
+.map-menu-item.is-end .material-symbols-outlined {
+  color: var(--wl-error);
+}
+
+.map-menu-item.is-active {
+  color: var(--wl-primary);
+  font-weight: 600;
+}
+
+/* the choice in effect is checked on the right, as on the design's stop list row menu */
+.map-menu-check {
+  font-size: 16px;
+  color: var(--wl-primary);
+}
+
+.map-menu-note {
+  font-family: var(--bs-font-monospace);
+  font-size: .75rem;
+  color: var(--wl-on-surface-variant);
+}
+
+.map-menu-note.is-done {
+  color: var(--wl-success);
+}
+
+.map-menu-divider {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--wl-surface-container);
+}
+
+.travel-either {
+  font-family: var(--bs-font-monospace);
+}
+
 #menu {
   z-index: 1000;
   position: absolute;
