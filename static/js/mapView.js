@@ -3,16 +3,19 @@
 // show; nothing here decides anything about the route.
 import { STOP_KINDS } from "./core/stops.js"
 import { addOverlayLayer, isDarkBackground, map, mapReady, onDarkBackgroundChange, openPopup, toLngLat, UNDER_LABELS } from "./map.js"
+import { darken, platformColour, readableOnColour, routeColour, setRouteColourTag } from "./mapStyle.js"
 
 // The colours that depend on the background: over a dark one, what is drawn
-// dark on a light one would be lost, and is drawn light instead.
+// dark on a light one would be lost, and is drawn light instead. The route's own colour (its
+// colour tag, see mapStyle.js) is the same on both: it is what a member way, a stop's ring and
+// the arrowheads on the route are drawn in.
 const PALETTES = {
-    light: { other: "#444", otherHover: "#000", otherArrow: "#000", memberHover: "darkred", checkedRing: "#1b1b1b" },
-    dark: { other: "#c8c8c8", otherHover: "#fff", otherArrow: "#fff", memberHover: "#ffa07a", checkedRing: "#f2f2f2" },
+    light: { other: "#444", otherHover: "#000", otherArrow: "#000", checkedRing: "#1b1b1b" },
+    dark: { other: "#c8c8c8", otherHover: "#fff", otherArrow: "#fff", checkedRing: "#f2f2f2" },
 }
 const palette = () => (isDarkBackground() ? PALETTES.dark : PALETTES.light)
 
-const MEMBER_WIDTH = 7
+const MEMBER_WIDTH = 8
 const OTHER_WIDTH = 5
 const HOVER_EXTRA_WIDTH = 2
 
@@ -96,11 +99,7 @@ export const showTurnPoints = (latLngs) => {
 
 // The calculated route, drawn as a line of dashes moving along it; null for none.
 export const showRoute = (latLngs) => {
-    data.route = collection(
-        latLngs?.length > 1 ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: latLngs.map(toLngLat) } }] : [],
-    )
-    push("route")
-    routeShown = data.route.features.length > 0
+    routePoints = latLngs?.length > 1 ? latLngs.map(toLngLat) : null
     animateRoute()
 }
 
@@ -225,53 +224,111 @@ const lessThan = (a, b) => {
 
 // --- the moving dashes of the route ---
 
-const ROUTE_WIDTH = 4
-const ROUTE_OPACITY = 0.75
-const DASH = 22 / ROUTE_WIDTH // in line widths
-const GAP = 20 / ROUTE_WIDTH
-// A period of the dashes is DASH_STEPS steps of DASH_INTERVAL. Every step
-// draws the map twice (MapLibre follows each style change with one more
-// frame), so fewer steps per second cost less; 28 steps of 50 ms are smoother
-// at about twice the cost.
-const DASH_STEPS = 14
-const DASH_INTERVAL = 100 // ms
+// White dashes flow along the route, over its line, the way an ant trail does. MapLibre cannot
+// offset a dash pattern, so each frame the dashes are worked out again on the screen: along the
+// route in pixels, so they keep their size whatever the zoom, and drawn as a line of their own.
+// They move a fixed distance per cycle, the cycle taking 1 + 3500 / (3 * zoom) seconds, where the
+// distance is the map's normalised diagonal: the same speed across the map at any zoom.
+const FLOW_DELAY = 3500
+const DASH_PERIOD_PX = 32
+const DASH_ON_PX = 12
+const FLOW_WIDTH = 2.5
+const FLOW_OPACITY = 0.72
 
-// The dashes, moved forward by a part (0..1) of their period.
-const dashArray = (part) => {
-    const offset = part * (DASH + GAP)
-    return offset <= GAP ? [0, offset, DASH, GAP - offset] : [offset - GAP, GAP, DASH - (offset - GAP)]
+let routePoints = null // [lng, lat] along the route, or null for none
+let dashPhase = 0
+let dashLast = null
+let dashFrame = null
+
+// pixels the dashes move per second, at the map's current zoom (Leaflet's zoom is MapLibre's plus one)
+const flowSpeed = () => {
+    const { clientWidth, clientHeight } = map.getContainer()
+    const diagonal = Math.hypot(clientWidth, clientHeight) / Math.SQRT2
+    const zoom = Math.max(map.getZoom() + 1, 1)
+    return diagonal / (1 + FLOW_DELAY / (3 * zoom))
 }
 
-// The route is drawn by one layer per step, each with its dashes a little
-// further on, and only one of them is visible. Changing the dashes of a layer
-// makes MapLibre rebuild the whole source; changing its opacity is cheap, and
-// a layer that cannot be seen is not drawn at all.
-const routeLayer = (step) => `route-${step}`
+// the index of the first distance in `cumulative` that is above `distance`
+const firstIndexAbove = (cumulative, distance) => {
+    let low = 0
+    let high = cumulative.length
+    while (low < high) {
+        const mid = (low + high) >> 1
+        if (cumulative[mid] <= distance) low = mid + 1
+        else high = mid
+    }
+    return low
+}
 
-let dashStep = 0
-const showDashStep = (step) => {
-    // After the graphics context is lost the layers are gone for a while, and
-    // they come back as they were, so the step must not move on without them.
-    if (!map.getLayer(routeLayer(dashStep))) return
-    map.setPaintProperty(routeLayer(dashStep), "line-opacity", 0)
-    dashStep = step
-    map.setPaintProperty(routeLayer(dashStep), "line-opacity", ROUTE_OPACITY)
+// the point at a distance along the line, between the vertices either side of it
+const pointAt = (points, cumulative, distance) => {
+    const index = Math.min(Math.max(firstIndexAbove(cumulative, distance) - 1, 0), points.length - 2)
+    const span = cumulative[index + 1] - cumulative[index]
+    const t = span > 0 ? (distance - cumulative[index]) / span : 0
+    return {
+        x: points[index].x + (points[index + 1].x - points[index].x) * t,
+        y: points[index].y + (points[index + 1].y - points[index].y) * t,
+    }
+}
+
+const flowDashes = () => {
+    const points = routePoints.map((lngLat) => map.project(lngLat))
+    const cumulative = [0]
+    for (let i = 1; i < points.length; i++) cumulative.push(cumulative[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y))
+    const total = cumulative.at(-1)
+
+    const dashes = []
+    for (let start = dashPhase - DASH_PERIOD_PX; start < total; start += DASH_PERIOD_PX) {
+        const from = Math.max(0, start)
+        const to = Math.min(total, start + DASH_ON_PX)
+        if (to - from < 0.5) continue
+
+        const inside = points.slice(firstIndexAbove(cumulative, from), firstIndexAbove(cumulative, to))
+        const line = [pointAt(points, cumulative, from), ...inside, pointAt(points, cumulative, to)]
+        dashes.push(
+            line.map((point) => {
+                const at = map.unproject([point.x, point.y])
+                return [at.lng, at.lat]
+            }),
+        )
+    }
+    return dashes
+}
+
+const drawFlow = () => {
+    data.route = collection(
+        routePoints?.length > 1 ? [{ type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: flowDashes() } }] : [],
+    )
+    push("route")
+}
+
+const flowFrame = (now) => {
+    dashFrame = requestAnimationFrame(flowFrame)
+    if (dashLast !== null) dashPhase = (dashPhase + ((now - dashLast) / 1000) * flowSpeed()) % DASH_PERIOD_PX
+    dashLast = now
+    drawFlow()
 }
 
 // The dashes stand still for those who ask for less motion, and nothing runs
-// while there is no route or the page cannot be seen.
+// while there is no route or the page cannot be seen. Still, they are drawn
+// again as the map moves, since they are worked out on the screen.
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)")
-let routeShown = false
-let dashTimer = null
 const animateRoute = () => {
-    const on = ready && routeShown && !reduceMotion.matches && !document.hidden
-    if (!on) {
-        clearInterval(dashTimer)
-        dashTimer = null
-    } else if (dashTimer === null) dashTimer = setInterval(() => showDashStep((dashStep + 1) % DASH_STEPS), DASH_INTERVAL)
+    const on = ready && routePoints !== null && !reduceMotion.matches && !document.hidden
+    if (on) {
+        dashFrame ??= requestAnimationFrame(flowFrame)
+        return
+    }
+    if (dashFrame !== null) cancelAnimationFrame(dashFrame)
+    dashFrame = null
+    dashLast = null
+    drawFlow()
 }
 reduceMotion.addEventListener("change", animateRoute)
 document.addEventListener("visibilitychange", animateRoute)
+map.on("move", () => {
+    if (dashFrame === null && routePoints !== null) drawFlow()
+})
 
 // --- images and layers ---
 
@@ -303,22 +360,51 @@ const arrowImage = (color, density, size = 12) => {
 }
 
 // An SVG file, ready to be drawn.
-const loadSvg = async (url) => {
-    // The file is fetched and handed over as a data: URL that says it is SVG,
-    // so that it also works on a server that does not send the SVG content
-    // type. (Not a blob: URL, which the page's content security policy blocks.)
+const fetchSvgText = async (url) => {
     const response = await fetch(url)
     if (!response.ok) throw new Error(`Could not load ${url} (${response.status})`)
-    const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(await response.text())}`
+    return response.text()
+}
+
+// The text of an SVG file, ready to be drawn. It is handed over as a data: URL that says it is
+// SVG, so that it also works on a server that does not send the SVG content type. (Not a blob:
+// URL, which the page's content security policy blocks.)
+const imageOfSvg = async (text, name) => {
+    const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`
 
     // not image.decode(): Firefox refuses to decode SVG that way
     const image = new Image()
     await new Promise((resolve, reject) => {
         image.onload = resolve
-        image.onerror = () => reject(new Error(`Could not read ${url}`))
+        image.onerror = () => reject(new Error(`Could not read ${name}`))
         image.src = dataUrl
     })
     return image
+}
+
+const loadSvg = async (url) => imageOfSvg(await fetchSvgText(url), url)
+
+// The pins of the stops on the route are filed in green; they are drawn in the platform colour
+// (the route's colour tag, or blue), with a glyph that reads on it.
+const FILED_PIN_FILL = "#0a9a1c"
+const isRoutePin = (name) => STOP_KINDS.some((kind) => name === stopImage(kind, true))
+const colouredPin = (text) => {
+    const fill = platformColour()
+    const glyph = readableOnColour(fill)
+    const coloured = text.replaceAll(`fill="${FILED_PIN_FILL}"`, `fill="${fill}"`)
+    return glyph === "#fff" ? coloured : coloured.replaceAll('<path fill="#fff"', `<path fill="${glyph}"`)
+}
+const pinTexts = new Map() // name -> the file's text, of the pins that are coloured
+
+// Draws the pins of the route's stops again in the current colour.
+const recolourPins = async () => {
+    loadedPins = await Promise.all(
+        loadedPins.map(async (pin) => (pinTexts.has(pin[0]) ? [pin[0], await imageOfSvg(colouredPin(pinTexts.get(pin[0])), pin[0]), ...pin.slice(2)] : pin)),
+    ).catch((error) => {
+        console.error(error)
+        return loadedPins
+    })
+    drawImages()
 }
 
 // A loaded SVG file as a square image, size pixels wide.
@@ -334,14 +420,14 @@ const svgImage = (image, size, density) => {
 const PINS = [
     ...STOP_KINDS.map((kind) => [stopImage(kind, true), `static/img/pins/stop_${kind}_on.svg`, 26]),
     ["stop-off", "static/img/pins/stop_off.svg", 22, "static/img/pins/stop_off_dark.svg"],
-    ["start", "static/img/pins/start.svg", 26],
-    ["finish", "static/img/pins/finish.svg", 26],
+    ["start", "static/img/pins/start.svg", 24],
+    ["finish", "static/img/pins/finish.svg", 24],
     ["turn", "static/img/pins/turn.svg", 22],
 ]
 
 // [image name, colour]
 const arrows = () => [
-    ["arrow-member", "darkred"],
+    ["arrow-member", darken(routeColour())],
     ["arrow-other", palette().otherArrow],
 ]
 
@@ -386,10 +472,12 @@ mapReady.then(async () => {
     // a pin that cannot be loaded is missing from the map; the rest still works
     const pins = await Promise.all(
         PINS.map(([name, url, size, darkUrl]) =>
-            Promise.all([loadSvg(url), darkUrl && loadSvg(darkUrl)]).then(
-                ([image, dark]) => [name, image, size, dark],
-                (error) => console.error(error),
-            ),
+            Promise.all([fetchSvgText(url), darkUrl && loadSvg(darkUrl)])
+                .then(async ([text, dark]) => {
+                    if (isRoutePin(name)) pinTexts.set(name, text)
+                    return [name, await imageOfSvg(isRoutePin(name) ? colouredPin(text) : text, name), size, dark]
+                })
+                .catch((error) => console.error(error)),
         ),
     )
     loadedPins = pins.filter(Boolean)
@@ -468,22 +556,14 @@ const addOverlay = () => {
         },
         paint: { "icon-opacity": ["case", isMember, 1, 0.55] },
     })
-    // all on one source with the same layout, so they share one set of tiles
-    for (let step = 0; step < DASH_STEPS; step++)
-        addOverlayLayer({
-            id: routeLayer(step),
-            type: "line",
-            ...underLabels,
-            source: "route",
-            paint: {
-                "line-color": "#fff",
-                "line-width": ROUTE_WIDTH,
-                "line-opacity": step === dashStep ? ROUTE_OPACITY : 0,
-                // no fade, which would keep the map drawing in between
-                "line-opacity-transition": { duration: 0, delay: 0 },
-                "line-dasharray": dashArray(step / DASH_STEPS),
-            },
-        })
+    addOverlayLayer({
+        id: "route-flow",
+        type: "line",
+        ...underLabels,
+        source: "route",
+        layout: line,
+        paint: { "line-color": "#fff", "line-opacity": FLOW_OPACITY, "line-width": FLOW_WIDTH },
+    })
     // under the stops: a stop at the same place stays in sight, and is what a click there is for
     addOverlayLayer({ id: "turns", type: "symbol", source: "turns", layout: { ...icon, "icon-image": "turn" } })
     addOverlayLayer({
@@ -510,10 +590,12 @@ const addOverlay = () => {
     addOverlayLayer({ id: "stops-checked", type: "circle", source: "stops", filter: isChecked, paint: { ...ring(palette().checkedRing, 3), "circle-radius": 14.5 } })
 }
 
+// a way the route does not use goes black under the pointer (white over a dark background); one
+// it uses goes deeper
 const otherColor = () => ["case", hover, palette().otherHover, palette().other]
-const memberColor = () => ["case", hover, palette().memberHover, "orangered"]
+const memberColor = () => ["case", hover, darken(routeColour(), 0.75), routeColour()]
 
-// Gives the overlay the colours for the background. (While MapLibre builds a
+// Gives the overlay the colours for the background and the route. (While MapLibre builds a
 // new style its layers are missing, and "style.load" calls this once they are back.)
 const applyPalette = () => {
     if (!ready || !map.getLayer("ways-other")) return
@@ -523,3 +605,10 @@ const applyPalette = () => {
     map.setPaintProperty("stops-checked", "circle-stroke-color", palette().checkedRing)
 }
 onDarkBackgroundChange(applyPalette)
+
+// The route's colour changed (its colour tag was set, changed or taken off): everything in it is
+// drawn again in the new one.
+export const setRouteColour = (value) => {
+    if (!setRouteColourTag(value) || !ready) return
+    recolourPins().then(applyPalette)
+}
