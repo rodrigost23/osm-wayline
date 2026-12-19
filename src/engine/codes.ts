@@ -8,7 +8,7 @@ export const SEVERITY_LOW = 0
 export const SEVERITY_HIGH = 1
 export const SEVERITY_UNCHANGED = 10 // there is nothing to upload
 
-// The `code` of a warning on a calculated route (see warnings.js). `extra`
+// The `code` of a warning on a calculated route (see warnings.ts). `extra`
 // holds ids where noted.
 export const WARNING_WAYS_NOT_USED = "ways_not_used" // extra: the ids of the ways
 // Unused ways go on from the route's end, or lead up to its start, which is

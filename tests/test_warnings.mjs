@@ -1,9 +1,9 @@
-// The checks on a calculated route (src/engine/warnings.js), where they
+// The checks on a calculated route (src/engine/warnings.ts), where they
 // need more than the routes of test_route.mjs can show.
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { checkForIssues } from "../src/engine/warnings.js"
+import { checkForIssues } from "../src/engine/warnings.ts"
 
 const way = { id: "1", latLngs: [[47.6, -122.4], [47.6, -122.39]] }
 const element = (type, id, latLng) => ({ type, id, name: "Hub", member: true, latLng })

@@ -36,7 +36,7 @@ import { addUnplacedMembers, assignMembers, isStopRole, typedId } from "./stops.
 import { effectiveTagChanges, getRouteType, nameOrRefOf } from "./tags.ts"
 import { TtlCache } from "./ttlCache.ts"
 import { WAY_ROLES, relationTurnNodes, withTurnNodes } from "./turnPoints.ts"
-import { checkForIssues, checkSplitRelations } from "./warnings.js"
+import { checkForIssues, checkSplitRelations } from "./warnings.ts"
 
 // The first and the last way of the relation that were downloaded, as the
 // start and end of the route.
