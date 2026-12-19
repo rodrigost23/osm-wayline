@@ -5,6 +5,7 @@ import type { AddLayerObject, CircleLayerSpecification, ExpressionSpecification,
 import type { FeatureCollection, Feature } from "geojson"
 import { STOP_KINDS } from "./core/stops.ts"
 import type { StopKind } from "./core/stops.ts"
+import { sameLatLng } from "./engine/geo.ts"
 import type { LatLng } from "./engine/geo.ts"
 import { addOverlayLayer, isDarkBackground, map, mapReady, onDarkBackgroundChange, openPopup, toLngLat, UNDER_LABELS } from "./map.ts"
 import { darken, MAP, platformColour, readableOnColour, routeColour, setRouteColourTag } from "./mapStyle.ts"
@@ -75,7 +76,7 @@ const FAR = 9
 const collection = (features: Feature[] = []): FeatureCollection => ({ type: "FeatureCollection", features })
 
 // What the sources hold; set before the map has loaded, it is drawn once it has.
-const data = { ways: collection(), stops: collection(), platformWays: collection(), pairLines: collection(), pairStops: collection(), endpoints: collection(), turns: collection(), gaps: collection() }
+const data = { ways: collection(), stops: collection(), platformWays: collection(), platformAreas: collection(), pairLines: collection(), pairStops: collection(), endpoints: collection(), turns: collection(), gaps: collection() }
 let ready = false
 
 // (A source is missing for a moment while a new background is put in; it is
@@ -134,10 +135,17 @@ export const showStops = (stops: MapStop[], kind: StopKind): void => {
             geometry: { type: "Point", coordinates: toLngLat(stop.latLng) },
         })),
     )
-    // each platform mapped as a way, as its line
+    // each platform mapped as a way, as its line; one mapped as an area (a closed outline, as
+    // the PTv2 platform tags give it: area=yes or a closed way) as its footprint
+    const closed = (outline: LatLng[]): boolean => outline.length >= 4 && sameLatLng(outline[0]!, outline[outline.length - 1]!)
     data.platformWays = collection(
         stops.flatMap((stop, position): Feature[] =>
-            stop.outline ? [{ type: "Feature", properties: { position, member: stop.member }, geometry: { type: "LineString", coordinates: stop.outline.map(toLngLat) } }] : [],
+            stop.outline && !closed(stop.outline) ? [{ type: "Feature", properties: { position, member: stop.member }, geometry: { type: "LineString", coordinates: stop.outline.map(toLngLat) } }] : [],
+        ),
+    )
+    data.platformAreas = collection(
+        stops.flatMap((stop, position): Feature[] =>
+            stop.outline && closed(stop.outline) ? [{ type: "Feature", properties: { position, member: stop.member }, geometry: { type: "Polygon", coordinates: [stop.outline.map(toLngLat)] } }] : [],
         ),
     )
     // the line from each platform to its stop position, and the circle on the stop position
@@ -154,6 +162,7 @@ export const showStops = (stops: MapStop[], kind: StopKind): void => {
     setHoveredPair(null)
     push("stops")
     push("platformWays")
+    push("platformAreas")
     push("pairLines")
     push("pairStops")
 }
@@ -248,6 +257,10 @@ const pick = (point: Point): Target => {
     const pairStops = map.queryRenderedFeatures(point, { layers: ["pair-stops-on", "pair-stops-off"] })
     const [pairStop] = pairStops
     if (pairStop) return { stop: shownStops[pairStop.properties["position"]], part: "stop" }
+
+    // a platform mapped as a way, or as an area, is the platform by its line (for an area, its edge)
+    const [platformLine] = map.queryRenderedFeatures(point, { layers: ["platform-ways-tint-on", "platform-ways-tint-off", "platform-areas-on", "platform-areas-off"] })
+    if (platformLine) return { stop: shownStops[platformLine.properties["position"]], part: "pin" }
 
     const reach = MEMBER_WIDTH / 2 + FAR
     const nearby = map.queryRenderedFeatures(
@@ -544,10 +557,34 @@ export const pinSource = (name: string): string => {
 }
 
 // Draws every image for the screen's pixel density now, replacing what there was.
+// The hatch over a platform mapped as an area: 45-degree stripes 8px apart, 1.5px wide, at 34%.
+const HATCH_ON = "platform-hatch-on"
+const HATCH_OFF = "platform-hatch-off"
+const hatchImage = (color: string, density: number): [ImageData, { pixelRatio: number }] => {
+    const size = 8
+    const [canvas, scale] = imageCanvas(size, density)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+    const context = canvas.getContext("2d")!
+    context.scale(scale, scale)
+    context.strokeStyle = color
+    context.globalAlpha = 0.34
+    context.lineWidth = 1.5
+    // the stripes that cross the tile, so that the pattern repeats without a seam
+    for (const x of [-size, 0, size]) {
+        context.beginPath()
+        context.moveTo(x, 0)
+        context.lineTo(x + size, size)
+        context.stroke()
+    }
+    return [context.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: scale }]
+}
+
 const drawImages = () => {
     const density = window.devicePixelRatio || 1
     const images: MapImage[] = [
         ...arrows().map(([name, color]): MapImage => [name, ...arrowImage(color, density)]),
+        [HATCH_ON, ...hatchImage(platformColour(), density)],
+        [HATCH_OFF, ...hatchImage(palette().neutral, density)],
         ...loadedPins.map(([name, image, size, dark]): MapImage => [name, ...svgImage((isDarkBackground() && dark) || image, size, density)]),
     ]
     for (const [name, data, options] of images) {
@@ -618,6 +655,7 @@ const addOverlay = () => {
     // circle share with its pin (see setHoveredPair)
     map.addSource("stops", { type: "geojson", data: data.stops, promoteId: "position" })
     map.addSource("platformWays", { type: "geojson", data: data.platformWays, promoteId: "position" })
+    map.addSource("platformAreas", { type: "geojson", data: data.platformAreas, promoteId: "position" })
     map.addSource("pairLines", { type: "geojson", data: data.pairLines, promoteId: "position" })
     map.addSource("pairStops", { type: "geojson", data: data.pairStops, promoteId: "position" })
     map.addSource("endpoints", { type: "geojson", data: data.endpoints })
@@ -708,6 +746,62 @@ const addOverlay = () => {
             // dashes are in units of the line's width: equal dashes and gaps, so that the gaps show
             paint: { "line-color": pairColor(), "line-width": 2.5, "line-dasharray": [1.25, 1.25] },
         })
+        // a platform mapped as an area, as the design has it: a white halo round the outline, the
+        // tint, the diagonal hatch over it, and a solid edge
+        addOverlayLayer({
+            id: `platform-areas-halo-${side}`,
+            type: "line",
+            source: "platformAreas",
+            filter: onSide,
+            ...zoom,
+            layout: line,
+            paint: { "line-color": "#FFFFFF", "line-width": 5 },
+        })
+        addOverlayLayer({
+            id: `platform-areas-fill-${side}`,
+            type: "fill",
+            source: "platformAreas",
+            filter: onSide,
+            ...zoom,
+            paint: { "fill-color": platformWayColor(), "fill-opacity": 0.12 },
+        })
+        addOverlayLayer({
+            id: `platform-areas-hatch-${side}`,
+            type: "fill",
+            source: "platformAreas",
+            filter: onSide,
+            ...zoom,
+            paint: { "fill-pattern": side === "on" ? HATCH_ON : HATCH_OFF },
+        })
+        addOverlayLayer({
+            id: `platform-areas-${side}`,
+            type: "line",
+            source: "platformAreas",
+            filter: onSide,
+            ...zoom,
+            layout: line,
+            paint: { "line-color": platformWayColor(), "line-width": 2.2 },
+        })
+        // a platform mapped as a way, as the design has it: a tint 14px wide, a white casing 6px
+        // wide, and the core 2.5px wide in the platform's colour, on the line of the way
+        addOverlayLayer({
+            id: `platform-ways-tint-${side}`,
+            type: "line",
+            source: "platformWays",
+            filter: onSide,
+            ...zoom,
+            layout: line,
+            paint: { "line-color": platformWayColor(), "line-width": 14, "line-opacity": 0.24 },
+        })
+        addOverlayLayer({
+            id: `platform-ways-casing-${side}`,
+            type: "line",
+            source: "platformWays",
+            filter: onSide,
+            ...zoom,
+            layout: line,
+            paint: { "line-color": "#FFFFFF", "line-width": 6 },
+        })
         addOverlayLayer({
             id: `platform-ways-${side}`,
             type: "line",
@@ -715,7 +809,7 @@ const addOverlay = () => {
             filter: onSide,
             ...zoom,
             layout: line,
-            paint: { "line-color": platformWayColor(), "line-width": side === "on" ? 6 : 4 },
+            paint: { "line-color": platformWayColor(), "line-width": 2.5 },
         })
         addOverlayLayer({
             id: `pair-stops-${side}`,
@@ -799,6 +893,9 @@ const applyPalette = () => {
     for (const side of ["off", "on"]) {
         map.setPaintProperty(`pair-lines-${side}`, "line-color", pairColor())
         map.setPaintProperty(`platform-ways-${side}`, "line-color", platformWayColor())
+        map.setPaintProperty(`platform-ways-tint-${side}`, "line-color", platformWayColor())
+        map.setPaintProperty(`platform-areas-fill-${side}`, "fill-color", platformWayColor())
+        map.setPaintProperty(`platform-areas-${side}`, "line-color", platformWayColor())
         map.setPaintProperty(`pair-stops-${side}`, "circle-stroke-color", pairColor())
         map.setPaintProperty(`stop-positions-${side}`, "circle-stroke-color", stopPositionColor())
     }
