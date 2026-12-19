@@ -2,7 +2,7 @@
 // with "Edit tags", to change a value, add a tag or take one off. Each is a
 // change in the session like any other, with undo.
 import { tagEntry } from "./core/history.js"
-import { STANDARD_KEYS, editRows, summaryRows, tagRows } from "./core/tagRows.js"
+import { STANDARD_KEYS, editRows, summaryRows, tagRows } from "./core/tagRows.ts"
 import { isNeededTag, newKeyProblem, tagChangeProblem, tagValue } from "./engine/tags.js"
 import { session } from "./session.js"
 

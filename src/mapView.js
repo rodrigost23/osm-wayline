@@ -1,7 +1,7 @@
 // Everything that is drawn on the map, and the clicks on it. The modules that
 // hold the data (waysLayer.js, busStopsLayer.js, waysEndpoint.js) say what to
 // show; nothing here decides anything about the route.
-import { STOP_KINDS } from "./core/stops.js"
+import { STOP_KINDS } from "./core/stops.ts"
 import { addOverlayLayer, isDarkBackground, map, mapReady, onDarkBackgroundChange, openPopup, toLngLat, UNDER_LABELS } from "./map.js"
 import { darken, platformColour, readableOnColour, routeColour, setRouteColourTag } from "./mapStyle.js"
 import { createRouteFlow } from "./routeFlowLayer.ts"

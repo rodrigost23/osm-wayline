@@ -2,9 +2,10 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { lineColour, textOn } from "../src/core/lineColour.ts"
-import { compareRefs, describeFound, filterGroups, groupRoutes, routeTitle } from "../src/core/routeList.js"
+import { compareRefs, describeFound, filterGroups, groupRoutes, routeTitle } from "../src/core/routeList.ts"
+import type { FoundRoute } from "../src/core/routeList.ts"
 
-const route = (id, fields = {}) => ({ id, ref: "", name: "", from: "", to: "", colour: "", vehicle: "bus", network: "", operator: "", masterId: null, ...fields })
+const route = (id: number, fields: Partial<FoundRoute> = {}): FoundRoute => ({ id, ref: "", name: "", from: "", to: "", colour: "", vehicle: "bus", network: "", operator: "", masterId: null, ...fields })
 
 const FOUND = {
     routes: [
@@ -60,8 +61,8 @@ test("route numbers sort as numbers, then letters, and routes without one come l
 })
 
 test("a route is called by its name, or else by its ends, or else by its id", () => {
-    assert.equal(routeTitle(FOUND.routes[0]), "Bus 10: Northgate")
-    assert.equal(routeTitle(FOUND.routes[3]), "Depot → Harbour")
+    assert.equal(routeTitle(FOUND.routes[0]!), "Bus 10: Northgate")
+    assert.equal(routeTitle(FOUND.routes[3]!), "Depot → Harbour")
     assert.equal(routeTitle(route(9, { from: "Only one end" })), "Relation 9")
 })
 
@@ -79,18 +80,18 @@ test("variants are grouped under their master, and lines are in the order of the
             [null, "", [5]],
         ],
     )
-    assert.deepEqual([groups[1].name, groups[1].network, groups[1].vehicle], ["Bus 10", "Metro", "bus"])
-    assert.equal(groups[3].vehicle, "tram")
+    assert.deepEqual([groups[1]!.name, groups[1]!.network, groups[1]!.vehicle], ["Bus 10", "Metro", "bus"])
+    assert.equal(groups[3]!.vehicle, "tram")
 })
 
 test("a master without a number or a network takes those of its first route", () => {
     const [group] = groupRoutes({ routes: [route(1, { ref: "7", network: "Metro", masterId: 50 })], masters: [{ id: 50, ref: "", name: "", network: "", routeIds: [1] }] })
-    assert.deepEqual([group.ref, group.network], ["7", "Metro"])
+    assert.deepEqual([group!.ref, group!.network], ["7", "Metro"])
 })
 
 test("typing narrows the list to routes with every word, in the route or in its line", () => {
     const groups = groupRoutes(FOUND)
-    const ids = (typed) => filterGroups(groups, typed).flatMap((g) => g.routes.map((r) => r.id))
+    const ids = (typed: string) => filterGroups(groups, typed).flatMap((g) => g.routes.map((r) => r.id))
 
     assert.equal(filterGroups(groups, "  "), groups)
     assert.deepEqual(ids("10"), [2, 1, 6])
@@ -106,7 +107,7 @@ test("typing narrows the list to routes with every word, in the route or in its 
     assert.deepEqual(ids("nothing like it"), [])
 
     const [line] = filterGroups(groups, "10 stadium")
-    assert.deepEqual([line.masterId, line.name], [50, "Bus 10"])
+    assert.deepEqual([line!.masterId, line!.name], [50, "Bus 10"])
 })
 
 test("what was found is said in a line", () => {

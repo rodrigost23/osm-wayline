@@ -1,4 +1,4 @@
-// Stop collections and their place on the route (src/core/stops.js,
+// Stop collections and their place on the route (src/core/stops.ts,
 // page code).
 import assert from "node:assert/strict"
 import { test } from "node:test"
@@ -15,10 +15,11 @@ import {
     stopElement,
     stopKeys,
     stopMemberKeys,
-} from "../src/core/stops.js"
+} from "../src/core/stops.ts"
+import type { RouteMember, StopCollection, StopElement } from "../src/core/stops.ts"
 
-const platform = (id, member, type = "node") => ({ type, id, member })
-const position = (id, member) => ({ type: "node", id, member })
+const platform = (id: number, member: boolean, type = "node"): StopElement => ({ type, id, member })
+const position = (id: number, member: boolean): StopElement => ({ type: "node", id, member })
 
 test("a collection is known by its platform, or by its stop position when there is none", () => {
     const pair = { platform: platform(1, true, "way"), stop: position(2, true) }
@@ -34,7 +35,7 @@ test("a collection is known by its platform, or by its stop position when there 
 })
 
 test("the type is part of the key: a node and a way can share a number", () => {
-    const stops = [
+    const stops: StopCollection[] = [
         { platform: platform(5, true, "node"), stop: null },
         { platform: platform(5, false, "way"), stop: null },
     ]
@@ -42,7 +43,7 @@ test("the type is part of the key: a node and a way can share a number", () => {
 })
 
 test("the member keys are those of the collections on the route, in order", () => {
-    const stops = [
+    const stops: StopCollection[] = [
         { platform: platform(1, true), stop: position(2, true) },
         { platform: platform(3, false), stop: null },
         { platform: null, stop: position(4, true) },
@@ -54,7 +55,7 @@ test("the member keys are those of the collections on the route, in order", () =
 })
 
 test("setting the members marks platform and stop position alike, and clears the rest", () => {
-    const stops = [
+    const stops: StopCollection[] = [
         { platform: platform(1, false), stop: position(2, false) },
         { platform: platform(3, true), stop: position(6, true) },
         { platform: null, stop: position(4, true) },
@@ -72,38 +73,38 @@ test("setting the members marks platform and stop position alike, and clears the
 })
 
 test("a pair is matched by its platform or by its stop position", () => {
-    const stops = [{ platform: platform(1, false), stop: position(2, false) }]
+    const stops: StopCollection[] = [{ platform: platform(1, false), stop: position(2, false) }]
 
     setStopMembers(stops, ["node,2"])
-    assert.equal(isStopMember(stops[0]), true)
-    assert.equal(stops[0].platform.member, true)
+    assert.equal(isStopMember(stops[0]!), true)
+    assert.equal(stops[0]!.platform!.member, true)
 
     setStopMembers(stops, ["node,1"])
-    assert.equal(isStopMember(stops[0]), true)
+    assert.equal(isStopMember(stops[0]!), true)
 
     setStopMembers(stops, ["node,7"])
-    assert.equal(isStopMember(stops[0]), false)
-    assert.equal(stops[0].stop.member, false)
+    assert.equal(isStopMember(stops[0]!), false)
+    assert.equal(stops[0]!.stop!.member, false)
 })
 
 test("a stop position on the route stays on it when a download finds its platform", () => {
     // at the edge of the downloaded map: the stop position stands alone
-    const loaded = [{ platform: null, stop: position(4, true) }]
+    const loaded: StopCollection[] = [{ platform: null, stop: position(4, true) }]
     const keys = stopMemberKeys(loaded)
 
     // more map: the engine pairs it with the platform across the road
-    const again = [{ platform: platform(9, false, "way"), stop: position(4, false) }]
+    const again: StopCollection[] = [{ platform: platform(9, false, "way"), stop: position(4, false) }]
     setStopMembers(again, keys)
 
-    assert.equal(isStopMember(again[0]), true)
-    assert.equal(stopElement(again[0]), again[0].platform, "though it is now known by the platform")
+    assert.equal(isStopMember(again[0]!), true)
+    assert.equal(stopElement(again[0]!), again[0]!.platform, "though it is now known by the platform")
 })
 
 test("a pair on the route is followed by its platform when the stop position goes to another", () => {
-    const loaded = [{ platform: platform(1, true), stop: position(2, true) }]
+    const loaded: StopCollection[] = [{ platform: platform(1, true), stop: position(2, true) }]
     const keys = stopMemberKeys(loaded)
 
-    const again = [
+    const again: StopCollection[] = [
         { platform: platform(1, false), stop: null },
         { platform: platform(8, false), stop: position(2, false) },
         { platform: platform(3, false), stop: null },
@@ -115,21 +116,21 @@ test("a pair on the route is followed by its platform when the stop position goe
 
 test("of two platforms served from one stop position, only the one on the route is remembered", () => {
     // each platform is a collection, with the same stop position
-    const loaded = [
+    const loaded: StopCollection[] = [
         { platform: platform(1, true), stop: position(5, true) },
         { platform: platform(2, false), stop: position(5, false) },
     ]
     const keys = stopMemberKeys(loaded)
     assert.deepEqual(keys, ["node,1+node,5"])
 
-    const again = [
+    const again: StopCollection[] = [
         { platform: platform(1, false), stop: position(5, false) },
         { platform: platform(2, false), stop: position(5, false) },
     ]
     setStopMembers(again, keys)
 
     assert.deepEqual(again.map(isStopMember), [true, false])
-    assert.deepEqual(again.map((c) => c.stop.member), [true, false])
+    assert.deepEqual(again.map((c) => c.stop!.member), [true, false])
 })
 
 test("the key of a collection names both of its elements", () => {
@@ -140,7 +141,7 @@ test("the key of a collection names both of its elements", () => {
 })
 
 // A platform between two tracks: a collection with the stop position on each.
-const island = (first, second) => [
+const island = (first: boolean, second: boolean): StopCollection[] => [
     { platform: platform(1, first, "way"), stop: position(5, first) },
     { platform: platform(1, second, "way"), stop: position(6, second) },
 ]
@@ -155,7 +156,7 @@ test("of two collections with the same platform, only the one on the route is re
 })
 
 test("a remembered key stands for one collection: that pair, or else the first with its platform", () => {
-    const stops = [{ platform: platform(9, false), stop: null }, ...island(false, false)]
+    const stops: StopCollection[] = [{ platform: platform(9, false), stop: null }, ...island(false, false)]
 
     assert.equal(findCollection(stops, "way,1+node,6"), 2)
     assert.equal(findCollection(stops, "way,1+node,5"), 1)
@@ -171,7 +172,7 @@ test("a remembered key stands for one collection: that pair, or else the first w
 
 test("keys from an older draft, one for each stop, still match", () => {
     // a draft saved before both keys were kept: the platform's key only
-    const again = [
+    const again: StopCollection[] = [
         { platform: platform(1, false), stop: position(2, false) },
         { platform: null, stop: position(4, false) },
     ]
@@ -181,13 +182,13 @@ test("keys from an older draft, one for each stop, still match", () => {
 })
 
 test("the keys taken from one list restore the same members on another", () => {
-    const loaded = [
+    const loaded: StopCollection[] = [
         { platform: platform(1, true), stop: null },
         { platform: platform(2, false), stop: null },
         { platform: null, stop: position(3, true) },
     ]
     // downloaded again: everything as on OpenStreetMap, in another order, with one more stop
-    const again = [
+    const again: StopCollection[] = [
         { platform: null, stop: position(3, false) },
         { platform: platform(9, true), stop: null },
         { platform: platform(2, true), stop: null },
@@ -202,7 +203,7 @@ test("the keys taken from one list restore the same members on another", () => {
 // --- entry and exit (https://github.com/watmildon/humPTy-osm/issues/26) ---
 
 test("the entry and exit choices are remembered by collection key, and found again like membership", () => {
-    const stops = [
+    const stops: StopCollection[] = [
         { platform: platform(1, true, "way"), stop: position(2, true), entryExit: "entry_only" },
         { platform: platform(3, false), stop: null, entryExit: "exit_only" },
         { platform: platform(4, true), stop: null },
@@ -214,7 +215,7 @@ test("the entry and exit choices are remembered by collection key, and found aga
     const members = stopMemberKeys(stops)
 
     // downloaded again: the pair's stop position went to another platform
-    const again = [
+    const again: StopCollection[] = [
         { platform: platform(4, true), stop: null },
         { platform: platform(1, true, "way"), stop: position(7, true) },
         { platform: platform(3, false), stop: null },
@@ -232,11 +233,11 @@ test("the entry and exit choices are remembered by collection key, and found aga
 test("a choice is not handed on to another pairing of a platform, nor over its own choice", () => {
     // platform 1 between two tracks: with stop position 2 on the route, entry
     // only; with stop position 3 off it, exit only. Then 3 is replaced by 4.
-    const before = [
+    const before: StopCollection[] = [
         { platform: platform(1, true), stop: position(2, true), entryExit: "entry_only" },
         { platform: platform(1, false), stop: position(3, false), entryExit: "exit_only" },
     ]
-    const again = [
+    const again: StopCollection[] = [
         { platform: platform(1, false), stop: position(2, false) },
         { platform: platform(1, false), stop: position(4, false) },
     ]
@@ -249,8 +250,8 @@ test("a choice is not handed on to another pairing of a platform, nor over its o
 
     // the same when the pairing that went was on the route: it hands its
     // choice to the new one, never over the one that is there as it was
-    const onRoute = [before[0], { ...before[1], platform: platform(1, true), stop: position(3, true) }]
-    const later = [
+    const onRoute: StopCollection[] = [before[0]!, { ...before[1], platform: platform(1, true), stop: position(3, true) }]
+    const later: StopCollection[] = [
         { platform: platform(1, false), stop: position(2, false) },
         { platform: platform(1, false), stop: position(4, false) },
     ]
@@ -264,8 +265,8 @@ test("a choice is not handed on to another pairing of a platform, nor over its o
 
 test("a choice follows membership to every collection that inherits it", () => {
     // a lone stop position on the route, exit only, gets two platforms
-    const before = [{ platform: null, stop: position(5, true), entryExit: "exit_only" }]
-    const again = [
+    const before: StopCollection[] = [{ platform: null, stop: position(5, true), entryExit: "exit_only" }]
+    const again: StopCollection[] = [
         { platform: platform(1, false), stop: position(5, false) },
         { platform: platform(2, false), stop: position(5, false) },
     ]
@@ -279,7 +280,7 @@ test("a choice follows membership to every collection that inherits it", () => {
 })
 
 test("an entry and exit change is undone on the collections it stands for, and only those", () => {
-    const stops = [
+    const stops: StopCollection[] = [
         { platform: platform(1, true), stop: position(2, true), entryExit: "entry_only" },
         { platform: platform(1, false), stop: position(4, false) },
         { platform: platform(6, true), stop: position(5, true), entryExit: "exit_only" },
@@ -298,7 +299,7 @@ test("an entry and exit change is undone on the collections it stands for, and o
 
 test("the entry and exit in effect at a stop is read from the route's members", () => {
     const pair = { platform: platform(1, true, "way"), stop: position(2, true) }
-    const members = (role) => [
+    const members = (role: string): RouteMember[] => [
         { type: "node", id: 9, role: "platform" },
         { type: "node", id: 2, role: `stop${role}` },
         { type: "way", id: 1, role: `platform${role}` },

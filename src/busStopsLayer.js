@@ -3,15 +3,15 @@
 import RBush from "rbush"
 import { clearBusStopsPopup, entryExitText, markEntryExit, showContextMenu } from "./stopPopup.js"
 import { entryExitEntry, stopEntry } from "./core/history.js"
-import { collectionKey, entryExitInEffect, isStopMember, stopElement, stopKeys, stopKindOf } from "./core/stops.js"
-import { routeRefsHtml, stopLabel } from "./core/text.js"
-import { memberSegmentBoxes, visibleStops } from "./core/visibility.js"
+import { collectionKey, entryExitInEffect, isStopMember, stopElement, stopKeys, stopKindOf } from "./core/stops.ts"
+import { routeRefsHtml, stopLabel } from "./core/text.ts"
+import { memberSegmentBoxes, visibleStops } from "./core/visibility.ts"
 import { WARNING_STOPS_FAR_AWAY, WARNING_STOPS_NOT_REACHED } from "./engine/codes.js"
 import { typedId } from "./engine/stops.js"
 import { setMapHandlers, showStops } from "./mapView.js"
 import { session } from "./session.js"
 
-// A spatial index of the surroundings of the route (see core/visibility.js), for
+// A spatial index of the surroundings of the route (see core/visibility.ts), for
 // showing the stops near it. It follows the ways on the route.
 let surroundings = null
 

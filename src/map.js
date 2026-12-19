@@ -7,8 +7,8 @@ import * as maplibregl from "maplibre-gl"
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url"
 import { initialMapView, readMapHash } from "./core/mapHash.ts"
 import { routeStyle } from "./core/routeStyle.js"
-import { KEY_PREFIX } from "./core/storageKeys.js"
-import { escapeHtml } from "./core/text.js"
+import { KEY_PREFIX } from "./core/storageKeys.ts"
+import { escapeHtml } from "./core/text.ts"
 import { showMessage } from "./messageBox.js"
 import { showStartupProblems } from "./preflight.js"
 import { createElementFromHTML } from "./utils.js"
@@ -187,7 +187,7 @@ const showBaseLayer = async (name) => {
     return true
 }
 
-// MapLibre fails here when it cannot draw (see core/capabilities.js): the page
+// MapLibre fails here when it cannot draw (see core/capabilities.ts): the page
 // then says why, where it would otherwise stay blank.
 const createMap = (options) => {
     try {

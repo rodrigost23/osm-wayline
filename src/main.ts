@@ -6,8 +6,8 @@ import { showMessage } from "./messageBox.js"
 import "./tooltips.js"
 import { applySettings } from "./settings.js"
 import { showTutorialOnLoad } from "./tutorial.js"
-import { readStartParams } from "./core/startParams.js"
-import { escapeHtml } from "./core/text.js"
+import { readStartParams } from "./core/startParams.ts"
+import { escapeHtml } from "./core/text.ts"
 
 // The account as OpenStreetMap gives it: the picture is optional.
 type User = {
@@ -30,7 +30,7 @@ const loginReturn = isLoginReturn()
 // is read below, and by the map when it loads.
 const loginError = await completeLogin()
 
-// What the address asks for (see core/startParams.js): that is how a link
+// What the address asks for (see core/startParams.ts): that is how a link
 // opens a relation, and how the page comes back from signing in.
 const start = readStartParams(window.location.search)
 

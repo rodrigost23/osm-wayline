@@ -1,6 +1,11 @@
 // The rows of the tag table in the edit view. No DOM.
 import { isNeededTag } from "../engine/tags.js"
 
+export type Tags = Record<string, string>
+
+// A row of the table: value is the tag as it is now, original as it is on OpenStreetMap.
+export type TagRow = { key: string; value: string | null; original: string | null }
+
 // Shown without editing the tags, in this order.
 const INTERESTING_KEYS = ["fixme", "note", "ref", "from", "via", "to", "network", "operator", "roundtrip"]
 
@@ -13,9 +18,9 @@ export const STANDARD_KEYS = ["name", "ref", "operator", "network", "from", "to"
 // [{ key, value, original }]. value: as it is now; original: as it is on
 // OpenStreetMap; either is null without the tag. A tag that was taken off
 // keeps its row, with the value null.
-export const tagRows = (relationTags, tags) => {
+export const tagRows = (relationTags: Tags, tags: Tags): TagRow[] => {
     const keys = new Set([...Object.keys(relationTags), ...Object.keys(tags)])
-    const valueIn = (from, key) => (Object.hasOwn(from, key) ? from[key] : null)
+    const valueIn = (from: Tags, key: string) => (Object.hasOwn(from, key) ? (from[key] as string) : null)
     return [...keys].map((key) => ({ key, value: valueIn(tags, key), original: valueIn(relationTags, key) }))
 }
 
@@ -23,9 +28,9 @@ export const tagRows = (relationTags, tags) => {
 // those the relation does not have (value and original are both null: a field
 // to fill in), then all the others, and last the tags that cannot be taken off,
 // which there is hardly ever a reason to touch. tags: as they are now.
-export const editRows = (rows, tags) => {
+export const editRows = (rows: TagRow[], tags: Tags): TagRow[] => {
     const byKey = new Map(rows.map((row) => [row.key, row]))
-    const standard = STANDARD_KEYS.map((key) => byKey.get(key) ?? { key, value: null, original: null })
+    const standard: TagRow[] = STANDARD_KEYS.map((key) => byKey.get(key) ?? { key, value: null, original: null })
     const others = rows.filter((row) => !STANDARD_KEYS.includes(row.key))
     const needed = others.filter((row) => isNeededTag(tags, row.key))
     return [...standard, ...others.filter((row) => !needed.includes(row)), ...needed]
@@ -33,8 +38,8 @@ export const editRows = (rows, tags) => {
 
 // The few rows to show when the tags are not being edited: the interesting
 // ones, and everything the user changed, so that no change goes unseen.
-export const summaryRows = (rows) => {
+export const summaryRows = (rows: TagRow[]): TagRow[] => {
     const byKey = new Map(rows.map((row) => [row.key, row]))
-    const interesting = INTERESTING_KEYS.map((key) => byKey.get(key)).filter(Boolean)
+    const interesting = INTERESTING_KEYS.map((key) => byKey.get(key)).filter((row): row is TagRow => Boolean(row))
     return [...interesting, ...rows.filter((row) => row.value !== row.original && !INTERESTING_KEYS.includes(row.key))]
 }

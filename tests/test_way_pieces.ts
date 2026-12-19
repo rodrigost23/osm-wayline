@@ -1,21 +1,23 @@
-// Unit tests for src/core/wayPieces.js: carrying the user's way selection over
+// Unit tests for src/core/wayPieces.ts: carrying the user's way selection over
 // when the pieces of a way are cut differently (after more map is downloaded,
 // or when a draft is restored on newer data).
 //
-//   node tests/test_way_pieces.mjs
+//   node tests/test_way_pieces.ts
 
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { carryOverMembership, endpointPositions, findPiece, nearerEnd, nodeLatLng, piecesForDraft, piecesFromDraft } from "../src/core/wayPieces.js"
+import { carryOverMembership, endpointPositions, findPiece, nearerEnd, nodeLatLng, piecesForDraft, piecesFromDraft } from "../src/core/wayPieces.ts"
+import type { LatLng, WayPiece, Ways } from "../src/core/wayPieces.ts"
 
 // nodes 1..20 in a north-south line, 0.001° (about 111 m) apart
-const latLngOf = (node) => [47.6 + node * 0.001, -122.4]
+const latLngOf = (node: number): LatLng => [47.6 + node * 0.001, -122.4]
 
-const piece = (id, nodes, member = false) => ({ id, nodes, latLngs: nodes.map(latLngOf), member })
+// a test piece has only what these functions read: no connections or midpoint
+const piece = (id: string, nodes: number[], member = false) => ({ id, nodes, latLngs: nodes.map(latLngOf), member }) as WayPiece
 
-const loaded = (...pieces) => Object.fromEntries(pieces.map((p) => [p.id, p]))
+const loaded = (...pieces: WayPiece[]): Ways => Object.fromEntries(pieces.map((p) => [p.id, p]))
 
-const membership = (ways) => Object.fromEntries(Object.values(ways).map((w) => [w.id, w.member]))
+const membership = (ways: Ways) => Object.fromEntries(Object.values(ways).map((w) => [w.id, w.member]))
 
 test("pieces selected before a download keep their selection when the way is cut into more pieces", () => {
     // the bug: 3 pieces with the middle one selected, then re-cut into 5
@@ -63,12 +65,12 @@ test("a piece covering selected and unselected pieces follows the larger part", 
     const before = [piece("100_1_2", [1, 2, 3, 4], true), piece("100_2_2", [4, 5])]
     const mostlySelected = loaded(piece("100", [1, 2, 3, 4, 5]))
     carryOverMembership(before, mostlySelected)
-    assert.equal(mostlySelected["100"].member, true)
+    assert.equal(mostlySelected["100"]!.member, true)
 
     const before2 = [piece("100_1_2", [1, 2], true), piece("100_2_2", [2, 3, 4, 5])]
     const mostlyNot = loaded(piece("100", [1, 2, 3, 4, 5]))
     carryOverMembership(before2, mostlyNot)
-    assert.equal(mostlyNot["100"].member, false)
+    assert.equal(mostlyNot["100"]!.member, false)
 })
 
 test("newly downloaded ways are not selected", () => {
@@ -105,13 +107,13 @@ test("an endpoint moves to the new piece covering most of it", () => {
     const start = piece("100_3_3", [6, 7, 8, 9])
     const ways = loaded(piece("100_3_4", [6, 7]), piece("100_4_4", [7, 8, 9]), piece("200", [6, 7]))
 
-    assert.equal(findPiece(start, ways).id, "100_4_4")
+    assert.equal(findPiece(start, ways)!.id, "100_4_4")
 })
 
 test("an endpoint without nodes is found by ID, or not at all", () => {
     const ways = loaded(piece("100_1_2", [1, 2]))
 
-    assert.equal(findPiece({ id: "100_1_2" }, ways).id, "100_1_2")
+    assert.equal(findPiece({ id: "100_1_2" }, ways)!.id, "100_1_2")
     assert.equal(findPiece({ id: "100_2_2" }, ways), null)
     assert.equal(findPiece(piece("500", [15, 16]), ways), null)
 })
@@ -151,7 +153,7 @@ test("a node is found on the loaded pieces, and a piece's nearer end from a posi
     assert.equal(nodeLatLng(null, 1), null)
 
     // nodes 3, 4 and 9: a position at node 5 is nearer to its start
-    const way = ways["100_2_2"]
+    const way = ways["100_2_2"]!
     assert.deepEqual(nearerEnd(way, latLngOf(5)), { node: 3, latLng: latLngOf(3) })
     assert.deepEqual(nearerEnd(way, latLngOf(7)), { node: 9, latLng: latLngOf(9) })
     assert.deepEqual(nearerEnd(way, latLngOf(3)), { node: 3, latLng: latLngOf(3) })
@@ -159,8 +161,8 @@ test("a node is found on the loaded pieces, and a piece's nearer end from a posi
 
 test("the start and end pins are where the route begins and ends, else at the middle of their ways", () => {
     // a long last way, as on a tram route (https://github.com/watmildon/humPTy-osm/issues/79)
-    const startWay = { ...piece("100", [1, 2]), midpoint: [1, 1] }
-    const stopWay = { ...piece("200_2_2", [2, 3, 4, 5, 6, 7, 8, 9]), midpoint: [5, 5] }
+    const startWay: WayPiece = { ...piece("100", [1, 2]), midpoint: [1, 1] }
+    const stopWay: WayPiece = { ...piece("200_2_2", [2, 3, 4, 5, 6, 7, 8, 9]), midpoint: [5, 5] }
     const route = { ways: [{ way: startWay }, { way: stopWay }], latLngs: [2, 1, 3, 4, 5, 6, 7, 8, 9].map(latLngOf) }
 
     assert.deepEqual(endpointPositions(startWay, stopWay, route), { start: latLngOf(2), stop: latLngOf(9) })
@@ -169,7 +171,7 @@ test("the start and end pins are where the route begins and ends, else at the mi
     assert.deepEqual(endpointPositions(startWay, stopWay, null), { start: [1, 1], stop: [5, 5] })
 
     // the route shown was calculated before the end was moved
-    const movedStop = { ...piece("300", [9, 10]), midpoint: [9, 9] }
+    const movedStop: WayPiece = { ...piece("300", [9, 10]), midpoint: [9, 9] }
     assert.deepEqual(endpointPositions(startWay, movedStop, route), { start: latLngOf(2), stop: [9, 9] })
 
     // no relation open

@@ -2,7 +2,7 @@
 // (main.ts imports this first). When it cannot, the page is replaced with a
 // message that says why, and loading stops here: a module that throws while it
 // loads keeps the modules after it from loading.
-import { missingCapabilities, PROBLEMS } from "./core/capabilities.js"
+import { missingCapabilities, PROBLEMS } from "./core/capabilities.ts"
 
 // Replaces the page with the messages for the given problems (keys of PROBLEMS).
 export const showStartupProblems = (problems) => {

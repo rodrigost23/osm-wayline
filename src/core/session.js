@@ -35,8 +35,8 @@ import { buildCalcInput } from "../engine/calcInput.js"
 import { splitsWays } from "../engine/relationBuilder.js"
 import { applyTagChanges, effectiveTagChanges, nameOrRefOf } from "../engine/tags.js"
 import { createHistory, isEmptyEntry, resolveEntry } from "./history.js"
-import { entryExitChoices, setEntryExitChoices, setStopMembers, stopMemberKeys } from "./stops.js"
-import { carryOverMembership, findPiece, piecesForDraft, piecesFromDraft } from "./wayPieces.js"
+import { entryExitChoices, setEntryExitChoices, setStopMembers, stopMemberKeys } from "./stops.ts"
+import { carryOverMembership, findPiece, piecesForDraft, piecesFromDraft } from "./wayPieces.ts"
 
 // The turn-round points of a query result or a draft, or null where it has none.
 const turnNodesOf = (list) => (Array.isArray(list) ? list.filter(Number.isSafeInteger) : null)
@@ -72,7 +72,7 @@ export const createSession = () => {
 
     // the map data, with the user's choices: `member` on ways and stops
     let ways = null // { id: way }
-    let stops = null // [collection], see stops.js
+    let stops = null // [collection], see stops.ts
     let startWay = null
     let stopWay = null
     // the turn restrictions on the loaded ways (see engine/turnRestrictions.js)
@@ -228,7 +228,7 @@ export const createSession = () => {
         // (data.fetchMerge: more map, or the same map downloaded again) keeps
         // the choices made so far, and any other result is the relation as it
         // is on OpenStreetMap. Choices are carried over by position, as the
-        // ways may be cut into other pieces than before (see wayPieces.js).
+        // ways may be cut into other pieces than before (see wayPieces.ts).
         //
         // The changes are an edit of one version of the relation, and an
         // upload is refused when OpenStreetMap has another (see baseVersion).

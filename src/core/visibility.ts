@@ -1,6 +1,11 @@
 // Which of the loaded ways and stops are shown on the map. No DOM.
-import { stopElement, stopKeys } from "./stops.js"
-import { stopNameHtml } from "./text.js"
+import type { StopCollection, StopElement } from "./stops.ts"
+import { stopElement, stopKeys } from "./stops.ts"
+import { stopNameHtml } from "./text.ts"
+import type { LatLng, Ways } from "./wayPieces.ts"
+
+// The engine gives every stop element its position.
+const at = (element: StopElement): LatLng => element.latLng as LatLng
 
 // A stop that is not on the route is shown when it is this close to a way
 // that is.
@@ -8,8 +13,8 @@ export const STOP_NEAR_WAY_METERS = 250
 
 // The ids of the ways to show: those on the route, and the ways connected to
 // them (the candidates for the next click). ways: { id: way }.
-export const visibleWayIds = (ways) => {
-    const visible = new Set()
+export const visibleWayIds = (ways: Ways): string[] => {
+    const visible = new Set<string>()
 
     for (const way of Object.values(ways)) {
         if (!way.member) continue
@@ -28,16 +33,18 @@ export const visibleWayIds = (ways) => {
 // above, for a spatial index: a point inside one of them is "near the route".
 // The boxes are { minX, minY, maxX, maxY } with X the latitude and Y the
 // longitude, in degrees.
-export const memberSegmentBoxes = (ways, maxDistanceMeters = STOP_NEAR_WAY_METERS) => {
+export type Box = { minX: number; minY: number; maxX: number; maxY: number }
+
+export const memberSegmentBoxes = (ways: Ways, maxDistanceMeters: number = STOP_NEAR_WAY_METERS): Box[] => {
     const maxDistance = maxDistanceMeters / 111111
-    const boxes = []
+    const boxes: Box[] = []
 
     for (const way of Object.values(ways)) {
         if (!way.member) continue
 
         for (let i = 0; i < way.latLngs.length - 1; i++) {
-            const start = way.latLngs[i]
-            const end = way.latLngs[i + 1]
+            const start = way.latLngs[i] as LatLng
+            const end = way.latLngs[i + 1] as LatLng
 
             boxes.push({
                 minX: Math.min(start[0], end[0]) - maxDistance,
@@ -58,26 +65,29 @@ export const memberSegmentBoxes = (ways, maxDistanceMeters = STOP_NEAR_WAY_METER
 // collection is shown on its stop position instead; and where that is shared
 // too, halfway between the two, which is a place of its own.
 // -> a function (collection) -> latLng
-export const pinPlacer = (stops) => {
-    const uses = new Map()
+export const pinPlacer = (stops: StopCollection[]): ((collection: StopCollection) => LatLng) => {
+    const uses = new Map<string, number>()
     for (const collection of stops) for (const key of stopKeys(collection)) uses.set(key, (uses.get(key) ?? 0) + 1)
 
     return (collection) => {
         const { platform, stop } = collection
-        if (!platform || !stop) return stopElement(collection).latLng
+        // a collection always has one of the two
+        if (!platform || !stop) return at(stopElement(collection) as StopElement)
 
-        const [platformKey, stopKey] = stopKeys(collection)
-        if (uses.get(platformKey) === 1) return platform.latLng
-        if (uses.get(stopKey) === 1) return stop.latLng
-        return [(platform.latLng[0] + stop.latLng[0]) / 2, (platform.latLng[1] + stop.latLng[1]) / 2]
+        const [platformKey, stopKey] = stopKeys(collection) as [string, string]
+        if (uses.get(platformKey) === 1) return at(platform)
+        if (uses.get(stopKey) === 1) return at(stop)
+        return [(at(platform)[0] + at(stop)[0]) / 2, (at(platform)[1] + at(stop)[1]) / 2]
     }
 }
 
 // The stops to show: those on the route, and the others near it.
 // isNearRoute(latLng) answers for one position (see memberSegmentBoxes).
 // -> [{ index in stops, latLng, member, name (HTML) }]
-export const visibleStops = (stops, isNearRoute) => {
-    const shown = []
+export type ShownStop = { index: number; latLng: LatLng; member: boolean | null | undefined; name: string }
+
+export const visibleStops = (stops: StopCollection[], isNearRoute: (latLng: LatLng) => boolean): ShownStop[] => {
+    const shown: ShownStop[] = []
     const placeOf = pinPlacer(stops)
 
     for (const [index, collection] of stops.entries()) {

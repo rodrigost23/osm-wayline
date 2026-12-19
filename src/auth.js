@@ -2,7 +2,7 @@
 // the browser. There is no client secret; the access token is kept in
 // localStorage and sent only to the OpenStreetMap API.
 import { config } from "./config.js"
-import { KEY_PREFIX } from "./core/storageKeys.js"
+import { KEY_PREFIX } from "./core/storageKeys.ts"
 
 const TOKEN_KEY = `${KEY_PREFIX}osmAccessToken`
 const PENDING_KEY = `${KEY_PREFIX}oauthPending`

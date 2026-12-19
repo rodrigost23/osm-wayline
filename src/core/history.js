@@ -7,7 +7,7 @@
 // {
 //   label: "Remove way",
 //   ways: [{ id: "123_2_5", nodes: [1, 2, 3], before: true, after: false }],
-//   stops: [{ key: "way,123+node,456", before: false, after: true }],   // a collection key, see stops.js
+//   stops: [{ key: "way,123+node,456", before: false, after: true }],   // a collection key, see stops.ts
 //   entryExit: [{ key: "way,123+node,456", before: null, after: "entry_only" }],   // a stop's choice, null for none
 //   start: { before: { id, nodes }, after: { id, nodes } },   // the first way of the route
 //   stop: { before: { id, nodes }, after: { id, nodes } },    // the last way
@@ -18,10 +18,10 @@
 // }
 //
 // Ways are kept with their nodes, as the pieces of a way can be cut differently
-// by the time the entry is undone (see wayPieces.js).
+// by the time the entry is undone (see wayPieces.ts).
 import { tagValue } from "../engine/tags.js"
-import { collectionKey, findCollection, findEntryExitCollections, isEntryExitChoice, isStopMember as isMember } from "./stops.js"
-import { findPiece, findPieces, nodeLatLng } from "./wayPieces.js"
+import { collectionKey, findCollection, findEntryExitCollections, isEntryExitChoice, isStopMember as isMember } from "./stops.ts"
+import { findPiece, findPieces, nodeLatLng } from "./wayPieces.ts"
 
 export const HISTORY_LIMIT = 100
 
@@ -40,7 +40,7 @@ export const stopEntry = (label, collection, member) => ({
     stops: isMember(collection) === member ? [] : [{ key: collectionKey(collection), before: !member, after: member }],
 })
 
-// The stop gets the given entry and exit choice (see stops.js).
+// The stop gets the given entry and exit choice (see stops.ts).
 export const entryExitEntry = (label, collection, choice) => {
     const before = collection.entryExit ?? null
     return { label, entryExit: before === choice ? [] : [{ key: collectionKey(collection), before, after: choice }] }
@@ -113,7 +113,7 @@ export const resolveEntry = (entry, direction, state) => {
     }
 
     // the one collection the key stands for: it may be grouped differently
-    // by now (see stops.js)
+    // by now (see stops.ts)
     for (const item of entry.stops ?? []) {
         const index = findCollection(state.stops, item.key)
         if (index === -1 || isMember(state.stops[index]) === item[side]) continue
@@ -121,7 +121,7 @@ export const resolveEntry = (entry, direction, state) => {
         result.points.push((state.stops[index].platform ?? state.stops[index].stop).latLng)
     }
 
-    // the collections the key stands for, with care (see stops.js): a choice
+    // the collections the key stands for, with care (see stops.ts): a choice
     // on the wrong stop would be uploaded as its role
     if (entry.entryExit?.length) result.entryExit = []
     const otherSide = direction === "undo" ? "after" : "before"

@@ -80,7 +80,7 @@ it:
 The load view's **Find routes in this view** lists the routes in the part of the map that is
 shown, so a route can be opened without knowing its relation id. The page side is
 [routeFinder.js](../src/routeFinder.js); grouping, sorting and filtering the list is in
-[core/routeList.js](../src/core/routeList.js), with no DOM. The engine method is
+[core/routeList.ts](../src/core/routeList.ts), with no DOM. The engine method is
 `routes_in_view`, with what is shared between the data sources in
 [routesInBox.js](../src/engine/routesInBox.js).
 

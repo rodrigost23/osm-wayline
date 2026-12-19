@@ -15,11 +15,11 @@
 //   relationVersion: 42,             // the relation version the changes started from
 //   downloadHistory: {...},          // which map cells were downloaded
 //   ways: { "123": true, ... },      // membership of every loaded way
-//   nodes: { "123": [1, 2, 3], ... },  // nodes of the pieces of ways in use (see wayPieces.js);
+//   nodes: { "123": [1, 2, 3], ... },  // nodes of the pieces of ways in use (see wayPieces.ts);
 //                                    // absent in drafts saved before it was added
-//   stops: ["node,456", ...],        // member stops, by collection key (see stops.js)
+//   stops: ["node,456", ...],        // member stops, by collection key (see stops.ts)
 //   entryExit: { "node,456": "entry_only", ... },  // the user's entry and exit choices, by
-//                                    // collection key (see stops.js); absent in drafts saved
+//                                    // collection key (see stops.ts); absent in drafts saved
 //                                    // before it was added
 //   turnNodes: [456, ...],           // the nodes where the route may turn round and drive back
 //                                    // (see engine/turnPoints.js); absent when they are those the
@@ -31,7 +31,7 @@
 //   history: { undo: [...], redo: [...] },  // what can be undone (see history.js); may be absent
 // }
 
-import { KEY_PREFIX } from "./storageKeys.js"
+import { KEY_PREFIX } from "./storageKeys.ts"
 
 const DRAFT_KEY_PREFIX = `${KEY_PREFIX}draft.`
 const FORMAT = 1

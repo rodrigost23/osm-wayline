@@ -2,9 +2,16 @@
 // the user when it does not. No DOM of its own: the checks are handed the
 // window, so that they also run under Node (see preflight.js for the page).
 
+// What the checks use of the window.
+export type CapabilityWindow = {
+    document: { createElement(tagName: "canvas"): { getContext(contextId: "webgl2"): unknown } }
+    localStorage: Pick<Storage, "getItem">
+    sessionStorage: Pick<Storage, "getItem">
+}
+
 // The map (MapLibre GL JS) draws with WebGL 2. A browser may lack it, or have
 // it turned off (hardware acceleration off, a blocklisted graphics driver).
-export const hasWebGl2 = (win) => {
+export const hasWebGl2 = (win: CapabilityWindow): boolean => {
     try {
         return Boolean(win.document.createElement("canvas").getContext("webgl2"))
     } catch {
@@ -16,7 +23,7 @@ export const hasWebGl2 = (win) => {
 // Where the user blocks it, some browsers throw on any use of it, even
 // naming window.localStorage. Reading is checked, not writing: a storage that
 // is full can still be read, and writes are guarded where they are made.
-export const hasStorage = (win) => {
+export const hasStorage = (win: CapabilityWindow): boolean => {
     try {
         win.localStorage.getItem("")
         win.sessionStorage.getItem("")
@@ -27,11 +34,14 @@ export const hasStorage = (win) => {
 }
 
 // The capabilities that are missing, as keys of PROBLEMS, in that order.
-export const missingCapabilities = (win) => [!hasWebGl2(win) && "webgl2", !hasStorage(win) && "storage"].filter(Boolean)
+export const missingCapabilities = (win: CapabilityWindow): Capability[] =>
+    [!hasWebGl2(win) && "webgl2", !hasStorage(win) && "storage"].filter((problem): problem is Capability => Boolean(problem))
+
+export type Capability = "webgl2" | "storage"
 
 // What each missing capability means for the user, and what they can do
 // about it. HTML.
-export const PROBLEMS = {
+export const PROBLEMS: Record<Capability, { title: string; body: string }> = {
     webgl2: {
         title: "Your browser cannot draw the map",
         body:

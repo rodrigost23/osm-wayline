@@ -1,29 +1,33 @@
-// What the page needs of the browser (core/capabilities.js), checked with
+// What the page needs of the browser (core/capabilities.ts), checked with
 // fake windows.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { hasStorage, hasWebGl2, missingCapabilities, PROBLEMS } from "../src/core/capabilities.js"
+import { hasStorage, hasWebGl2, missingCapabilities, PROBLEMS } from "../src/core/capabilities.ts"
+import type { CapabilityWindow } from "../src/core/capabilities.ts"
 
 const storage = { getItem: () => null }
 const blocked = () => {
     throw new DOMException("The operation is insecure.", "SecurityError")
 }
 
-// a window: context is what getContext("webgl2") gives, or a function that throws
-const fakeWindow = ({ context = {}, local = storage, session = storage } = {}) => ({
-    document: {
-        createElement: (name) => {
-            assert.equal(name, "canvas")
-            return { getContext: (kind) => (kind !== "webgl2" ? null : typeof context === "function" ? context() : context) }
+// a window: context is what getContext("webgl2") gives, or a function that throws; local and
+// session are a storage, or a function that gives one or throws
+type Fake = { context?: unknown; local?: unknown; session?: unknown }
+const fakeWindow = ({ context = {}, local = storage, session = storage }: Fake = {}): CapabilityWindow =>
+    ({
+        document: {
+            createElement: (name: string) => {
+                assert.equal(name, "canvas")
+                return { getContext: (kind: string) => (kind !== "webgl2" ? null : typeof context === "function" ? context() : context) }
+            },
         },
-    },
-    get localStorage() {
-        return typeof local === "function" ? local() : local
-    },
-    get sessionStorage() {
-        return typeof session === "function" ? session() : session
-    },
-})
+        get localStorage() {
+            return typeof local === "function" ? local() : local
+        },
+        get sessionStorage() {
+            return typeof session === "function" ? session() : session
+        },
+    }) as unknown as CapabilityWindow
 
 test("a browser with all it needs", () => {
     assert.deepEqual(missingCapabilities(fakeWindow()), [])
@@ -49,7 +53,7 @@ test("storage that cannot be written to is not a missing capability", () => {
 })
 
 test("every problem has a message", () => {
-    for (const key of ["webgl2", "storage"]) {
+    for (const key of ["webgl2", "storage"] as const) {
         assert.ok(PROBLEMS[key].title.length > 0)
         assert.ok(PROBLEMS[key].body.length > 0)
     }

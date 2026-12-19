@@ -26,7 +26,7 @@ are of these kinds:
 | Editing the relation's tags, from the change to the change file | `test_tags.mjs` |
 | Real routes with [recorded traffic](#recorded-routes), compared with stored results. Skipped without the recordings and the stored results | `test_recorded_routes.mjs` |
 | The [routing benchmark](#the-routing-benchmark)'s own parts, on made-up maps | `test_benchmark.mjs` |
-| Page code that needs no page (`src/core/`): the editing session, undo, drafts, the two queues, the list of routes found, when the tutorial opens, text made from OpenStreetMap data, the background map made for editing routes | `test_session.mjs`, `test_tutorial.mjs`, `test_route_style.mjs` |
+| Page code that needs no page (`src/core/`): the editing session, undo, drafts, the two queues, the list of routes found, when the tutorial opens, text made from OpenStreetMap data, the background map made for editing routes | `test_session.mjs`, `test_tutorial.ts`, `test_route_style.mjs` |
 
 ## The check
 

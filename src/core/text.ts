@@ -10,8 +10,13 @@ import {
     ERROR_WAY_CONFLICT,
 } from "../engine/codes.js"
 
+// What the text of a stop is made from: the names, kinds and tags of its two elements, as a
+// StopCollection has them (see stops.ts).
+type NamedElement = { name?: string; public_transport?: string; tags?: Record<string, string> }
+export type NamedCollection = { platform?: NamedElement | null | undefined; stop?: NamedElement | null | undefined }
+
 // OSM data (names, tags) is written by anyone. Escape it before putting it into HTML.
-export const escapeHtml = (text) =>
+export const escapeHtml = (text: unknown): string =>
     String(text)
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
@@ -22,18 +27,19 @@ export const escapeHtml = (text) =>
 // What an unnamed stop is called, by the kind of the element it is known by
 // (its public_transport): the relation's own stops are shown even when they
 // have no name (https://github.com/watmildon/humPTy-osm/issues/19).
-const UNNAMED = { platform: "Unnamed platform", stop_position: "Unnamed stop position" }
+const UNNAMED: Record<string, string> = { platform: "Unnamed platform", stop_position: "Unnamed stop position" }
 
 // The name of a stop collection: the longer of the platform's and the stop
 // position's. Returns HTML.
-export const stopNameHtml = (collection) => {
-    const displayName = (stop) => (stop ? stop.name : "")
+export const stopNameHtml = (collection: NamedCollection): string => {
+    // the engine gives every element a name, "" when it has none
+    const displayName = (stop: NamedElement | null | undefined) => (stop ? (stop.name as string) : "")
     const platformName = displayName(collection.platform)
     const stopName = displayName(collection.stop)
     const longestDisplayName = platformName.length >= stopName.length ? platformName : stopName
     if (longestDisplayName) return escapeHtml(longestDisplayName)
     const kind = (collection.platform ?? collection.stop)?.public_transport
-    return `<i>${Object.hasOwn(UNNAMED, kind) ? UNNAMED[kind] : "Unnamed"}</i>`
+    return `<i>${Object.hasOwn(UNNAMED, kind as PropertyKey) ? UNNAMED[kind as string] : "Unnamed"}</i>`
 }
 
 // The lines that serve a stop, from the route_ref tags of its platform and its
@@ -42,10 +48,10 @@ export const stopNameHtml = (collection) => {
 // being edited, set in bold where it is among them. Returns HTML, or "" when
 // neither element has a route_ref.
 // (https://github.com/Zaczero/osm-relatify/issues/114)
-export const routeRefsHtml = (collection, ownRef) => {
-    const refs = new Set()
+export const routeRefsHtml = (collection: NamedCollection, ownRef?: string | null): string => {
+    const refs = new Set<string>()
     for (const element of [collection.platform, collection.stop])
-        for (const ref of String(element?.tags?.route_ref ?? "").split(";")) if (ref.trim()) refs.add(ref.trim())
+        for (const ref of String(element?.tags?.["route_ref"] ?? "").split(";")) if (ref.trim()) refs.add(ref.trim())
     if (refs.size === 0) return ""
 
     const own = String(ownRef ?? "").trim()
@@ -55,18 +61,18 @@ export const routeRefsHtml = (collection, ownRef) => {
 
 // A stop in the label of a change, for the undo button: "stop Main St", or
 // "unnamed stop". Plain text.
-export const stopLabel = (collection) => {
+export const stopLabel = (collection: NamedCollection): string => {
     const name = collection.platform?.name || collection.stop?.name
     return name ? `stop ${name}` : "unnamed stop"
 }
 
-// The types of the objects of OpenStreetMap.
-const ELEMENT_TYPES = ["node", "way", "relation"]
+// The types of the objects of OpenStreetMap. Unknown values are checked against them.
+const ELEMENT_TYPES: readonly unknown[] = ["node", "way", "relation"]
 
 // The members of the relation that the editor did not load (the warning
 // members_not_loaded, see engine/codes.js), as a list of links to them on
 // OpenStreetMap with the role after each. Returns HTML.
-export const hiddenMembersHtml = (members) => {
+export const hiddenMembersHtml = (members: { type: unknown; id: unknown; role?: string }[] | null | undefined): string => {
     const items = (members ?? [])
         .filter((m) => ELEMENT_TYPES.includes(m.type) && Number.isSafeInteger(m.id))
         .map((m) => {
@@ -80,7 +86,7 @@ export const hiddenMembersHtml = (members) => {
 // The route's ways that the editor could not load (unsupportedWays of the
 // engine's query: { id, kind }), as a list of links to them on OpenStreetMap
 // with what they are after each ("highway=footway"). Returns HTML.
-export const unsupportedWaysHtml = (ways) => {
+export const unsupportedWaysHtml = (ways: { id: unknown; kind?: string | null }[] | null | undefined): string => {
     const items = (ways ?? [])
         .filter((way) => Number.isSafeInteger(way.id))
         .map((way) => {
@@ -93,7 +99,7 @@ export const unsupportedWaysHtml = (ways) => {
 
 // Sets a stop number at the start or the end of a name in boxed digits.
 // Takes and returns HTML.
-export const styleStopName = (name) =>
+export const styleStopName = (name: string): string =>
     name.replace(/^(?:\d+)|(?:\d+)$/, (match) =>
         match
             .split("")
@@ -106,7 +112,7 @@ export const styleStopName = (name) =>
 // names of the page's buttons and settings belong here.
 const OVERPASS_ADVICE = "You can also set a different Overpass endpoint in Settings."
 const POSTPASS_ADVICE = 'You can also set "Download from" to Overpass in Settings.'
-const ERROR_ADVICE = {
+const ERROR_ADVICE: Record<string, string> = {
     [ERROR_OVERPASS_RATE_LIMITED]: OVERPASS_ADVICE,
     [ERROR_OVERPASS_UNAVAILABLE]: OVERPASS_ADVICE,
     [ERROR_POSTPASS_REJECTED]: POSTPASS_ADVICE,
@@ -118,26 +124,35 @@ const ERROR_ADVICE = {
         'Uploading would replace what was changed there. Look at the relation on OpenStreetMap first. To go on with your route, go back and click "Refresh the map data", then check the route there.',
 }
 
+// An error of the engine, as the engine client gives it.
+export type EngineError = {
+    status?: number | null
+    detail: string
+    code?: string | null
+    // an object of OpenStreetMap, as the server named it: checked before it is linked
+    element?: { type?: unknown; id?: unknown } | null
+}
+
 // An error of the engine ({ status, detail, code }) as text for the user.
-export const describeEngineError = ({ status, detail, code }) => {
-    const advice = ERROR_ADVICE[code]
+export const describeEngineError = ({ status, detail, code }: EngineError): string => {
+    const advice = ERROR_ADVICE[code as string]
     return `${detail}${advice ? ` ${advice}` : ""}${status ? ` (${status})` : ""}`
 }
 
 // The same as HTML. An error about one object of OpenStreetMap (element:
 // { type, id }) gets a link to that object's history there, to see who
 // changed it and what.
-export const describeEngineErrorHtml = (error) => {
+export const describeEngineErrorHtml = (error: EngineError): string => {
     const text = escapeHtml(describeEngineError(error))
     const { type, id } = error.element ?? {}
-    if (!ELEMENT_TYPES.includes(type) || !Number.isSafeInteger(id) || id <= 0) return text
+    if (!ELEMENT_TYPES.includes(type) || !Number.isSafeInteger(id) || (id as number) <= 0) return text
 
     const url = `https://www.openstreetmap.org/${type}/${id}/history`
     return `${text}<br><br><a href="${url}" target="_blank" rel="noopener">See the history of ${type} ${id} on OpenStreetMap</a>`
 }
 
 // When a draft was saved, in the reader's own date format.
-export const formatSavedAt = (savedAt) => new Date(savedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
+export const formatSavedAt = (savedAt: number | string): string => new Date(savedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
 
 // Data older than this many minutes gets a warning.
 const STALE_DATA_MINUTES = 30
@@ -149,7 +164,7 @@ const STALE_DATA_MINUTES = 30
 // Edits are built on the downloaded data, so the text warns when the server is
 // behind. With Postpass the objects themselves are current; only the list of
 // which objects to download can be behind.
-export const describeDataAge = (data, now) => {
+export const describeDataAge = (data: { overpassTimestamp?: string | null; dataSource?: string | null }, now: number): { text: string; stale: boolean } | null => {
     const timestamp = data.overpassTimestamp ? Date.parse(data.overpassTimestamp) : Number.NaN
     if (Number.isNaN(timestamp)) return null
 
@@ -157,7 +172,7 @@ export const describeDataAge = (data, now) => {
     const stale = minutes > STALE_DATA_MINUTES
     const age = minutes < 120 ? `${minutes} min` : `${Math.round(minutes / 60)} hours`
 
-    let text
+    let text: string
     if (data.dataSource === "Postpass")
         text = stale
             ? `The Postpass index is ${age} old. Roads and stops added since then are missing. Everything shown is current OpenStreetMap data.`

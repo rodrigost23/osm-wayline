@@ -277,7 +277,7 @@ if (state.canFinish !== (state.blockingWarnings === 0))
 // role in the route, and undo takes it back.
 const roleScript = (collectionKey) => `(async () => {
     const { session } = await import("/src/session.js")
-    const { collectionKey } = await import("/src/core/stops.js")
+    const { collectionKey } = await import("/src/core/stops.ts")
     const collection = session.route?.busStops.find((c) => collectionKey(c) === ${JSON.stringify(collectionKey)})
     const element = collection && (collection.platform ?? collection.stop)
     return element ? session.route.members.find((m) => m.type === element.type && m.id === element.id)?.role ?? null : null
@@ -291,7 +291,7 @@ const rightClickStop = async (point) => {
 const stopTarget = JSON.parse(
     await evaluate(`(async () => {
         const { session } = await import("/src/session.js")
-        const { collectionKey, stopElement } = await import("/src/core/stops.js")
+        const { collectionKey, stopElement } = await import("/src/core/stops.ts")
         const { map } = await import("/src/map.js")
         const stops = session.route.busStops
         const key = collectionKey(stops[stops.length >> 1])
@@ -323,7 +323,7 @@ if ((await evaluate(undoTip)) !== tipBefore) await fail(`picking the choice in e
 await rightClickStop(stopTarget)
 const remarked = await evaluate(`(async () => {
     const { session } = await import("/src/session.js")
-    const { collectionKey, stopKeys } = await import("/src/core/stops.js")
+    const { collectionKey, stopKeys } = await import("/src/core/stops.ts")
     const keys = stopKeys(session.stops.find((c) => collectionKey(c) === ${JSON.stringify(stopTarget.key)}))
     const plain = (m) => (keys.includes(m.type + "," + m.id) ? { ...m, role: m.role.replace(/_(entry|exit)_only$/, "") } : m)
     session.setRoute(session.revision, { ...session.route, members: session.route.members.map(plain) })
@@ -448,7 +448,7 @@ if (state.canFinish) {
             "map moved to the fourth stop",
             `(async () => {
                 const { session } = await import("/src/session.js")
-                const { pinPlacer } = await import("/src/core/visibility.js")
+                const { pinPlacer } = await import("/src/core/visibility.ts")
                 const { map } = await import("/src/map.js")
                 const [lat, lon] = pinPlacer(session.stops)(session.route.busStops[3])
                 const center = map.getCenter()
@@ -472,7 +472,7 @@ if (state.canFinish) {
         await evaluate(`(async () => {
             const { session } = await import("/src/session.js")
             const { stopEntry } = await import("/src/core/history.js")
-            const { collectionKey } = await import("/src/core/stops.js")
+            const { collectionKey } = await import("/src/core/stops.ts")
             const key = collectionKey(session.route.busStops[1])
             const collection = session.stops.find((c) => collectionKey(c) === key)
             session.commit(stopEntry("Remove smoke test stop", collection, false))

@@ -1,4 +1,4 @@
-// Text and HTML made from OpenStreetMap data (src/core/text.js, page
+// Text and HTML made from OpenStreetMap data (src/core/text.ts, page
 // code). Names and tags are written by anyone, so they must never reach the
 // page as markup.
 import assert from "node:assert/strict"
@@ -15,7 +15,8 @@ import {
     stopLabel,
     styleStopName,
     unsupportedWaysHtml,
-} from "../src/core/text.js"
+} from "../src/core/text.ts"
+import type { NamedCollection } from "../src/core/text.ts"
 
 test("escapeHtml leaves no character that can start markup or end an attribute", () => {
     assert.equal(escapeHtml(`<img src=x onerror="alert(1)">`), "&lt;img src=x onerror=&quot;alert(1)&quot;&gt;")
@@ -26,7 +27,7 @@ test("escapeHtml leaves no character that can start markup or end an attribute",
     assert.equal(escapeHtml("東京駅 → 晴海埠頭"), "東京駅 → 晴海埠頭")
 })
 
-const named = (platformName, stopName) => ({
+const named = (platformName: string | null, stopName: string | null) => ({
     platform: platformName === null ? null : { name: platformName },
     stop: stopName === null ? null : { name: stopName },
 })
@@ -45,9 +46,10 @@ test("a stop without a name says so, in markup of the page's own", () => {
 })
 
 test("an unnamed stop says what it is, by the element it is known by", () => {
-    const kind = (platform, stop) => ({
-        platform: platform && { name: "", public_transport: platform },
-        stop: stop && { name: "", public_transport: stop },
+    // a kind is never "", so && gives the element or null
+    const kind = (platform: string | null, stop: string | null): NamedCollection => ({
+        platform: (platform && { name: "", public_transport: platform }) as NamedCollection["platform"],
+        stop: (stop && { name: "", public_transport: stop }) as NamedCollection["stop"],
     })
     assert.equal(stopNameHtml(kind("platform", null)), "<i>Unnamed platform</i>")
     assert.equal(stopNameHtml(kind(null, "stop_position")), "<i>Unnamed stop position</i>")
@@ -104,11 +106,11 @@ test("the route's ways that cannot be loaded are listed as links, with what they
     assert.equal(unsupportedWaysHtml(undefined), "")
 })
 
-const served = (platformRefs, stopRefs) => ({
+const served = (platformRefs: string | null | undefined, stopRefs: string | null | undefined) => ({
     platform: platformRefs === null ? null : { tags: platformRefs === undefined ? {} : { route_ref: platformRefs } },
     stop: stopRefs === null ? null : { tags: stopRefs === undefined ? {} : { route_ref: stopRefs } },
 })
-const refsLine = (text) => `<div class="map-tooltip-refs">Routes ${text}</div>`
+const refsLine = (text: string) => `<div class="map-tooltip-refs">Routes ${text}</div>`
 
 test("the lines that serve a stop: from both elements, each once, in the order of the tags", () => {
     assert.equal(routeRefsHtml(served("8;43", null)), refsLine("8, 43"))
@@ -147,7 +149,7 @@ test("a hostile stop name comes out as text", () => {
 })
 
 test("a stop number at the start or the end of a name is set in boxed digits", () => {
-    const digit = (d) => `<span class="digit">${d}</span>`
+    const digit = (d: number) => `<span class="digit">${d}</span>`
 
     assert.equal(styleStopName("12 Main St"), `${digit(1)}${digit(2)} Main St`)
     assert.equal(styleStopName("Main St 07"), `Main St ${digit(0)}${digit(7)}`)
@@ -164,8 +166,8 @@ test("boxed digits do not undo the escaping of a name", () => {
 })
 
 const NOW = Date.parse("2026-12-04T12:00:00Z")
-const minutesAgo = (minutes) => new Date(NOW - minutes * 60000).toISOString()
-const age = (minutes, dataSource = "Overpass") => describeDataAge({ overpassTimestamp: minutesAgo(minutes), dataSource }, NOW)
+const minutesAgo = (minutes: number) => new Date(NOW - minutes * 60000).toISOString()
+const age = (minutes: number, dataSource = "Overpass") => describeDataAge({ overpassTimestamp: minutesAgo(minutes), dataSource }, NOW)
 
 test("fresh data: its age, in minutes up to two hours and then in hours", () => {
     assert.deepEqual(age(0), { text: "Overpass data: 0 min old", stale: false })
@@ -178,9 +180,9 @@ test("data more than 30 minutes behind is stale, and the text says what that mea
         text: "The Overpass data is 31 min old. Recent map changes are missing, and uploading may undo or conflict with them.",
         stale: true,
     })
-    assert.equal(age(119).text.startsWith("The Overpass data is 119 min old."), true)
-    assert.equal(age(120).text.startsWith("The Overpass data is 2 hours old."), true)
-    assert.equal(age(60 * 49).text.startsWith("The Overpass data is 49 hours old."), true)
+    assert.equal(age(119)!.text.startsWith("The Overpass data is 119 min old."), true)
+    assert.equal(age(120)!.text.startsWith("The Overpass data is 2 hours old."), true)
+    assert.equal(age(60 * 49)!.text.startsWith("The Overpass data is 49 hours old."), true)
 })
 
 test("with Postpass only the index can be behind", () => {

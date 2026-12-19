@@ -30,8 +30,8 @@ const scripts = (dir, extensions) =>
         .filter((path) => !IGNORED(path))
         .sort()
 
-// main.ts is the entry point: TypeScript checks it, and it is not loaded here
-const pageModules = scripts("src", [".js"])
+// the page's modules, in JavaScript and in TypeScript; main.ts is the entry point, which nothing imports
+const pageModules = scripts("src", [".js", ".ts"])
 
 const layerOf = (path) => {
     const name = rel(path)

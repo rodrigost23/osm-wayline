@@ -6,7 +6,7 @@ import { test } from "node:test"
 
 import { createHistory, isEmptyEntry, tagEntry, waysEntry } from "../src/core/history.js"
 import { createSession } from "../src/core/session.js"
-import { editRows, summaryRows, tagRows } from "../src/core/tagRows.js"
+import { editRows, summaryRows, tagRows } from "../src/core/tagRows.ts"
 import { createEngine } from "../src/engine/engine.js"
 import { applyTagChanges, effectiveTagChanges, isNeededTag, newKeyProblem, tagChangeProblem, tagValue } from "../src/engine/tags.js"
 import { parseXml } from "../src/engine/xml.js"

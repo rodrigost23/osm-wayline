@@ -1,9 +1,9 @@
 // The load view's search: the routes in the part of the map that is shown, to
 // open one without knowing its relation id.
 import { call, describeError } from "./engineClient.js"
-import { describeFound, filterGroups, groupRoutes, routeTitle } from "./core/routeList.js"
+import { describeFound, filterGroups, groupRoutes, routeTitle } from "./core/routeList.ts"
 import { colourBadge } from "./core/lineColour.ts"
-import { escapeHtml } from "./core/text.js"
+import { escapeHtml } from "./core/text.ts"
 import { ROUTES_IN_BOX_MAX_SIDE } from "./engine/config.js"
 import { loadRelation } from "./loadView.js"
 import { map } from "./map.js"
@@ -17,7 +17,7 @@ const listElement = document.getElementById("find-routes-list")
 const findLabel = findBtn.querySelector(".btn-label")
 const FIND_LABEL = findLabel.innerText
 
-// what the last search found (see core/routeList.js), or null before the first
+// what the last search found (see core/routeList.ts), or null before the first
 let groups = null
 let truncated = false
 let searching = false

@@ -7,9 +7,10 @@ import { fakeStorage } from "./support/storage.mjs"
 // Loading the module moves what is in the global storages.
 const local = fakeStorage({ "relatify.osmAccessToken": "token", baseLayer: "OpenStreetMap" })
 const session = fakeStorage({ "relatify.oauthPending": "{}" })
-globalThis.localStorage = local
-globalThis.sessionStorage = session
-const { KEY_PREFIX, moveOldKeys } = await import("../src/core/storageKeys.js")
+// the fake has what the module uses of a Storage, not all of it
+globalThis.localStorage = local as unknown as Storage
+globalThis.sessionStorage = session as unknown as Storage
+const { KEY_PREFIX, moveOldKeys } = await import("../src/core/storageKeys.ts")
 
 test("loading the module moves the old keys of both storages", () => {
     assert.equal(KEY_PREFIX, "humpty.")

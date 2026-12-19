@@ -3,7 +3,7 @@
 // is in core/tutorial.js), and the help item in the account chip's menu brings it back
 // at any time. The steps are static in index.html.
 import { Modal } from "bootstrap"
-import { clampStep, markSeen, opensOnLoad, readSeen } from "./core/tutorial.js"
+import { clampStep, markSeen, opensOnLoad, readSeen } from "./core/tutorial.ts"
 
 const modalElement = document.getElementById("tutorial-modal")
 const modal = Modal.getOrCreateInstance(modalElement)

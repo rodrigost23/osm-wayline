@@ -1,12 +1,15 @@
-// Which ways and stops are shown on the map (src/core/visibility.js,
+// Which ways and stops are shown on the map (src/core/visibility.ts,
 // page code).
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { STOP_NEAR_WAY_METERS, memberSegmentBoxes, pinPlacer, visibleStops, visibleWayIds } from "../src/core/visibility.js"
+import type { StopCollection, StopElement } from "../src/core/stops.ts"
+import { STOP_NEAR_WAY_METERS, memberSegmentBoxes, pinPlacer, visibleStops, visibleWayIds } from "../src/core/visibility.ts"
+import type { LatLng, WayPiece, Ways } from "../src/core/wayPieces.ts"
 
-const way = (id, member, connectedTo = [], latLngs = []) => ({ id, member, connectedTo, latLngs })
-const waysOf = (...list) => Object.fromEntries(list.map((w) => [w.id, w]))
+// a test way has only what these functions read: no nodes or midpoint
+const way = (id: string, member: boolean, connectedTo: string[] = [], latLngs: LatLng[] = []) => ({ id, member, connectedTo, latLngs }) as WayPiece
+const waysOf = (...list: WayPiece[]): Ways => Object.fromEntries(list.map((w) => [w.id, w]))
 
 test("shown are the ways on the route and the ways connected to them", () => {
     const ways = waysOf(way("1", true, ["2"]), way("2", false, ["1", "3"]), way("3", false, ["2", "4"]), way("4", false, ["3"]))
@@ -51,8 +54,8 @@ test("the margin can be set", () => {
     assert.deepEqual(box, { minX: 9, minY: 19, maxX: 11, maxY: 21 })
 })
 
-const collection = (name, member, latLng, { stopOnly = false } = {}) => {
-    const element = { type: "node", id: name.length, name, member, latLng }
+const collection = (name: string, member: boolean, latLng: LatLng, { stopOnly = false } = {}): StopCollection => {
+    const element: StopElement = { type: "node", id: name.length, name, member, latLng }
     return stopOnly ? { platform: null, stop: element } : { platform: element, stop: null }
 }
 
@@ -64,8 +67,8 @@ test("shown are the stops on the route, and the others near it", () => {
         collection("Stop position, near", false, [2, 2], { stopOnly: true }),
         { platform: null, stop: null },
     ]
-    const asked = []
-    const isNearRoute = (latLng) => {
+    const asked: LatLng[] = []
+    const isNearRoute = (latLng: LatLng) => {
         asked.push(latLng)
         return latLng[0] === 2
     }
@@ -79,7 +82,7 @@ test("shown are the stops on the route, and the others near it", () => {
 })
 
 test("a pair is placed and judged by its platform", () => {
-    const stops = [
+    const stops: StopCollection[] = [
         {
             platform: { type: "way", id: 1, name: "Main St", member: false, latLng: [5, 5] },
             stop: { type: "node", id: 2, name: "Main Street & 1st", member: false, latLng: [9, 9] },
@@ -90,7 +93,7 @@ test("a pair is placed and judged by its platform", () => {
     assert.deepEqual(visibleStops(stops, (latLng) => latLng[0] === 9), [])
 })
 
-const element = (type, id, latLng) => ({ type, id, name: "Hub", member: false, latLng })
+const element = (type: string, id: number, latLng: LatLng): StopElement => ({ type, id, name: "Hub", member: false, latLng })
 
 test("a pin goes on the platform, or on the stop position when there is no platform", () => {
     const pair = { platform: element("way", 1, [10, 10]), stop: element("node", 2, [20, 20]) }

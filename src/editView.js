@@ -5,8 +5,8 @@
 import { describeError } from "./engineClient.js"
 import { removeDraft } from "./core/drafts.js"
 import { endpointEntry, waysEntry } from "./core/history.js"
-import { describeDataAge, escapeHtml, formatSavedAt, hiddenMembersHtml } from "./core/text.js"
-import { pinPlacer } from "./core/visibility.js"
+import { describeDataAge, escapeHtml, formatSavedAt, hiddenMembersHtml } from "./core/text.ts"
+import { pinPlacer } from "./core/visibility.ts"
 import {
     ERROR_ROUTE_CANCELLED,
     SEVERITY_HIGH,

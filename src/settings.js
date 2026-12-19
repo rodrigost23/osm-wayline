@@ -1,7 +1,7 @@
 import { Modal } from "bootstrap"
 import { config } from "./config.js"
 import { call } from "./engineClient.js"
-import { KEY_PREFIX } from "./core/storageKeys.js"
+import { KEY_PREFIX } from "./core/storageKeys.ts"
 
 const STORAGE_KEY = `${KEY_PREFIX}overpassUrls`
 const SOURCE_STORAGE_KEY = `${KEY_PREFIX}downloadSource`
