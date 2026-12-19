@@ -93,9 +93,9 @@ export const mappedWalk = (ways: Record<string, DownloadedWay>, members: { type:
 
         const way = wayOf(ref)
         if (!way) return problem("has a way that is not loaded as a road")
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const next = i + 1 < refs.length ? wayOf(refs[i + 1]!) : null
-        if (i + 1 < refs.length && !next) return problem("has a way that is not loaded as a road", i + 1)
+        const nextRef = refs[i + 1]
+        const next = nextRef !== undefined ? wayOf(nextRef) : null
+        if (nextRef !== undefined && !next) return problem("has a way that is not loaded as a road", i + 1)
         const nextEnds = next ? endsOf(next) : null
 
         // a roundabout: from where the path enters it, round to the next way

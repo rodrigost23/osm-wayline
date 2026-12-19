@@ -164,13 +164,22 @@ const wrap = ([x, y]: Point): Point => {
     return [225 + (x - 225) * narrowing, y + 16 * (1 - across * across) - 8]
 }
 
+// each item of a list with the one after it, in order
+const neighbours = <T>(list: readonly T[]): [T, T][] => {
+    const pairs: [T, T][] = []
+    let previous: T | undefined
+    for (const item of list) {
+        if (previous !== undefined) pairs.push([previous, item])
+        previous = item
+    }
+    return pairs
+}
+
 // a path through the points, bent: each straight part in short steps
 const bentPath = (points: Point[], close = "") => {
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const bent = [wrap(points[0]!)]
-    for (let i = 1; i < points.length; i++) {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const [[x1, y1], [x2, y2]] = [points[i - 1]!, points[i]!]
+    for (const [[x1, y1], [x2, y2]] of neighbours(points)) {
         const steps = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 4))
         for (let k = 1; k <= steps; k++) bent.push(wrap([x1 + ((x2 - x1) * k) / steps, y1 + ((y2 - y1) * k) / steps]))
     }
@@ -203,26 +212,20 @@ for (let c = 0; c < COLUMNS; c++) {
 // A street runs wherever the cells on its two sides are in different blocks.
 // -> its parts, one cell long: [from, to]
 const streets: [from: Point, to: Point][] = []
-for (let c = 0; c <= COLUMNS; c++) {
-    for (let r = 0; r < ROWS; r++) {
-        if (c === 0 || c === COLUMNS || blockOf.get(`${c - 1},${r}`) !== blockOf.get(`${c},${r}`))
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            streets.push([[STREETS_X[c]!, STREETS_Y[r]!], [STREETS_X[c]!, STREETS_Y[r + 1]!]])
+for (const [c, x] of STREETS_X.entries()) {
+    for (const [r, [y1, y2]] of neighbours(STREETS_Y).entries()) {
+        if (c === 0 || c === COLUMNS || blockOf.get(`${c - 1},${r}`) !== blockOf.get(`${c},${r}`)) streets.push([[x, y1], [x, y2]])
     }
 }
-for (let r = 0; r <= ROWS; r++) {
-    for (let c = 0; c < COLUMNS; c++) {
-        if (r === 0 || r === ROWS || blockOf.get(`${c},${r - 1}`) !== blockOf.get(`${c},${r}`))
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            streets.push([[STREETS_X[c]!, STREETS_Y[r]!], [STREETS_X[c + 1]!, STREETS_Y[r]!]])
+for (const [r, y] of STREETS_Y.entries()) {
+    for (const [c, [x1, x2]] of neighbours(STREETS_X).entries()) {
+        if (r === 0 || r === ROWS || blockOf.get(`${c},${r - 1}`) !== blockOf.get(`${c},${r}`)) streets.push([[x1, y], [x2, y]])
     }
 }
 
 // The route and the stops are on streets: looked at every unit of the way.
 const onStreet = (x: number, y: number) => streets.some(([[x1, y1], [x2, y2]]) => x >= x1 && x <= x2 && y >= y1 && y <= y2)
-for (let i = 1; i < ROUTE.length; i++) {
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const [[x1, y1], [x2, y2]] = [ROUTE[i - 1]!, ROUTE[i]!]
+for (const [[x1, y1], [x2, y2]] of neighbours(ROUTE)) {
     const length = Math.abs(x2 - x1) + Math.abs(y2 - y1)
     for (let k = 0; k <= length; k++) {
         const [x, y] = [x1 + ((x2 - x1) * k) / length, y1 + ((y2 - y1) * k) / length]

@@ -368,9 +368,11 @@ const turnRules = (graph: Graph, restrictions: Pick<TurnRestriction, "id" | "kin
             // TODO(ts-migration): cast to GraphNode[], not checked; a value is asserted not to be null or undefined, not checked
             if (nodes.every(Boolean)) add(nodes.at(-2)!, { id, only: false, before: nodes.slice(0, -2) as GraphNode[], next: last(nodes) })
         } else if (kind === "only") {
-            for (let i = 0; i < nodes.length - 1 && nodes[i]; i++)
-                // TODO(ts-migration): cast to GraphNode[], not checked; a value is asserted not to be null or undefined, not checked
-                if (i >= Math.min(via.length, 1)) add(nodes[i]!, { id, only: true, before: nodes.slice(0, i) as GraphNode[], next: nodes[i + 1] as GraphNode | null })
+            for (const [i, node] of nodes.slice(0, -1).entries()) {
+                if (!node) break
+                // TODO(ts-migration): cast to GraphNode[], not checked
+                if (i >= Math.min(via.length, 1)) add(node, { id, only: true, before: nodes.slice(0, i) as GraphNode[], next: nodes[i + 1] as GraphNode | null })
+            }
         }
     }
     return rules
@@ -778,25 +780,23 @@ export const searchRoute = (
     // one on the way out that the path then drives past to where it can turn
     // round. A stop counts where the path reaches it, on either side.
     //
-    // doubled: [index of the step out, index of the step back] of each way
-    // driven out and back. A way the path turns round on at its far end (see
+    // doubled: [index of the step out, index of the step back, way id] of each
+    // way driven out and back. A way the path turns round on at its far end (see
     // below) is both in one step.
     const reachedAt = [...bestPath.visitedStops.values(), ...bestPath.almostVisitedStops.values()]
     const lastAt = new Map<GraphNode, number>()
-    const doubled: [out: number, back: number][] = []
+    const doubled: [out: number, back: number, wayId: string][] = []
     for (const [i, node] of bestPath.path.entries()) {
         const out = lastAt.get(node.opposite)
-        if (out !== undefined) doubled.push([out, i])
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (node.opposite.uTurnTo?.has(bestPath.path[i + 1]!)) doubled.push([i, i])
+        if (out !== undefined) doubled.push([out, i, node.way.id])
+        const next = bestPath.path[i + 1]
+        if (next !== undefined && node.opposite.uTurnTo?.has(next)) doubled.push([i, i, node.way.id])
         lastAt.set(node, i)
     }
     const key = (out: number, back: number): string => `${out}:${back}`
     const pairs = new Set(doubled.map(([out, back]) => key(out, back)))
     const doubledBack = new Set<string>()
-    for (let [out, back] of doubled) {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const wayId = bestPath.path[back]!.way.id
+    for (let [out, back, wayId] of doubled) {
         // the whole trip: the ways driven just before and just after, while those are out and back too
         while (pairs.has(key(out - 1, back + 1))) [out, back] = [out - 1, back + 1]
         // a stop is reached "at" the number of the step, which is its index and one
@@ -810,9 +810,9 @@ export const searchRoute = (
     const path: [string, boolean][] = []
     for (const [i, node] of bestPath.path.entries()) {
         path.push([node.way.id, node.isStart])
-        // past the last node there is none, which has() answers false for
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (node.opposite.uTurnTo?.has(bestPath.path[i + 1]!)) path.push([node.way.id, !node.isStart])
+        // past the last node there is none
+        const next = bestPath.path[i + 1]
+        if (next !== undefined && node.opposite.uTurnTo?.has(next)) path.push([node.way.id, !node.isStart])
     }
     return { path, visitedStops: [...bestPath.visitedStops, ...bestPath.almostVisitedStops], brokenRestrictions, doubledBack: [...doubledBack], stopped: steps.stopped }
 }

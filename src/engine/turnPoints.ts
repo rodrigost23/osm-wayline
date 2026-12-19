@@ -46,17 +46,22 @@ export const relationTurnNodes = (relation: OsmRelation, ways: Map<string, { nod
     }
 
     const turnNodes = new Set<number>()
-    for (let i = 0; i + 1 < refs.length; i++) {
-        if (refs[i] !== refs[i + 1]) continue
+    // the second way of a pair is the same turn as the first
+    let pairedWithPrevious = false
+    for (const [i, ref] of refs.entries()) {
+        if (pairedWithPrevious) {
+            pairedWithPrevious = false
+            continue
+        }
+        if (ref !== refs[i + 1]) continue
+        pairedWithPrevious = true
 
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const nodes = nodesOf(refs[i]!)
+        const nodes = nodesOf(ref)
         if (nodes.length > 0 && nodes[0] !== nodes.at(-1)) {
             const neighbor = i > 0 ? refs[i - 1] : refs[i + 2]
             const node = neighbor === undefined ? null : farEnd(nodes, nodesOf(neighbor))
             if (node !== null) turnNodes.add(node)
         }
-        i++ // the pair is one turn
     }
     return [...turnNodes]
 }

@@ -26,13 +26,10 @@ const asList = <T>(value: T | T[] | undefined): T[] => (value === undefined ? []
 // time, and returns their results in order.
 export const gatherLimited = async <T>(calls: (() => Promise<T>)[]): Promise<T[]> => {
     const results = new Array(calls.length)
-    let next = 0
+    // one iterator shared by all workers: each call is taken by exactly one
+    const queue = calls.entries()
     const worker = async () => {
-        while (next < calls.length) {
-            const i = next++
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            results[i] = await calls[i]!()
-        }
+        for (const [i, call] of queue) results[i] = await call()
     }
     await Promise.all(Array.from({ length: Math.min(OSM_MULTI_FETCH_CONCURRENCY, calls.length) }, worker))
     return results

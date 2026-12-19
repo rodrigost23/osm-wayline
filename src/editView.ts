@@ -443,12 +443,11 @@ type RouteWarnings = { warnings: Warning[]; relationCheck?: Route["relationCheck
 // take longer than anyone would wait.
 const ROUTE_PROGRESS_DELAY = 1000 // milliseconds
 
-let routeProgressTimer: ReturnType<typeof setTimeout> | null = null
+let routeProgressTimer: ReturnType<typeof setTimeout> | undefined
 
 const showRouteProgress = (pending: boolean) => {
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    clearTimeout(routeProgressTimer!)
-    routeProgressTimer = null
+    clearTimeout(routeProgressTimer)
+    routeProgressTimer = undefined
     editRouteProgress.classList.add("d-none")
     if (pending) routeProgressTimer = setTimeout(() => editRouteProgress.classList.remove("d-none"), ROUTE_PROGRESS_DELAY)
 }

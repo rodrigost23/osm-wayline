@@ -10,15 +10,23 @@ const sortedJoin = (words: Iterable<string>): string => [...words].sort().join("
 const lcsLength = (s1: string[], s2: string[]): number => {
     if (s1.length < s2.length) [s1, s2] = [s2, s1]
     if (s2.length === 0) return 0
-    let previous: number[] = new Array(s2.length + 1).fill(0)
+    // a row of the table without its leading column, which is always zero
+    let previous: number[] = new Array(s2.length).fill(0)
+    let length = 0
     for (const c1 of s1) {
-        const current = [0]
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        for (let j = 0; j < s2.length; j++) current.push(c1 === s2[j] ? previous[j]! + 1 : Math.max(previous[j + 1]!, current[j]!))
+        const current: number[] = []
+        // the cell up and to the left, and the cell to the left
+        let diagonal = 0
+        let left = 0
+        for (const [j, up] of previous.entries()) {
+            left = c1 === s2[j] ? diagonal + 1 : Math.max(up, left)
+            current.push(left)
+            diagonal = up
+        }
         previous = current
+        length = left
     }
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    return previous[s2.length]!
+    return length
 }
 
 const indelDistance = (s1: string[], s2: string[]): number => s1.length + s2.length - 2 * lcsLength(s1, s2)

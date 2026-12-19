@@ -42,8 +42,8 @@ const relationsAfter = async (map: TestMap, testId: number | string) => {
         const nodes: LatLng[] = piece.nd.map((nd: XmlElement) => coords(nd["@ref"]))
         if (original.nodes[0] === original.nodes.at(-1)) {
             const ring = original.nodes.slice(1).map(coords)
-            // TODO(ts-migration): cast to [number, number], not checked; a value is asserted not to be null or undefined, not checked
-            const [lat0, lon0] = [0, 1].map((k) => ring.reduce((sum, c) => sum + c[k]!, 0) / ring.length) as [number, number]
+            const centre = (k: 0 | 1) => ring.reduce((sum, c) => sum + c[k], 0) / ring.length
+            const [lat0, lon0] = [centre(0), centre(1)]
             const compass = ([lat, lon]: LatLng) => COMPASS[(Math.round(Math.atan2(lat - lat0, lon - lon0) / (Math.PI / 4)) + 8) % 8]
             // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             return `${shortName(tagsOf(piece))}:${compass(nodes[0]!)}-${compass(nodes.at(-1)!)}`

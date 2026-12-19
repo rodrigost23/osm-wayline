@@ -195,10 +195,10 @@ const misplacedEnds = (route: BuiltRoute, ways: Map<string, RouteWay>, unusedWay
 
     // how far along the route each of its ways starts
     const routeIds = route.ways.map((routeWay) => routeWay.way.id)
-    const startsAt: number[] = []
+    const along: { id: string; startsAt: number; length: number }[] = []
     let total = 0
     for (const routeWay of route.ways) {
-        startsAt.push(total)
+        along.push({ id: routeWay.way.id, startsAt: total, length: routeWay.way.length ?? 0 })
         total += routeWay.way.length ?? 0
     }
 
@@ -238,30 +238,31 @@ const misplacedEnds = (route: BuiltRoute, ways: Map<string, RouteWay>, unusedWay
     for (const group of [...groups].sort((a, b) => lengthOf(b) - lengthOf(a))) {
         if (afterEnd && beforeStart) break
         if (!group.some(isDeadEnd)) continue
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const indexes = routeIds.map((_, i) => i).filter((i) => memberNeighbors(routeIds[i]!).some((id) => group.includes(id)))
-        if (indexes.length === 0) continue
+        // the first and the last route way that the group meets
+        let first: (typeof along)[number] | undefined
+        let last: (typeof along)[number] | undefined
+        for (const stretch of along)
+            if (memberNeighbors(stretch.id).some((id) => group.includes(id))) {
+                first ??= stretch
+                last = stretch
+            }
+        if (first === undefined || last === undefined) continue
 
-        // the ways of the group where it meets the route way at index i
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const meeting = (i: number): string[] => group.filter((id) => memberNeighbors(routeIds[i]!).includes(id))
+        // the ways of the group where it meets the given route way
+        const meeting = (routeWayId: string): string[] => group.filter((id) => memberNeighbors(routeWayId).includes(id))
         const extra = (deadEnd: string): string[] => [deadEnd, ...group.filter((id) => id !== deadEnd)]
 
-        const lastIndex = Math.max(...indexes)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const fromEnd = total - startsAt[lastIndex]! - (route.ways[lastIndex]!.way.length ?? 0)
+        const fromEnd = total - last.startsAt - last.length
         if (!afterEnd && endReached && !isDeadEnd(endWayId) && fromEnd <= NEAR_ROUTE_END) {
-            const deadEnd = farthestDeadEnd(group, meeting(lastIndex))
+            const deadEnd = farthestDeadEnd(group, meeting(last.id))
             if (deadEnd !== null && deadEnd !== startWayId) {
                 afterEnd = { code: WARNING_WAYS_AFTER_END, message: "Some ways go on past the end", extra: extra(deadEnd) }
                 continue
             }
         }
 
-        const firstIndex = Math.min(...indexes)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (!beforeStart && !isDeadEnd(startWayId) && startsAt[firstIndex]! <= NEAR_ROUTE_END) {
-            const deadEnd = farthestDeadEnd(group, meeting(firstIndex))
+        if (!beforeStart && !isDeadEnd(startWayId) && first.startsAt <= NEAR_ROUTE_END) {
+            const deadEnd = farthestDeadEnd(group, meeting(first.id))
             if (deadEnd !== null && deadEnd !== endWayId)
                 beforeStart = { code: WARNING_WAYS_BEFORE_START, message: "Some ways come before the start", extra: extra(deadEnd) }
         }
@@ -489,8 +490,11 @@ export const checkForIssues = (
         })
 
     const sameMember = (a: RelationMember, b: RelationMember): boolean => a.id === b.id && a.type === b.type && a.role === b.role
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    if (!route.tagChanges && route.members.length === relationMembers.length && route.members.every((member, i) => sameMember(member, relationMembers[i]!)))
+    const unchanged = (member: RelationMember, i: number): boolean => {
+        const other = relationMembers[i]
+        return other !== undefined && sameMember(member, other)
+    }
+    if (!route.tagChanges && route.members.length === relationMembers.length && route.members.every(unchanged))
         warnings.push(warning(SEVERITY_UNCHANGED, WARNING_UNCHANGED, "The route is unchanged"))
 
     // the most severe first

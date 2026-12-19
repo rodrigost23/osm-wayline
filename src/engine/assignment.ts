@@ -27,10 +27,10 @@ export const linearSumAssignment = (cost: number[][]): [rows: number[], columns:
             const row = cost[i0 - 1]!
             let delta = Infinity
             let j1 = 0
-            for (let j = 1; j <= m; j++) {
+            for (const [column, value] of row.entries()) {
+                const j = column + 1
                 if (used[j]) continue
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                const cur = row[j - 1]! - u[i0] - v[j]
+                const cur = value - u[i0] - v[j]
                 if (cur < minv[j]) {
                     minv[j] = cur
                     way[j] = j0

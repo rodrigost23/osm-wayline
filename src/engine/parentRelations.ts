@@ -122,21 +122,21 @@ const lineOfWays = (refs: Id[], nodesOf: NodesOf): { line: LineEntry[]; first: n
     const loose = [...count].filter(([, c]) => c === 1).map(([node]) => node)
     if (loose.length !== 2) return null
 
-    const remaining = new Set(refs.map((_, i) => i))
+    const remaining = new Map(refs.entries())
     const line: LineEntry[] = []
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     let at = loose[0]!
     while (remaining.size > 0) {
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const i = [...remaining].find((k) => hasEnd(nodesOf(refs[k]!)!, at))
-        if (i === undefined) return null
+        const found = [...remaining].find(([, ref]) => hasEnd(nodesOf(ref)!, at))
+        if (found === undefined) return null
+        const [i, ref] = found
         remaining.delete(i)
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const nodes = nodesOf(refs[i]!)!
+        const nodes = nodesOf(ref)!
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const exit = nodes[0] === at ? nodes.at(-1)! : nodes[0]!
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        line.push({ ref: refs[i]!, entry: at, exit })
+        line.push({ ref, entry: at, exit })
         at = exit
     }
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
@@ -317,8 +317,11 @@ export const updateMembers = (kind: Kind, tags: Tags, members: Member[], nodesOf
     }
 
     if (!changed) return { members }
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const same = result.length === members.length && result.every((m, i) => m.ref === members[i]!.ref && m.role === members[i]!.role && m.type === members[i]!.type)
+    const sameAt = (m: (typeof result)[number], i: number): boolean => {
+        const member = members[i]
+        return member !== undefined && m.ref === member.ref && m.role === member.role && m.type === member.type
+    }
+    const same = result.length === members.length && result.every(sameAt)
     return { members: same ? members : result }
 }
 

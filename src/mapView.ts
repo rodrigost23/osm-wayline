@@ -211,8 +211,11 @@ const distanceToWay = (point: Point, way: MapWay): number => {
     // TODO(ts-migration): cast to LngLat, not checked
     const pixels = way.latLngs.map((latLng) => map.project(toLngLat(latLng) as LngLat))
     let best = Number.POSITIVE_INFINITY
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    for (let i = 0; i + 1 < pixels.length; i++) best = Math.min(best, distanceToSegment(point, pixels[i]!, pixels[i + 1]!))
+    let previous: Point | undefined
+    for (const pixel of pixels) {
+        if (previous !== undefined) best = Math.min(best, distanceToSegment(point, previous, pixel))
+        previous = pixel
+    }
     return best
 }
 
@@ -317,8 +320,11 @@ map.on("contextmenu", (e) => {
 // Rank arrays compare element by element.
 // (JavaScript compares arrays as strings, so this is done by hand.)
 const lessThan = (a: number[], b: number[]): boolean => {
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i]! < b[i]!
+    for (const [i, x] of a.entries()) {
+        const y = b[i]
+        // a number is never less than a missing one
+        if (x !== y) return y !== undefined && x < y
+    }
     return false
 }
 

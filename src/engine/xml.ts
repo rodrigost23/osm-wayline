@@ -34,8 +34,9 @@ export const parseXml = (
 ): any => {
     const forced = new Set(forceList)
     const document: Element = {}
-    // never empty: the document stays at the bottom
-    const stack: { name: string | null; element: Element }[] = [{ name: null, element: document }]
+    // the element being filled, and the open elements around it, the document first
+    let top: { name: string | null; element: Element } = { name: null, element: document }
+    const parents: (typeof top)[] = []
     let position = 0
 
     const addChild = (parent: Element, name: string, child: Element) => {
@@ -47,9 +48,6 @@ export const parseXml = (
 
     while (position < text.length) {
         const open = text.indexOf("<", position)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const top = stack[stack.length - 1]!
-
         const chunk = (open === -1 ? text.slice(position) : text.slice(position, open)).trim()
         if (chunk && top.name !== null) top.element["#text"] = (top.element["#text"] ?? "") + decode(chunk)
         if (open === -1) break
@@ -77,8 +75,9 @@ export const parseXml = (
 
         if (second === "/") {
             const name = text.slice(open + 2, close).trim()
-            if (stack.length === 1 || top.name !== name) throw new Error(`Invalid XML: unexpected </${name}>`)
-            stack.pop()
+            const parent = parents.pop()
+            if (parent === undefined || top.name !== name) throw new Error(`Invalid XML: unexpected </${name}>`)
+            top = parent
             continue
         }
 
@@ -100,11 +99,13 @@ export const parseXml = (
         }
 
         addChild(top.element, name, element)
-        if (!selfClosing) stack.push({ name, element })
+        if (!selfClosing) {
+            parents.push(top)
+            top = { name, element }
+        }
     }
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    if (stack.length !== 1) throw new Error(`Invalid XML: <${stack[stack.length - 1]!.name}> is not closed`)
+    if (parents.length > 0) throw new Error(`Invalid XML: <${top.name}> is not closed`)
     return document
 }
 

@@ -299,12 +299,14 @@ export const keepHiddenMembers = (members: RelationMember[], relationMembers: Re
     const ends = new Map<string, number>()
     const counts = new Map<string, number>()
     let previous: { key: string; isPiece: boolean; occurrence: string } | null = null
+    let memberBefore: RelationMember | undefined
     for (const [index, member] of members.entries()) {
+        const before = memberBefore
+        memberBefore = member
         const isPiece = member.type === "way" && splitElementId(member.id).extraNum !== null
         const key = member.type === "way" ? `way/${splitElementId(member.id).id}` : typedId(member)
         // the same piece again directly after itself: the route turned round
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (isPiece && previous?.isPiece && previous.key === key && member.id !== members[index - 1]!.id) {
+        if (isPiece && previous?.isPiece && previous.key === key && member.id !== before?.id) {
             ends.set(previous.occurrence, index)
             continue
         }
@@ -461,8 +463,7 @@ const updateRelationsAfterSplit = (
                 // fit the members around it).
                 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 const start = firstNode === lastNode ? ringStart(ordered.map((pieceId) => wayById.get(pieceId)!.nodes), beforeWay, afterWay) : 0
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                for (let k = 0; k < ordered.length; k++) insert(ordered[(start + k) % ordered.length]!)
+                for (const pieceId of [...ordered.slice(start), ...ordered.slice(0, start)]) insert(pieceId)
             }
         }
     }

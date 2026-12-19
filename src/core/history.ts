@@ -332,10 +332,11 @@ export const resolveEntry = (entry: HistoryEntry, direction: Direction, state: H
     // by now (see stops.ts)
     for (const item of entry.stops ?? []) {
         for (const index of pairing ? findPaired(item.key) : [findCollection(stops, item.key)]) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            if (index === -1 || isMember(stops[index]!) === item[side]) continue
+            // no collection when the key is found nowhere (index -1)
+            const collection = stops[index]
+            if (collection === undefined || isMember(collection) === item[side]) continue
             result.stops.push([index, item[side]])
-            result.points.push(placeOf(stops[index]!))
+            result.points.push(placeOf(collection))
         }
     }
 

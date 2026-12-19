@@ -161,9 +161,14 @@ export const cutForUpload = (route: { ways: PathEntry[]; extraWaysToUpdate?: Edi
         splitWays.add(wayId)
         const numbered = new Map<number, string>()
         const total = bounds.length - 1
-        for (let k = 1; k <= total; k++) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const held = editorIds.slice(bounds[k - 1]!, bounds[k]!)
+        let start: number | undefined
+        for (const [k, end] of bounds.entries()) {
+            if (start === undefined) {
+                start = end
+                continue
+            }
+            const held = editorIds.slice(start, end)
+            start = end
             const id = elementId(wayId, k, total)
             // every one is there, as checked above
             // TODO(ts-migration): a value is asserted not to be null or undefined, not checked

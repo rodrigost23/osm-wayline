@@ -25,14 +25,16 @@ export const haveFixtures = () => RELATIONS.every(([relationId]) => existsSync(f
 // split that way and update the other relations it belongs to.
 const pickTruncation = (calcResult: MethodResult<"calc_route">): [string, Set<string>] | null => {
     const path = calcResult.ways.map((w) => w.way.id)
-    for (let k = Math.floor((path.length * 2) / 3); k < path.length - 1; k++) {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const current = path[k]!
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const following = path[k + 1]!
+    // the way at which the route may end, from two thirds along, with the way after it
+    const firstEnd = Math.floor((path.length * 2) / 3)
+    let previous: string | undefined
+    for (const [nextIndex, following] of path.entries()) {
+        const current = previous
+        previous = following
+        if (nextIndex <= firstEnd || current === undefined) continue
         if (!current.includes("_") || current.split("_")[0] !== following.split("_")[0]) continue
-        const kept = new Set(path.slice(0, k + 1))
-        const dropped = new Set(path.slice(k + 1).filter((id) => !kept.has(id)))
+        const kept = new Set(path.slice(0, nextIndex))
+        const dropped = new Set(path.slice(nextIndex).filter((id) => !kept.has(id)))
         if (dropped.has(following)) return [current, dropped]
     }
     return null

@@ -29,27 +29,26 @@ export const haversineDistance = (latLng1: LatLng, latLng2: LatLng, unitRadians 
 }
 
 // The length of a line, in metres, and the point halfway along it.
-// Every index read below is inside the lists.
 export const lengthAndMidpoint = (latLngs: LatLng[]): [length: number, midpoint: LatLng] => {
-    const distances: number[] = []
+    // each pair of neighbouring points, with the distance between them
+    const segments: [start: LatLng, end: LatLng, distance: number][] = []
     let total = 0
-    for (let i = 0; i + 1 < latLngs.length; i++) {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        distances.push(haversineDistance(latLngs[i]!, latLngs[i + 1]!))
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        total += distances[i]!
+    let previous: LatLng | undefined
+    for (const latLng of latLngs) {
+        if (previous !== undefined) {
+            const distance = haversineDistance(previous, latLng)
+            segments.push([previous, latLng, distance])
+            total += distance
+        }
+        previous = latLng
     }
 
     const half = total / 2
     let accumulated = 0
-    for (const [i, distance] of distances.entries()) {
+    for (const [[lat1, lon1], [lat2, lon2], distance] of segments) {
         accumulated += distance
         if (accumulated >= half) {
             const ratio = distance > 0 ? 1 - (accumulated - half) / distance : 0
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const [lat1, lon1] = latLngs[i]!
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const [lat2, lon2] = latLngs[i + 1]!
             return [total, [lat1 + (lat2 - lat1) * ratio, lon1 + (lon2 - lon1) * ratio]]
         }
     }

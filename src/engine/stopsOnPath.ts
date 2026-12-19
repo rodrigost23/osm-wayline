@@ -61,13 +61,17 @@ const besideWay = (pointRad: LatLng, way: PathWay): { distance: number; beside: 
     let best = Infinity
     let beside = false
     const last = latLngsRad.length - 2
-    for (let i = 0; i <= last; i++) {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const { distance, t } = segmentDistance(pointRad, latLngsRad[i]!, latLngsRad[i + 1]!)
-        const atEnd = !closed && ((i === 0 && t === 0) || (i === last && t === 1))
-        // of equally close points, one that is not an end
-        if (distance < best) [best, beside] = [distance, !atEnd]
-        else if (distance === best && !atEnd) beside = true
+    let start: LatLng | undefined
+    for (const [index, end] of latLngsRad.entries()) {
+        if (start !== undefined) {
+            const i = index - 1
+            const { distance, t } = segmentDistance(pointRad, start, end)
+            const atEnd = !closed && ((i === 0 && t === 0) || (i === last && t === 1))
+            // of equally close points, one that is not an end
+            if (distance < best) [best, beside] = [distance, !atEnd]
+            else if (distance === best && !atEnd) beside = true
+        }
+        start = end
     }
     return { distance: best, beside }
 }
@@ -258,10 +262,9 @@ export const sortStopsOnPath = (
             // the way's closest coordinate; of equally close ones, the highest index
             let closest = from
             let closestDistance = Infinity
-            for (let i = from; i < to; i++) {
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                const d = haversineDistance(collectionRad, coordinates[i]!, true)
-                if (d <= closestDistance) [closest, closestDistance] = [i, d]
+            for (const [offset, coordinate] of coordinates.slice(from, to).entries()) {
+                const d = haversineDistance(collectionRad, coordinate, true)
+                if (d <= closestDistance) [closest, closestDistance] = [from + offset, d]
             }
             result.push({ ...entryAt(collection, collectionRad, closest, beside.distance), also: true })
         }
