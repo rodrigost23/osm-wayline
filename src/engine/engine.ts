@@ -66,7 +66,10 @@ export type RouteSearchInput = {
 type GivenWay = Omit<DownloadedWay, "length" | "midpoint"> & { length?: number | null; midpoint?: LatLng | null }
 
 // A route as calc_route gives it.
-export type CalcRoute = BuiltRoute & { members: RelationMember[]; warnings: Warning[] }
+// unreachedStops: the relation's own stops that the route does not reach, in the order the relation
+// lists them, for showing while the route has errors (a gap leaves them off the route). They are
+// not on the route: nothing of the relation is built from them.
+export type CalcRoute = BuiltRoute & { members: RelationMember[]; warnings: Warning[]; unreachedStops?: Collection[] }
 
 // A stop collection as the page gives it to calc_route, before it is checked
 // to have a platform or a stop position.
@@ -570,6 +573,15 @@ export const createEngine = ({
         // TODO(ts-migration): the session's route type is looser than the engine's CalcRoute, so it is cast
         const route = finalizeRoute(found, members, collections, model.tags as Tags) as CalcRoute
         if (Object.keys(tagChanges).length > 0) route.tagChanges = tagChanges
+
+        // the relation's stops that the route does not reach, in the relation's order
+        const reachedKeys = new Set(route.busStops.flatMap((c) => [c.platform, c.stop]).flatMap((element) => (element ? [typedId(element)] : [])))
+        const listedAt = new Map<string, number>()
+        for (const [index, member] of relationMembers.entries()) if (!listedAt.has(typedId(member))) listedAt.set(typedId(member), index)
+        const placeOf = (c: Collection): number => Math.min(...[c.platform, c.stop].flatMap((element) => (element ? [listedAt.get(typedId(element)) ?? Infinity] : [])))
+        route.unreachedStops = collections
+            .filter((c) => [c.platform, c.stop].some((element) => element?.member) && ![c.platform, c.stop].some((element) => element && reachedKeys.has(typedId(element))))
+            .sort((a, b) => placeOf(a) - placeOf(b))
 
         // The leftover pieces, in the order given: every way that is not
         // selected; and the selected pieces the path does not

@@ -161,7 +161,13 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
     // the vehicle of the route, as on the map pins
     const stopKind = stopKindOf(session.tags)
 
-    const places = placesOf(data.busStops)
+    // While the route has errors the relation's stops that it does not reach are listed too, after
+    // those it does, so that a gap does not leave the list empty. They are not on the route.
+    const unreached: StopCollection[] = blocked ? ((data["unreachedStops"] ?? []) as StopCollection[]) : []
+    const listed = [...(data.busStops as StopCollection[]), ...unreached]
+    const reachedCount = data.busStops.length
+
+    const places = placesOf(listed)
     const keys = places.map(({ key }) => key)
     const problems = memberProblemsOf(data.warnings)
     const signature = `${stopKind}|${blocked}|${keys.join("|")}|${problems.map((problem) => `${problem.member.key}@${problem.after}`).join("|")}`
@@ -190,7 +196,7 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
     routeSummary.innerHTML = ""
 
     // TODO(ts-migration): core's stop types and the engine's disagree (ids are numbers in one, text in the other), so they are cast
-    for (const [index, collection] of (data.busStops as StopCollection[]).entries()) {
+    for (const [index, collection] of listed.entries()) {
         // The badges say which of the stop's parts it has, stop position first as
         // in the design; one it lacks is shown dimmed, so that the columns line up.
         const badge = (element: StopElement | null | undefined, letter: string, className: string, title: string, missingTitle: string): string =>
@@ -208,7 +214,7 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
 
         // the spine of the route runs through the numbers: not above the first, nor under the last
         const item = createElementFromHTML(`
-        <div class="route-summary-item${index === 0 ? " route-summary-item-first" : ""}${index === data.busStops.length - 1 ? " route-summary-item-last" : ""}">
+        <div class="route-summary-item${index === 0 ? " route-summary-item-first" : ""}${index === listed.length - 1 ? " route-summary-item-last" : ""}${index >= reachedCount ? " route-summary-item-unreached" : ""}" ${index >= reachedCount ? 'title="Not reached by the route"' : ""}>
             <button type="button" class="stop-icon"><span class="stop-number">${index + 1}</span><span class="icon">check</span></button>
             <div class="stop-name">${styleStopName(stopNameHtml(collection))}</div>
             <div class="stop-info">${badge(collection.stop, "S", "stop-info-stop", "This stop has a stopping position", "No stopping position")}${badge(collection.platform, "P", "stop-info-platform", "This stop has a platform", "No platform")}${badge(stopArea(collection), "A", "stop-info-area", "This stop is in a stop area", "No stop area")}</div>
@@ -218,7 +224,7 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
         routeSummary.appendChild(item!)
     }
 
-    showMemberRows(problems, data.busStops)
+    showMemberRows(problems, listed)
 
     shownKeys = keys
     shownSignature = signature
@@ -257,7 +263,9 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
             const loaded = session.loaded()
             if (!loaded) throw new Error("A stop of the route is shown, but no relation is loaded")
             // where its pin is, placed among all the stops as on the map
-            slideTo(pinPlacer(loaded.stops)(data.busStops[index]), 17)
+            const collection = listed[index]
+            if (collection === undefined) throw new Error(`Stop ${index + 1} of the list is not one of the stops`)
+            slideTo(pinPlacer(loaded.stops)(collection), 17)
         }
     }
 }

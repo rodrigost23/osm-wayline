@@ -1683,6 +1683,15 @@
   background: var(--route-colour, var(--wl-primary));
 }
 
+/* a stop of the relation that the route does not reach: dimmed, and off the spine of the route */
+.route-summary-item-unreached {
+  opacity: .6;
+}
+
+.route-summary-item-unreached::before {
+  display: none;
+}
+
 .route-summary-item-first::before {
   top: 50%;
 }
