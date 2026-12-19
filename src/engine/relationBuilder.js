@@ -119,7 +119,7 @@ const CHOICE_SUFFIXES = { entry_and_exit: "", entry_only: "_entry_only", exit_on
 //
 // Members are looked up by type and id: a node and a way can have the same
 // number. The options: firstWayStopIds, the stops reached on the route's
-// first way, by type and id ("node/1", as route.js stopsOnFirstWay gives
+// first way, by type and id ("node/1", as route.ts stopsOnFirstWay gives
 // them), which only roundtrips look at;
 // collections, the stops as they were given to calc_route.
 export const buildMembers = (route, relationMembers, { firstWayStopIds = new Set(), collections = [] } = {}) => {

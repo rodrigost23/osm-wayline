@@ -13,7 +13,7 @@
 // A turn-round point is the id of an OSM node. It does something where a
 // piece of a way on the route ends at that node: the search may turn round
 // there, as at a turning circle, and does when that makes the better route
-// (see route.js). Node ids stay what they are when more map cuts the ways
+// (see route.ts). Node ids stay what they are when more map cuts the ways
 // into other pieces.
 
 import type { OsmRelation } from "./osm.ts"

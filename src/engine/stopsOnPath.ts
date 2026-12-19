@@ -161,7 +161,7 @@ const interpolate = (startRad: LatLng, stopRad: LatLng, threshold: number): LatL
 // one that serves it: the way out of a terminus can be closer than the way
 // back in (https://github.com/Zaczero/osm-relatify/issues/67). The route
 // search counts a stop where the route first passes it on the kerb side (see
-// route.js), so it needs them all. The closest way stays one of them: the
+// route.ts), so it needs them all. The closest way stays one of them: the
 // stop position is not always the platform's own, as stops.ts pairs them by
 // name and distance.
 // -> [{ collection, sortIndex, neighborId, distanceFromNeighbor, rightHandSide, leftHandTraffic, also? }],

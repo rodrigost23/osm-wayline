@@ -5,7 +5,7 @@ import { test } from "node:test"
 import { createEngine } from "../src/engine/engine.js"
 import { onewayOf } from "../src/engine/overpass.js"
 import { buildMembers } from "../src/engine/relationBuilder.js"
-import { angleBetweenWays, buildGraph, cannotBeat, searchRoute, selectBest, selectNeighbors } from "../src/engine/route.js"
+import { angleBetweenWays, buildGraph, cannotBeat, searchRoute, selectBest, selectNeighbors } from "../src/engine/route.ts"
 import { sortStopsOnPath } from "../src/engine/stopsOnPath.ts"
 import { relationTurnNodes, withTurnNodes } from "../src/engine/turnPoints.ts"
 import { parseXml } from "../src/engine/xml.ts"
@@ -1188,7 +1188,7 @@ test("which roundtrip stop is listed at both ends, from the member list and the 
         ["10", false],
     ]
     const ring = route(open, ["1", "2", "3"], { closed: true })
-    // by type and id, as route.js stopsOnFirstWay gives them
+    // by type and id, as route.ts stopsOnFirstWay gives them
     const onFirstWay = (ids) => ({ firstWayStopIds: new Set(ids.map((id) => `node/${id}`)) })
 
     // from the member list, on a path that ends where it starts

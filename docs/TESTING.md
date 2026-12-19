@@ -114,7 +114,7 @@ reviewing what changed.
 
 The tests say whether the route search still does what it did. The benchmark says how well it
 does on real routes, and is the way to judge a change to the search
-([route.js](../src/engine/route.js)). It is run by hand, and needs recordings of its own:
+([route.ts](../src/engine/route.ts)). It is run by hand, and needs recordings of its own:
 
 ```sh
 node tests/benchmark/run.mjs record                       # query live servers, store tests/fixtures/benchmark/

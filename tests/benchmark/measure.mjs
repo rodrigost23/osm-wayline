@@ -7,7 +7,7 @@ import { buildCalcInput } from "../../src/engine/calcInput.ts"
 import { createEngine } from "../../src/engine/engine.js"
 import { makeRequest } from "../../src/engine/net.ts"
 import { OpenStreetMap } from "../../src/engine/openstreetmap.ts"
-import { MAX_SEARCH_STEPS, searchRoute } from "../../src/engine/route.js"
+import { MAX_SEARCH_STEPS, searchRoute } from "../../src/engine/route.ts"
 
 // A search that takes more steps than this is given up: where the search
 // gives up by itself, and the page says that the ways are too complex.

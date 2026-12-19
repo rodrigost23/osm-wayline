@@ -30,7 +30,7 @@ import { OpenStreetMap } from "./openstreetmap.ts"
 import { Overpass, makeSession } from "./overpass.js"
 import { Postpass } from "./postpass.js"
 import { buildMembers, buildOsmChange, getRelationMembers, keepHiddenMembers, splitRelationProblems } from "./relationBuilder.js"
-import { finalizeRoute, searchRoute, stopsOnFirstWay } from "./route.js"
+import { finalizeRoute, searchRoute, stopsOnFirstWay } from "./route.ts"
 import { checkedBox, summarizeRoutes } from "./routesInBox.ts"
 import { addUnplacedMembers, assignMembers, isStopRole, typedId } from "./stops.ts"
 import { effectiveTagChanges, getRouteType, nameOrRefOf } from "./tags.ts"
@@ -168,7 +168,7 @@ const searchHere = ({ ways, startWayId, stopWayId, collections, restrictions }) 
 
 // transport: see net.ts (default: fetch). log: receives progress messages.
 // routeSearch: ({ ways, startWayId, stopWayId, collections, restrictions }, signal) -> what
-// searchRoute returns (see route.js), or a promise of it. For running the
+// searchRoute returns (see route.ts), or a promise of it. For running the
 // search somewhere it can be stopped; it should reject once the signal aborts.
 export const createEngine = ({ transport = fetchTransport, log = () => {}, routeSearch = searchHere } = {}) => {
     const request = makeRequest(transport)

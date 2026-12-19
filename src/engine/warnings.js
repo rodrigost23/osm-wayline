@@ -41,7 +41,7 @@ const warning = (severity, code, message, extra = []) => ({ severity, code, mess
 // What the turn restrictions have to do with the route.
 //
 // Broken: the route makes a turn that a restriction does not allow. The
-// search does that only to reach the end or a member stop (see route.js).
+// search does that only to reach the end or a member stop (see route.ts).
 //
 // Avoided: a restriction is why a member way is not used. The route drives
 // the restriction's from way (and its via ways) as the restriction has them,

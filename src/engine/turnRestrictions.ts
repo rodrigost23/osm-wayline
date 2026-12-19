@@ -7,7 +7,7 @@
 // through the via, on to any other way.
 //
 // The search does not obey them: it ranks a route that breaks one lower, and
-// the route then comes with a warning (see route.js and warnings.js). People
+// the route then comes with a warning (see route.ts and warnings.js). People
 // map routes as the buses run, and now and then a restriction is wrong, or
 // misses its exception for buses.
 //
