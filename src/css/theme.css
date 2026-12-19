@@ -22,6 +22,7 @@
   --wl-on-warning-container: #92400e;
   --wl-error: #b91c1c;
   --wl-error-container: #fee2e2;
+  --wl-on-error: #fff;
   --wl-on-error-container: #7f1d1d;
   --wl-surface: #fff;
   --wl-surface-low: #fafafa;
@@ -147,6 +148,7 @@
   --wl-on-warning-container: #fef3c7;
   --wl-error: #fca5a5;
   --wl-error-container: #991b1b;
+  --wl-on-error: #7f1d1d;
   --wl-on-error-container: #fee2e2;
   --wl-surface: #111827;
   --wl-surface-low: #1e293b;
@@ -446,29 +448,144 @@ a:focus-visible,
   --bs-dropdown-divider-bg: var(--wl-outline-variant);
 }
 
+/* The dialogs, as in the design's modals: a tonal band for the header (no rule under it), the
+   message in the body, and the buttons right under it, not in a bar of their own. */
 .modal {
   --bs-modal-border-radius: var(--bs-border-radius-lg);
-  --bs-modal-header-border-color: var(--wl-outline-variant);
-  --bs-modal-footer-border-color: var(--wl-outline-variant);
+  --bs-modal-border-width: 0;
+  --bs-modal-header-border-width: 0;
+  --bs-modal-footer-border-width: 0;
   --bs-modal-padding: var(--wl-gutter-lg);
   --bs-modal-header-padding: var(--wl-gutter-md) var(--wl-gutter-lg);
-  --bs-modal-box-shadow: 0 8px 24px rgba(0, 0, 0, .14);
+  --bs-modal-box-shadow: 0 12px 32px -6px rgba(15, 23, 42, .14);
+  --bs-modal-bg: var(--wl-surface);
+  --bs-modal-footer-gap: var(--wl-gutter-sm);
+  --bs-modal-footer-bg: transparent;
+  --bs-modal-color: var(--wl-on-surface);
+}
+
+/* THE TONAL HEADER
+   One recipe for the band at the head of a surface: the panel's views (#menu .title, style.css)
+   and the dialogs. A tonal surface, the title in the display font (title-lg). A new surface that
+   has a header takes this, or the class .tonal-header, and does not write its own. */
+.tonal-header,
+.modal-header,
+#menu .title {
+  gap: var(--wl-gutter-sm);
+  padding: var(--wl-gutter-md) var(--wl-gutter-lg);
+  background: var(--wl-surface-low);
+  font-family: var(--wl-font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 22px;
+  letter-spacing: 0;
 }
 
 .modal-header {
-  gap: var(--wl-gutter-sm);
-  background: var(--wl-surface-low);
   border-top-left-radius: var(--bs-modal-inner-border-radius);
   border-top-right-radius: var(--bs-modal-inner-border-radius);
 }
 
 .modal-title {
   flex: 1;
-  font-size: 1rem;
+  font: inherit;
+  letter-spacing: 0;
+}
+
+.modal-body {
+  font-size: .8125rem;
+  line-height: 20px;
+}
+
+/* the buttons sit under the message, at the right */
+.modal-footer {
+  padding: 0 var(--wl-gutter-lg) var(--wl-gutter-lg);
+  justify-content: flex-end;
+}
+
+/* the buttons of a dialog: 32px, the label 12px semibold; the way out outlined, the action filled */
+.modal .btn:not(.btn-close) {
+  --bs-btn-padding-x: var(--wl-gutter-md);
+  --bs-btn-padding-y: 0;
+  --bs-btn-font-size: .75rem;
+  --bs-btn-font-weight: 600;
+  --bs-btn-border-radius: var(--bs-border-radius);
+  --bs-btn-border-width: 1px;
+  height: 32px;
+  min-height: 32px;
+  letter-spacing: .4px;
+  line-height: 1;
+}
+
+.modal .btn-light,
+.modal .btn-outline-secondary {
+  --bs-btn-color: var(--wl-on-surface);
+  --bs-btn-bg: var(--wl-surface);
+  --bs-btn-border-color: var(--wl-outline-variant);
+  --bs-btn-hover-color: var(--wl-on-surface);
+  --bs-btn-hover-bg: var(--wl-surface-container);
+  --bs-btn-hover-border-color: var(--wl-outline-variant);
+  --bs-btn-active-color: var(--wl-on-surface);
+  --bs-btn-active-bg: var(--wl-surface-high);
+  --bs-btn-active-border-color: var(--wl-outline-variant);
+}
+
+.modal .btn-primary {
+  --bs-btn-border-color: var(--wl-primary);
+}
+
+.modal .btn-danger {
+  --bs-btn-color: var(--wl-on-error);
+  --bs-btn-bg: var(--wl-error);
+  --bs-btn-border-color: var(--wl-error);
+  --bs-btn-hover-color: var(--wl-on-error);
+  --bs-btn-hover-bg: var(--wl-error);
+  --bs-btn-hover-border-color: var(--wl-error);
+  --bs-btn-active-color: var(--wl-on-error);
+  --bs-btn-active-bg: var(--wl-error);
+  --bs-btn-active-border-color: var(--wl-error);
+}
+
+.modal .btn-danger:hover {
+  opacity: .9;
+}
+
+/* the close button of a dialog: a round 28px ghost button with a small cross */
+.modal .btn-close {
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  background-size: 12px;
+  opacity: .6;
+  transition: background-color var(--wl-dur-state) var(--wl-ease-state), opacity var(--wl-dur-state) var(--wl-ease-state);
+}
+
+.modal .btn-close:hover {
+  background-color: var(--wl-surface-container);
+  opacity: 1;
+}
+
+/* a field in a dialog: its label small and muted, the field 36px */
+.modal .form-label {
+  margin-bottom: 4px;
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: .4px;
+  color: var(--wl-on-surface-variant);
+}
+
+.modal .form-control,
+.modal .form-select {
+  min-height: 36px;
+  border-radius: var(--bs-border-radius);
+  font-size: .8125rem;
 }
 
 /* state is the only thing that gets colour in a message */
-.modal-state { font-size: 20px; margin-right: var(--wl-gutter-md); vertical-align: -4px; }
+.modal-state { font-size: 18px; margin-right: var(--wl-gutter-sm); vertical-align: -4px; }
 .modal-header[data-state="info"] .modal-state { color: var(--wl-primary); }
 .modal-header[data-state="success"] .modal-state { color: var(--wl-success); }
 .modal-header[data-state="warning"] .modal-state { color: var(--wl-warning); }

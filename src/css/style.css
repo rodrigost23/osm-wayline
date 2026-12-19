@@ -456,17 +456,11 @@
   margin-bottom: var(--wl-gutter-sm);
 }
 
-/* the tonal band at the head of every view, in place of a ruled-off title */
+/* the tonal band at the head of every view, in place of a ruled-off title: the look is the
+   shared one in theme.css (THE TONAL HEADER); here only how it sits in the panel */
 #menu .title {
   flex: none;
   margin-bottom: 0;
-  background: var(--wl-surface-low);
-  padding: 12px 16px;
-  font-family: var(--wl-font-display);
-  font-size: 1rem; /* title-lg */
-  line-height: 22px;
-  letter-spacing: 0;
-  font-weight: 600;
 }
 
 /* at most two lines: the directions of a route often differ only at the end of

@@ -10,7 +10,8 @@ const bodyElement = byId("confirm-modal-body", HTMLElement)
 const cancelButton = byId("confirm-modal-cancel", HTMLElement)
 const confirmButton = byId("confirm-modal-confirm", HTMLElement)
 
-const ICON = '<span class="icon modal-state" aria-hidden="true">warning</span>'
+// the red mark of the design's destructive questions
+const ICON = '<span class="icon modal-state" aria-hidden="true">error</span>'
 
 // title and body are HTML. confirmLabel: what the button that goes ahead says (the action, not
 // "OK"). className: its Bootstrap button class. -> whether the user went ahead.
