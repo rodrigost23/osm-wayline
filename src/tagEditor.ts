@@ -225,8 +225,7 @@ session.on("load", ({ merge }) => {
 })
 
 session.on("edit", ({ changes }) => {
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    if (changes.tags?.length! > 0) render()
+    if ((changes.tags?.length ?? 0) > 0) render()
 })
 
 session.on("clear", () => {

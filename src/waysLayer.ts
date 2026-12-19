@@ -33,8 +33,7 @@ session.on("clear", draw)
 
 session.on("edit", ({ changes }) => {
     if (changes.ways.length > 0) draw()
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    else if (changes.tags?.length! > 0) drawColour()
+    else if ((changes.tags?.length ?? 0) > 0) drawColour()
 })
 
 setMapHandlers({

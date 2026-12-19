@@ -114,14 +114,12 @@ session.on("route", ({ route, pending }) => {
 })
 
 session.on("edit", ({ changes }) => {
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    if (changes.stops.length > 0 || changes.entryExit?.length! > 0 || changes.pairs?.length) clearBusStopsPopup()
+    if (changes.stops.length > 0 || (changes.entryExit?.length ?? 0) > 0 || changes.pairs?.length) clearBusStopsPopup()
     // a pairing makes the list of collections anew, so a pick that was waiting is let go
     if (changes.pairs?.length) setPending(null)
     if (changes.ways.length > 0) indexSurroundings()
     // the tags say which vehicle the pins show
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    if (changes.ways.length > 0 || changes.stops.length > 0 || changes.tags?.length! > 0 || changes.pairs?.length) draw()
+    if (changes.ways.length > 0 || changes.stops.length > 0 || (changes.tags?.length ?? 0) > 0 || changes.pairs?.length) draw()
 })
 
 const stopAt = (index: number) => (session.stops?.[index] ? stopElement(session.stops[index]) : null)

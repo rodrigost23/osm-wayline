@@ -125,8 +125,7 @@ export const loadRelation = (id: number, { restoreDraft }: { restoreDraft: boole
             // TODO(ts-migration): the engine's query result does not match QueryResult in core, so it is cast
             session.load(data as unknown as QueryResult, draft)
             draftInvolved = false
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            if (data.unsupportedWays?.length! > 0) showUnsupportedWays(id, data.unsupportedWays)
+            if ((data.unsupportedWays?.length ?? 0) > 0) showUnsupportedWays(id, data.unsupportedWays)
         })
         .catch((error) => {
             console.error(error)

@@ -214,8 +214,7 @@ test("download of the change", async () => {
     // TODO(ts-migration): types disagree here and the cast hides it; check and remove
     const osc = await engine.call("download_osm_change", { relationId: 1, route: ROUTE, tags: ROUTE.tags } as never)
     assert.ok(osc.includes('<relation id="1" version="3">'), osc)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    assert.equal(osc.match(/<member /g)!.length, 2)
+    assert.equal(osc.match(/<member /g)?.length, 2)
     assert.ok(osc.indexOf("<member ") < osc.indexOf("<tag "))
     assert.ok(!osc.includes("changeset="))
     assert.ok(!osc.includes("timestamp="))

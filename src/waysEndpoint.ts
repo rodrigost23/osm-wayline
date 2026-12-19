@@ -57,8 +57,7 @@ session.on("clear", () => {
 })
 
 session.on("edit", ({ changes }) => {
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    if (changes.turnNodes?.length! > 0) {
+    if ((changes.turnNodes?.length ?? 0) > 0) {
         clearPopup()
         drawTurnPoints()
     }

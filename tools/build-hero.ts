@@ -277,9 +277,10 @@ const drawMap = () => {
 
 const readPin = (name: string) => {
     const source = readFileSync(join(ROOT, `public/img/pins/${name}.svg`), "utf8")
+    const size = source.match(/viewBox="0 0 (?<size>\d+)/)?.groups?.["size"]
+    if (size === undefined) throw new Error(`public/img/pins/${name}.svg has no viewBox of the form "0 0 <size> ..."`)
     return {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        size: Number(source.match(/viewBox="0 0 (\d+)/)![1]),
+        size: Number(size),
         shapes: source.replace(/<!--[\s\S]*?-->/g, "").replace(/^[\s\S]*?<svg[^>]*>/, "").replace("</svg>", ""),
     }
 }

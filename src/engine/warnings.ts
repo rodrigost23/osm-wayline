@@ -417,11 +417,9 @@ export const checkForIssues = (
         )
     const routeWayIds = new Set(route.ways.map((routeWay) => routeWay.way.id))
 
-    // with no ways driven out and back the comparison is false
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    if (search.doubledBack?.length! > 0)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        warnings.push(warning(SEVERITY_LOW, WARNING_DOUBLED_BACK, "The route drives some ways out and back without reaching a stop in between", search.doubledBack!))
+    // with no ways driven out and back there is nothing to warn about
+    if (search.doubledBack && search.doubledBack.length > 0)
+        warnings.push(warning(SEVERITY_LOW, WARNING_DOUBLED_BACK, "The route drives some ways out and back without reaching a stop in between", search.doubledBack))
 
     let unusedWayIds = [...ways.keys()].filter((id) => !routeWayIds.has(id))
     warnings.push(...turnRestrictionWarnings(route, ways, unusedWayIds, search))

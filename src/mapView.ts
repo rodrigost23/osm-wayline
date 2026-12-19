@@ -190,8 +190,8 @@ export const showGaps = (latLngs: LatLng[]): void => {
 
 // The calculated route, drawn as a line of dashes moving along it; null for none.
 export const showRoute = (latLngs: LatLng[] | null): void => {
-    // TODO(ts-migration): cast to LngLat[], not checked; a value is asserted not to be null or undefined, not checked
-    routePoints = latLngs?.length! > 1 ? (latLngs!.map(toLngLat) as LngLat[]) : null
+    // TODO(ts-migration): cast to LngLat[], not checked
+    routePoints = latLngs && latLngs.length > 1 ? (latLngs.map(toLngLat) as LngLat[]) : null
     flow.setRoute(routePoints)
     animateRoute()
 }
