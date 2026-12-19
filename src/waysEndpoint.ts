@@ -4,7 +4,6 @@
 import { endpointEntry, turnEntry } from "./core/history.ts"
 import { menuDivider, menuHtml, menuItem, setMenuHeading } from "./mapMenu.ts"
 import { endpointPositions, nearerEnd, nodeLatLng } from "./core/wayPieces.ts"
-import { WARNING_ROUTE_GAP } from "./engine/codes.ts"
 import { baseWayId } from "./engine/elementId.ts"
 import { openInOpenStreetMap, openPopup } from "./map.ts"
 import { showEndpoints, showGaps, showRoute, showTurnPoints } from "./mapView.ts"
@@ -25,17 +24,24 @@ const draw = () => {
     showEndpoints(start, stop)
 }
 
-// The ends of the ways on either side of each gap that the route's warnings
-// name (see engine/codes.ts, WARNING_ROUTE_GAP).
-const gapEnds = (route: Route | null): LatLng[] =>
-    (route?.warnings ?? []).filter((warning) => warning["code"] === WARNING_ROUTE_GAP).flatMap((warning): LatLng[] => warning["ends"] ?? [])
+// The ends of the selected ways that no other selected way touches, except the
+// start's and the end's: each is marked, as a gap is.
+const looseEnds = (): LatLng[] => {
+    const members = Object.values(session.ways ?? {}).filter((way: WayPiece) => way.member)
+    const skipped = new Set([session.startWay?.id, session.stopWay?.id])
+    const endsOf = (way: WayPiece): LatLng[] => [way.latLngs[0], way.latLngs[way.latLngs.length - 1]] as LatLng[]
+    const same = (a: LatLng, b: LatLng): boolean => a[0] === b[0] && a[1] === b[1]
+    return members
+        .filter((way) => !skipped.has(way.id))
+        .flatMap((way) => endsOf(way).filter((end) => !members.some((other) => other.id !== way.id && endsOf(other).some((p) => same(p, end)))))
+}
 
 session.on("route", ({ route, pending }) => {
     if (route) shownRoute = route
     else if (!pending) shownRoute = null
     else return
     showRoute(shownRoute?.latLngs ?? null)
-    showGaps(gapEnds(shownRoute))
+    showGaps(looseEnds())
     draw()
 })
 

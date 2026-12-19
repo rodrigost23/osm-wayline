@@ -300,7 +300,8 @@ const misplacedEnds = (route: BuiltRoute, ways: Map<string, RouteWay>, unusedWay
 }
 
 // A gap between two pieces of the selected ways (see routeGaps).
-type Gap = { ways: [string, string]; at: LatLng; ends: [LatLng, LatLng] }
+// (`ends`: only the ends of ways that are neither the start nor the end)
+type Gap = { ways: [string, string]; at: LatLng; ends: LatLng[] }
 
 // The gaps that keep the route from its end: the members come in pieces that
 // do not touch (ways touch where they share a node), and the start way is not
@@ -400,7 +401,14 @@ const routeGaps = (route: BuiltRoute, ways: Map<string, RouteWay>, endWayId: str
         const { cameFrom } = node
         if (!cameFrom) throw new Error("A piece on the chain of jumps is reached by none")
         const [, wayA, wayB, endA, endB] = cameFrom.jump
-        gaps.unshift({ ways: [wayA, wayB], at: [(endA[0] + endB[0]) / 2, (endA[1] + endB[1]) / 2], ends: [endA, endB] })
+        // the red outline marks the ends of the ways either side, but not the start's or the end's
+        const ends = [
+            [wayA, endA],
+            [wayB, endB],
+        ]
+            .filter(([id]) => id !== startWayId && id !== endWayId)
+            .map(([, end]) => end as LatLng)
+        gaps.unshift({ ways: [wayA, wayB], at: [(endA[0] + endB[0]) / 2, (endA[1] + endB[1]) / 2], ends })
         node = cameFrom.node
     }
     return gaps
@@ -462,7 +470,8 @@ export const checkForIssues = (
         collections,
         route.ways.map((routeWay) => routeWay.way),
     ).filter((entry) => entry.distanceFromNeighbor > FAR_AWAY_THRESHOLD)
-    if (farAway.length > 0)
+    // with a gap, the stops after it are not reached, and their distances say nothing
+    if (gaps.length === 0 && farAway.length > 0)
         warnings.push(
             warning(
                 SEVERITY_LOW,

@@ -180,7 +180,7 @@ test("measuring a relation whose members are not a path still searches, between 
     assert.equal(result.mapped, "has a gap")
     assert.deepEqual(result.at, { member: 1, way: "12" })
     assert.ok(result.steps > 0)
-    assert.deepEqual(Object.keys(result.warnings).sort(), ["route_gap", "stops_far_away", "too_few_stops"])
+    assert.deepEqual(Object.keys(result.warnings).sort(), ["route_gap", "too_few_stops"])
     assert.ok(!("path" in result) && !("extra" in result))
 })
 
