@@ -7,7 +7,7 @@ import { collectionKey, entryExitInEffect, isStopMember, stopElement, stopKeys, 
 import { routeRefsHtml, stopLabel } from "./core/text.ts"
 import { memberSegmentBoxes, visibleStops } from "./core/visibility.ts"
 import { WARNING_STOPS_FAR_AWAY, WARNING_STOPS_NOT_REACHED } from "./engine/codes.ts"
-import { typedId } from "./engine/stops.js"
+import { typedId } from "./engine/stops.ts"
 import { setMapHandlers, showStops } from "./mapView.js"
 import { session } from "./session.js"
 

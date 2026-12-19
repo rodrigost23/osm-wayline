@@ -17,7 +17,7 @@ are of these kinds:
 
 | Kind | Where to start |
 |---|---|
-| The engine's building blocks: spatial search, assignment, name matching, grid arithmetic, XML | `test_spatial.ts`, `test_text.mjs` |
+| The engine's building blocks: spatial search, assignment, name matching, grid arithmetic, XML | `test_spatial.ts`, `test_text.ts` |
 | The engine's methods with a fake network: both download sources, Overpass failover, error messages, the upload sequence | `test_engine_api.mjs`, `test_postpass.mjs` |
 | Finding routes in a box, from both download sources | `test_routes_in_view.mjs` |
 | A route on a tiny made-up map: loading, routing, members, roles, warnings and the osmChange. Larger subjects have files of their own, such as how ways are cut, the relation's own members, light rail and the driving side | `test_route.mjs` |

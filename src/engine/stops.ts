@@ -7,36 +7,52 @@ import { linearSumAssignment } from "./assignment.ts"
 import { BUS_COLLECTION_SEARCH_AREA } from "./config.ts"
 import { elementId } from "./elementId.ts"
 import { extract } from "./fuzz.ts"
+import type { LatLng } from "./geo.ts"
 import { haversineDistance, radians, radiansPair } from "./geo.ts"
 import { extractNumbers, normalizeName } from "./names.ts"
+import type { OsmMember } from "./osm.ts"
 import { HaversineIndex, connectedComponents } from "./spatial.ts"
+import type { Tags } from "./tags.ts"
+
+export type Stop = {
+    id: string
+    type: string
+    member: boolean | null
+    latLng: LatLng
+    tags: Tags
+    name: string
+    groupName: string
+    highway: string | null
+    public_transport: string
+}
+export type Collection = { platform: Stop | null; stop: Stop | null }
 
 export const PLATFORM = "platform"
 export const STOP_POSITION = "stop_position"
 
-export const bestOf = (collection) => collection.platform ?? collection.stop
-export const typedId = (stop) => `${stop.type}/${stop.id}`
+export const bestOf = (collection: Collection): Stop | null => collection.platform ?? collection.stop
+export const typedId = (stop: { type: string; id: string | number }): string => `${stop.type}/${stop.id}`
 // The same for a relation member, which has a ref in place of an id.
-export const memberKey = (member) => `${member.type}/${member.ref}`
+export const memberKey = (member: { type: string; ref: string | number }): string => `${member.type}/${member.ref}`
 
 // A member that is a stop position or a platform, by its role.
-export const isStopRole = (role) => /^(stop|platform)(_|$)/.test(role)
+export const isStopRole = (role: string): boolean => /^(stop|platform)(_|$)/.test(role)
 
-const compareStrings = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+const compareStrings = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
 // data: an element with lat, lon and tags, as Overpass returns it
-export const stopFromData = (data) => {
+export const stopFromData = (data: { id: number; type: string; lat: number; lon: number; tags: Tags }): Stop => {
     const tags = data.tags
 
-    let name = (tags.name ?? "").trim()
-    let localRef = (tags.local_ref ?? "").trim()
+    let name = (tags["name"] ?? "").trim()
+    let localRef = (tags["local_ref"] ?? "").trim()
 
     // "ref" and "ref:*" tags, as "(123;operator:45)"
     const refTags = Object.entries(tags)
         .filter(([k]) => k === "ref" || k.startsWith("ref:"))
-        .map(([k, v]) => [k.slice(4), v])
+        .map(([k, v]): [string, string] => [k.slice(4), v])
         .sort((a, b) => compareStrings(a[0], b[0]) || compareStrings(a[1], b[1]))
-    const refParts = new Set()
+    const refParts = new Set<string>()
     for (const [k, v] of refTags) for (const part of v.split(";")) refParts.add(`${k}${k ? ":" : ""}${part.trim()}`)
     let ref = [...refParts].join(";")
 
@@ -48,8 +64,8 @@ export const stopFromData = (data) => {
     name = normalizeName(`${name} ${localRef} ${ref}`, { whitespace: true })
     const groupName = normalizeName(name, { lower: true, special: true, number: true })
 
-    if (tags.public_transport !== PLATFORM && tags.public_transport !== STOP_POSITION)
-        throw new Error(`Unknown public transport type: ${tags.public_transport}`)
+    if (tags["public_transport"] !== PLATFORM && tags["public_transport"] !== STOP_POSITION)
+        throw new Error(`Unknown public transport type: ${tags["public_transport"]}`)
 
     return {
         id: elementId(data.id),
@@ -59,21 +75,21 @@ export const stopFromData = (data) => {
         tags: tags,
         name: name,
         groupName: groupName,
-        highway: tags.highway ?? null,
-        public_transport: tags.public_transport,
+        highway: tags["highway"] ?? null,
+        public_transport: tags["public_transport"],
     }
 }
 
-const isSubset = (a, b) => {
+const isSubset = (a: Set<string>, b: Set<string>): boolean => {
     for (const item of a) if (!b.has(item)) return false
     return true
 }
 
-const wordsOf = (name) => name.split(/\s+/).filter(Boolean)
+const wordsOf = (name: string): string[] => name.split(/\s+/).filter(Boolean)
 
 // Whether the words of one name are in another, in the same order, with or
 // without other words between them.
-const wordsInOrder = (name, other) => {
+const wordsInOrder = (name: string, other: string): boolean => {
     const words = wordsOf(other)
     let at = 0
     for (const word of wordsOf(name)) {
@@ -85,7 +101,7 @@ const wordsInOrder = (name, other) => {
 }
 
 // Whether the words of one name are all in another, in any order, as often.
-const hasWords = (name, other) => {
+const hasWords = (name: string, other: string): boolean => {
     const left = wordsOf(other)
     for (const word of wordsOf(name)) {
         const at = left.indexOf(word)
@@ -96,10 +112,11 @@ const hasWords = (name, other) => {
 }
 
 // Whether another name has the words of a name in another order.
-const reordered = (name, other) => hasWords(name, other) && !wordsInOrder(name, other)
+const reordered = (name: string, other: string): boolean => hasWords(name, other) && !wordsInOrder(name, other)
 
 // For each primary element, the element that goes with it (or null).
-const assign = (primary, elements, allowElementReuse) => {
+// Every index read is of an element.
+const assign = (primary: Stop[], elements: Stop[], allowElementReuse: boolean): (Stop | null)[] => {
     const none = () => primary.map(() => null)
 
     if (elements.length >= 2) {
@@ -107,18 +124,18 @@ const assign = (primary, elements, allowElementReuse) => {
             if (!allowElementReuse) return none()
             // the closest element to each primary
             const tree = new HaversineIndex(elements.map((e) => radiansPair(e.latLng)))
-            return primary.map((p) => elements[tree.nearest(radiansPair(p.latLng))[1]])
+            return primary.map((p) => elements[tree.nearest(radiansPair(p.latLng))[1]]!)
         }
 
         // minimize the total distance between each primary and its element
         const distances = primary.map((p) => elements.map((e) => haversineDistance(p.latLng, e.latLng)))
         const [, columns] = linearSumAssignment(distances)
-        return columns.map((j) => elements[j])
+        return columns.map((j) => elements[j]!)
     }
 
     if (elements.length === 1) {
         if (!allowElementReuse && primary.length > 1) return none()
-        return primary.map(() => elements[0])
+        return primary.map(() => elements[0]!)
     }
 
     return none()
@@ -130,23 +147,24 @@ const assign = (primary, elements, allowElementReuse) => {
 // 4. for each named group, pick best platform and best stop
 // memberKeys: typed ids ("node/1") of the relation's own stops and platforms,
 // which are never discarded (https://github.com/watmildon/humPTy-osm/issues/19).
-export const buildStopCollections = (stops, memberKeys = new Set()) => {
+// The groups looked up below by name are there: a name comes from the groups.
+export const buildStopCollections = (stops: Stop[], memberKeys: Set<string> = new Set()): Collection[] => {
     if (stops.length === 0) return []
 
     const searchRad = radians(BUS_COLLECTION_SEARCH_AREA / 111_111)
     const coordinates = stops.map((stop) => radiansPair(stop.latLng))
     const tree = new HaversineIndex(coordinates, { cellMeters: BUS_COLLECTION_SEARCH_AREA })
 
-    const collections = []
+    const collections: Collection[] = []
 
     for (const component of connectedComponents(
         stops.length,
         coordinates.map((c) => tree.within(c, searchRad)),
     )) {
         // group by name in area
-        const nameGroups = new Map()
+        const nameGroups = new Map<string, Stop[]>()
         for (const index of component) {
-            const stop = stops[index]
+            const stop = stops[index]!
             const group = nameGroups.get(stop.groupName)
             if (group) group.push(stop)
             else nameGroups.set(stop.groupName, [stop])
@@ -155,7 +173,7 @@ export const buildStopCollections = (stops, memberKeys = new Set()) => {
         // discard unnamed if in area with named; never discard platforms, or
         // the relation's own stops
         if (nameGroups.size > 1 && nameGroups.has("")) {
-            const unnamed = nameGroups.get("").filter((s) => s.public_transport === PLATFORM || memberKeys.has(typedId(s)))
+            const unnamed = nameGroups.get("")!.filter((s) => s.public_transport === PLATFORM || memberKeys.has(typedId(s)))
             if (unnamed.length > 0) nameGroups.set("", unnamed)
             else nameGroups.delete("")
         }
@@ -173,11 +191,12 @@ export const buildStopCollections = (stops, memberKeys = new Set()) => {
             // come first. The order in which names expand goes by the five
             // best matches as they are.
             // -> [[key, the names it may expand into, their total score]]
-            const expandData = keys.map((key) => {
+            const expandData = keys.map((key): [key: string, matches: [string, number, number][], total: number] => {
                 const matches = extract(key, keys, { scoreCutoff: 89, limit: null })
                 const total = matches.slice(0, 5).reduce((sum, t) => sum + t[1], 0)
                 // stable: otherwise as extract orders them
-                matches.sort((a, b) => b[1] - a[1] || reordered(key, a[0]) - reordered(key, b[0]))
+                // false sorts before true
+                matches.sort((a, b) => b[1] - a[1] || (reordered(key, a[0]) as unknown as number) - (reordered(key, b[0]) as unknown as number))
                 return [key, matches.slice(0, 5), total]
             })
             // highest total score first, then the shortest name
@@ -185,11 +204,11 @@ export const buildStopCollections = (stops, memberKeys = new Set()) => {
 
             for (const [expandKey, matches] of expandData) {
                 const expandNumbers = extractNumbers(expandKey)
-                const expandGroup = nameGroups.get(expandKey)
+                const expandGroup = nameGroups.get(expandKey)!
                 const expandKinds = new Set(expandGroup.map((s) => s.public_transport))
                 let expanded = false
 
-                const canExpandInto = (targetKey) => {
+                const canExpandInto = (targetKey: string) => {
                     if (targetKey === expandKey) return false
 
                     // expand non-numeric to numeric, or numeric to numeric when equal
@@ -210,7 +229,7 @@ export const buildStopCollections = (stops, memberKeys = new Set()) => {
 
                 for (const [targetKey] of matches) {
                     if (!canExpandInto(targetKey) || (inOrderToo && reordered(expandKey, targetKey))) continue
-                    nameGroups.get(targetKey).push(...expandGroup)
+                    nameGroups.get(targetKey)!.push(...expandGroup)
                     expanded = true
                 }
 
@@ -232,24 +251,24 @@ export const buildStopCollections = (stops, memberKeys = new Set()) => {
         // has nothing of the other kind. Unmatched, a stop stays where it is.
         const unnamedMembers = (nameGroups.get("") ?? []).filter((s) => memberKeys.has(typedId(s)))
         if (unnamedMembers.length > 0) {
-            const groupOf = new Map()
+            const groupOf = new Map<Stop, string>()
             for (const [key, group] of nameGroups) for (const s of group) groupOf.set(s, key)
             const kindsOf = new Map([...nameGroups].map(([key, group]) => [key, new Set(group.map((s) => s.public_transport))]))
             const members = [...groupOf.keys()].filter((s) => memberKeys.has(typedId(s)))
 
-            const candidates = []
+            const candidates: [distance: number, x: Stop, y: Stop][] = []
             for (const x of unnamedMembers)
                 for (const y of members) {
                     if (y.public_transport === x.public_transport) continue
                     const yKey = groupOf.get(y)
                     // two unnamed ones: the pair once
-                    if (yKey === "" ? typedId(y) < typedId(x) : kindsOf.get(yKey).has(x.public_transport)) continue
+                    if (yKey === "" ? typedId(y) < typedId(x) : kindsOf.get(yKey as string)!.has(x.public_transport)) continue
                     const distance = haversineDistance(x.latLng, y.latLng)
                     if (distance <= BUS_COLLECTION_SEARCH_AREA) candidates.push([distance, x, y])
                 }
             candidates.sort((a, b) => a[0] - b[0] || compareStrings(typedId(a[1]), typedId(b[1])) || compareStrings(typedId(a[2]), typedId(b[2])))
 
-            const taken = new Set()
+            const taken = new Set<Stop>()
             for (const [, x, y] of candidates) {
                 if (taken.has(x) || taken.has(y)) continue
                 taken.add(x)
@@ -272,11 +291,11 @@ export const buildStopCollections = (stops, memberKeys = new Set()) => {
         // every one of them can be chosen
         // (https://github.com/watmildon/humPTy-osm/issues/20).
         if (nameGroups.has("")) {
-            const unnamed = nameGroups.get("").sort((a, b) => compareStrings(typedId(a), typedId(b)))
+            const unnamed = nameGroups.get("")!.sort((a, b) => compareStrings(typedId(a), typedId(b)))
             nameGroups.delete("")
             const others = unnamed.filter((s) => !memberKeys.has(typedId(s)))
             const stopPositions = others.filter((s) => s.public_transport === STOP_POSITION)
-            const candidates = []
+            const candidates: [distance: number, platform: Stop, stop: Stop][] = []
             for (const platform of others.filter((s) => s.public_transport === PLATFORM))
                 for (const stop of stopPositions) {
                     const distance = haversineDistance(platform.latLng, stop.latLng)
@@ -284,7 +303,7 @@ export const buildStopCollections = (stops, memberKeys = new Set()) => {
                 }
             candidates.sort((a, b) => a[0] - b[0]) // stable: equal distances stay in the order of the ids
 
-            const taken = new Set()
+            const taken = new Set<Stop>()
             for (const [, platform, stop] of candidates) {
                 if (taken.has(platform) || taken.has(stop)) continue
                 taken.add(platform).add(stop)
@@ -306,13 +325,13 @@ export const buildStopCollections = (stops, memberKeys = new Set()) => {
 
             if (platformsExplicit.length > 0) {
                 const assigned = assign(platformsExplicit, stopPositions, true)
-                for (const [i, platform] of platformsExplicit.entries()) collections.push({ platform, stop: assigned[i] })
+                for (const [i, platform] of platformsExplicit.entries()) collections.push({ platform, stop: assigned[i]! })
             } else if (stopsExplicit.length > 0) {
                 const assigned = assign(stopsExplicit, platforms, false)
-                for (const [i, stop] of stopsExplicit.entries()) collections.push({ platform: assigned[i], stop })
+                for (const [i, stop] of stopsExplicit.entries()) collections.push({ platform: assigned[i]!, stop })
             } else if (platformsImplicit.length > 0 && stopsImplicit.length > 0) {
                 const assigned = assign(platformsImplicit, stopPositions, true)
-                for (const [i, platform] of platformsImplicit.entries()) collections.push({ platform, stop: assigned[i] })
+                for (const [i, platform] of platformsImplicit.entries()) collections.push({ platform, stop: assigned[i]! })
             } else if (platformsImplicit.length > 0) {
                 for (const platform of platformsImplicit) collections.push({ platform, stop: null })
             } else {
@@ -326,12 +345,12 @@ export const buildStopCollections = (stops, memberKeys = new Set()) => {
 
 // Marks the collections whose platform or stop is a member of the relation
 // (member: true). Returns new collections.
-export const assignMembers = (collections, relation) => {
-    const platformUse = new Map()
-    const stopUse = new Map()
+export const assignMembers = (collections: Collection[], relation: { members: OsmMember[] }): Collection[] => {
+    const platformUse = new Map<string, number>()
+    const stopUse = new Map<string, number>()
     const result = [...collections]
 
-    const count = (map, key) => map.set(key, (map.get(key) ?? 0) + 1)
+    const count = (map: Map<string, number>, key: string) => map.set(key, (map.get(key) ?? 0) + 1)
     for (const collection of result) {
         if (collection.platform) count(platformUse, typedId(collection.platform))
         if (collection.stop) count(stopUse, typedId(collection.stop))
@@ -345,7 +364,7 @@ export const assignMembers = (collections, relation) => {
         const uses = platformUse.get(key) ?? 0
         if (uses === 0) continue
 
-        let i
+        let i: number
         if (uses === 1) i = result.findIndex((c) => c.platform && typedId(c.platform) === key)
         else {
             // The platform is in several collections, one for each stop
@@ -354,13 +373,14 @@ export const assignMembers = (collections, relation) => {
             // as a member too. When it does not, there is no telling.
             const meant = result.flatMap((c, j) => (c.platform && typedId(c.platform) === key && c.stop && memberKeys.has(typedId(c.stop)) ? [j] : []))
             if (meant.length !== 1) continue
-            i = meant[0]
+            i = meant[0]!
         }
 
         if (i !== -1) {
-            const collection = result[i]
+            // a collection with this platform
+            const collection = result[i]!
             result[i] = {
-                platform: { ...collection.platform, member: true },
+                platform: { ...collection.platform!, member: true },
                 stop: collection.stop ? { ...collection.stop, member: true } : null,
             }
         }
@@ -376,7 +396,7 @@ export const assignMembers = (collections, relation) => {
         if (stopUse.get(key) !== 1) continue
 
         const i = result.findIndex((c) => !c.platform && c.stop && typedId(c.stop) === key)
-        if (i !== -1) result[i] = { platform: null, stop: { ...result[i].stop, member: true } }
+        if (i !== -1) result[i] = { platform: null, stop: { ...result[i]!.stop!, member: true } }
     }
 
     return result
@@ -390,11 +410,11 @@ export const assignMembers = (collections, relation) => {
 // route, so that the relation keeps what it has and gains nothing: no
 // pairing is picked for it. The collections it is in otherwise stay as they
 // are, off the route. Returns new collections.
-export const addUnplacedMembers = (collections, relation) => {
+export const addUnplacedMembers = (collections: Collection[], relation: { members: OsmMember[] }): Collection[] => {
     const memberKeys = new Set(relation.members.map(memberKey))
-    const elementsOf = (collection) => [collection.platform, collection.stop].filter(Boolean)
+    const elementsOf = (collection: Collection) => [collection.platform, collection.stop].filter(Boolean) as Stop[]
 
-    const placed = new Set()
+    const placed = new Set<string>()
     for (const collection of collections)
         if (collection.platform?.member || collection.stop?.member) for (const element of elementsOf(collection)) placed.add(typedId(element))
 

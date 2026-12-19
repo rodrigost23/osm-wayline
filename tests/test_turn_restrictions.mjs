@@ -12,7 +12,7 @@ import { buildQuery } from "../src/engine/overpass.js"
 import { Postpass, RESTRICTIONS_LIMIT, buildRestrictionsSql } from "../src/engine/postpass.js"
 import { searchRoute, selectBest } from "../src/engine/route.js"
 import { buildTurnRestrictions, busRestriction } from "../src/engine/turnRestrictions.ts"
-import { calcInput } from "./support/calcInput.mjs"
+import { calcInput } from "./support/calcInput.ts"
 import { PLATFORM, POSTPASS_URL, ROAD, ROUTE_TAGS, at, makeWorld, wayIds } from "./support/world.mjs"
 
 // ---------- which restrictions hold for a bus ----------

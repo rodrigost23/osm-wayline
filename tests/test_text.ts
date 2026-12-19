@@ -5,10 +5,10 @@ import { elementId, splitElementId } from "../src/engine/elementId.ts"
 import { extract, tokenRatio } from "../src/engine/fuzz.ts"
 import { bboxFromGridCells, bboxString, extendBboxMeters, floorDiv, gridCells, haversineDistance } from "../src/engine/geo.ts"
 import { extractNumbers, normalizeName } from "../src/engine/names.ts"
-import { stopFromData } from "../src/engine/stops.js"
+import { stopFromData } from "../src/engine/stops.ts"
 import { buildXml, parseXml } from "../src/engine/xml.ts"
 
-const close = (actual, expected, delta = 1e-9) => assert.ok(Math.abs(actual - expected) <= delta, `${actual} != ${expected}`)
+const close = (actual: number, expected: number, delta = 1e-9) => assert.ok(Math.abs(actual - expected) <= delta, `${actual} != ${expected}`)
 
 test("token ratio", () => {
     assert.equal(tokenRatio("main street", "street main"), 100)

@@ -600,7 +600,7 @@ test("a stop's entry and exit choice is a change: it goes to the calculation, an
         [101],
     )
     session.commit(stopEntry("Add stop", session.stops![1]!, true))
-    assert.equal(session.calcInput()!.busStops[1].entryExit, "exit_only")
+    assert.equal(session.calcInput()!.busStops[1]!.entryExit, "exit_only")
 })
 
 test("entry and exit choices survive more map, also where stops are grouped differently, and undo still finds them", () => {

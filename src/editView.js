@@ -24,7 +24,7 @@ import {
     WARNING_WAYS_BEFORE_START,
     WARNING_WAYS_NOT_USED,
 } from "./engine/codes.ts"
-import { bestOf, typedId } from "./engine/stops.js"
+import { bestOf, typedId } from "./engine/stops.ts"
 import { onDraftChangedElsewhere, onDraftSaveFailure, saveCurrentDraft } from "./draftSaver.js"
 import { loadRelation } from "./loadView.js"
 import { showOnMap } from "./map.js"

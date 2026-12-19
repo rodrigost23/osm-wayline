@@ -32,7 +32,7 @@ import { Postpass } from "./postpass.js"
 import { buildMembers, buildOsmChange, getRelationMembers, keepHiddenMembers, splitRelationProblems } from "./relationBuilder.js"
 import { finalizeRoute, searchRoute, stopsOnFirstWay } from "./route.js"
 import { checkedBox, summarizeRoutes } from "./routesInBox.ts"
-import { addUnplacedMembers, assignMembers, isStopRole, typedId } from "./stops.js"
+import { addUnplacedMembers, assignMembers, isStopRole, typedId } from "./stops.ts"
 import { effectiveTagChanges, getRouteType, nameOrRefOf } from "./tags.ts"
 import { TtlCache } from "./ttlCache.ts"
 import { WAY_ROLES, relationTurnNodes, withTurnNodes } from "./turnPoints.ts"
@@ -311,7 +311,7 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
     // as query gave them; turnNodes, the nodes where the route may turn round
     // and drive back (see turnPoints.ts); tags, the relation's tags with the
     // user's changes made, and tagChanges, those changes (see tags.ts), which
-    // the route carries on to the osmChange (all as calcInput.js builds them).
+    // the route carries on to the osmChange (all as calcInput.ts builds them).
     // The route breaks a turn restriction only to reach its end or a member
     // stop, and then comes with a warning. Members of the relation
     // that were not loaded are kept as they are, where they are (see

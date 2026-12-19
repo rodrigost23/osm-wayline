@@ -1,15 +1,16 @@
-// The input of calc_route (src/engine/calcInput.js), as the page, the
+// The input of calc_route (src/engine/calcInput.ts), as the page, the
 // other tests and scripts build it.
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { buildCalcInput } from "../src/engine/calcInput.js"
+import { buildCalcInput } from "../src/engine/calcInput.ts"
+import type { InputCollection, InputWay } from "../src/engine/calcInput.ts"
 
-const way = (id, member) => ({ id, member })
-const waysOf = (...list) => Object.fromEntries(list.map((w) => [w.id, w]))
-const stop = (id, member) => ({ platform: { type: "node", id, member }, stop: null })
+const way = (id: string, member: boolean): InputWay => ({ id, member })
+const waysOf = (...list: InputWay[]) => Object.fromEntries(list.map((w) => [w.id, w]))
+const stop = (id: number, member: boolean): InputCollection => ({ platform: { type: "node", id, member }, stop: null })
 
-const build = (ways, { busStops = [], startWay = "1", stopWay = "1" } = {}) =>
+const build = (ways: Record<string, InputWay>, { busStops = [], startWay = "1", stopWay = "1" }: { busStops?: InputCollection[]; startWay?: string; stopWay?: string } = {}) =>
     buildCalcInput({ relationId: 7, ways, busStops, startWay, stopWay, tags: { type: "route", route: "bus" } })
 
 test("the ways on the route are passed, the others are not", () => {
@@ -30,7 +31,7 @@ test("a way on the route in part brings all of its pieces", () => {
     const input = build(ways, { stopWay: "20_1_3" })
 
     assert.deepEqual(Object.keys(input.ways).sort(), ["1", "20_1_3", "20_2_3", "20_3_3"])
-    assert.equal(input.ways["20_2_3"].member, false, "the other pieces stay off the route")
+    assert.equal(input.ways["20_2_3"]!.member, false, "the other pieces stay off the route")
 })
 
 test("pieces are matched on the whole base id", () => {
@@ -50,7 +51,7 @@ test("the first and the last way are passed even when they are not on the route"
 })
 
 test("the stops on the route are passed: by platform, by stop position, or both", () => {
-    const busStops = [
+    const busStops: InputCollection[] = [
         stop(101, true),
         stop(102, false),
         { platform: null, stop: { type: "node", id: 103, member: true } },
@@ -74,7 +75,7 @@ test("nothing given is changed", () => {
 
 test("what was loaded is passed too, on the route or not: the ways by OSM id, the stops' elements by type and id", () => {
     const ways = waysOf(way("1", true), way("20_1_2", true), way("20_2_2", false), way("30", false))
-    const busStops = [
+    const busStops: InputCollection[] = [
         stop(101, true),
         stop(102, false),
         { platform: { type: "way", id: 104, member: false }, stop: { type: "node", id: 105, member: false } },

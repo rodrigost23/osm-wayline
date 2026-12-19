@@ -6,7 +6,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createEngine } from "../src/engine/engine.js"
 import { isRoutable, isRoutableMember } from "../src/engine/overpass.js"
-import { calcInput } from "./support/calcInput.mjs"
+import { calcInput } from "./support/calcInput.ts"
 import { PLATFORM, ROAD, ROUTE_TAGS, SOURCES, at, codes, makeWorld } from "./support/world.mjs"
 
 // A street of ways 10, 11 and 12, all members, east along nodes 1-6, with two

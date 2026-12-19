@@ -2,7 +2,7 @@
 // with recorded network traffic (tests/fixtures, see run.mjs), and how their
 // results are compared.
 import { existsSync } from "node:fs"
-import { calcInput } from "../support/calcInput.mjs"
+import { calcInput } from "../support/calcInput.ts"
 import { fixturePath } from "../support/recordings.mjs"
 
 // PTv2 routes used as test data: [relation id, description]

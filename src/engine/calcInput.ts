@@ -1,7 +1,14 @@
 // Builds the input of calc_route from what query returned and what the user
 // chose since. The page, the tests and scripts all use this one function.
 import { baseWayId } from "./elementId.ts"
-import { typedId } from "./stops.js"
+import { typedId } from "./stops.ts"
+import type { TagChanges, Tags } from "./tags.ts"
+import type { TurnRestriction } from "./turnRestrictions.ts"
+
+// A way and a stop element as the calculation reads them; the page's have more.
+export type InputWay = { id: string; member?: boolean | null }
+export type InputElement = { type: string; id: string | number; member?: boolean | null }
+export type InputCollection = { platform?: InputElement | null | undefined; stop?: InputElement | null | undefined }
 
 // What the user can choose for a stop, which overrides every other rule for
 // its role (relationBuilder.js, buildMembers): served both ways (the plain
@@ -11,7 +18,7 @@ export const ENTRY_EXIT_CHOICES = ["entry_and_exit", "entry_only", "exit_only"]
 
 // The base way of a piece id ("123_2_5" -> "123"), or null for a way that was
 // not cut into pieces.
-const pieceBase = (id) => (id.indexOf("_") > 0 ? baseWayId(id) : null)
+const pieceBase = (id: string): string | null => (id.indexOf("_") > 0 ? baseWayId(id) : null)
 
 // ways: every loaded way, { id: way }, with `member` set for those on the route.
 // busStops: every loaded stop collection, with `member` set likewise, and
@@ -39,14 +46,29 @@ const pieceBase = (id) => (id.indexOf("_") > 0 ? baseWayId(id) : null)
 //
 // tags: the relation's tags, with the user's changes made. tagChanges: those
 // changes (see tags.ts); without any, the input does not mention them.
-/**
- * The engine is not typed yet: this says what the page passes, so that the
- * empty lists given by default are not read as lists of nothing.
- * @param {{ relationId: number | null, ways: Record<string, any>, busStops: any[], startWay: string, stopWay: string, tags: Record<string, string> | null, restrictions?: any[], turnNodes?: number[], tagChanges?: Record<string, string | null> }} input
- */
-export const buildCalcInput = ({ relationId, ways, busStops, startWay, stopWay, tags, restrictions = [], turnNodes = [], tagChanges = {} }) => {
-    const selected = {}
-    const memberBases = new Set()
+export const buildCalcInput = <Way extends InputWay, C extends InputCollection>({
+    relationId,
+    ways,
+    busStops,
+    startWay,
+    stopWay,
+    tags,
+    restrictions = [],
+    turnNodes = [],
+    tagChanges = {},
+}: {
+    relationId: number | null
+    ways: Record<string, Way>
+    busStops: C[]
+    startWay: string
+    stopWay: string
+    tags: Tags | null
+    restrictions?: TurnRestriction[] | undefined
+    turnNodes?: number[] | undefined
+    tagChanges?: TagChanges | undefined
+}) => {
+    const selected: Record<string, Way> = {}
+    const memberBases = new Set<string>()
 
     for (const way of Object.values(ways)) {
         if (!way.member) continue
@@ -64,7 +86,8 @@ export const buildCalcInput = ({ relationId, ways, busStops, startWay, stopWay, 
         if (base !== null && memberBases.has(base)) selected[way.id] = way
     }
 
-    for (const id of [startWay, stopWay]) if (!selected[id]) selected[id] = ways[id]
+    // the first and the last way are loaded
+    for (const id of [startWay, stopWay]) if (!selected[id]) selected[id] = ways[id] as Way
 
     return {
         relationId: relationId,
@@ -75,7 +98,7 @@ export const buildCalcInput = ({ relationId, ways, busStops, startWay, stopWay, 
         tags: tags,
         loaded: {
             ways: [...new Set(Object.keys(ways).map((id) => pieceBase(id) ?? id))],
-            stops: [...new Set(busStops.flatMap((c) => [c.platform, c.stop]).filter(Boolean).map(typedId))],
+            stops: [...new Set((busStops.flatMap((c) => [c.platform, c.stop]).filter(Boolean) as InputElement[]).map(typedId))],
         },
         restrictions: restrictions.filter((restriction) => ways[restriction.from[0]]?.member || restriction.from[0] === startWay || restriction.from[0] === stopWay),
         turnNodes: [...turnNodes],

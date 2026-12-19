@@ -2,7 +2,7 @@
 // and on which side.
 import { isLeftHandTraffic } from "./drivingSide.ts"
 import { EARTH_RADIUS, haversineDistance, latLngKey, radiansPair, sameLatLng } from "./geo.ts"
-import { bestOf } from "./stops.js"
+import { bestOf } from "./stops.ts"
 import { HaversineIndex } from "./spatial.ts"
 
 // Is the test point to the right of the line from start to end? null when it is on an end.
@@ -135,7 +135,7 @@ const interpolate = (startRad, stopRad, threshold) => {
 // back in (https://github.com/Zaczero/osm-relatify/issues/67). The route
 // search counts a stop where the route first passes it on the kerb side (see
 // route.js), so it needs them all. The closest way stays one of them: the
-// stop position is not always the platform's own, as stops.js pairs them by
+// stop position is not always the platform's own, as stops.ts pairs them by
 // name and distance.
 // -> [{ collection, sortIndex, neighborId, distanceFromNeighbor, rightHandSide, leftHandTraffic, also? }],
 // in the order of the ways and along each way.

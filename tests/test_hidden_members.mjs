@@ -7,9 +7,9 @@ import { test } from "node:test"
 import { createEngine } from "../src/engine/engine.js"
 import { memberStopKind } from "../src/engine/memberStops.js"
 import { buildMembers, keepHiddenMembers } from "../src/engine/relationBuilder.js"
-import { buildStopCollections, stopFromData } from "../src/engine/stops.js"
+import { buildStopCollections, stopFromData } from "../src/engine/stops.ts"
 import { parseXml } from "../src/engine/xml.ts"
-import { calcInput } from "./support/calcInput.mjs"
+import { calcInput } from "./support/calcInput.ts"
 import { PLATFORM, ROAD, ROUTE_TAGS, SOURCES, at, codes, makeWorld, memberList } from "./support/world.mjs"
 
 // A street running east along nodes 1-6, with a side street north from node

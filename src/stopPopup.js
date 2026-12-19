@@ -1,7 +1,7 @@
 // The popup of a stop on the map: whether passengers get on, get off or both
 // there, for a stop on the route, and a button that opens the stop on
 // OpenStreetMap.
-import { typedId } from "./engine/stops.js"
+import { typedId } from "./engine/stops.ts"
 import { menuDivider, menuHtml, menuItem, setMenuHeading } from "./mapMenu.js"
 import { openInOpenStreetMap, openPopup } from "./map.js"
 

@@ -4,7 +4,7 @@ import { DEFAULT_OVERPASS_API_INTERPRETER, DOWNLOAD_RELATION_GRID_CELL_EXPAND, D
 import { baseWayId, elementId } from "./elementId.ts"
 import { ApiError, HttpStatusError, NetworkError, assert } from "./errors.ts"
 import { bboxContains, bboxFromGridCells, bboxString, cellKey, extendBboxDegrees, extendBboxMeters, gridCells, lengthAndMidpoint } from "./geo.ts"
-import { bestOf, buildStopCollections, memberKey, stopFromData, typedId } from "./stops.js"
+import { bestOf, buildStopCollections, memberKey, stopFromData, typedId } from "./stops.ts"
 import { TtlCache } from "./ttlCache.ts"
 import { buildTurnRestrictions } from "./turnRestrictions.ts"
 

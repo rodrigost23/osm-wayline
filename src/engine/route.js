@@ -34,7 +34,7 @@
 // worker of its own and stops it by ending that worker (see
 // src/routeSearcher.js).
 import { degrees, haversineDistance, latLngKey, sameLatLng } from "./geo.ts"
-import { bestOf, typedId } from "./stops.js"
+import { bestOf, typedId } from "./stops.ts"
 import { sortStopsOnPath } from "./stopsOnPath.js"
 
 const MAX_PATH_LENGTH_FACTOR = 2.2

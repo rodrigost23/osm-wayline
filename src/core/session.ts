@@ -31,9 +31,10 @@
 //             route, it is the route of what is on the screen.
 //   epoch     goes up when a relation is opened or closed. Map data is only
 //             taken in during the epoch it was asked for.
-import { buildCalcInput } from "../engine/calcInput.js"
+import { buildCalcInput } from "../engine/calcInput.ts"
 import { splitsWays } from "../engine/relationBuilder.js"
 import { applyTagChanges, effectiveTagChanges, nameOrRefOf } from "../engine/tags.ts"
+import type { TurnRestriction } from "../engine/turnRestrictions.ts"
 import type { NewDraft } from "./drafts.ts"
 import type { Direction, HistoryEntry, ResolvedEntry, SavedHistory } from "./history.ts"
 import { createHistory, isEmptyEntry, resolveEntry } from "./history.ts"
@@ -79,7 +80,7 @@ export type QueryResult = {
     startWay?: WayPiece | null | undefined
     stopWay?: WayPiece | null | undefined
     busStops: StopCollection[]
-    restrictions?: unknown[] | null
+    restrictions?: TurnRestriction[] | null
     turnNodes?: unknown
     downloadHistory: DownloadHistory | null
     // the map cells to download when a way is added to the route, by way ID
@@ -144,7 +145,7 @@ export const createSession = () => {
     let startWay: WayPiece | null = null
     let stopWay: WayPiece | null = null
     // the turn restrictions on the loaded ways (see engine/turnRestrictions.ts)
-    let restrictions: unknown[] = []
+    let restrictions: TurnRestriction[] = []
     // The turn-round points: the nodes where the route may turn round and
     // drive back the way it came (see engine/turnPoints.ts). A choice of the
     // user's, as `member` is: those the relation says, with what the user

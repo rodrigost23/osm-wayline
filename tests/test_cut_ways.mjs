@@ -8,7 +8,7 @@ import { cutForUpload, cutMemberIds } from "../src/engine/cutWays.ts"
 import { createEngine } from "../src/engine/engine.js"
 import { ringStart } from "../src/engine/relationBuilder.js"
 import { parseXml } from "../src/engine/xml.ts"
-import { calcInput } from "./support/calcInput.mjs"
+import { calcInput } from "./support/calcInput.ts"
 import { PLATFORM, ROAD, ROUTE_TAGS, at, makeWorld, memberList, wayIds } from "./support/world.mjs"
 
 // ---------- the rule, on piece numbers ----------

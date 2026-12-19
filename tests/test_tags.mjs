@@ -10,7 +10,7 @@ import { editRows, summaryRows, tagRows } from "../src/core/tagRows.ts"
 import { createEngine } from "../src/engine/engine.js"
 import { applyTagChanges, effectiveTagChanges, isNeededTag, newKeyProblem, tagChangeProblem, tagValue } from "../src/engine/tags.ts"
 import { parseXml } from "../src/engine/xml.ts"
-import { calcInput } from "./support/calcInput.mjs"
+import { calcInput } from "./support/calcInput.ts"
 import { result } from "./support/session_data.ts"
 import { PLATFORM, ROAD, ROUTE_TAGS, codes, makeWorld } from "./support/world.mjs"
 

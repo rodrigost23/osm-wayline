@@ -8,7 +8,7 @@ import { elementId, splitElementId } from "./elementId.ts"
 import { ApiError, AssertionError } from "./errors.ts"
 import { haversineDistance, latLngKey } from "./geo.ts"
 import { KIND_ALL_PIECES, relationKind, relationLabel, relationTags, updateMembers } from "./parentRelations.ts"
-import { bestOf, isStopRole, typedId } from "./stops.js"
+import { bestOf, isStopRole, typedId } from "./stops.ts"
 import { applyTagChanges } from "./tags.ts"
 import { WAY_ROLES } from "./turnPoints.ts"
 import { buildXml } from "./xml.ts"
@@ -95,7 +95,7 @@ const repeatedStop = (route, relationMembers, firstWayStopIds, collections) => {
 }
 
 // The role suffix of each choice a stop can be given in the editor (see
-// calcInput.js, ENTRY_EXIT_CHOICES).
+// calcInput.ts, ENTRY_EXIT_CHOICES).
 const CHOICE_SUFFIXES = { entry_and_exit: "", entry_only: "_entry_only", exit_only: "_exit_only" }
 
 // The route's members in PTv2 order: stops and platforms, then ways.

@@ -16,7 +16,7 @@ browsers and current server runtimes share (`URL`, `AbortSignal.timeout`,
 later (and Deno or Bun), for scripts, checks or a service of your own:
 
 ```js
-import { buildCalcInput } from "./src/engine/calcInput.js"
+import { buildCalcInput } from "./src/engine/calcInput.ts"
 import { createEngine } from "./src/engine/engine.js"
 
 const engine = createEngine()
@@ -51,7 +51,7 @@ errors a caller may want to tell apart; [codes.ts](../src/engine/codes.ts) lists
 texts are English and for people: tell cases apart by the code. `createEngine({ transport })`
 replaces the network, which is how the tests run it on recorded and made-up data. The parts can
 be used on their own too: [route.js](../src/engine/route.js) is the path search,
-[stops.js](../src/engine/stops.js) pairs stops with platforms,
+[stops.ts](../src/engine/stops.ts) pairs stops with platforms,
 [relationBuilder.js](../src/engine/relationBuilder.js) builds the member list and the
 osmChange.
 
@@ -64,7 +64,7 @@ it:
 |---|---|
 | What is downloaded for a route, the track a tram route runs on, how `oneway` tags are read, merging download cells | [overpass.js](../src/engine/overpass.js), [postpass.js](../src/engine/postpass.js) |
 | The relation's own stops and platforms, whatever the download found | [memberStops.js](../src/engine/memberStops.js) |
-| Pairing stop positions with platforms, and which of them are on the route | [stops.js](../src/engine/stops.js) |
+| Pairing stop positions with platforms, and which of them are on the route | [stops.ts](../src/engine/stops.ts) |
 | The path search: which paths it looks at, what makes one better than another, turning round, and the order of stops along the path | [route.js](../src/engine/route.js), [stopsOnPath.js](../src/engine/stopsOnPath.js) |
 | Turn-round points: where the route turns round and drives back the way it came. The map's turning circles, a way the relation lists twice in a row, and the points the user marks | [turnPoints.ts](../src/engine/turnPoints.ts), [route.js](../src/engine/route.js) |
 | Turn restrictions: which hold for a bus, and how they are read from the download. The route breaks one only to reach its end or a member stop, and then with a warning | [turnRestrictions.ts](../src/engine/turnRestrictions.ts), [route.js](../src/engine/route.js) |

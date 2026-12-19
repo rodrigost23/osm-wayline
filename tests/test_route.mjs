@@ -9,7 +9,7 @@ import { angleBetweenWays, buildGraph, cannotBeat, searchRoute, selectBest, sele
 import { sortStopsOnPath } from "../src/engine/stopsOnPath.js"
 import { relationTurnNodes, withTurnNodes } from "../src/engine/turnPoints.ts"
 import { parseXml } from "../src/engine/xml.ts"
-import { calcInput } from "./support/calcInput.mjs"
+import { calcInput } from "./support/calcInput.ts"
 import { LAT, LON, PLATFORM, ROAD, ROUTE_TAGS, STEP, at, makeWorld, memberList, wayIds } from "./support/world.mjs"
 
 // A street running east along nodes 1-6, 100 m or so apart, with a side street

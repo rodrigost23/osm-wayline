@@ -9,7 +9,7 @@
 // read here is the same for both download sources.
 import { center } from "./geo.ts"
 import { gatherLimited } from "./openstreetmap.ts"
-import { PLATFORM, STOP_POSITION, isStopRole, memberKey, typedId } from "./stops.js"
+import { PLATFORM, STOP_POSITION, isStopRole, memberKey, typedId } from "./stops.ts"
 
 // Whether a member is a platform or a stop position: by its tags (a bus stop
 // is a platform), and when they do not say, by its role. null: neither.

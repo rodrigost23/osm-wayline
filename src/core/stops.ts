@@ -18,9 +18,9 @@
 // position when it had no platform. Keys saved before pairs were remembered
 // (a platform's key for a pair) are found the same way.
 
-import { ENTRY_EXIT_CHOICES } from "../engine/calcInput.js"
+import { ENTRY_EXIT_CHOICES } from "../engine/calcInput.ts"
 
-// A stop position or a platform, as the engine gives it (see stopFromData in engine/stops.js).
+// A stop position or a platform, as the engine gives it (see stopFromData in engine/stops.ts).
 export type StopElement = {
     type: string
     id: number
