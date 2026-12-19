@@ -41,7 +41,7 @@
 /* the lines that serve a stop, under its name */
 .map-tooltip-refs {
   font-size: 11px;
-  color: #495057;
+  color: var(--wl-on-surface-variant);
 }
 
 /* the map layers button, and the panel it opens to its left */
@@ -224,7 +224,7 @@
 }
 
 .popup-sm .btn:not(:first-child) {
-  border-left: 1px solid #ddd;
+  border-left: 1px solid var(--wl-outline-variant);
 }
 
 /* the right-click menus of the map, after "Way actions" and "Stop and platform actions" */
@@ -786,8 +786,8 @@
   max-width: min(240px, calc(100vw - 16px));
   padding: 3px 7px;
   border-radius: 4px;
-  background: #212529;
-  color: #fff;
+  background: var(--wl-inverse-surface);
+  color: var(--wl-inverse-on-surface);
   font-size: .75rem;
   line-height: 1.3;
   text-align: left;
@@ -1068,7 +1068,7 @@
   z-index: 1;
   bottom: 0;
   padding: 4px 0;
-  background: white;
+  background: var(--wl-surface);
 }
 
 .table-tags .original {
@@ -1096,17 +1096,17 @@
 
 /* a standard tag that the relation does not have: a field to fill in */
 .table-tags .tag-empty .key {
-  color: #777;
+  color: var(--wl-on-surface-variant);
 }
 
 .table-tags .tag-empty .form-control::placeholder {
-  color: #999;
+  color: var(--wl-outline);
   font-style: italic;
 }
 
 .table-tags .tag-removed .key,
 .table-tags .tag-removed .value {
-  color: #999;
+  color: var(--wl-outline);
   text-decoration: line-through;
 }
 
@@ -2146,7 +2146,7 @@ body.uploading {
   margin-bottom: 1rem;
   padding: 1rem;
   border-radius: .375rem;
-  background: #e9ecef;
+  background: var(--wl-surface-container);
   pointer-events: none;
   user-select: none;
 }
@@ -2154,15 +2154,15 @@ body.uploading {
 /* the panel over the map, as in #menu */
 .tutorial-panel {
   width: 17rem;
-  background: white;
-  border: 1px solid #ccc;
+  background: var(--wl-surface);
+  border: 1px solid var(--wl-outline-variant);
   border-radius: 3px;
 }
 
 .tutorial-panel-title {
   padding: 6px 12px;
-  background: #eee;
-  border-bottom: 1px solid #ccc;
+  background: var(--wl-surface-low);
+  border-bottom: 1px solid var(--wl-outline-variant);
   font-size: 1rem;
   font-weight: 500;
   line-height: 1.2;
@@ -2172,7 +2172,7 @@ body.uploading {
   margin-top: 2px;
   font-size: .75rem;
   font-weight: normal;
-  color: #555;
+  color: var(--wl-on-surface-variant);
 }
 
 .tutorial-panel-body {
@@ -2183,7 +2183,7 @@ body.uploading {
 .tutorial-popup {
   position: relative;
   margin-bottom: 8px;
-  background: white;
+  background: var(--wl-surface);
   border-radius: 12px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, .1);
 }
@@ -2195,7 +2195,7 @@ body.uploading {
   left: 50%;
   margin-left: -10px;
   border: 10px solid transparent;
-  border-top-color: white;
+  border-top-color: var(--wl-surface);
   border-bottom: none;
 }
 
@@ -2230,7 +2230,7 @@ body.uploading {
 
 .tutorial-swatch-other::before {
   height: 5px;
-  background: #444;
+  background: var(--wl-on-surface-variant);
   opacity: .55;
 }
 
@@ -2255,12 +2255,12 @@ body.uploading {
 
 /* white as on the panel, not the grey of the picture */
 .tutorial-buttons .btn-outline-secondary {
-  background: white;
+  background: var(--wl-surface);
 }
 
 .tutorial-then {
   margin: .35rem 0;
-  color: #6c757d;
+  color: var(--wl-outline);
   transform: rotate(-90deg);
 }
 
@@ -2306,11 +2306,11 @@ body.uploading {
   width: .6rem;
   height: .6rem;
   border-radius: 50%;
-  background: #ced4da;
+  background: var(--wl-surface-highest);
 }
 
 .tutorial-dot:hover::before {
-  background: #adb5bd;
+  background: var(--wl-outline);
 }
 
 .tutorial-dot[aria-current]::before {

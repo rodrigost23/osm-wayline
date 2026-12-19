@@ -14,6 +14,8 @@
   --wl-primary-hover: #1e40af;
   --wl-primary-soft: #dbeafe;
   --wl-on-primary: #fff;
+  --wl-on-primary-container: #dbeafe;
+  --wl-link: #1d4ed8;
   --wl-success: #15803d;
   --wl-success-container: #dcfce7;
   --wl-on-success-container: #166534;
@@ -24,6 +26,8 @@
   --wl-error-container: #fee2e2;
   --wl-on-error: #fff;
   --wl-on-error-container: #7f1d1d;
+  --wl-inverse-surface: #0f172a;
+  --wl-inverse-on-surface: #f8fafc;
   --wl-surface: #fff;
   --wl-surface-low: #fafafa;
   --wl-surface-container: #f4f4f5;
@@ -34,7 +38,6 @@
   --wl-outline: #64748b;
   --wl-outline-variant: #e4e4e7;
   --wl-secondary: #334155;
-  --wl-map-land: #e8ebef;
 
   /* the parts of a stop: a stop position is teal, a stop area purple (a platform is blue) */
   --wl-stop-position-bg: #ccfbf1;
@@ -116,7 +119,7 @@
   --bs-border-color-translucent: rgba(15, 23, 42, .1);
 
   /* ---- Bootstrap: links, focus, forms ---- */
-  --bs-link-color: var(--wl-primary);
+  --bs-link-color: var(--wl-link);
   --bs-link-color-rgb: 29, 78, 216;
   --bs-link-hover-color: var(--wl-primary-hover);
   --bs-link-hover-color-rgb: 30, 64, 175;
@@ -136,30 +139,34 @@
 }
 
 [data-bs-theme="dark"] {
-  --wl-primary: #93c5fd;
-  --wl-primary-hover: #bfdbfe;
-  --wl-primary-soft: #1d4ed8;
-  --wl-on-primary: #00287b;
+  --wl-primary: #2563eb;
+  --wl-primary-hover: #1e3a8a;
+  --wl-primary-soft: #1e3a8a;
+  --wl-on-primary: #fff;
+  --wl-on-primary-container: #dbeafe;
+  --wl-link: #93c5fd;
   --wl-success: #4ade80;
   --wl-success-container: #14532d;
   --wl-on-success-container: #dcfce7;
   --wl-warning: #fbbf24;
   --wl-warning-container: #78350f;
   --wl-on-warning-container: #fef3c7;
-  --wl-error: #fca5a5;
-  --wl-error-container: #991b1b;
-  --wl-on-error: #7f1d1d;
+  --wl-error: #dc2626;
+  --wl-error-container: #7f1d1d;
+  --wl-on-error: #fff;
   --wl-on-error-container: #fee2e2;
-  --wl-surface: #111827;
-  --wl-surface-low: #1e293b;
-  --wl-surface-container: #263143;
-  --wl-surface-high: #334155;
-  --wl-surface-highest: #3f4e63;
-  --wl-on-surface: #f3f4f6;
-  --wl-on-surface-variant: #cbd5e1;
-  --wl-outline: #94a3b8;
-  --wl-outline-variant: #334155;
-  --wl-secondary: #94a3b8;
+  --wl-inverse-surface: #f4f4f5;
+  --wl-inverse-on-surface: #18181b;
+  --wl-surface: #18181b;
+  --wl-surface-low: #202024;
+  --wl-surface-container: #27272a;
+  --wl-surface-high: #3f3f46;
+  --wl-surface-highest: #52525b;
+  --wl-on-surface: #f4f4f5;
+  --wl-on-surface-variant: #d4d4d8;
+  --wl-outline: #a1a1aa;
+  --wl-outline-variant: #3f3f46;
+  --wl-secondary: #a1a1aa;
 
   --wl-stop-position-bg: #134e4a;
   --wl-stop-position-fg: #99f6e4;
@@ -168,25 +175,25 @@
   --wl-stop-position-hover: #115e59;
   --wl-stop-area-hover: #6b21a8;
 
-  --bs-primary-rgb: 147, 197, 253;
-  --bs-secondary-rgb: 148, 163, 184;
+  --bs-primary-rgb: 37, 99, 235;
+  --bs-secondary-rgb: 161, 161, 170;
   --bs-success-rgb: 74, 222, 128;
   --bs-warning-rgb: 251, 191, 36;
-  --bs-danger-rgb: 252, 165, 165;
-  --bs-info-rgb: 147, 197, 253;
-  --bs-light-rgb: 38, 49, 67;
-  --bs-dark-rgb: 243, 244, 246;
+  --bs-danger-rgb: 220, 38, 38;
+  --bs-info-rgb: 37, 99, 235;
+  --bs-light-rgb: 39, 39, 42;
+  --bs-dark-rgb: 244, 244, 245;
   --bs-primary-text-emphasis: #bfdbfe;
   --bs-primary-border-subtle: #1e40af;
   --bs-success-border-subtle: #166534;
   --bs-warning-border-subtle: #92400e;
   --bs-danger-border-subtle: #7f1d1d;
-  --bs-body-color-rgb: 243, 244, 246;
-  --bs-body-bg-rgb: 17, 24, 39;
+  --bs-body-color-rgb: 244, 244, 245;
+  --bs-body-bg-rgb: 24, 24, 27;
   --bs-link-color-rgb: 147, 197, 253;
   --bs-link-hover-color-rgb: 191, 219, 254;
   --bs-focus-ring-color: rgba(147, 197, 253, .35);
-  --bs-border-color-translucent: rgba(243, 244, 246, .12);
+  --bs-border-color-translucent: rgba(244, 244, 245, .12);
   color-scheme: dark;
 }
 
@@ -394,6 +401,18 @@ a:hover {
   box-shadow: 0 0 0 2px var(--bs-focus-ring-color);
 }
 
+/* a disabled field, as the design's input: a recessed tonal fill, the hairline border, muted
+   text, and a not-allowed cursor; the whole field is a little faded */
+.form-control:disabled,
+.form-select:disabled,
+.form-control[readonly]:disabled {
+  border-color: var(--wl-outline-variant);
+  background-color: var(--wl-surface-low);
+  color: var(--wl-on-surface-variant);
+  opacity: .75;
+  cursor: not-allowed;
+}
+
 .btn {
   --bs-btn-focus-box-shadow: 0 0 0 2px var(--wl-primary);
 }
@@ -473,7 +492,7 @@ a:focus-visible,
 #menu .title {
   gap: var(--wl-gutter-sm);
   padding: var(--wl-gutter-md) var(--wl-gutter-lg);
-  background: var(--wl-surface-low);
+  background: var(--wl-surface-container);
   font-family: var(--wl-font-display);
   font-size: 1rem;
   font-weight: 600;
@@ -503,47 +522,48 @@ a:focus-visible,
   justify-content: flex-end;
 }
 
-/* the buttons of a dialog: 32px, the label 12px semibold; the way out outlined, the action filled */
+/* The buttons of a dialog: 36px, borderless, the label 13px semibold (label-lg). Cancel and the
+   like are the tonal neutral fill (.btn-light, in the base rules above), the action is filled
+   (primary, or error for a destructive one), and a secondary action that moves forward is
+   tinted with the primary. */
 .modal .btn:not(.btn-close) {
-  --bs-btn-padding-x: var(--wl-gutter-md);
+  --bs-btn-padding-x: 14px;
   --bs-btn-padding-y: 0;
-  --bs-btn-font-size: .75rem;
+  --bs-btn-font-size: .8125rem;
   --bs-btn-font-weight: 600;
   --bs-btn-border-radius: var(--bs-border-radius);
-  --bs-btn-border-width: 1px;
-  height: 32px;
-  min-height: 32px;
-  letter-spacing: .4px;
-  line-height: 1;
+  --bs-btn-border-width: 0;
+  height: 36px;
+  min-height: 36px;
+  line-height: 18px;
 }
 
 .modal .btn-light,
 .modal .btn-outline-secondary {
   --bs-btn-color: var(--wl-on-surface);
-  --bs-btn-bg: var(--wl-surface);
-  --bs-btn-border-color: var(--wl-outline-variant);
+  --bs-btn-bg: var(--wl-surface-container);
   --bs-btn-hover-color: var(--wl-on-surface);
-  --bs-btn-hover-bg: var(--wl-surface-container);
-  --bs-btn-hover-border-color: var(--wl-outline-variant);
+  --bs-btn-hover-bg: var(--wl-surface-high);
   --bs-btn-active-color: var(--wl-on-surface);
   --bs-btn-active-bg: var(--wl-surface-high);
-  --bs-btn-active-border-color: var(--wl-outline-variant);
 }
 
-.modal .btn-primary {
-  --bs-btn-border-color: var(--wl-primary);
+.modal .btn-outline-primary {
+  --bs-btn-color: var(--wl-primary-hover);
+  --bs-btn-bg: var(--wl-on-primary-container);
+  --bs-btn-hover-color: var(--wl-primary-hover);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--wl-primary) 20%, var(--wl-surface));
+  --bs-btn-active-color: var(--wl-primary-hover);
+  --bs-btn-active-bg: color-mix(in srgb, var(--wl-primary) 20%, var(--wl-surface));
 }
 
 .modal .btn-danger {
   --bs-btn-color: var(--wl-on-error);
   --bs-btn-bg: var(--wl-error);
-  --bs-btn-border-color: var(--wl-error);
   --bs-btn-hover-color: var(--wl-on-error);
   --bs-btn-hover-bg: var(--wl-error);
-  --bs-btn-hover-border-color: var(--wl-error);
   --bs-btn-active-color: var(--wl-on-error);
   --bs-btn-active-bg: var(--wl-error);
-  --bs-btn-active-border-color: var(--wl-error);
 }
 
 .modal .btn-danger:hover {
@@ -564,7 +584,7 @@ a:focus-visible,
 }
 
 .modal .btn-close:hover {
-  background-color: var(--wl-surface-container);
+  background-color: var(--wl-surface-high);
   opacity: 1;
 }
 
