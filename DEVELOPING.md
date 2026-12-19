@@ -27,12 +27,13 @@ in front of the defaults (see the comment in [vite.config.js](vite.config.js)).
 
 ```sh
 npm test                                  # everything below, under Node
-npm run check                             # syntax, imports and layering of every script
+npm run check                             # layering and import cycles of the page's scripts
+npm run typecheck                         # TypeScript: syntax, imports and exports of every script, and all of the TypeScript
 node tests/browser_smoke.mjs              # the whole page in headless Chrome or Edge, downloading with Postpass
 node tests/browser_smoke.mjs --overpass   # the same, downloading with Overpass
 ```
 
-`npm test`, `npm run check` and `npm run build` run on GitHub for every push and pull request, on Node 24. The
+`npm test`, `npm run check`, `npm run typecheck` and `npm run build` run on GitHub for every push and pull request, on Node 24. The
 browser smoke test talks to real servers, so it is run by hand.
 [docs/TESTING.md](docs/TESTING.md) says what each of them covers, and how to make the recordings
 that one of the tests needs.
@@ -121,6 +122,7 @@ What the engine does in each case is described in the code, next to the code tha
 | `vite.config.js` | The build and the development server. `public/` is copied into `dist/` as it is, because the page names those files in strings (the images, which scripts reach with `import.meta.env.BASE_URL`); everything else is found from the imports |
 | `src/css/main.css` | The one stylesheet the page links: Bootstrap, `theme.css`, MapLibre's, then `style.css` |
 | `tools/check.mjs` | Checks of the source that the tests cannot make (see [docs/TESTING.md](docs/TESTING.md#the-check)) |
+| `tools/typecheck.mjs` | The TypeScript check while the code is part JavaScript (see [docs/TESTING.md](docs/TESTING.md#the-typecheck)) |
 | `tools/build-after-maps.mjs` | Writes the `*-after.osm` files of the test maps (see [docs/TESTING.md](docs/TESTING.md#test-maps)) |
 | `tools/build-left-hand-traffic.mjs` | Makes the outlines of the places that drive on the left; its comment says how |
 | `tools/build-hero.mjs` | Draws the picture at the top of the README and in link previews, `public/img/hero.png`; its comment says how to change it, such as adding a route type. With `--sticker` it draws only the egg, for printing |

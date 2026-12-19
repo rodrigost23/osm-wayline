@@ -2,12 +2,13 @@
 
 ```sh
 npm test                                  # everything below, under Node
-npm run check                             # syntax, imports and layering of every script
+npm run check                             # layering and import cycles of the page's scripts
+npm run typecheck                         # TypeScript: syntax, imports and exports of every script, and all of the TypeScript
 node tests/browser_smoke.mjs              # the whole page in headless Chrome or Edge, downloading with Postpass
 node tests/browser_smoke.mjs --overpass   # the same, downloading with Overpass
 ```
 
-`npm test` and `npm run check` run on GitHub for every push and pull request, on Node 24.
+`npm test`, `npm run check` and `npm run typecheck` run on GitHub for every push and pull request, on Node 24.
 
 ## The test files
 
@@ -30,10 +31,18 @@ are of these kinds:
 ## The check
 
 `npm run check` covers what the tests cannot reach. The tests only load the modules that run
-under Node, so the check parses every script, makes sure every import of the page's scripts
-(`src/config.js` and `src/`) names a file and an export that exist, and holds the layers
-apart: `engine/` imports nothing outside itself, `core/` only itself and the engine, both must
-load without a page, and no modules may import each other in a circle.
+under Node, so the check holds the layers of the page's JavaScript (`src/`) apart: `engine/`
+imports nothing outside itself, `core/` only itself and the engine, both must load without a
+page, and no modules may import each other in a circle. Files already in TypeScript are not in
+it yet.
+
+## The typecheck
+
+`npm run typecheck` runs TypeScript twice. `tsconfig.strict.json` lists the files already in
+TypeScript, and any error in them fails. `tsconfig.json` takes in every script, with the
+JavaScript checked loosely: there only an error in syntax, an import of a file that does not
+exist, or of something the file does not export fails, as the check did before. The rest of
+the JavaScript's errors are counted and left for the move to TypeScript.
 
 ## The browser smoke test
 

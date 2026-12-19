@@ -20,4 +20,5 @@ jobs:
       # the tests that need recorded routes skip themselves: the recordings are not in the repository
       - run: npm test
       - run: npm run check
+      - run: npm run typecheck
       - run: npm run build
