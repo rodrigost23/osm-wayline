@@ -4,7 +4,8 @@
 import { call, describeErrorHtml } from "./engineClient.ts"
 import { getAccessToken, loginAvailable } from "./auth.ts"
 import { removeDraft } from "./core/drafts.ts"
-import { showCheckedStops, startReplacingMember } from "./busStopsLayer.ts"
+import { showCheckedStops, startReplacingMember, stopMenuFor } from "./busStopsLayer.ts"
+import type { StopMenu } from "./stopPopup.ts"
 import { collectionKey, stopKeys, stopKindOf } from "./core/stops.ts"
 import { removeMemberEntry } from "./core/history.ts"
 import { escapeHtml, memberRowHtml, stopNameHtml, styleStopName } from "./core/text.ts"
@@ -168,6 +169,35 @@ export const focusMemberRow = (key: string): void => {
     row.querySelector<HTMLElement>(".member-row-replace")?.focus()
 }
 
+// The menu of a stop of the list, where its row was right-clicked. It closes when one of its rows
+// is picked, when a click is made elsewhere, or with Escape.
+let listMenu: HTMLElement | null = null
+
+const closeListMenu = (): void => {
+    listMenu?.remove()
+    listMenu = null
+}
+
+const openListMenu = (menu: StopMenu, x: number, y: number): void => {
+    closeListMenu()
+    const box = document.createElement("div")
+    box.className = "list-menu"
+    box.innerHTML = menu.html
+    menu.wire(box, closeListMenu)
+    document.body.append(box)
+    // kept on the screen
+    box.style.left = `${Math.max(0, Math.min(x, innerWidth - box.offsetWidth - 8))}px`
+    box.style.top = `${Math.max(0, Math.min(y, innerHeight - box.offsetHeight - 8))}px`
+    listMenu = box
+}
+
+document.addEventListener("pointerdown", (e) => {
+    if (listMenu && !listMenu.contains(e.target as Node)) closeListMenu()
+})
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeListMenu()
+})
+
 // blocked: whether the route has errors, so that its stops may not be all the route's stops
 const processRouteStops = (data: Route, blocked: boolean): void => {
     // the vehicle of the route, as on the map pins
@@ -278,6 +308,18 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
             const collection = listed[index]
             if (collection === undefined) throw new Error(`Stop ${index + 1} of the list is not one of the stops`)
             slideTo(pinPlacer(loaded.stops)(collection), 17)
+        }
+
+        // the stop's menu, where the row was right-clicked: the same options as on the map
+        item.oncontextmenu = (e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            const collection = listed[index]
+            if (collection === undefined) return
+            const sessionIndex = (session.stops ?? []).findIndex((other) => collectionKey(other) === collectionKey(collection))
+            if (sessionIndex === -1) return
+            const menu = stopMenuFor(sessionIndex)
+            if (menu) openListMenu(menu, e.clientX, e.clientY)
         }
     }
 }

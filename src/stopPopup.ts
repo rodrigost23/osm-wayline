@@ -35,7 +35,7 @@ export function markEntryExit(choice: EntryExitChoice | null): void {
         button.classList.toggle("active", active)
         button.classList.toggle("is-active", active)
         button.setAttribute("aria-checked", String(active))
-        // the check after the label, as showContextMenu draws it
+        // the check after the label, as the menu draws it
         const check = button.querySelector(".map-menu-check")
         if (active && !check) button.insertAdjacentHTML("beforeend", CHECK_HTML)
         else if (!active) check?.remove()
@@ -47,20 +47,21 @@ export function markEntryExit(choice: EntryExitChoice | null): void {
 // a state the row carries beyond its action, shown after it as "✓ done".
 export type StopAction = { icon: string; label: string; done?: string; run: () => void }
 
+// The menu of a stop, as the map's popup and the stop list both show it: its
+// heading, its HTML, and how to wire it once it is in the page. Picking a row
+// calls close (the menu is closed), then does what the row does.
+export type StopMenu = { html: string; heading: string; wire: (root: HTMLElement, close: () => void) => void }
+
 // entryExit: for a stop on the route, { choice, choose(choice) }: the choice
 // in effect (or null when it is not known yet), and what to do when the user
 // picks one. null for other stops, which get no choices.
 // actions: the rows for pairing a platform and a stop position (see busStopsLayer.ts).
-export function showContextMenu(
-    latLng: LatLng,
+export function stopMenu(
     stop: Pick<StopElement, "type" | "id" | "name">,
     entryExit: EntryExitMenu | null = null,
     position: number | null = null,
     actions: StopAction[] = [],
-): void {
-    clearBusStopsPopup()
-    entryExitShown = entryExit
-
+): StopMenu {
     // the passengers' choices, as radio items: the one in effect is checked, and picking it again changes nothing
     const choices = entryExit
         ? Object.entries(CHOICE_TEXT)
@@ -83,47 +84,60 @@ export function showContextMenu(
           ).join("") + menuDivider
         : ""
 
-    closePopup = openPopup(
-        latLng,
-        menuHtml(
-            "Stop actions",
-            `${choices}${actionRows}${menuItem({ id: "bs-open-osm", icon: "open_in_new", label: "Inspect in OpenStreetMap" })}`,
-        ),
-        { className: "popup-menu" },
-    )
     // the position on the route, when it is on one, and the name, as the design's "05 · Denfert-Rochereau"
     const heading = [position ? String(position).padStart(2, "0") : "", stop.name || typedId(stop)].filter(Boolean).join(" · ")
-    setMenuHeading(closePopup.element, heading)
 
-    const content = closePopup.element
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const openOsmButton = content.querySelector<HTMLButtonElement>("#bs-open-osm")!
+    return {
+        html: menuHtml("Stop actions", `${choices}${actionRows}${menuItem({ id: "bs-open-osm", icon: "open_in_new", label: "Inspect in OpenStreetMap" })}`),
+        heading,
+        wire: (root, close) => {
+            setMenuHeading(root, heading)
 
-    openOsmButton.onclick = () => {
-        openInOpenStreetMap(typedId(stop))
-        clearBusStopsPopup()
-    }
-
-    for (const button of content.querySelectorAll<HTMLButtonElement>("button[data-action]")) {
-        button.onclick = () => {
-            const action = actions[Number(button.dataset["action"])]
-            clearBusStopsPopup()
-            action?.run()
-        }
-    }
-
-    // picking the choice in effect changes nothing
-    for (const button of content.querySelectorAll<HTMLButtonElement>("button[data-choice]")) {
-        button.onclick = () => {
-            // TODO(ts-migration): cast to EntryExitChoice, not checked
-            const choice = button.dataset["choice"] as EntryExitChoice
             // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const changed = choice !== entryExit!.choice
-            clearBusStopsPopup()
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            if (changed) entryExit!.choose(choice)
-        }
+            const openOsmButton = root.querySelector<HTMLButtonElement>("#bs-open-osm")!
+            openOsmButton.onclick = () => {
+                openInOpenStreetMap(typedId(stop))
+                close()
+            }
+
+            for (const button of root.querySelectorAll<HTMLButtonElement>("button[data-action]")) {
+                button.onclick = () => {
+                    const action = actions[Number(button.dataset["action"])]
+                    close()
+                    action?.run()
+                }
+            }
+
+            // picking the choice in effect changes nothing
+            for (const button of root.querySelectorAll<HTMLButtonElement>("button[data-choice]")) {
+                button.onclick = () => {
+                    // TODO(ts-migration): cast to EntryExitChoice, not checked
+                    const choice = button.dataset["choice"] as EntryExitChoice
+                    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+                    const changed = choice !== entryExit!.choice
+                    close()
+                    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+                    if (changed) entryExit!.choose(choice)
+                }
+            }
+        },
     }
+}
+
+// The stop's menu on the map, in a popup at its place.
+export function showContextMenu(
+    latLng: LatLng,
+    stop: Pick<StopElement, "type" | "id" | "name">,
+    entryExit: EntryExitMenu | null = null,
+    position: number | null = null,
+    actions: StopAction[] = [],
+): void {
+    clearBusStopsPopup()
+    entryExitShown = entryExit
+
+    const menu = stopMenu(stop, entryExit, position, actions)
+    closePopup = openPopup(latLng, menu.html, { className: "popup-menu" })
+    menu.wire(closePopup.element as HTMLElement, clearBusStopsPopup)
 }
 
 export const entryExitText = (choice: EntryExitChoice): string => CHOICE_TEXT[choice]

@@ -1,8 +1,8 @@
 // The stops on the map: draws those of the session, and turns clicks on them
 // into changes.
 import RBush from "rbush"
-import { clearBusStopsPopup, entryExitText, markEntryExit, showContextMenu } from "./stopPopup.ts"
-import type { StopAction } from "./stopPopup.ts"
+import { clearBusStopsPopup, entryExitText, markEntryExit, showContextMenu, stopMenu } from "./stopPopup.ts"
+import type { StopAction, StopMenu } from "./stopPopup.ts"
 import { entryExitEntry, pairEntry, replaceMemberEntry, stopEntry } from "./core/history.ts"
 import { collectionKey, entryExitInEffect, isStopMember, stopElement, stopKeys, stopKindOf } from "./core/stops.ts"
 import { routeRefsHtml, stopLabel } from "./core/text.ts"
@@ -278,6 +278,41 @@ const finishPick = (waiting: Pending, collection: StopCollection, part: StopPart
     else pair(picked, partner)
 }
 
+// The parts of the menu of a stop (session.stops[index]): its entry and exit when it is on the route,
+// and its pairing. The map's popup and the stop list's menu both show them (see stopPopup.ts).
+const stopMenuParts = (index: number) => {
+    const stop = stopAt(index)
+    const collection = session.stops?.[index]
+    if (!stop || !collection) return null
+
+    // a stop on the route offers the choice of entry and exit
+    const entryExit = isStopMember(collection)
+        ? {
+              choice: entryExitOf(collection),
+              choose: (choice: EntryExitChoice) => {
+                  session.commit(entryExitEntry(`Set ${stopLabel(collection)} to ${entryExitText(choice).toLowerCase()}`, collection, choice))
+              },
+          }
+        : null
+    return { stop, entryExit, position: entryExit ? routeNumberOf(collection) : null, actions: pairingActions(collection) }
+}
+
+// The menu of a stop at a place on the map, as the map's right-click opens it.
+export const openStopMenu = (index: number, latLng: LatLng): void => {
+    setPending(null)
+    const parts = stopMenuParts(index)
+    if (!parts) return
+    choicesFor = parts.entryExit ? index : null
+    showContextMenu(latLng, parts.stop, parts.entryExit, parts.position, parts.actions)
+}
+
+// The same menu for the stop list, which shows it where its row was right-clicked (see submitView.ts).
+export const stopMenuFor = (index: number): StopMenu | null => {
+    setPending(null)
+    const parts = stopMenuParts(index)
+    return parts ? stopMenu(parts.stop, parts.entryExit, parts.position, parts.actions) : null
+}
+
 setMapHandlers({
     stopClick: (index: number, part: StopPart) => {
         const clicked = session.stops?.[index]
@@ -290,22 +325,5 @@ setMapHandlers({
         const member = !stop.member
         session.commit(stopEntry(`${member ? "Add" : "Remove"} ${stopLabel(clicked)}`, clicked, member))
     },
-    stopContextMenu: (index: number, latLng: LatLng) => {
-        setPending(null)
-        const stop = stopAt(index)
-        const collection = session.stops?.[index]
-        if (!stop || !collection) return
-
-        // a stop on the route offers the choice of entry and exit
-        const entryExit = isStopMember(collection)
-            ? {
-                  choice: entryExitOf(collection),
-                  choose: (choice: EntryExitChoice) => {
-                      session.commit(entryExitEntry(`Set ${stopLabel(collection)} to ${entryExitText(choice).toLowerCase()}`, collection, choice))
-                  },
-              }
-            : null
-        choicesFor = entryExit ? index : null
-        showContextMenu(latLng, stop, entryExit, entryExit ? routeNumberOf(collection) : null, pairingActions(collection))
-    },
+    stopContextMenu: (index: number, latLng: LatLng) => openStopMenu(index, latLng),
 })
