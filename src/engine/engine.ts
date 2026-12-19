@@ -19,6 +19,7 @@ import {
     ERROR_POSTPASS_UNREACHABLE,
     ERROR_ROUTE_CANCELLED,
 } from "./codes.ts"
+import { makeComment } from "./changeset.ts"
 import { CREATED_BY } from "./config.ts"
 import { cutForUpload } from "./cutWays.ts"
 import { baseWayId, splitElementId } from "./elementId.ts"
@@ -34,7 +35,7 @@ import type { OsmMember } from "./osm.ts"
 import { Overpass, makeSession } from "./overpass.ts"
 import type { DownloadHistory, DownloadedWay } from "./overpass.ts"
 import { Postpass } from "./postpass.ts"
-import { buildMembers, buildOsmChange, getRelationMembers, keepHiddenMembers, splitRelationProblems } from "./relationBuilder.ts"
+import { buildMembers, buildOsmChange, buildOsmChangeWithSummary, getRelationMembers, keepHiddenMembers, splitRelationProblems } from "./relationBuilder.ts"
 import type { BuiltRoute, RelationMember, RouteStop } from "./relationBuilder.ts"
 import { finalizeRoute, searchRoute, stopsOnFirstWay } from "./route.ts"
 import type { FoundRoute, RouteWay } from "./route.ts"
@@ -155,17 +156,7 @@ const findStartStopWays = (
     return [ways.get(startId)!, ways.get(stopId)!]
 }
 
-export const makeComment = (relationId: number | string, tags: Tags): string => {
-    const name = tags["name"] ?? ""
-    let ref = tags["ref"] ?? ""
-
-    // only include ref if it's not already in the name
-    if (ref && name.includes(ref)) ref = ""
-
-    if (name && ref) return `Updated route: ${ref} ${name}, #${relationId}`
-    if (name || ref) return `Updated route: ${name || ref}, #${relationId}`
-    return `Updated route #${relationId}`
-}
+export { makeComment }
 
 // -> [detail, code]: what went wrong, in words that can be shown to the user,
 // and which error it is (see codes.ts). What to do about it in the page is
@@ -640,6 +631,15 @@ export const createEngine = ({
         return timed("Building OSM change", () => buildOsmChange(relationId, model.route, false, source(), osm, model.relationVersion))
     }
 
+    // What the change does, for the review: { relationId, route, relationVersion? } -> a ChangeSummary
+    // (see relationBuilder.ts). It is built as the upload builds it, so it fails as the upload
+    // does, when OpenStreetMap has another version.
+    const review_osm_change = async (model: { relationId: number | string; route: CalcRoute; relationVersion?: number | string | null }) => {
+        const relationId = Number(model.relationId)
+        log(`Reviewing OSM change (${relationId})`)
+        return (await timed("Building OSM change", () => buildOsmChangeWithSummary(relationId, model.route, false, source(), osm, model.relationVersion))).summary
+    }
+
     // Uploads the change to OpenStreetMap: { relationId, route, tags, accessToken, relationVersion? }
     // -> { ok, error_code, error_message, changeset_id, changeset_left_open?, uncertain? }
     // (see OpenStreetMap.uploadOsmChange). The caches are emptied afterwards.
@@ -649,6 +649,9 @@ export const createEngine = ({
         tags: Tags
         accessToken?: string | null
         relationVersion?: number | string | null
+        // what the user wrote for the changeset: a comment (else one is made from the
+        // relation's name), the source, and whether a review is asked for
+        changeset?: { comment?: string; source?: string; reviewRequested?: boolean }
     }) => {
         const relationId = Number(model.relationId)
         if (!model.accessToken) throw new ApiError(401, "You need to sign in with OpenStreetMap to upload")
@@ -674,7 +677,9 @@ export const createEngine = ({
         try {
             result = await userOsm.uploadOsmChange(osmChange, {
                 changesets_count: user.changesets.count + 1,
-                comment: makeComment(relationId, model.tags),
+                comment: model.changeset?.comment?.trim() || makeComment(relationId, model.tags),
+                source: model.changeset?.source?.trim() || null,
+                review_requested: model.changeset?.reviewRequested ? "yes" : null,
                 created_by: CREATED_BY,
                 host: settings.website,
             })
@@ -690,7 +695,7 @@ export const createEngine = ({
         return result
     }
 
-    const methods = { configure, routes_in_view, query, calc_route, check_split_relations, download_osm_change, upload_osm }
+    const methods = { configure, routes_in_view, query, calc_route, check_split_relations, download_osm_change, review_osm_change, upload_osm }
     type Methods = typeof methods
 
     // options: { signal } for calc_route

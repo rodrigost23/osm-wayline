@@ -10,6 +10,7 @@ import { removeMemberEntry } from "./core/history.ts"
 import { escapeHtml, memberRowHtml, stopNameHtml, styleStopName } from "./core/text.ts"
 import { pinPlacer } from "./core/visibility.ts"
 import { SEVERITY_HIGH, WARNING_MEMBER_NOT_FOUND, WARNING_MEMBER_WRONG_ROLE } from "./engine/codes.ts"
+import { makeComment } from "./engine/changeset.ts"
 import { loginAndReturn } from "./loginReturn.ts"
 import { showOnMap, slideTo } from "./map.ts"
 import { showMessage } from "./messageBox.ts"
@@ -19,7 +20,7 @@ import { createElementFromHTML } from "./utils.ts"
 import { currentView, onViewShown, switchView } from "./views.ts"
 import type { Route, Warning } from "./core/session.ts"
 import type { StopCollection, StopElement } from "./core/stops.ts"
-import type { CalcRoute } from "./engine/engine.ts"
+import type { CalcRoute, MethodResult } from "./engine/engine.ts"
 import type { UnmatchedMember } from "./engine/stops.ts"
 import { byId } from "./elements.ts"
 
@@ -30,6 +31,16 @@ const routeSummary = byId("route-summary", HTMLElement)
 const submitUploadBtn = document.querySelector("#view-submit .btn-upload") as HTMLButtonElement
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const submitDownloadBtn = document.querySelector("#view-submit .btn-download") as HTMLButtonElement
+const reviewName = document.querySelector("#view-submit .review-name") as HTMLElement
+const reviewErrors = document.querySelector("#view-submit .review-errors") as HTMLElement
+const reviewBlocked = document.querySelector("#view-submit .review-blocked") as HTMLElement
+const reviewDiff = document.querySelector("#view-submit .review-diff") as HTMLElement
+const reviewNone = document.querySelector("#view-submit .review-none") as HTMLElement
+const reviewShowBtn = document.querySelector("#view-submit .review-show") as HTMLButtonElement
+const reviewRevertBtn = document.querySelector("#view-submit .review-revert") as HTMLButtonElement
+const commentInput = byId("review-comment", HTMLTextAreaElement)
+const sourceInput = byId("review-source", HTMLInputElement)
+const reviewRequestedInput = byId("review-review-requested", HTMLInputElement)
 // what scrolls with the list: the edit view, below its heading and its tabs
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const summaryScroller = document.querySelector("#view-edit .view-scroll") as HTMLElement
@@ -353,6 +364,162 @@ session.on("clear", forgetChecks)
 
 submitBackBtn.onclick = () => switchView("edit")
 
+// --- the review ---
+
+// A line of what changes: a tag put in (add), a tag taken off or changed from (del), or an edit
+// that was made, as its label says (note).
+type ReviewLine = { kind: "add" | "del" | "note"; text: string }
+
+// What the change does to the relation, worked out by the engine as the upload would build it
+// (null while it is, or when it cannot be: see renderReview). It says more than the user's own
+// edits: the route also puts the members in order, and can change the tags.
+type Summary = MethodResult<"review_osm_change">
+
+const memberText = (member: { type: string; ref: string; role: string }): string => `${member.type}/${member.ref}${member.role ? ` (${member.role})` : ""}`
+
+const summaryLines = (summary: Summary): { tags: ReviewLine[]; members: ReviewLine[] } => {
+    const tags = summary.tags.flatMap(({ key, before, after }): ReviewLine[] => [
+        ...(before !== null ? [{ kind: "del" as const, text: `${key}=${before}` }] : []),
+        ...(after !== null ? [{ kind: "add" as const, text: `${key}=${after}` }] : []),
+    ])
+    const { added, removed, roleChanged, reordered } = summary.members
+    const members: ReviewLine[] = [
+        ...removed.map((member): ReviewLine => ({ kind: "del", text: memberText(member) })),
+        ...added.map((member): ReviewLine => ({ kind: "add", text: memberText(member) })),
+        ...roleChanged.map(({ type, ref, before, after }): ReviewLine => ({ kind: "note", text: `${type}/${ref}: role "${before}" → "${after}"` })),
+        ...(reordered ? [{ kind: "note" as const, text: "The members are put in the route's order" }] : []),
+        ...(summary.ways.modified + summary.ways.created > 0
+            ? [{ kind: "note" as const, text: `Ways are cut where the route uses part of them: ${summary.ways.modified} changed, ${summary.ways.created} new` }]
+            : []),
+        ...(summary.relationsUpdated > 0
+            ? [{ kind: "note" as const, text: `${summary.relationsUpdated} other ${summary.relationsUpdated === 1 ? "relation holds" : "relations hold"} a way that is cut, and ${summary.relationsUpdated === 1 ? "is" : "are"} updated` }]
+            : []),
+    ]
+    return { tags, members }
+}
+
+const reviewBlock = (lines: ReviewLine[], className: string, label: string): HTMLElement | null => {
+    if (lines.length === 0) return null
+    const block = document.createElement("div")
+    block.className = `review-lines ${className}`
+    block.setAttribute("role", "list")
+    block.setAttribute("aria-label", label)
+    for (const { kind, text } of lines) {
+        const line = document.createElement("div")
+        line.className = `review-line review-line-${kind}`
+        line.setAttribute("role", "listitem")
+        const mark = document.createElement("span")
+        mark.className = "review-line-mark"
+        mark.setAttribute("aria-hidden", "true")
+        mark.textContent = kind === "add" ? "+" : kind === "del" ? "−" : "·"
+        const content = document.createElement("span")
+        content.className = "review-line-text"
+        content.textContent = text
+        line.append(mark, content)
+        block.append(line)
+    }
+    return block
+}
+
+// The comment is the one the engine would make, until the user writes their own (it follows the
+// relation's name and ref while it is not written over).
+let commentWritten = false
+commentInput.addEventListener("input", () => {
+    commentWritten = true
+})
+
+// The change as the engine works it out for the route as it is now; asked again when the route or
+// an edit changes it. An answer that comes after a newer question is dropped.
+let summary: Summary | null = null
+let summaryProblem: string | null = null
+let summaryAsked = 0
+
+const askSummary = (): void => {
+    const asked = ++summaryAsked
+    const relationId = session.relationId
+    const route = session.route
+    summary = null
+    summaryProblem = null
+    if (relationId === null || !route || !routeReady()) return
+
+    call("review_osm_change", {
+        relationId,
+        // TODO(ts-migration): the session's route type is looser than the engine's CalcRoute, so it is cast
+        route: route as CalcRoute,
+        relationVersion: session.baseVersion,
+    })
+        .then((answer) => {
+            if (asked === summaryAsked) summary = answer
+        })
+        .catch((error) => {
+            console.error(error)
+            if (asked === summaryAsked) summaryProblem = error instanceof Error ? error.message : String(error)
+        })
+        .finally(() => {
+            if (asked === summaryAsked && currentView() === "submit") renderReview(false)
+        })
+}
+
+// ask: work out the change again (the route or an edit has changed it); not when it is only shown again
+const renderReview = (ask = true): void => {
+    const loaded = session.loaded()
+    const relationId = session.relationId
+    if (!loaded || relationId === null) return
+    if (ask) askSummary()
+
+    const edits = session.changeLabels.map((label): ReviewLine => ({ kind: "note", text: label }))
+    const worked = summary !== null ? summaryLines(summary) : null
+    const tags = worked?.tags ?? []
+    const members = worked?.members ?? []
+    const waiting = summary === null && summaryProblem === null && session.route !== null
+    const count = worked ? new Set(tags.map(({ text }) => text.split("=")[0])).size + members.length : edits.length
+    reviewName.textContent = waiting ? "Working out the changes…" : count === 0 ? "No changes" : count === 1 ? "1 change" : `${count} changes`
+    reviewNone.classList.toggle("d-none", waiting || count !== 0 || summaryProblem !== null)
+
+    const problem: ReviewLine[] = summaryProblem === null ? [] : [{ kind: "note", text: `The change could not be worked out: ${summaryProblem}` }]
+    reviewDiff.replaceChildren(
+        ...[
+            reviewBlock(problem, "review-problem", "Problem"),
+            reviewBlock(tags, "review-tags", "Tags"),
+            reviewBlock(members, "review-members", "Members"),
+            reviewBlock(edits, "review-edits", "Edits made"),
+        ].filter((block) => block !== null),
+    )
+
+    const errors = session.route?.warnings.filter((warning) => warning.severity === SEVERITY_HIGH).length ?? 0
+    reviewErrors.classList.toggle("d-none", errors === 0)
+    reviewErrors.classList.toggle("view-tab-count-high", errors > 0)
+    reviewErrors.textContent = String(errors)
+    reviewErrors.setAttribute("aria-label", errors === 1 ? "1 error" : `${errors} errors`)
+    reviewErrors.title = errors === 1 ? "1 error" : `${errors} errors`
+    reviewBlocked.classList.toggle("d-none", errors === 0)
+
+    if (!commentWritten) commentInput.value = makeComment(relationId, loaded.tags)
+}
+
+reviewShowBtn.onclick = () => switchView("edit")
+// the same question and the same start over as the button over the map (editView.ts)
+reviewRevertBtn.onclick = () => document.querySelector<HTMLButtonElement>("#changes-bar .btn-start-over")?.click()
+
+const forgetReview = () => {
+    commentWritten = false
+    commentInput.value = ""
+    reviewRequestedInput.checked = false
+}
+
+onViewShown((name) => {
+    if (name === "submit") renderReview()
+})
+for (const event of ["route", "edit", "history"] as const) {
+    session.on(event, () => {
+        if (currentView() === "submit") renderReview()
+    })
+}
+session.on("clear", forgetReview)
+session.on("load", ({ merge }) => {
+    if (!merge) forgetReview()
+})
+
 // --- uploading and downloading ---
 
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
@@ -413,6 +580,7 @@ submitUploadBtn.onclick = () => {
         tags: loaded.tags,
         relationVersion: session.baseVersion,
         accessToken: getAccessToken(),
+        changeset: { comment: commentInput.value, source: sourceInput.value, reviewRequested: reviewRequestedInput.checked },
     })
         .then((data) => {
             const changesetId = Number(data.changeset_id)

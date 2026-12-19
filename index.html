@@ -235,17 +235,49 @@
               <h1 class="route-title"><span class="route-name"></span></h1>
             </div>
           </header>
-          <div class="body view-scroll pt-0">
-            <div>
-              <div class="mb-1">
-                <button class="btn btn-primary btn-upload w-100">
-                  <span class="spinner-border spinner-border-sm d-none" aria-hidden="true"></span>
-                  <span class="upload-label">Upload to OSM</span>
-                </button>
+          <!-- The review (submitView.ts): what changes in the relation, then the changeset's
+               comment and source, then the buttons. What changes is built when the view is shown. -->
+          <div class="body view-scroll pt-0 review-scroll">
+            <section class="review-card" aria-label="Changes to this relation">
+              <div class="review-card-head">
+                <div class="review-card-text">
+                  <div class="review-card-title">
+                    <span class="review-name"></span>
+                    <span class="view-tab-count d-none review-errors" role="img"></span>
+                  </div>
+                  <div class="review-card-id">relation <span class="relation-id"></span></div>
+                </div>
+                <div class="review-card-actions">
+                  <button type="button" class="btn-text review-show">Show me</button>
+                  <button type="button" class="btn-text btn-text-danger review-revert">Revert</button>
+                </div>
               </div>
-              <div>
-                <button class="btn btn-sm btn-secondary btn-download w-100"><span class="icon" aria-hidden="true">download</span> Download .osc</button>
+              <div class="warning warning-HIGH review-blocked d-none" role="alert">
+                <div class="warning-body"><div class="warning-message">The route has errors. Fix them in the stops before uploading.</div></div>
               </div>
+              <div class="review-diff" aria-label="What changes"></div>
+              <p class="review-none d-none">Nothing has changed in this relation.</p>
+            </section>
+          </div>
+          <div class="view-footer review-footer">
+            <label class="review-field" for="review-comment">
+              <span class="review-field-label">Changeset comment</span>
+              <textarea class="form-control" id="review-comment" rows="3" maxlength="255"></textarea>
+            </label>
+            <label class="review-field" for="review-source">
+              <span class="review-field-label">Source</span>
+              <input class="form-control" type="text" id="review-source" maxlength="255" autocomplete="off" spellcheck="false">
+            </label>
+            <label class="review-check" for="review-review-requested">
+              <input class="form-check-input" type="checkbox" id="review-review-requested">
+              <span>Request review (<code>review_requested=yes</code>)</span>
+            </label>
+            <div class="review-buttons">
+              <button type="button" class="btn btn-light btn-download"><span class="icon" aria-hidden="true">download</span> Download .osc</button>
+              <button type="button" class="btn btn-primary btn-upload">
+                <span class="spinner-border spinner-border-sm d-none" aria-hidden="true"></span>
+                <span class="upload-label">Upload to OSM</span>
+              </button>
             </div>
           </div>
         </div>

@@ -445,6 +445,192 @@
   border-top: 1px solid var(--wl-outline-variant);
 }
 
+/* THE REVIEW (the submit view): what changes, as the design's review panel has it: a card for the
+   relation with its actions, its changes as an inset well of + and − lines, and under it, apart
+   from what scrolls, the changeset's comment and source and the two buttons. */
+.review-scroll {
+  padding: 0 !important;
+}
+
+.review-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wl-gutter-sm);
+  padding: var(--wl-gutter-md) var(--wl-gutter-lg);
+}
+
+.review-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wl-gutter-sm);
+}
+
+.review-card-text {
+  min-width: 0;
+}
+
+.review-card-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .8125rem;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.review-card-id {
+  font-family: var(--wl-font-code);
+  font-size: .75rem;
+  line-height: 16px;
+  color: var(--wl-on-surface-variant);
+}
+
+.review-card-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--wl-gutter-xs);
+}
+
+/* a text action: the label alone, in the colour of what it does */
+.btn-text {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--bs-border-radius);
+  background: transparent;
+  color: var(--wl-link);
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: .4px;
+  line-height: 16px;
+}
+
+.btn-text:hover:not(:disabled) {
+  background: var(--wl-surface-low);
+}
+
+.btn-text:focus-visible {
+  outline: 2px solid var(--wl-primary);
+  outline-offset: 1px;
+}
+
+.btn-text:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.btn-text-danger {
+  color: var(--wl-error);
+}
+
+.btn-text-danger:hover:not(:disabled) {
+  background: var(--wl-error-container);
+}
+
+.review-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--wl-gutter-sm);
+  border: 1px solid color-mix(in srgb, var(--wl-outline) 30%, transparent);
+  border-radius: var(--bs-border-radius);
+  background: var(--wl-surface-low);
+  font-family: var(--wl-font-code);
+  font-size: .75rem;
+  line-height: 16px;
+}
+
+.review-diff {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wl-gutter-sm);
+}
+
+.review-diff:empty {
+  display: none;
+}
+
+.review-line {
+  display: flex;
+  gap: 6px;
+  padding: 2px var(--wl-gutter-sm);
+  border-radius: 3px;
+  overflow-wrap: anywhere;
+}
+
+.review-line-mark {
+  flex: none;
+  width: 1ch;
+}
+
+.review-line-add {
+  background: var(--wl-success-container);
+  color: var(--wl-on-success-container);
+}
+
+.review-line-del {
+  background: var(--wl-error-container);
+  color: var(--wl-on-error-container);
+}
+
+.review-line-note {
+  color: var(--wl-on-surface-variant);
+}
+
+.review-none {
+  margin: 0;
+  font-size: .8125rem;
+  color: var(--wl-on-surface-variant);
+}
+
+.review-footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wl-gutter-sm);
+}
+
+.review-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+
+.review-field-label {
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: .4px;
+  line-height: 16px;
+}
+
+.review-field textarea {
+  resize: none;
+  line-height: 1.35;
+}
+
+.review-check {
+  display: flex;
+  align-items: center;
+  gap: var(--wl-gutter-sm);
+  margin: 0;
+  font-size: .75rem;
+  line-height: 16px;
+}
+
+.review-check code {
+  font-size: .75rem;
+  color: inherit;
+}
+
+.review-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wl-gutter-sm);
+  padding-top: 4px;
+}
+
 /* the warnings above the button: as many as fit in a third of the panel, the rest scrolls */
 #view-edit .view-footer #edit-warnings {
   max-height: 33vh;

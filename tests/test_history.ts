@@ -140,6 +140,16 @@ test("a new change discards what could be redone", () => {
     assert.equal(editor.redo(), null)
 })
 
+test("the labels of the changes made are listed, the oldest first, for the review", () => {
+    const editor = simpleEditor()
+    assert.deepEqual(editor.history.undoLabels, [])
+    editor.commit(waysEntry("Add way", [wayIn(editor.state.ways, "4")], true))
+    editor.commit(stopEntry("Add stop Stop 102", stopAt(editor.state.stops, 1), true))
+    assert.deepEqual(editor.history.undoLabels, ["Add way", "Add stop Stop 102"])
+    editor.undo()
+    assert.deepEqual(editor.history.undoLabels, ["Add way"])
+})
+
 test("changes that change nothing are not kept", () => {
     const editor = simpleEditor()
     const { ways, stops } = editor.state

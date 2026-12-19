@@ -540,7 +540,67 @@ export const buildOsmChange = async (
     source: { queryParents: (wayIds: number[]) => Promise<Parents> },
     osm: OpenStreetMap,
     baseVersion: number | string | null = null,
-): Promise<string> => {
+): Promise<string> => (await buildOsmChangeWithSummary(relationId, route, forUpload, source, osm, baseVersion)).xml
+
+// What a change does to the relation and to the ways, in words the review can show: the relation's
+// tags and members as they are on OpenStreetMap now against as the change has them.
+export type ChangeSummary = {
+    tags: { key: string; before: string | null; after: string | null }[]
+    members: {
+        added: { type: string; ref: string; role: string }[]
+        removed: { type: string; ref: string; role: string }[]
+        roleChanged: { type: string; ref: string; before: string; after: string }[]
+        // the members both have are in another order
+        reordered: boolean
+    }
+    // the ways cut: those that keep their id with fewer nodes, and the new ways made of the rest
+    ways: { modified: number; created: number }
+    // other relations that hold a way that is cut, and are changed to hold its pieces
+    relationsUpdated: number
+}
+
+const memberKey = (member: { type: string; ref: string }): string => `${member.type}/${member.ref}`
+
+const summarizeMembers = (before: XmlMember[], after: XmlMember[]): ChangeSummary["members"] => {
+    const read = (member: XmlMember) => ({ type: String(member["@type"]), ref: String(member["@ref"]), role: String(member["@role"] ?? "") })
+    const was = before.map(read)
+    const now = after.map(read)
+    // by element, a member that is listed twice counts twice
+    const take = (list: ReturnType<typeof read>[]): Map<string, ReturnType<typeof read>[]> => {
+        const byKey = new Map<string, ReturnType<typeof read>[]>()
+        for (const member of list) byKey.set(memberKey(member), [...(byKey.get(memberKey(member)) ?? []), member])
+        return byKey
+    }
+    const wasBy = take(was)
+    const nowBy = take(now)
+    const added: ChangeSummary["members"]["added"] = []
+    const removed: ChangeSummary["members"]["removed"] = []
+    const roleChanged: ChangeSummary["members"]["roleChanged"] = []
+    for (const [key, listed] of nowBy) {
+        const had = wasBy.get(key) ?? []
+        listed.slice(had.length).forEach((member) => added.push(member))
+        listed.slice(0, had.length).forEach((member, i) => {
+            const old = had[i]
+            if (old && old.role !== member.role) roleChanged.push({ type: member.type, ref: member.ref, before: old.role, after: member.role })
+        })
+    }
+    for (const [key, had] of wasBy) had.slice((nowBy.get(key) ?? []).length).forEach((member) => removed.push(member))
+    // the order of what is in both
+    const common = (list: ReturnType<typeof read>[], other: Map<string, ReturnType<typeof read>[]>) => list.filter((member) => other.has(memberKey(member))).map(memberKey)
+    const wasOrder = common(was, nowBy)
+    const nowOrder = common(now, wasBy)
+    const reordered = wasOrder.length !== nowOrder.length || wasOrder.some((key, i) => key !== nowOrder[i])
+    return { added, removed, roleChanged, reordered }
+}
+
+export const buildOsmChangeWithSummary = async (
+    relationId: number | string,
+    route: BuiltRoute & { members: RelationMember[] },
+    forUpload: boolean,
+    source: { queryParents: (wayIds: number[]) => Promise<Parents> },
+    osm: OpenStreetMap,
+    baseVersion: number | string | null = null,
+): Promise<{ xml: string; summary: ChangeSummary }> => {
     const { splitWays, piecesByWay, pieces, pieceOf } = cutForUpload(route)
     // The way members of the ways on the path, and any piece, must be what the
     // cut gives for the path, in that order; the relation's other ways (those
@@ -666,6 +726,8 @@ export const buildOsmChange = async (
             { type: "relation", id: Number(relationId) },
         )
     stripMetadata(relationData, forUpload)
+    const membersBefore: XmlMember[] = [relationData.member ?? []].flat()
+    const tagsBefore = relationTags(relationData)
     relationData.member = route.members.map((member) => ({
         "@type": member.type,
         // a piece of a way gets the id given to it above; other members keep theirs
@@ -679,5 +741,14 @@ export const buildOsmChange = async (
     relationData.tag = Object.entries(tags).map(([k, v]) => ({ "@k": k, "@v": v }))
     change.osmChange.modify.relation.push(relationData)
 
-    return buildXml(change, { pretty: !forUpload })
+    const summary: ChangeSummary = {
+        tags: [...new Set([...Object.keys(tagsBefore), ...Object.keys(tags)])]
+            .filter((key) => tagsBefore[key] !== tags[key])
+            .map((key) => ({ key, before: tagsBefore[key] ?? null, after: tags[key] ?? null })),
+        members: summarizeMembers(membersBefore, relationData.member),
+        ways: { modified: change.osmChange.modify.way.length, created: change.osmChange.create.way.length },
+        // the relation itself is the last of the relations the change modifies
+        relationsUpdated: change.osmChange.modify.relation.length - 1,
+    }
+    return { xml: buildXml(change, { pretty: !forUpload }), summary }
 }

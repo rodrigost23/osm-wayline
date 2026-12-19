@@ -549,6 +549,10 @@ export const createSession = () => {
         get redoLabel() {
             return history.redoLabel
         },
+        // the labels of the changes made, the oldest first (a draft may have come without them)
+        get changeLabels() {
+            return history.undoLabels
+        },
         // how many changes there are to undo (a draft may have come without them)
         get undoCount() {
             return history.undoCount

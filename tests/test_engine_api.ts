@@ -234,6 +234,48 @@ test("upload with a rejected token", async () => {
     assert.ok(!requests.some((r) => r.method === "PUT"))
 })
 
+test("the review says what the change does to the relation's members and tags", async () => {
+    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
+    const summary = await engine.call("review_osm_change", { relationId: 1, route: ROUTE } as never)
+    // the relation had way 10; the route lists 10 and 11; no tag changes
+    assert.deepEqual(summary.tags, [])
+    assert.deepEqual(summary.members.added, [{ type: "way", ref: "11", role: "" }])
+    assert.deepEqual(summary.members.removed, [])
+    assert.deepEqual(summary.members.roleChanged, [])
+    assert.equal(summary.members.reordered, false)
+    assert.deepEqual(summary.ways, { modified: 0, created: 0 })
+    assert.equal(summary.relationsUpdated, 0)
+    // nothing was written
+    assert.ok(requests.every((r) => r.method === "GET"))
+})
+
+test("the changeset has the comment, the source and the review request the user wrote", async () => {
+    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
+    const result = await engine.call("upload_osm", {
+        relationId: 1,
+        route: ROUTE,
+        tags: ROUTE.tags,
+        accessToken: "good-token",
+        changeset: { comment: "  Fix the stops of Bus 1  ", source: "survey", reviewRequested: true },
+    } as never)
+    assert.equal(result.ok, true)
+
+    const changeset = requests.find((r) => r.url.endsWith("/0.6/changeset/create"))?.body
+    assert.ok(typeof changeset === "string")
+    assert.ok(changeset.includes('k="comment" v="Fix the stops of Bus 1"'), changeset)
+    assert.ok(changeset.includes('k="source" v="survey"'), changeset)
+    assert.ok(changeset.includes('k="review_requested" v="yes"'), changeset)
+})
+
+test("a changeset without them has the made comment, and no source or review request", async () => {
+    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
+    await engine.call("upload_osm", { relationId: 1, route: ROUTE, tags: ROUTE.tags, accessToken: "good-token", changeset: { comment: " ", source: "" } } as never)
+    const changeset = requests.find((r) => r.url.endsWith("/0.6/changeset/create"))?.body
+    assert.ok(typeof changeset === "string")
+    assert.ok(changeset.includes('k="comment" v="Updated route: Bus 1, #1"'), changeset)
+    assert.ok(!changeset.includes('k="source"') && !changeset.includes("review_requested"), changeset)
+})
+
 test("upload sequence", async () => {
     // TODO(ts-migration): types disagree here and the cast hides it; check and remove
     const result = await engine.call("upload_osm", { relationId: 1, route: ROUTE, tags: ROUTE.tags, accessToken: "good-token" } as never)

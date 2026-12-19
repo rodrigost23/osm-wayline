@@ -520,6 +520,10 @@ export const createHistory = ({ limit = HISTORY_LIMIT, onChange = () => {} }: { 
         get redoLabel() {
             return redoStack.at(-1)?.label ?? null
         },
+        // the labels of the changes that can be undone, the oldest first
+        get undoLabels(): string[] {
+            return undoStack.map((entry) => entry.label)
+        },
         // how many changes can be undone: up to the limit
         get undoCount() {
             return undoStack.length
