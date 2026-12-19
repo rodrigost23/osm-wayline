@@ -572,28 +572,29 @@ export class Overpass {
     // Downloads every set of cells in the history (the cache holds all but the
     // newest) and joins the results. -> [the element lists, the downloaded boxes]
     async _queryRelationHistory(relationId: number | string, downloadHistory: DownloadHistory, routeType: string, memberWays: Set<number>): Promise<[any[][], Bbox[]]> {
-        if (downloadHistory.history.length === 0 || downloadHistory.history.some((cells) => cells.length === 0))
-            throw new Error("No grid cells to download")
+        const [first, ...rest] = downloadHistory.history
+        if (first === undefined || downloadHistory.history.some((cells) => cells.length === 0)) throw new Error("No grid cells to download")
 
-        let allElements: any[][] | null = null
         const allBbs: Bbox[] = []
 
-        for (const cells of downloadHistory.history) {
+        const download = async (cells: Cell[]): Promise<any[][]> => {
             const [cellBbs, cellBbsExpanded] = optimizeCellsAndGetBbs(cells)
             allBbs.push(...cellBbs)
 
             this.log(`[${this.name.toUpperCase()}] Downloading ${cellBbs.length} cells for relation ${relationId}`)
 
-            const elements = await this._downloadCells(downloadHistory.session, cellBbs, cellBbsExpanded, routeType, memberWays)
-            // copies: the downloaded lists stay in the cache
-            if (allElements === null) allElements = elements.map((list) => [...list])
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            else for (const [i, list] of elements.entries()) allElements[i]!.push(...list)
+            return this._downloadCells(downloadHistory.session, cellBbs, cellBbsExpanded, routeType, memberWays)
         }
 
-        // the history is not empty
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        return [allElements!, allBbs]
+        // copies: the downloaded lists stay in the cache
+        const allElements = (await download(first)).map((list) => [...list])
+        for (const cells of rest) {
+            const elements = await download(cells)
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+            for (const [i, list] of elements.entries()) allElements[i]!.push(...list)
+        }
+
+        return [allElements, allBbs]
     }
 
     // Downloads the area of the relation (downloadTargets null), or the given
