@@ -1,6 +1,5 @@
 // The stops on the map: draws those of the session, and turns clicks on them
 // into changes.
-// @ts-ignore TODO(ts-migration): rbush ships without type declarations
 import RBush from "rbush"
 import { clearBusStopsPopup, entryExitText, markEntryExit, showContextMenu } from "./stopPopup.ts"
 import { entryExitEntry, stopEntry } from "./core/history.ts"
@@ -15,12 +14,9 @@ import type { Box, ShownStop } from "./core/visibility.ts"
 import type { EntryExitChoice, StopCollection, StopElement } from "./core/stops.ts"
 import type { LatLng } from "./engine/geo.ts"
 
-// The part of an rbush index that is used here.
-type BoxIndex = { load(items: Box[]): unknown; search(box: Box): unknown[] }
-
 // A spatial index of the surroundings of the route (see core/visibility.ts), for
 // showing the stops near it. It follows the ways on the route.
-let surroundings: BoxIndex | null = null
+let surroundings: RBush<Box> | null = null
 
 const indexSurroundings = () => {
     if (!session.ways) {
@@ -28,8 +24,7 @@ const indexSurroundings = () => {
         return
     }
 
-    // TODO(ts-migration): cast to BoxIndex, not checked
-    surroundings = new RBush() as BoxIndex
+    surroundings = new RBush<Box>()
     surroundings.load(memberSegmentBoxes(session.ways))
 }
 

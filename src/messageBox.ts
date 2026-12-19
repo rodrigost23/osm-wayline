@@ -1,4 +1,3 @@
-// @ts-expect-error TODO(ts-migration): bootstrap ships no type declarations and @types/bootstrap is not installed
 import { Modal } from "bootstrap"
 
 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked

@@ -2,7 +2,6 @@
 // opens by itself once, for a visitor who has not been shown it (when exactly
 // is in core/tutorial.ts), and the help item in the account chip's menu brings it back
 // at any time. The steps are static in index.html.
-// @ts-expect-error TODO(ts-migration): bootstrap ships no type declarations and @types/bootstrap is not installed
 import { Modal } from "bootstrap"
 import { clampStep, markSeen, opensOnLoad, readSeen } from "./core/tutorial.ts"
 import type { StartParams } from "./core/startParams.ts"
