@@ -32,11 +32,13 @@ import { showMessage } from "./messageBox.js"
 import { downloadOsmChange } from "./oscDownload.js"
 import { refreshMapData, routeQueue } from "./queues.js"
 import { session } from "./session.js"
+import { revealNextStop } from "./submitView.js"
 import { createElementFromHTML } from "./utils.js"
 import { currentView, switchView, takeSubmitWish } from "./views.js"
 
 const editBackBtn = document.querySelector("#view-edit .btn-back")
-const editStartOverBtn = document.querySelector("#view-edit .btn-start-over")
+// in the bar of the changes over the map (undoButtons.js keeps it disabled while there are none)
+const editStartOverBtn = document.querySelector("#changes-bar .btn-start-over")
 const editRefreshBtn = document.querySelector("#view-edit .btn-refresh")
 const editWarnings = document.getElementById("edit-warnings")
 const editRouteProgress = document.getElementById("edit-route-progress")
@@ -102,12 +104,32 @@ onDraftChangedElsewhere(({ removed }) =>
     ),
 )
 
-onDraftSaveFailure(() =>
+onDraftSaveFailure(() => {
+    saveFailed = true
+    showDraftChip()
     showDraftNotice(
         "alert-warning",
         "Your changes could not be saved in this browser (its storage is full or turned off), so they will be lost if this page is closed.",
-    ),
-)
+    )
+})
+
+// The pill at the top right says that the changes are kept in this browser, and
+// has the way to throw them away: nobody has to sign in to start editing.
+const draftChip = document.getElementById("draft-chip")
+let saveFailed = false
+
+function showDraftChip() {
+    draftChip.classList.toggle("d-none", !session.edited && !saveFailed)
+    draftChip.classList.toggle("draft-chip-failed", saveFailed)
+    draftChip.querySelector(".draft-chip-text").innerText = saveFailed ? "Not saved" : "Saved locally"
+}
+
+for (const event of ["edit", "load"]) session.on(event, showDraftChip)
+session.on("clear", () => {
+    saveFailed = false
+    showDraftChip()
+})
+draftChip.querySelector(".draft-chip-clear").onclick = () => startOver()
 
 // --- the relation ---
 
@@ -136,6 +158,48 @@ const processDataAge = (data) => {
 
     editDataAge.innerText = age.text
     editDataAge.classList.toggle("d-none", !age.stale)
+}
+
+// --- the tabs ---
+
+// The stops and the tags are two tabs of the view. The warnings of the route
+// are at the top of the stops, which they are mostly about.
+const tabs = [...document.querySelectorAll("#view-edit .view-tab")]
+const warningCount = document.getElementById("edit-warnings-count")
+
+const selectTab = (selected, { focus = false } = {}) => {
+    for (const tab of tabs) {
+        const on = tab === selected
+        tab.setAttribute("aria-selected", String(on))
+        tab.tabIndex = on ? 0 : -1
+        document.getElementById(tab.getAttribute("aria-controls")).classList.toggle("d-none", !on)
+    }
+    if (focus) selected.focus()
+    // the list can only be scrolled to the next stop while it is shown
+    if (selected === tabs[0]) revealNextStop()
+}
+
+for (const tab of tabs) tab.onclick = () => selectTab(tab)
+
+// the arrow keys move between the tabs, as in any tab list
+document.querySelector("#view-edit .view-tabs").addEventListener("keydown", (e) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
+    if (e.key === "Home" || e.key === "End") selectTab(tabs.at(e.key === "Home" ? 0 : -1), { focus: true })
+    else if (step) selectTab(tabs[(tabs.indexOf(document.activeElement) + step + tabs.length) % tabs.length], { focus: true })
+    else return
+    e.preventDefault()
+})
+
+// a relation that is closed or another that is opened starts at the stops
+session.on("clear", () => selectTab(tabs[0]))
+
+// How many warnings the route has, on its tab, in the colour of the worst. A
+// number is never the only sign: the tab's label says it too.
+const showWarningCount = (count, severity) => {
+    warningCount.classList.toggle("d-none", count === 0)
+    warningCount.innerText = String(count)
+    warningCount.classList.toggle("view-tab-count-high", severity >= SEVERITY_HIGH)
+    tabs[0].setAttribute("aria-label", count ? `Stops, ${count} ${count === 1 ? "warning" : "warnings"}` : "Stops")
 }
 
 // --- the route ---
@@ -275,7 +339,7 @@ const processRouteWarnings = (data) => {
         editWarnings.appendChild(warningCard("HIGH", escapeHtml(message)))
     }
 
-    editFinish.classList.toggle("mt-2", editWarnings.childElementCount > 0)
+    showWarningCount(editWarnings.querySelectorAll(".warning").length, highestSeverityLevel)
 
     // the failures of a calculation come without a route
     const canFinish = highestSeverityLevel === SEVERITY_LOW && data.relationCheck !== "pending"
@@ -388,6 +452,8 @@ editRefreshBtn.onclick = () => {
         .finally(() => {
             showRefreshing(false)
             for (const button of buttons) button.disabled = false
+            // discarding is only possible with changes
+            editStartOverBtn.disabled = !session.edited
         })
 }
 

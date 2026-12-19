@@ -17,7 +17,7 @@ export const routeTitle = (route) => {
     return `Relation ${route.id}`
 }
 
-// The lines: [{ masterId, ref, name, network, vehicle, routes }]. A route
+// The lines: [{ masterId, ref, name, colour, network, vehicle, routes }]. A route
 // master with its routes that were found is one line, in the master's order;
 // a route without a master is a line of its own, and masterId is null.
 // found: { routes, masters } as from the engine.
@@ -31,6 +31,8 @@ export const groupRoutes = ({ routes, masters }) => {
             masterId: master.id,
             ref: master.ref || first.ref,
             name: master.name,
+            // the master's colour is the line's; a route's own, when it has none
+            colour: master.colour || members.find((member) => member.colour)?.colour || "",
             network: master.network || first.network,
             vehicle: first.vehicle,
             routes: members,
@@ -38,7 +40,7 @@ export const groupRoutes = ({ routes, masters }) => {
     })
     for (const route of routes)
         if (route.masterId === null)
-            groups.push({ masterId: null, ref: route.ref, name: route.name, network: route.network, vehicle: route.vehicle, routes: [route] })
+            groups.push({ masterId: null, ref: route.ref, name: route.name, colour: route.colour, network: route.network, vehicle: route.vehicle, routes: [route] })
 
     return groups
         .filter((group) => group.routes.length > 0)

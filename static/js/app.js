@@ -22,117 +22,148 @@ const start = readStartParams(window.location.search)
 
 applySettings().catch((error) => console.error(error))
 
-// links to the source code of this deployment
-for (const item of document.querySelectorAll("[data-repository-link]")) {
-    if (!config.repositoryUrl) continue
-    item.querySelector("a").href = config.repositoryUrl.replace(/\/$/, "") + item.dataset.repositoryLink
-    item.classList.remove("d-none")
-}
-
 const userBox = document.getElementById("user-box")
 
-// Logged out: a "Sign In" button. Logged in: the profile picture, which opens a
-// menu with the name, a link to the OpenStreetMap profile, and "Sign Out".
-const renderUser = (user) => {
+// The account chip, at the top right: the picture and name of whoever is
+// signed in, or the app's own, as signing in is only needed to upload. Its
+// menu holds the sign-in (or the profile and sign-out), the help, the
+// settings and the source code of this deployment.
+const element = (tag, className, text) => {
+    const created = document.createElement(tag)
+    created.className = className
+    if (text !== undefined) created.innerText = text
+    return created
+}
+
+// a row of the menu: a link, a button, or one that opens a dialog
+const menuItem = (menu, { text, icon, href, onClick, modal }) => {
+    const li = document.createElement("li")
+    const row = element(href ? "a" : "button", "dropdown-item")
+    if (icon) row.appendChild(element("span", `ph ph-${icon} menu-item-icon`))
+    row.appendChild(element("span", "menu-item-text", text))
+    // a link that leaves this page says so
+    if (href) row.appendChild(element("span", "ph ph-external menu-item-external"))
+    if (href) {
+        row.href = href
+        row.target = "_blank"
+        row.rel = "noopener"
+    } else {
+        row.type = "button"
+        if (modal) {
+            row.dataset.bsToggle = "modal"
+            row.dataset.bsTarget = modal
+        }
+        if (onClick) row.onclick = onClick
+    }
+    li.appendChild(row)
+    menu.appendChild(li)
+}
+
+const menuDivider = (menu) => menu.appendChild(element("li", "dropdown-divider"))
+
+// the picture, or a symbol when there is none or it does not load
+const chipPicture = (user) => {
+    const symbol = () => element("span", `ph ph-person account-chip-dot`)
+    if (!user?.img?.href) return symbol()
+    const img = element("img", "account-chip-avatar")
+    img.src = user.img.href
+    img.width = 24
+    img.height = 24
+    img.alt = ""
+    img.onerror = () => img.replaceWith(symbol())
+    return img
+}
+
+// Signed out: a "Log in" pill that logs in, with no menu behind it. Signed in:
+// the picture and name, which open the profile and the sign-out.
+const renderChip = ({ user = null, checking = false } = {}) => {
     userBox.innerHTML = ""
-    userBox.classList.toggle("dropdown", Boolean(user))
+
+    if (checking) {
+        const waiting = element("button", "account-chip-toggle")
+        waiting.type = "button"
+        waiting.disabled = true
+        waiting.setAttribute("aria-label", "Checking your OpenStreetMap account")
+        waiting.appendChild(chipPicture(null))
+        userBox.appendChild(waiting)
+        return
+    }
 
     if (!user) {
         if (!loginAvailable()) return
 
-        const button = document.createElement("button")
-        button.className = "btn btn-sm btn-light text-nowrap"
-        button.append("Sign In")
-        const rest = document.createElement("span")
-        rest.className = "d-none d-sm-inline"
-        rest.innerText = " with OpenStreetMap"
-        button.appendChild(rest)
+        const login = element("button", "account-chip-toggle")
+        login.type = "button"
+        login.append(element("span", "ph ph-login account-chip-login-icon"), "Log in")
+        login.title = "Signing in is only needed to upload"
         // imported here, not at the top: it needs the editor, which loads below
-        button.onclick = async () => (await import("./loginReturn.js")).loginAndReturn()
-        userBox.appendChild(button)
+        login.onclick = async () => (await import("./loginReturn.js")).loginAndReturn()
+        userBox.appendChild(login)
         return
     }
 
-    const toggle = document.createElement("button")
+    const toggle = element("button", "account-chip-toggle dropdown-toggle")
     toggle.type = "button"
-    toggle.className = "btn btn-sm btn-light dropdown-toggle user-toggle d-inline-flex align-items-center"
     toggle.dataset.bsToggle = "dropdown"
     toggle.setAttribute("aria-expanded", "false")
-    toggle.title = user.display_name
     toggle.setAttribute("aria-label", `Account: ${user.display_name}`)
-
-    // the picture, or a person symbol when there is none or it does not load
-    const placeholder = () => {
-        const icon = document.createElement("span")
-        icon.className = "ph ph-person"
-        return icon
-    }
-    if (user.img?.href) {
-        const img = document.createElement("img")
-        img.className = "rounded"
-        img.src = user.img.href
-        img.width = 28
-        img.height = 28
-        img.alt = ""
-        img.onerror = () => img.replaceWith(placeholder())
-        toggle.appendChild(img)
-    } else toggle.appendChild(placeholder())
+    toggle.title = user.display_name
+    toggle.appendChild(chipPicture(user))
+    toggle.appendChild(element("span", "account-chip-name", user.display_name))
     userBox.appendChild(toggle)
 
-    const menu = document.createElement("ul")
-    menu.className = "dropdown-menu dropdown-menu-end"
-
-    const item = (child) => {
-        const li = document.createElement("li")
-        li.appendChild(child)
-        menu.appendChild(li)
-    }
-
-    const name = document.createElement("h6")
-    name.className = "dropdown-header"
-    name.innerText = user.display_name
-    item(name)
-
-    const profile = document.createElement("a")
-    profile.className = "dropdown-item"
-    profile.href = `https://www.openstreetmap.org/user/${encodeURIComponent(user.display_name)}`
-    profile.target = "_blank"
-    profile.rel = "noopener"
-    profile.innerText = "OSM Profile"
-    item(profile)
-
-    const signOut = document.createElement("button")
-    signOut.type = "button"
-    signOut.className = "dropdown-item"
-    signOut.innerText = "Sign Out"
-    signOut.onclick = async () => {
-        logout()
-        renderUser(null)
-        const { updateUploadButton } = await import("./submitView.js")
-        updateUploadButton()
-    }
-    item(signOut)
-
+    const menu = element("ul", "dropdown-menu dropdown-menu-end account-chip-menu")
+    menuItem(menu, { text: "OSM profile", href: `https://www.openstreetmap.org/user/${encodeURIComponent(user.display_name)}` })
+    menuItem(menu, {
+        text: "Sign out",
+        onClick: async () => {
+            logout()
+            renderChip()
+            const { updateUploadButton } = await import("./submitView.js")
+            updateUploadButton()
+        },
+    })
     userBox.appendChild(menu)
 }
 
-// Signed in, until OpenStreetMap says who it is: the person symbol, so that
-// "Sign In" does not show for a moment first.
-const renderChecking = () => {
-    userBox.innerHTML = ""
-    userBox.classList.remove("dropdown")
-    const placeholder = document.createElement("button")
-    placeholder.type = "button"
-    placeholder.className = "btn btn-sm btn-light user-toggle d-inline-flex align-items-center"
-    placeholder.disabled = true
-    placeholder.setAttribute("aria-label", "Checking your OpenStreetMap account")
-    const icon = document.createElement("span")
-    icon.className = "ph ph-person"
-    placeholder.appendChild(icon)
-    userBox.appendChild(placeholder)
+const renderUser = (user) => renderChip({ user })
+
+// The round button beside it: what the old top bar held. The app's own name
+// and tagline, the help, the settings and the source code of this deployment.
+const helpBox = document.getElementById("help-box")
+
+const renderHelp = () => {
+    const toggle = element("button", "help-button")
+    toggle.appendChild(element("span", "ph ph-more"))
+    toggle.type = "button"
+    toggle.dataset.bsToggle = "dropdown"
+    toggle.setAttribute("aria-expanded", "false")
+    toggle.setAttribute("aria-label", "HumPTy-osm menu")
+    toggle.title = "Help and settings"
+    helpBox.appendChild(toggle)
+
+    const menu = element("ul", "dropdown-menu dropdown-menu-end account-chip-menu account-chip-menu-app")
+
+    // a tonal header with the name and the tagline, as in the design
+    const brand = element("li", "account-chip-brand")
+    brand.appendChild(element("div", "account-chip-title", "HumPTy-osm"))
+    brand.appendChild(element("div", "account-chip-sub", "puts Public Transport routes back together"))
+    menu.appendChild(brand)
+
+    menuItem(menu, { text: "How to use", icon: "help", modal: "#tutorial-modal" })
+    menuItem(menu, { text: "Settings", icon: "sliders", modal: "#settings-modal" })
+    if (config.repositoryUrl) menuItem(menu, { text: "Source code", icon: "code", href: config.repositoryUrl.replace(/\/$/, "") })
+
+    helpBox.appendChild(menu)
 }
 
-// The navbar is drawn before the editor is loaded below, which takes a while
+renderHelp()
+
+// Signed in, until OpenStreetMap says who it is: the chip waits, so that it
+// does not show a signed-out menu for a moment first.
+const renderChecking = () => renderChip({ checking: true })
+
+// The chip is drawn before the editor is loaded below, which takes a while
 // on a first visit. Signed out, "Sign In" needs no request; signed in, the
 // account is asked for now and shown when it comes.
 if (getAccessToken()) renderChecking()

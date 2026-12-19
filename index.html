@@ -29,6 +29,7 @@
   <link rel="apple-touch-icon" sizes="180x180" type="image/png" href="static/img/favicon/180.png">
 
   <link rel="stylesheet" href="static/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="static/css/theme.css" />
   <link rel="stylesheet" href="static/maplibre/maplibre-gl.css" />
   <link rel="stylesheet" href="static/css/style.css" />
 
@@ -36,17 +37,6 @@
 </head>
 
 <body>
-
-  <div id="bus-animation" class="d-none">
-    <div class="animation-container">
-      &nbsp;
-      <div class="road"></div>
-      <div class="upper-text">Loading…</div>
-      <div class="animation-bus">
-        <span class="emoji">🚌</span>
-      </div>
-    </div>
-  </div>
 
   <div class="modal fade" id="message-modal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
@@ -63,33 +53,35 @@
 
   <div class="container-full-screen">
 
-    <nav class="navbar navbar-expand py-1">
-      <div class="container-fluid">
-
-        <span class="navbar-brand">
-          <img src="static/img/favicon/icon.svg" width="30" height="30" class="d-inline-block align-text-top" alt="">
-          <a class="link-dark link-underline-opacity-0" href="./">HumPTy-osm</a>
-          <span class="navbar-brand-sub d-none d-md-inline">puts Public Transport routes back together</span>
-        </span>
-
-        <ul class="navbar-nav ms-auto flex-row align-items-center">
-          <li class="nav-item d-flex align-items-center" id="user-box"></li>
-          <li class="nav-item">
-            <button class="nav-link nav-icon" data-bs-toggle="modal" data-bs-target="#tutorial-modal"
-              title="How to use HumPTy-osm" aria-label="How to use HumPTy-osm"><span class="ph ph-info"></span></button>
-          </li>
-          <li class="nav-item">
-            <button class="nav-link nav-icon" data-bs-toggle="modal" data-bs-target="#settings-modal" title="Settings"
-              aria-label="Settings"><span class="ph ph-gear"></span></button>
-          </li>
-          <li class="nav-item d-none" data-repository-link="">
-            <a class="nav-link nav-icon" target="_blank" rel="noopener" title="Source code"
-              aria-label="Source code"><span class="ph ph-github"></span></a>
-          </li>
-        </ul>
-
+    <!-- Top right, over the map: whether the changes are kept in this browser (editView.js), the
+         login or the account (app.js), and the help and settings button. Signing in is only
+         needed to upload. -->
+    <div class="account-chip">
+      <div class="draft-chip d-none" id="draft-chip" role="status">
+        <span class="draft-chip-dot" aria-hidden="true"></span>
+        <span class="draft-chip-text">Saved locally</span>
+        <button type="button" class="draft-chip-clear" title="Discard your changes and load the relation again">Clear</button>
       </div>
-    </nav>
+      <div class="account-pill">
+        <div class="dropdown" id="user-box"></div>
+        <span class="account-pill-divider" aria-hidden="true"></span>
+        <div class="dropdown" id="help-box"></div>
+      </div>
+    </div>
+
+    <!-- Top centre, over the map, while a relation is open: the changes made, to undo, redo or
+         discard (undoButtons.js, editView.js). -->
+    <div class="changes-bar d-none" id="changes-bar" role="toolbar" aria-label="Changes">
+      <button type="button" class="changes-bar-btn btn-undo" aria-label="Nothing to undo" title="Nothing to undo" disabled><span
+          class="ph ph-undo" aria-hidden="true"></span></button>
+      <button type="button" class="changes-bar-btn btn-redo" aria-label="Nothing to redo" title="Nothing to redo" disabled><span
+          class="ph ph-redo" aria-hidden="true"></span></button>
+      <span class="changes-bar-divider" aria-hidden="true"></span>
+      <span class="changes-bar-count" id="changes-count" role="status"><span class="changes-bar-text">No changes</span></span>
+      <span class="changes-bar-divider" aria-hidden="true"></span>
+      <button type="button" class="changes-bar-btn btn-start-over" aria-label="Discard your changes"
+        title="Discard your changes and load the relation again" disabled><span class="ph ph-trash" aria-hidden="true"></span></button>
+    </div>
 
     <div class="map-wrapper">
       <div id="map"></div>
@@ -102,108 +94,121 @@
             <span class="title-sub" id="load-title-sub">Bus, trolleybus or tram (PTv2)</span>
           </h5>
           <div class="view-scroll">
-            <form class="body" id="load-relation-form">
-              <label class="small mb-1" for="relation-id-input">Relation ID</label>
-              <input type="text" class="form-control mb-2" id="relation-id-input" name="relation-id" required>
-              <button type="submit" class="btn btn-load btn-primary w-100">
-                Load
-              </button>
+            <div class="body entry">
+              <form class="entry-search" id="load-relation-form">
+                <div class="entry-field">
+                  <span class="ph ph-search entry-field-icon" aria-hidden="true"></span>
+                  <input type="text" class="form-control" id="relation-id-input" name="relation-id" inputmode="numeric"
+                    placeholder="Relation ID" aria-label="Relation ID" required>
+                </div>
+                <button type="submit" class="btn btn-load btn-primary"><span class="btn-label">Load</span></button>
+              </form>
               <div class="small text-muted mt-2 d-none" id="engine-status"></div>
-            </form>
 
-            <div class="body pt-0" id="find-routes">
-              <button type="button" class="btn btn-outline-primary btn-sm w-100 btn-find-routes">Find routes in this view</button>
-              <div class="small text-muted mt-2 d-none" id="find-routes-status"></div>
-              <input type="search" class="form-control form-control-sm mt-2 d-none" id="find-routes-filter"
-                placeholder="Filter by number or name" aria-label="Filter the routes">
-              <div class="list-group small mt-2 d-none" id="find-routes-list"></div>
+              <div id="find-routes">
+                <div class="entry-actions">
+                  <button type="button" class="btn-tonal btn-find-routes"><span class="ph ph-locate" aria-hidden="true"></span><span
+                      class="btn-label">Find in view</span></button>
+                </div>
+                <div class="entry-status d-none" id="find-routes-status"></div>
+                <input type="search" class="form-control mt-2 d-none" id="find-routes-filter"
+                  placeholder="Filter by number or name" aria-label="Filter the routes">
+              </div>
             </div>
 
-            <div class="body pt-0 d-none" id="drafts">
-              <div class="small fw-bold mb-1">Unsaved changes</div>
-              <div class="list-group small" id="drafts-list"></div>
+            <div class="route-list d-none" id="find-routes-list"></div>
+
+            <div class="d-none" id="drafts">
+              <div class="section-label">Unsaved changes</div>
+              <div class="route-list" id="drafts-list"></div>
             </div>
           </div>
         </div>
 
         <div class="view d-none" id="view-edit">
-          <h5 class="title title-route">
-            <span class="title-main">Editing <b class="route-name"></b></span>
-            <span class="title-sub">relation <a class="relation-url" target="_blank" rel="noopener" title="Open on OpenStreetMap">#<span class="relation-id"></span></a></span>
-          </h5>
-          <div class="view-toolbar">
-            <div class="btn-group w-100 edit-toolbar" role="toolbar" aria-label="Relation">
+          <!-- The header of a route: its bar (back, which relation it is, and the actions for the route
+               as a whole), then its line badge and name on a line of their own. -->
+          <header class="title title-route view-header-route">
+            <div class="view-header-bar edit-toolbar" role="toolbar" aria-label="Relation">
               <button type="button" class="btn btn-outline-secondary btn-back" aria-label="Select another route"
                 data-tip="Select another route"><span class="ph ph-arrow-left" aria-hidden="true"></span></button>
-              <button type="button" class="btn btn-outline-secondary btn-undo" aria-label="Nothing to undo"
-                data-tip="Nothing to undo" disabled><span class="ph ph-undo" aria-hidden="true"></span></button>
-              <button type="button" class="btn btn-outline-secondary btn-redo" aria-label="Nothing to redo"
-                data-tip="Nothing to redo" disabled><span class="ph ph-redo" aria-hidden="true"></span></button>
+              <span class="view-header-id">relation <span class="relation-id"></span></span>
+              <a class="btn btn-outline-secondary btn-osm relation-url" target="_blank" rel="noopener" aria-label="Open on OpenStreetMap"
+                data-tip="Open on OpenStreetMap"><span class="ph ph-external" aria-hidden="true"></span></a>
               <button type="button" class="btn btn-outline-secondary btn-refresh" aria-label="Refresh the map data"
-                data-tip="Refresh the map data, keeping your changes"><span class="ph ph-download" aria-hidden="true"></span><span
+                data-tip="Refresh the map data, keeping your changes"><span class="ph ph-refresh" aria-hidden="true"></span><span
                   class="spinner-border d-none" aria-hidden="true"></span></button>
-              <button type="button" class="btn btn-outline-secondary btn-start-over" aria-label="Start over"
-                data-tip="Start over: discard your changes and load the relation again"><span class="ph ph-trash" aria-hidden="true"></span></button>
             </div>
+            <div class="view-header-title">
+              <span class="line-badge d-none"></span>
+              <h1 class="route-title"><span class="route-name"></span></h1>
+            </div>
+          </header>
+          <div class="view-tabs" role="tablist" aria-label="Route sections">
+            <button type="button" class="view-tab" role="tab" id="edit-tab-stops" aria-controls="edit-panel-stops"
+              aria-selected="true">Stops <span class="view-tab-count d-none" id="edit-warnings-count"></span></button>
+            <button type="button" class="view-tab" role="tab" id="edit-tab-tags" aria-controls="edit-panel-tags"
+              aria-selected="false" tabindex="-1">Tags</button>
           </div>
           <div class="body view-scroll pt-0">
-            <div class="small py-1 px-2 mb-2 d-none" id="edit-draft-notice"></div>
+            <!-- the notices and the warnings of the route are at the top of the stops -->
+            <div id="edit-panel-stops" role="tabpanel" aria-labelledby="edit-tab-stops">
+              <div class="small py-1 px-2 mb-2 d-none" id="edit-draft-notice"></div>
 
-            <table class="table table-sm table-bordered table-tags mb-2">
-              <tbody id="edit-tags">
-                <tr id="edit-tags-add" class="d-none">
-                  <td class="key"><input class="form-control form-control-sm" type="text" name="tag-key" placeholder="new key"
-                      aria-label="Key of a new tag" spellcheck="false" autocomplete="off" autocapitalize="none"></td>
-                  <td class="value"><input class="form-control form-control-sm" type="text" name="tag-value" placeholder="value"
-                      aria-label="Value of a new tag" spellcheck="false" autocomplete="off"></td>
-                  <td class="tag-button"><button type="button" class="btn btn-sm btn-link" title="Add the tag" aria-label="Add the tag"><span class="ph ph-plus" aria-hidden="true"></span></button></td>
-                </tr>
-              </tbody>
-            </table>
-            <div class="small text-danger mb-1 d-none" id="edit-tags-problem" role="alert"></div>
-            <button type="button" class="btn btn-sm btn-outline-secondary w-100 mb-2" id="edit-tags-toggle"><span class="ph ph-pencil"
-                aria-hidden="true"></span> <span class="label">Edit tags</span></button>
+              <div class="small py-1 px-2 mb-2 alert alert-warning notice-warning d-none" id="edit-data-age"></div>
 
-            <div class="small py-1 px-2 mb-2 alert alert-warning notice-warning d-none" id="edit-data-age"></div>
+              <div class="warning d-none" id="edit-route-progress">
+                <div>Still calculating the route…</div>
+                <button class="btn primary btn-outline-secondary ms-2">Cancel</button>
+              </div>
 
-            <div class="warning d-none" id="edit-route-progress">
-              <div>Still calculating the route…</div>
-              <button class="btn primary btn-outline-secondary ms-2">Cancel</button>
+              <div id="edit-warnings"></div>
+
+              <div id="route-summary"></div>
             </div>
 
-            <div id="edit-warnings"></div>
-
-            <div>
-              <div class="btn-group w-100 edit-finish" role="group" aria-label="Finish or export">
-                <button class="btn btn-primary btn-next" disabled>Finish editing</button>
-                <button class="btn btn-outline-primary btn-export flex-grow-0" disabled aria-label="Download your changes as an .osc file"
-                  title="Download your changes as an .osc file, to finish them in another editor such as JOSM"><span class="ph ph-floppy" aria-hidden="true"></span></button>
-              </div>
+            <div id="edit-panel-tags" role="tabpanel" aria-labelledby="edit-tab-tags" class="d-none">
+              <table class="table table-sm table-bordered table-tags mb-2">
+                <tbody id="edit-tags">
+                  <tr id="edit-tags-add" class="d-none">
+                    <td class="key"><input class="form-control form-control-sm" type="text" name="tag-key" placeholder="new key"
+                        aria-label="Key of a new tag" spellcheck="false" autocomplete="off" autocapitalize="none"></td>
+                    <td class="value"><input class="form-control form-control-sm" type="text" name="tag-value" placeholder="value"
+                        aria-label="Value of a new tag" spellcheck="false" autocomplete="off"></td>
+                    <td class="tag-button"><button type="button" class="btn btn-sm btn-link" title="Add the tag" aria-label="Add the tag"><span class="ph ph-plus" aria-hidden="true"></span></button></td>
+                  </tr>
+                </tbody>
+              </table>
+              <div class="small text-danger mb-1 d-none" id="edit-tags-problem" role="alert"></div>
+              <button type="button" class="btn btn-sm btn-outline-secondary w-100" id="edit-tags-toggle"><span class="ph ph-pencil"
+                  aria-hidden="true"></span> <span class="label">Edit tags</span></button>
+            </div>
+          </div>
+          <!-- outside the tabs: the review is possible from either -->
+          <div class="view-footer">
+            <div class="btn-group w-100 edit-finish" role="group" aria-label="Review or export">
+              <button class="btn btn-primary btn-next" disabled>Review &amp; upload</button>
+              <button class="btn btn-outline-primary btn-export flex-grow-0" disabled aria-label="Download your changes as an .osc file"
+                title="Download your changes as an .osc file, to finish them in another editor such as JOSM"><span class="ph ph-floppy" aria-hidden="true"></span></button>
             </div>
           </div>
         </div>
 
         <div class="view d-none" id="view-submit">
-          <h5 class="title title-route">
-            <span class="title-main">Review <b class="route-name"></b></span>
-            <span class="title-sub">relation <a class="relation-url" target="_blank" rel="noopener" title="Open on OpenStreetMap">#<span class="relation-id"></span></a></span>
-          </h5>
-          <div class="view-toolbar">
-            <div class="btn-group w-100 edit-toolbar" role="toolbar" aria-label="Relation">
+          <header class="title title-route view-header-route">
+            <div class="view-header-bar edit-toolbar" role="toolbar" aria-label="Relation">
               <button type="button" class="btn btn-outline-secondary btn-back" aria-label="Back to editing"
                 data-tip="Back to editing"><span class="ph ph-arrow-left" aria-hidden="true"></span></button>
-              <button type="button" class="btn btn-outline-secondary btn-undo" aria-label="Nothing to undo"
-                data-tip="Nothing to undo" disabled><span class="ph ph-undo" aria-hidden="true"></span></button>
-              <button type="button" class="btn btn-outline-secondary btn-redo" aria-label="Nothing to redo"
-                data-tip="Nothing to redo" disabled><span class="ph ph-redo" aria-hidden="true"></span></button>
-              <!-- not in use yet: they keep the buttons the size and the place they have in the edit view -->
-              <button type="button" class="btn btn-outline-secondary" aria-hidden="true" tabindex="-1" disabled></button>
-              <button type="button" class="btn btn-outline-secondary" aria-hidden="true" tabindex="-1" disabled></button>
+              <span class="view-header-id">review · relation <span class="relation-id"></span></span>
+              <a class="btn btn-outline-secondary btn-osm relation-url" target="_blank" rel="noopener" aria-label="Open on OpenStreetMap"
+                data-tip="Open on OpenStreetMap"><span class="ph ph-external" aria-hidden="true"></span></a>
             </div>
-          </div>
+            <div class="view-header-title">
+              <span class="line-badge d-none"></span>
+              <h1 class="route-title"><span class="route-name"></span></h1>
+            </div>
+          </header>
           <div class="body view-scroll pt-0">
-            <div id="route-summary"></div>
-
             <div>
               <div class="mb-1">
                 <button class="btn btn-primary btn-upload w-100">
@@ -310,7 +315,7 @@
                   <span class="btn btn-primary w-100">Load</span>
                 </div>
                 <div class="tutorial-panel-body pt-0">
-                  <span class="btn btn-outline-primary btn-sm w-100">Find routes in this view</span>
+                  <span class="btn btn-outline-primary btn-sm w-100">Find in view</span>
                 </div>
               </div>
             </div>
@@ -367,7 +372,7 @@
               <div class="tutorial-buttons">
                 <span class="btn btn-sm btn-outline-secondary w-100 mb-2"><span class="ph ph-pencil"></span> Edit tags</span>
                 <span class="btn-group w-100 edit-finish">
-                  <span class="btn btn-primary">Finish editing</span>
+                  <span class="btn btn-primary">Review &amp; upload</span>
                   <span class="btn btn-outline-primary btn-export flex-grow-0"><span class="ph ph-floppy"></span></span>
                 </span>
                 <span class="ph ph-arrow-left tutorial-then"></span>

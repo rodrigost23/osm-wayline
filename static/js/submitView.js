@@ -1,5 +1,6 @@
-// The submit view: the summary of the route, and uploading it or downloading
-// it as a file.
+// The stops of the route, in the first tab of the edit view (checked off one
+// by one, to verify them against the map), and the submit view: the review,
+// where the route is uploaded or downloaded as a file.
 import { call, describeErrorHtml } from "./engineClient.js"
 import { getAccessToken, loginAvailable } from "./auth.js"
 import { removeDraft } from "./core/drafts.js"
@@ -20,10 +21,10 @@ const submitBackBtn = document.querySelector("#view-submit .btn-back")
 const routeSummary = document.getElementById("route-summary")
 const submitUploadBtn = document.querySelector("#view-submit .btn-upload")
 const submitDownloadBtn = document.querySelector("#view-submit .btn-download")
-// what scrolls in the summary: the list, below the heading and the buttons
-const summaryScroller = document.querySelector("#view-submit .view-scroll")
+// what scrolls with the list: the edit view, below its heading and its tabs
+const summaryScroller = document.querySelector("#view-edit .view-scroll")
 
-// --- the summary ---
+// --- the stops ---
 
 // The stops the user has checked off, by their place on the route: the key of
 // the collection and which time the route passes it ("node,1#0"), as a route
@@ -85,32 +86,25 @@ const processRouteStops = (data) => {
     const scrollTop = summaryScroller.scrollTop
     routeSummary.innerHTML = ""
 
-    for (const collection of data.busStops) {
+    for (const [index, collection] of data.busStops.entries()) {
         const isPlatform = collection.platform != null
         const isStop = collection.stop != null
 
+        // The badges say which of the stop's parts it has, stop position first as
+        // in the design; one it lacks is shown dimmed, so that the columns line up.
+        const badge = (element, letter, className, title, missingTitle) =>
+            element
+                ? `<a class="stop-badge ${className}" title="${title}"
+                    href="https://www.openstreetmap.org/${encodeURIComponent(element.type)}/${encodeURIComponent(element.id)}"
+                    target="_blank" rel="noopener">${letter}</a>`
+                : `<span class="stop-badge stop-badge-missing" title="${missingTitle}">${letter}</span>`
+
+        // the spine of the route runs through the numbers: not above the first, nor under the last
         const item = createElementFromHTML(`
-        <div class="route-summary-item">
-            <button type="button" class="stop-icon"><span class="ph ph-stop ph-stop-${stopKind}"></span><span class="ph ph-checkmark"></span></button>
+        <div class="route-summary-item${index === 0 ? " route-summary-item-first" : ""}${index === data.busStops.length - 1 ? " route-summary-item-last" : ""}">
+            <button type="button" class="stop-icon"><span class="stop-number">${index + 1}</span><span class="ph ph-checkmark"></span></button>
             <div class="stop-name">${styleStopName(stopNameHtml(collection))}</div>
-            <div class="stop-info">
-                ${
-                    isPlatform
-                        ? `<a class="stop-info-platform link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
-                    title="This stop has a platform"
-                    href="https://www.openstreetmap.org/${encodeURIComponent(collection.platform.type)}/${encodeURIComponent(collection.platform.id)}"
-                    target="_blank">P</a>`
-                        : ""
-                }<!--
-                -->${
-                    isStop
-                        ? `<a class="stop-info-stop link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
-                    title="This stop has a stopping position"
-                    href="https://www.openstreetmap.org/${encodeURIComponent(collection.stop.type)}/${encodeURIComponent(collection.stop.id)}"
-                    target="_blank">S</a>`
-                        : ""
-                }
-            </div>
+            <div class="stop-info">${badge(collection.stop, "S", "stop-info-stop", "This stop has a stopping position", "No stopping position")}${badge(collection.platform, "P", "stop-info-platform", "This stop has a platform", "No platform")}</div>
         </div>`)
 
         routeSummary.appendChild(item)
@@ -123,7 +117,7 @@ const processRouteStops = (data) => {
 
     summaryScroller.scrollTop = scrollTop
     // a stop just added in the summary is brought into view
-    if (added.length > 0 && currentView() === "submit") reveal(itemAt(keys.indexOf(added[0])))
+    if (added.length > 0) reveal(itemAt(keys.indexOf(added[0])))
 
     // Clicking the icon of a stop that is not checked checks it off, and every
     // stop before it; the checks after it stay, as a stop added while checking
@@ -163,14 +157,15 @@ const showChecks = () => {
         const icon = item.querySelector(".stop-icon")
         icon.title = isChecked ? "Take the check off" : "Check off, with the stops before it"
         icon.setAttribute("aria-pressed", String(isChecked))
+        icon.setAttribute("aria-label", `Stop ${index + 1}, ${isChecked ? "checked off" : "not checked off"}`)
     }
     showCheckedOnMap()
 }
 
-// While the summary is shown, the stops checked off have a ring on the map. A
+// While a relation is open, the stops checked off have a ring on the map. A
 // stop that the route passes twice has one when both are checked off.
 const showCheckedOnMap = () => {
-    if (currentView() !== "submit" || shownKeys === null) {
+    if (currentView() === "load" || shownKeys === null) {
         showCheckedStops(new Set())
         return
     }
@@ -182,9 +177,9 @@ const showCheckedOnMap = () => {
 
 // Shows an item of the list: the list is scrolled only when the item is out
 // of view, and then to put it in the middle, with the stops around it. Only
-// while the summary is shown: a hidden one has no size.
+// while the list is shown: a hidden one has no size.
 const reveal = (item) => {
-    if (!item) return
+    if (!item || item.offsetParent === null) return
     const scroller = summaryScroller
     const top = item.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
     const bottom = top + item.offsetHeight
@@ -193,13 +188,17 @@ const reveal = (item) => {
     if (!inView) scroller.scrollTop = (top + bottom) / 2 - scroller.clientHeight / 2
 }
 
-// Back in the summary, it is where it was left (see views.js), with the first
-// stop that is not checked off, where checking goes on, in view.
-onViewShown((name) => {
-    showCheckedOnMap()
-    if (name !== "submit" || shownKeys === null) return
+// Back in the stops, they are where they were left (see views.js), with the
+// first stop that is not checked off, where checking goes on, in view.
+export const revealNextStop = () => {
+    if (shownKeys === null) return
     const next = shownKeys.findIndex((key) => !checked.has(key))
     if (next !== -1) reveal(itemAt(next))
+}
+
+onViewShown((name) => {
+    showCheckedOnMap()
+    if (name === "edit") revealNextStop()
 })
 
 // The list stays while a change is being calculated, greyed out: the route

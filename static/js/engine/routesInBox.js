@@ -30,10 +30,10 @@ export const checkedBox = (bounds) => {
 const text = (value) => (typeof value === "string" ? value.trim() : "")
 
 // What the page lists, from the tags. Both lists are in order of id.
-//   routes: [{ id, ref, name, from, to, vehicle, network, operator, masterId }]
+//   routes: [{ id, ref, name, from, to, colour, vehicle, network, operator, masterId }]
 //       vehicle: "bus", "trolleybus" or "tram"; masterId: the route master the
-//       route is in, or null
-//   masters: [{ id, ref, name, network, routeIds }], those with a route in
+//       route is in, or null; colour: the colour tag as written
+//   masters: [{ id, ref, name, colour, network, routeIds }], those with a route in
 //       `routes`; routeIds: which of them, in the master's order
 // Tags that are missing are empty strings.
 //
@@ -51,7 +51,7 @@ export const summarizeRoutes = (routes, masters) => {
         if (routeIds.length === 0) continue
         for (const id of routeIds) masterOf.set(id, master.id)
         const tags = master.tags ?? {}
-        listedMasters.push({ id: master.id, ref: text(tags.ref), name: text(tags.name), network: text(tags.network), routeIds })
+        listedMasters.push({ id: master.id, ref: text(tags.ref), name: text(tags.name), colour: text(tags.colour), network: text(tags.network), routeIds })
     }
 
     return {
@@ -61,6 +61,7 @@ export const summarizeRoutes = (routes, masters) => {
             name: text(tags.name),
             from: text(tags.from),
             to: text(tags.to),
+            colour: text(tags.colour),
             vehicle: text(tags[tags.type]),
             network: text(tags.network),
             operator: text(tags.operator),

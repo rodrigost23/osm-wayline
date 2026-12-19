@@ -2,34 +2,51 @@
 // can be undone, are in the session.
 import { isAnyInView, moveToShow } from "./map.js"
 import { session } from "./session.js"
-import { currentView } from "./views.js"
+import { currentView, onViewShown } from "./views.js"
 
-// the edit view and the summary each have them
-const undoBtns = document.querySelectorAll("#view-edit .btn-undo, #view-submit .btn-undo")
-const redoBtns = document.querySelectorAll("#view-edit .btn-redo, #view-submit .btn-redo")
+// The bar over the map, at the top centre, shown while a relation is open (the edit view and the
+// summary): the buttons to undo and redo, how many changes there are, and the button to
+// discard them (which editView.js takes care of).
+const bar = document.getElementById("changes-bar")
+const undoBtn = bar.querySelector(".btn-undo")
+const redoBtn = bar.querySelector(".btn-redo")
+const discardBtn = bar.querySelector(".btn-start-over")
+const countElement = document.getElementById("changes-count")
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
 
-// What a button says on hover (see .edit-toolbar in style.css), and to screen readers.
+// What a button says on hover, and to screen readers.
 const describe = (button, text) => {
-    button.dataset.tip = text
+    button.title = text
     button.setAttribute("aria-label", text)
 }
 
 const updateButtons = () => {
     const { undoLabel, redoLabel } = session
-    for (const undoBtn of undoBtns) {
-        undoBtn.disabled = undoLabel === null
-        describe(undoBtn, undoLabel === null ? "Nothing to undo" : `Undo: ${undoLabel} (${isMac ? "⌘Z" : "Ctrl+Z"})`)
-    }
-    for (const redoBtn of redoBtns) {
-        redoBtn.disabled = redoLabel === null
-        describe(redoBtn, redoLabel === null ? "Nothing to redo" : `Redo: ${redoLabel} (${isMac ? "⇧⌘Z" : "Ctrl+Y"})`)
-    }
+    undoBtn.disabled = undoLabel === null
+    describe(undoBtn, undoLabel === null ? "Nothing to undo" : `Undo: ${undoLabel} (${isMac ? "⌘Z" : "Ctrl+Z"})`)
+    redoBtn.disabled = redoLabel === null
+    describe(redoBtn, redoLabel === null ? "Nothing to redo" : `Redo: ${redoLabel} (${isMac ? "⇧⌘Z" : "Ctrl+Y"})`)
 }
 
-session.on("history", updateButtons)
-updateButtons()
+// "3 changes": what can be undone. A draft can come without its history, and is then "Edited".
+const updateCount = () => {
+    const { edited, undoCount } = session
+    const text = !edited ? "No changes" : undoCount === 0 ? "Edited" : undoCount === 1 ? "1 change" : `${undoCount} changes`
+    countElement.querySelector(".changes-bar-text").textContent = text
+    countElement.classList.toggle("changes-bar-count-edited", edited)
+    discardBtn.disabled = !edited
+}
+
+const updateBar = () => {
+    bar.classList.toggle("d-none", currentView() === "load")
+    updateButtons()
+    updateCount()
+}
+
+for (const event of ["history", "edit", "load", "clear"]) session.on(event, updateBar)
+onViewShown(updateBar)
+updateBar()
 
 // Moves the map to a change (as returned by the session) when none of it is in view.
 const showChange = (changes) => {
@@ -39,8 +56,8 @@ const showChange = (changes) => {
 const undo = () => showChange(session.undo())
 const redo = () => showChange(session.redo())
 
-for (const undoBtn of undoBtns) undoBtn.onclick = undo
-for (const redoBtn of redoBtns) redoBtn.onclick = redo
+undoBtn.onclick = undo
+redoBtn.onclick = redo
 
 document.addEventListener("keydown", (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return

@@ -1,12 +1,21 @@
+/* Layout names. The colours, type and spacing are the Wayline tokens of theme.css; only the
+   measurements of the shell are defined here. */
+:root {
+  --wl-panel-width: 380px;
+  --wl-radius: var(--bs-border-radius-lg);
+  --wl-shadow-panel: 0 10px 28px -6px rgba(15, 23, 42, .18), 0 0 0 1px rgba(15, 23, 42, .05);
+  --wl-shadow-chip: 0 6px 20px -4px rgba(15, 23, 42, .16), 0 0 0 1px rgba(15, 23, 42, .05);
+  --wl-shadow-popover: 0 12px 32px -6px rgba(15, 23, 42, .14), 0 0 0 1px rgba(15, 23, 42, .05);
+}
+
+/* The map fills the window; the panel, the account pill and the map's controls float over it. */
 .container-full-screen {
-  display: flex;
-  flex-direction: column;
   height: 100vh;
 }
 
 .map-wrapper {
-  position: relative;
-  flex-grow: 1;
+  position: fixed;
+  inset: 0;
 }
 
 #map {
@@ -40,45 +49,169 @@
   position: relative;
 }
 
-.layer-control > button {
-  border-radius: inherit;
+/* Its panel is a sibling of the button, so the button is not the group's last child: MapLibre's
+   (and the group rules below) would round only its top corners. It is the only tile, and
+   rounded on all sides. The selector outranks `.maplibregl-ctrl-group button:first-child`. */
+.maplibregl-ctrl-group.layer-control > button:first-child {
+  border-radius: var(--wl-radius);
 }
 
 .layer-control > button.active {
-  background-color: rgba(0, 0, 0, .1);
+  background-color: var(--wl-surface-container);
 }
 
+/* The panel is a popover in the design's menu style: a white rounded surface with 6px padding,
+   a small uppercase heading and a row for each choice. It opens to the left of the button,
+   growing upwards from the bottom of the control, which is at the bottom of the window. */
 .layer-panel {
   position: absolute;
-  top: 0;
+  bottom: 0;
   right: calc(100% + 8px);
-  padding: 8px 12px;
-  background: #fff;
-  border-radius: 4px;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, .1);
+  min-width: 220px;
+  padding: 6px;
+  background: var(--wl-surface);
+  border-radius: var(--wl-radius);
+  box-shadow: var(--wl-shadow-popover);
   white-space: nowrap;
-  font-size: 14px;
+  font-size: .8125rem;
+  animation: wl-surface-enter var(--wl-dur-enter) var(--wl-ease-enter);
 }
 
 .layer-panel legend {
-  margin-bottom: 4px;
-  font-size: 12px;
+  margin-bottom: 0;
+  padding: 6px 10px;
+  font-size: .75rem;
+  line-height: 16px;
   font-weight: 600;
+  letter-spacing: .4px;
   text-transform: uppercase;
-  color: #6c757d;
+  color: var(--wl-on-surface-variant);
 }
 
+/* A choice is a menu row, as in the account menu: no radio circle, but the chosen one tinted and
+   with a check at its end. The radio stays in the row, invisible, for the keyboard and for
+   screen readers: arrows move the choice, and its focus shows as a ring on the row. */
 .layer-panel .form-check {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--wl-gutter-sm);
+  min-height: 36px;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: var(--bs-border-radius);
+  color: var(--wl-on-surface);
   cursor: pointer;
+  transition-property: background-color, color;
+  transition-duration: var(--wl-dur-state);
+  transition-timing-function: var(--wl-ease-state);
+}
+
+.layer-panel .form-check:hover {
+  background: var(--wl-surface-container);
+}
+
+.layer-panel .form-check:has(:checked) {
+  background: var(--wl-primary-soft);
+  color: var(--wl-primary);
+  font-weight: 600;
+}
+
+.layer-panel .form-check:has(:focus-visible) {
+  outline: 2px solid var(--wl-primary);
+  outline-offset: -2px;
 }
 
 .layer-panel .form-check-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
   cursor: pointer;
+}
+
+.layer-panel .form-check-label {
+  flex: 1 1 auto;
+}
+
+/* the check, a Pinhead mask like the others (see .ph) */
+.layer-panel .form-check::after {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background-color: currentColor;
+  -webkit-mask: url("../img/icons/checkmark.svg") center / contain no-repeat;
+  mask: url("../img/icons/checkmark.svg") center / contain no-repeat;
+  visibility: hidden;
+}
+
+.layer-panel .form-check:has(:checked)::after {
+  visibility: visible;
 }
 
 .maplibregl-ctrl-group button img {
   display: block;
   margin: auto;
+}
+
+/* The map's own controls, in the bottom-right corner: one soft, rounded group each, in place
+   of MapLibre's hard-edged boxes. The attribution shares the corner and keeps its look. */
+.maplibregl-ctrl-bottom-right,
+.maplibregl-ctrl-bottom-left {
+  margin-bottom: var(--wl-gutter-xs);
+}
+
+.maplibregl-ctrl-bottom-right .maplibregl-ctrl {
+  margin: 0 var(--wl-panel-inset) var(--wl-gutter-sm) 0;
+}
+
+.maplibregl-ctrl-bottom-left .maplibregl-ctrl {
+  margin: 0 0 var(--wl-gutter-sm) var(--wl-panel-inset);
+}
+
+.maplibregl-ctrl-group,
+.maplibregl-ctrl-group:not(:empty) {
+  border-radius: var(--wl-radius);
+  background: var(--wl-surface);
+  box-shadow: var(--wl-shadow-chip);
+}
+
+/* Wayline's controls are 40px tiles with an icon each */
+.maplibregl-ctrl-group button {
+  width: 40px;
+  height: 40px;
+  background-color: transparent;
+  transition: background-color var(--wl-dur-state) var(--wl-ease-state);
+}
+
+.maplibregl-ctrl-group button:first-child {
+  border-top-left-radius: var(--wl-radius);
+  border-top-right-radius: var(--wl-radius);
+}
+
+.maplibregl-ctrl-group button:last-child {
+  border-bottom-left-radius: var(--wl-radius);
+  border-bottom-right-radius: var(--wl-radius);
+}
+
+.maplibregl-ctrl-group button + button {
+  border-top: 1px solid var(--wl-outline-variant);
+}
+
+.maplibregl-ctrl-group button:not(:disabled):hover {
+  background-color: var(--wl-surface-container);
+}
+
+.maplibregl-ctrl-group button:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--wl-primary);
+}
+
+.maplibregl-ctrl-scale {
+  border-color: var(--wl-outline);
+  color: var(--wl-on-surface-variant);
 }
 
 .popup-sm .btn {
@@ -96,21 +229,26 @@
 #menu {
   z-index: 1000;
   position: absolute;
-  top: 10px;
-  left: 10px;
+  top: var(--wl-panel-inset);
+  left: var(--wl-panel-inset);
 
-  min-width: min(320px, calc(100% - 20px));
-  max-width: 400px;
-  max-height: calc(100% - 20px);
+  /* one width for every view, so the panel does not change size as a route is opened */
+  width: var(--wl-panel-width);
+  max-width: calc(100vw - 2 * var(--wl-panel-inset));
+  max-height: calc(100% - 2 * var(--wl-panel-inset));
   /* the heading of a view (and its bar of buttons) stays put, and only the
      rest of the view scrolls, in its .view-scroll */
   display: flex;
   flex-direction: column;
   overflow: hidden;
 
-  background: white;
-  border-radius: 3px;
-  border: 1px solid #ccc;
+  background: var(--wl-surface);
+  color: var(--wl-on-surface);
+  border-radius: var(--wl-radius);
+  box-shadow: var(--wl-shadow-panel);
+
+  /* relation ids, stop numbers and counts line up from one row to the next */
+  font-variant-numeric: tabular-nums;
 }
 
 #menu .view {
@@ -124,19 +262,86 @@
   overflow-y: auto;
 }
 
-/* the bar of buttons of the edit view and the summary, below the heading and
-   above what scrolls */
-#menu .view-toolbar {
+/* the sections of the edit view: a segmented control, the chosen one raised */
+.view-tabs {
   flex: none;
-  padding: 12px 14px 8px;
+  display: flex;
+  gap: 4px;
+  margin: 12px 16px 4px;
+  padding: 4px;
+  border-radius: var(--bs-border-radius);
+  background: var(--wl-surface-container);
 }
 
+.view-tab {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--bs-border-radius-sm);
+  background: transparent;
+  color: var(--wl-on-surface-variant);
+  font-size: .8125rem;
+  font-weight: 500;
+  transition-property: color, background-color;
+  transition-duration: var(--wl-dur-state);
+  transition-timing-function: var(--wl-ease-state);
+}
+
+.view-tab:hover {
+  color: var(--wl-on-surface);
+}
+
+.view-tab[aria-selected="true"] {
+  background: var(--wl-surface);
+  color: var(--wl-on-surface);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .12);
+}
+
+.view-tab:focus-visible {
+  outline: 2px solid var(--wl-primary);
+  outline-offset: -2px;
+}
+
+/* the number of warnings: amber, red when one of them stops the route being finished */
+.view-tab-count {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: var(--bs-border-radius-pill);
+  background: var(--wl-warning-container);
+  color: var(--wl-on-warning-container);
+  font-family: var(--wl-font-code);
+  font-size: .75rem;
+  line-height: 16px;
+}
+
+.view-tab-count-high {
+  background: var(--wl-error-container);
+  color: var(--wl-on-error-container);
+}
+
+/* the buttons that finish, under what scrolls */
+.view-footer {
+  flex: none;
+  padding: 12px 16px;
+  border-top: 1px solid var(--wl-outline-variant);
+}
+
+/* the tonal band at the head of every view, in place of a ruled-off title */
 #menu .title {
   flex: none;
   margin-bottom: 0;
-  background: #eee;
-  border-bottom: 1px solid #ccc;
-  padding: 8px 18px 8px 14px;
+  background: var(--wl-surface-low);
+  padding: 12px 16px;
+  font-family: var(--wl-font-display);
+  font-size: 1rem; /* title-lg */
+  line-height: 22px;
+  letter-spacing: 0;
+  font-weight: 600;
 }
 
 /* at most two lines: the directions of a route often differ only at the end of
@@ -151,22 +356,96 @@
 
 #menu .title-sub {
   display: block;
-  margin-top: 2px;
-  font-size: .875rem;
-  font-weight: normal;
-  color: #555;
+  font-family: var(--wl-font-body);
+  font-size: .75rem;
+  line-height: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--wl-on-surface-variant);
 }
 
-/* a route without a name: one line, "Editing relation #123" */
-#menu .title-unnamed .title-main,
-#menu .title-unnamed .title-sub {
-  display: inline;
-  font: inherit;
-  color: inherit;
+/* The header of a route: a bar (back, which relation it is, the actions for the route as a whole)
+   and below it the line badge and the name, so that a long name has the whole width. The buttons
+   of the bar are the 28px ones of the design. */
+#menu .view-header-route {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wl-gutter-xs);
+  padding: var(--wl-gutter-sm) var(--wl-gutter-md) var(--wl-gutter-md);
+}
+
+#menu .view-header-bar {
+  align-items: center;
+  gap: var(--wl-gutter-xs);
+  width: 100%;
+}
+
+#menu .view-header-bar .btn {
+  width: 28px;
+  height: 28px;
+  font-size: 1rem;
+}
+
+#menu .view-header-id {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--wl-font-code);
+  font-size: .75rem;
+  font-weight: 400;
+  line-height: 16px;
+  letter-spacing: 0;
+  color: var(--wl-on-surface-variant);
+}
+
+#menu .view-header-title {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--wl-gutter-sm);
+  padding: 0 var(--wl-gutter-xs);
+}
+
+#menu .view-header-title h1 {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--wl-font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 22px;
+  letter-spacing: 0;
+  /* at most two lines: the directions of a route often differ only at the end of the name */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* The number of a line, in the colour of the line when it has one (set from its colour tag) and
+   in a neutral one when not: colour belongs to the lines. */
+.line-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  margin-top: 1px;
+  padding: 2px 6px;
+  border-radius: var(--bs-border-radius-sm);
+  background: var(--wl-on-surface-variant);
+  color: var(--wl-surface);
+  font-family: var(--wl-font-code);
+  font-size: .75rem;
+  font-weight: 500;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
 }
 
 #menu .body {
-  padding: 12px 14px;
+  padding: 12px 16px;
 }
 
 .btn-link {
@@ -178,23 +457,47 @@
    turns their pointer events off). The tips of the outer buttons are lined up
    with the bar's ends, so that they stay inside the menu. */
 
+/* in the header band, quiet icon buttons: the way back at the left, the actions at the right */
+.edit-toolbar {
+  display: flex;
+  gap: 2px;
+}
+
 .edit-toolbar .btn {
   position: relative;
-  flex: 1 1 0;
-  padding: .45rem 0;
-  font-size: 1.05rem;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--bs-border-radius);
+  background: transparent;
+  color: var(--wl-on-surface-variant);
+  font-size: 1.125rem;
   line-height: 1;
+}
+
+.edit-toolbar .btn:hover:not(:disabled) {
+  background: var(--wl-surface-container);
+  color: var(--wl-on-surface);
 }
 
 .edit-toolbar .btn:disabled {
   pointer-events: auto;
   cursor: default;
+  opacity: .4;
 }
 
-.edit-toolbar .btn-start-over:not(:disabled):hover {
-  color: #fff;
-  background-color: var(--bs-danger);
-  border-color: var(--bs-danger);
+.edit-toolbar .btn-back {
+  color: var(--wl-primary);
+}
+
+/* the way back is at the left, the refresh at the right */
+.edit-toolbar .btn-refresh {
+  margin-left: auto;
 }
 
 /* Next to "Finish editing": the button to export the .osc file, with an icon
@@ -238,20 +541,111 @@
   pointer-events: none;
 }
 
-.edit-toolbar .btn[data-tip]:nth-child(-n + 2)::after {
+.edit-toolbar .btn-back[data-tip]::after {
   left: 0;
   transform: none;
 }
 
-.edit-toolbar .btn[data-tip]:nth-last-child(-n + 2)::after {
+.edit-toolbar .btn-osm[data-tip]::after,
+.edit-toolbar .btn-refresh[data-tip]::after {
   left: auto;
   right: 0;
   transform: none;
 }
 
+/* Load or find: a search-style field with Load beside it, then a tonal action */
+.entry-search {
+  display: flex;
+  gap: var(--wl-gutter-sm);
+}
+
+.entry-field {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.entry-field .form-control {
+  height: 36px;
+  padding-left: 36px;
+}
+
+.entry-field-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 16px;
+  color: var(--wl-on-surface-variant);
+  pointer-events: none;
+}
+
 .btn-load {
-  padding: 0;
-  min-height: calc(.375rem * 2 + 1.5em);
+  flex: none;
+  height: 36px;
+  padding: 0 var(--wl-gutter-md);
+}
+
+.entry-actions {
+  display: flex;
+  gap: var(--wl-gutter-sm);
+  margin-top: var(--wl-gutter-sm);
+}
+
+/* the design's tonal action: the lightest container fill, a small label, its icon in the action colour */
+.btn-tonal {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--bs-border-radius);
+  background: var(--wl-surface-low);
+  color: var(--wl-on-surface);
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: .4px;
+  white-space: nowrap;
+  transition: background-color var(--wl-dur-state) var(--wl-ease-state);
+}
+
+.btn-tonal .ph {
+  font-size: 16px;
+  color: var(--wl-primary);
+}
+
+.btn-tonal:hover:not(:disabled) {
+  background: var(--wl-surface-container);
+}
+
+.btn-tonal:focus-visible {
+  outline: 2px solid var(--wl-primary);
+  outline-offset: 2px;
+}
+
+.btn-tonal:disabled {
+  opacity: .5;
+}
+
+.entry-status {
+  margin-top: var(--wl-gutter-sm);
+  font-size: .75rem;
+  line-height: 16px;
+  color: var(--wl-on-surface-variant);
+}
+
+/* a small heading over a list */
+.section-label {
+  padding: var(--wl-gutter-sm) 16px var(--wl-gutter-xs);
+  font-size: .75rem;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: .4px;
+  text-transform: uppercase;
+  color: var(--wl-on-surface-variant);
 }
 
 .table-tags {
@@ -404,46 +798,378 @@
   padding: 0.08em 0.8em;
 }
 
-.navbar {
-  border-bottom: 1px solid #ccc;
+/* The top right, floating over the map: whether the changes are kept in this browser, and the
+   account chip. Everything else the old top bar held is in the chip's menu. */
+.account-chip {
+  position: fixed;
+  top: var(--wl-panel-inset);
+  right: var(--wl-panel-inset);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: var(--wl-gutter-sm);
 }
 
-/* the icon buttons at the right of the navbar */
-.navbar .navbar-nav .nav-icon {
-  padding: .25rem .5rem;
-  font-size: 1.3rem;
+/* One pill, 36px: the login (or the account), a hairline, and the round "⋯" button that opens the
+   app's menu. Both are 28px buttons inside it, as in the design. */
+.account-pill,
+.draft-chip {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  border-radius: var(--bs-border-radius-pill);
+  background: var(--wl-surface);
+  box-shadow: var(--wl-shadow-chip);
+}
+
+.account-pill {
+  padding: 4px;
+}
+
+/* The bar of the changes: a pill like the account's, at the top centre of the map that the panel
+   leaves open: undo and redo, how many changes there are, and the button to discard them. */
+.changes-bar {
+  position: fixed;
+  top: var(--wl-panel-inset);
+  left: calc(50% + (var(--wl-panel-width) + var(--wl-panel-inset)) / 2);
+  transform: translateX(-50%);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 4px;
+  border-radius: var(--bs-border-radius-pill);
+  background: var(--wl-surface);
+  box-shadow: var(--wl-shadow-chip);
+  white-space: nowrap;
+}
+
+.changes-bar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--wl-on-surface-variant);
+  font-size: 16px;
   line-height: 1;
+  transition-property: background-color, color;
+  transition-duration: var(--wl-dur-state);
+  transition-timing-function: var(--wl-ease-state);
 }
 
-/* the profile picture that opens the account menu */
-.navbar .user-toggle {
-  padding: 2px 6px;
-  font-size: 1.3rem;
+.changes-bar-btn:hover:not(:disabled) {
+  background: var(--wl-surface-container);
+  color: var(--wl-on-surface);
+}
+
+.changes-bar-btn:focus-visible {
+  outline: 2px solid var(--wl-primary);
+  outline-offset: 1px;
+}
+
+.changes-bar-btn:disabled {
+  opacity: .4;
+}
+
+.changes-bar-btn.btn-start-over:hover:not(:disabled) {
+  background: var(--wl-error-container);
+  color: var(--wl-on-error-container);
+}
+
+.changes-bar-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--wl-outline-variant);
+}
+
+.changes-bar-count {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  font-size: .8125rem;
+  font-weight: 500;
+  color: var(--wl-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+.changes-bar-count-edited {
+  color: var(--wl-on-surface);
+}
+
+.account-pill-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 2px;
+  background: var(--wl-outline-variant);
+}
+
+.account-chip-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--wl-gutter-sm);
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--bs-border-radius-pill);
+  background: transparent;
+  color: var(--wl-on-surface);
+  font-size: .8125rem;
+  font-weight: 600;
+  transition: background-color var(--wl-dur-state) var(--wl-ease-state);
+}
+
+.account-chip-toggle:hover:not(:disabled) {
+  background: var(--wl-surface-low);
+}
+
+.account-chip-toggle:focus-visible {
+  outline: 2px solid var(--wl-primary);
+  outline-offset: 1px;
+}
+
+.account-chip-toggle:disabled {
+  opacity: 1;
+}
+
+/* signed in: the picture sits at the pill's left edge */
+.account-chip-toggle:has(.account-chip-avatar, .account-chip-dot) {
+  padding-left: 2px;
+}
+
+/* the "⋯" button: a 28px tonal disc */
+.help-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--wl-surface-container);
+  color: var(--wl-on-surface);
+  font-size: 1.125rem;
   line-height: 1;
+  transition: background-color var(--wl-dur-state) var(--wl-ease-state);
 }
 
-.navbar .user-toggle img {
+.help-button:hover,
+.help-button[aria-expanded="true"] {
+  background: var(--wl-surface-high);
+}
+
+.help-button:focus-visible {
+  outline: 2px solid var(--wl-primary);
+  outline-offset: 1px;
+}
+
+/* the picture; a symbol on a tonal disc when there is none */
+.account-chip-avatar {
   display: block;
+  border-radius: 50%;
+  object-fit: cover;
 }
 
-.navbar .dropdown-menu {
+.account-chip-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--wl-primary-soft);
+  color: var(--wl-primary);
+  font-size: 14px;
+}
+
+.account-chip-name {
+  max-width: 14ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the menus: a white rounded popover, its rows 6px in from the edge, each with a rounded hover */
+.account-chip-menu {
+  min-width: 256px;
+  margin-top: var(--wl-gutter-sm) !important;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--wl-radius);
+  box-shadow: var(--wl-shadow-popover);
+  overflow: hidden;
+  font-size: .8125rem;
   z-index: 1100; /* above the panel over the map */
 }
 
-.navbar-brand-sub {
-  font-size: 0.7em;
-  color: #333;
+.account-chip-menu .dropdown-item {
+  padding: 6px 10px;
+  border-radius: var(--bs-border-radius);
+}
+
+/* a row: its icon, its text, and for a link that leaves the page, the mark of that at the end */
+.account-chip-menu .dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: var(--wl-gutter-sm);
+}
+
+.menu-item-icon {
+  flex: none;
+  font-size: 15px;
+  color: var(--wl-on-surface-variant);
+}
+
+.menu-item-icon.ph-help {
+  color: var(--wl-primary);
+}
+
+.menu-item-text {
+  flex: 1 1 auto;
+}
+
+.menu-item-external {
+  flex: none;
+  font-size: 13px;
+  color: var(--wl-on-surface-variant);
+}
+
+/* "Log in": its icon is in the action colour */
+.account-chip-login-icon {
+  font-size: 15px;
+  color: var(--wl-primary);
+}
+
+/* the app's menu has a tonal header with the name and the tagline, edge to edge */
+.account-chip-menu-app {
+  padding-top: 0;
+}
+
+.account-chip-brand {
+  margin: 0 -6px 6px;
+  padding: var(--wl-gutter-sm) var(--wl-gutter-md);
+  background: var(--wl-surface-low);
+}
+
+.account-chip-title {
+  font-family: var(--wl-font-display);
+  font-size: .875rem;
+  font-weight: 600;
+  color: var(--wl-on-surface);
+}
+
+.account-chip-sub {
+  font-size: .75rem;
+  line-height: 16px;
+  color: var(--wl-on-surface-variant);
+}
+
+/* "Saved locally · Clear": the changes are kept in this browser, with no sign-in. */
+.draft-chip {
+  padding: 0 var(--wl-gutter-xs) 0 var(--wl-gutter-md);
+  font-weight: 500;
+}
+
+.draft-chip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--wl-success);
+}
+
+.draft-chip-failed .draft-chip-dot {
+  background: var(--wl-warning);
+}
+
+.draft-chip-clear {
+  height: 28px;
+  padding: 0 var(--wl-gutter-md);
+  border: 0;
+  border-radius: var(--bs-border-radius-pill);
+  background: transparent;
+  color: var(--wl-primary);
+  font-size: .8125rem;
+  font-weight: 600;
+}
+
+.draft-chip-clear:hover {
+  background: var(--wl-primary-soft);
+}
+
+.draft-chip-clear:focus-visible {
+  outline: 2px solid var(--wl-primary);
+  outline-offset: -2px;
+}
+
+/* On a phone the panel and the chip would meet: the chip shrinks to its picture, and the
+   draft pill to its dot and the button. */
+@media (max-width: 575.98px) {
+  .account-chip-name {
+    display: none;
+  }
+
+  .account-chip-toggle {
+    padding: 0 var(--wl-gutter-sm);
+  }
+
+  .draft-chip-text {
+    display: none;
+  }
+}
+
+/* The stops, one row each: the number on the spine of the route, the name, then which parts the
+   stop has. The rows are 44px at least, separated by a hairline that starts at the name. */
+#route-summary {
+  margin: 0 -16px; /* the rows run to the panel's edges */
 }
 
 .route-summary-item {
+  position: relative;
   display: flex;
-  align-items: center;
-  padding-bottom: .35em;
+  align-items: stretch;
+  gap: var(--wl-gutter-sm);
+  min-height: 44px;
+  padding: 0 16px;
   cursor: pointer;
+  transition: background-color var(--wl-dur-state) var(--wl-ease-state);
 }
 
-.route-summary-item-checked {
-  font-weight: bold;
+.route-summary-item:hover {
+  background: var(--wl-surface-low);
+}
+
+/* the spine: a line through the numbers */
+.route-summary-item::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(16px + 12px - 2px); /* the middle of the 24px number, less half the line */
+  width: 4px;
+  background: var(--wl-primary);
+}
+
+.route-summary-item-first::before {
+  top: 50%;
+}
+
+.route-summary-item-last::before {
+  bottom: 50%;
+}
+
+.route-summary-item-first.route-summary-item-last::before {
+  display: none;
+}
+
+.route-summary-item-checked .stop-name {
+  font-weight: 600;
 }
 
 /* the list while a change is being calculated */
@@ -454,50 +1180,86 @@
 
 /* a stop that came into the list while it was there, until it is checked off */
 .route-summary-item-new .stop-name {
-  background: #fff3a0;
+  background: var(--wl-warning-container);
+  color: var(--wl-on-warning-container);
 }
 
-.route-summary-item:hover .stop-name {
-  text-decoration: underline;
+/* the hairline above a row (not above the first): from the name to the right edge of the row's
+   content, so that it runs under the badges too */
+.route-summary-item::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: calc(16px + 24px + var(--wl-gutter-sm));
+  right: 16px;
+  height: 1px;
+  background: var(--wl-outline-variant);
 }
 
-.route-summary-item:last-child {
-  margin-bottom: .15em;
+.route-summary-item-first::after {
+  display: none;
 }
 
-/* a stop in the list: a disc with the vehicle, or a tick once checked off */
+.route-summary-item .stop-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  padding: 8px 0;
+  font-size: .875rem;
+  font-weight: 500;
+}
+
+/* the number on the spine, a tick once checked off. It is the button that checks the stop. */
 .route-summary-item .stop-icon {
+  position: relative;
+  z-index: 1;
   flex: none;
+  align-self: center;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
-  margin-right: .5em;
-  border-radius: 50%;
-  background: #8a8a8a;
-  color: #fff;
-  font-size: 16px;
-}
-
-.route-summary-item-checked .stop-icon {
-  background: #0a9a1c;
-}
-
-/* the icon is the button that checks the stop off; the rest of the item shows it */
-.route-summary-item button.stop-icon {
-  border: none;
+  width: 24px;
+  height: 24px;
   padding: 0;
-  cursor: pointer;
+  border: 1px solid var(--wl-outline-variant);
+  border-radius: 50%;
+  background: var(--wl-surface-low);
+  color: var(--wl-on-surface);
+  font-size: .75rem;
+  font-weight: 500;
+  line-height: 1;
+  transition-property: background-color, border-color, color;
+  transition-duration: var(--wl-dur-state);
+  transition-timing-function: var(--wl-ease-state);
 }
 
 .route-summary-item button.stop-icon:hover {
-  /* inside the disc: the first item is at the top edge of the scrolling list, which would cut off a ring outside it */
-  box-shadow: inset 0 0 0 3px #1b1b1b;
+  background: var(--wl-primary-soft);
+  color: var(--wl-primary);
+}
+
+.route-summary-item button.stop-icon:focus-visible {
+  outline: 2px solid var(--wl-primary);
+  outline-offset: 2px;
+}
+
+.route-summary-item-checked .stop-icon,
+.route-summary-item-checked button.stop-icon:hover {
+  background: var(--wl-success-container);
+  border-color: var(--wl-success);
+  color: var(--wl-on-success-container);
+}
+
+/* a number not checked yet has the ring of the route */
+.route-summary-item:not(.route-summary-item-checked) .stop-icon {
+  border-width: 2px;
+  border-color: var(--wl-primary);
 }
 
 .route-summary-item .stop-icon .ph-checkmark,
-.route-summary-item-checked .stop-icon .ph-stop {
+.route-summary-item-checked .stop-icon .stop-number {
   display: none;
 }
 
@@ -505,26 +1267,63 @@
   display: inline-block;
 }
 
+/* S and P: which parts the stop has, each a link to it on OpenStreetMap */
 .route-summary-item .stop-info {
-  font-family: monospace;
-  font-weight: bold;
-  margin-left: auto;
+  flex: none;
+  align-self: center;
+  display: flex;
+  gap: 4px;
+  font-family: var(--wl-font-code);
+  font-size: .75rem;
 }
 
-.route-summary-item .stop-info > :first-child {
-  margin-left: .4em;
+.stop-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--bs-border-radius-sm);
+  font-weight: 500;
+  text-decoration: none;
 }
 
-.route-summary-item .stop-info > * {
-  padding: 0 .1em;
+.stop-info-stop {
+  background: var(--wl-stop-position-bg);
+  color: var(--wl-stop-position-fg);
 }
 
-.route-summary-item .stop-info-platform {
-  color: #22a;
+/* a badge is a link: Bootstrap's link colour on hover would replace its own, so the hover sets both */
+.stop-info-stop:hover {
+  background: var(--wl-stop-position-hover);
+  color: var(--wl-stop-position-fg);
 }
 
-.route-summary-item .stop-info-stop {
-  color: #2a2;
+.stop-info-platform {
+  background: var(--wl-primary-soft);
+  color: var(--wl-primary);
+}
+
+.stop-info-platform:hover {
+  background: color-mix(in srgb, var(--wl-primary) 20%, transparent);
+  color: var(--wl-primary);
+}
+
+.stop-badge {
+  transition-property: background-color, color;
+  transition-duration: var(--wl-dur-state);
+  transition-timing-function: var(--wl-ease-state);
+}
+
+.stop-badge:focus-visible {
+  outline: 2px solid var(--wl-primary);
+  outline-offset: 1px;
+}
+
+.stop-badge-missing {
+  background: var(--wl-surface-low);
+  color: var(--wl-on-surface-variant);
+  opacity: .6;
 }
 
 .digit {
@@ -533,79 +1332,19 @@
 }
 
 .download-bar {
-  padding: .1em .5em .5em;
-  background: white;
+  padding: var(--wl-gutter-sm) var(--wl-gutter-md) var(--wl-gutter-md);
+  background: var(--wl-surface);
+  font-size: .75rem;
+  line-height: 16px;
+}
+
+.download-bar p {
+  margin-bottom: var(--wl-gutter-xs);
 }
 
 /* the page is inert while an upload runs (see submitView.js) */
 body.uploading {
   cursor: progress;
-}
-
-/* ANIMATION */
-
-.animation-container {
-  position: relative;
-  width: 100%;
-  overflow: hidden;
-  background: #333;
-  border-radius: 2px;
-  border: 1px solid #222;
-}
-
-.animation-container .animation-bus {
-  position: absolute;
-  top: -0.65em;
-  left: 0;
-  transform: scaleX(-1);
-  animation: bus-move 3s linear infinite;
-}
-
-.animation-container .animation-bus .emoji {
-  font-size: 1.5em;
-}
-
-.animation-container .road {
-  position: absolute;
-  top: calc(0.5em + 3px);
-  width: 100%;
-  border-bottom: 2px dashed #fff;
-}
-
-.animation-container .upper-text {
-  position: absolute;
-  top: 0;
-  font-size: .8em;
-  font-weight: bold;
-  background: #333;
-  padding: 0 .3em;
-}
-
-@keyframes bus-move {
-  0% {
-    left: 0;
-    transform: scaleX(-1);
-  }
-
-  50% {
-    left: calc(100% - 1.8em);
-    transform: scaleX(-1);
-  }
-
-  51% {
-    left: calc(100% - 1.8em);
-    transform: scaleX(1);
-  }
-
-  99% {
-    left: 0;
-    transform: scaleX(1);
-  }
-
-  100% {
-    left: 0;
-    transform: scaleX(-1);
-  }
 }
 
 /* a dark one-colour image, shown white on a coloured button */
@@ -690,6 +1429,68 @@ body.uploading {
 .ph-github {
   -webkit-mask-image: url("../img/brands/github.svg");
   mask-image: url("../img/brands/github.svg");
+}
+
+/* The icons of the new interface. The first six are from Pinhead; the other six are drawn for
+   this site in its style (see the comments in the files). */
+.ph-help {
+  -webkit-mask-image: url("../img/icons/question_mark.svg");
+  mask-image: url("../img/icons/question_mark.svg");
+}
+
+.ph-locate {
+  -webkit-mask-image: url("../img/icons/crosshair.svg");
+  mask-image: url("../img/icons/crosshair.svg");
+}
+
+.ph-refresh {
+  -webkit-mask-image: url("../img/icons/arrows_recirculating.svg");
+  mask-image: url("../img/icons/arrows_recirculating.svg");
+}
+
+.ph-search {
+  -webkit-mask-image: url("../img/icons/magnifying_glass_for_search_ui.svg");
+  mask-image: url("../img/icons/magnifying_glass_for_search_ui.svg");
+}
+
+.ph-external {
+  -webkit-mask-image: url("../img/icons/arrow_top_right_from_square_outline.svg");
+  mask-image: url("../img/icons/arrow_top_right_from_square_outline.svg");
+}
+
+.ph-login {
+  -webkit-mask-image: url("../img/icons/arrow_right_to_rectangle_tall_outline.svg");
+  mask-image: url("../img/icons/arrow_right_to_rectangle_tall_outline.svg");
+}
+
+.ph-more {
+  -webkit-mask-image: url("../img/icons/three_dots.svg");
+  mask-image: url("../img/icons/three_dots.svg");
+}
+
+.ph-sliders {
+  -webkit-mask-image: url("../img/icons/sliders.svg");
+  mask-image: url("../img/icons/sliders.svg");
+}
+
+.ph-code {
+  -webkit-mask-image: url("../img/icons/code_brackets.svg");
+  mask-image: url("../img/icons/code_brackets.svg");
+}
+
+.ph-drag {
+  -webkit-mask-image: url("../img/icons/drag_handle.svg");
+  mask-image: url("../img/icons/drag_handle.svg");
+}
+
+.ph-copy {
+  -webkit-mask-image: url("../img/icons/copy.svg");
+  mask-image: url("../img/icons/copy.svg");
+}
+
+.ph-chevron-right {
+  -webkit-mask-image: url("../img/icons/chevron_right.svg");
+  mask-image: url("../img/icons/chevron_right.svg");
 }
 
 .ph-person {
@@ -987,39 +1788,139 @@ body.uploading {
   background: var(--bs-primary);
 }
 
-/* the routes found on the map, in the load view */
-
-#find-routes-list {
-  max-height: 45vh;
-  overflow-y: auto;
-  min-width: 280px;
+/* The lists of the load view, the routes found on the map and the unsaved changes: rows of 56px
+   at least, full width, a hairline between them. A row has the number of its line as a badge, a
+   title, and a line under it of what else there is to say. */
+.route-list {
+  border-top: 1px solid var(--wl-outline-variant);
 }
 
-#find-routes-list .route-line {
-  padding: 4px 8px;
-  line-height: 1.3;
+.route-list > * + * {
+  border-top: 1px solid var(--wl-outline-variant);
 }
 
-#find-routes-list summary.route-line {
+.route-row {
+  display: flex;
+  align-items: center;
+  gap: var(--wl-gutter-md);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--wl-gutter-sm) 16px;
+  border: 0;
+  background: var(--wl-surface);
+  color: var(--wl-on-surface);
+  text-align: left;
   cursor: pointer;
+  transition: background-color var(--wl-dur-state) var(--wl-ease-state);
 }
 
-#find-routes-list summary.route-line:hover {
-  background: #f8f9fa;
+.route-row:hover {
+  background: var(--wl-surface-low);
 }
 
-#find-routes-list .route-variant {
-  padding: 4px 8px 4px 28px;
-  line-height: 1.3;
+.route-row:focus-visible {
+  outline: 2px solid var(--wl-primary);
+  outline-offset: -2px;
 }
 
-#find-routes-list .route-ref {
-  display: inline-block;
-  min-width: 2.2em;
-  padding: 0 4px;
-  border-radius: 3px;
-  background: #333;
-  color: white;
-  font-weight: bold;
-  text-align: center;
+.route-row-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.route-row-title,
+.route-row-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.route-row-title {
+  font-size: .8125rem;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.route-row-sub {
+  font-size: .75rem;
+  line-height: 16px;
+  color: var(--wl-on-surface-variant);
+}
+
+/* a line with variants: a row that opens, with a chevron at its end that turns */
+.route-group > summary {
+  list-style: none;
+}
+
+.route-group > summary::-webkit-details-marker {
+  display: none;
+}
+
+.route-group > summary::after {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background-color: var(--wl-on-surface-variant);
+  -webkit-mask: url("../img/icons/chevron_right.svg") center / contain no-repeat;
+  mask: url("../img/icons/chevron_right.svg") center / contain no-repeat;
+  transition: transform var(--wl-dur-state) var(--wl-ease-state);
+}
+
+.route-group[open] > summary::after {
+  transform: rotate(90deg);
+}
+
+/* its variants sit under the title of the line, not under its badge */
+.route-variants {
+  background: var(--wl-surface);
+}
+
+.route-variants > * + * {
+  border-top: 1px solid var(--wl-outline-variant);
+}
+
+.route-variants .route-row {
+  min-height: 44px;
+  padding-left: calc(16px + 32px + var(--wl-gutter-md));
+}
+
+.route-variants .route-row-title {
+  font-weight: 500;
+}
+
+/* an unsaved change: the row to open it, and the button to discard it at its end */
+.route-row-item {
+  display: flex;
+  align-items: stretch;
+  background: var(--wl-surface);
+}
+
+.route-row-item .route-row {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+.route-row-action {
+  flex: none;
+  width: 44px;
+  border: 0;
+  background: var(--wl-surface);
+  color: var(--wl-on-surface-variant);
+  transition-property: background-color, color;
+  transition-duration: var(--wl-dur-state);
+  transition-timing-function: var(--wl-ease-state);
+}
+
+.route-row-action:hover {
+  background: var(--wl-error-container);
+  color: var(--wl-on-error-container);
+}
+
+.route-row-action:focus-visible {
+  outline: 2px solid var(--wl-primary);
+  outline-offset: -2px;
 }

@@ -2,6 +2,7 @@
 // edit (the editor's notices and warnings) and submit (the summary and the
 // upload). Which one is shown is kept here; what is in them is in loadView.js,
 // editView.js and submitView.js.
+import { colourBadge } from "./core/lineColour.js"
 import { session } from "./session.js"
 
 const routeTitles = document.querySelectorAll(".view .title-route")
@@ -44,15 +45,23 @@ export const switchView = (name) => {
     }
 }
 
-// The headings of the edit and the submit view name the route, with its
-// relation below. One without a name or a number is only the relation.
+// The headings of the edit and the submit view: the route's number as a badge in the colour of
+// its line, and its name. One without a name is called by where it goes, or by its relation.
 const showRouteName = () => {
-    const name = session.nameOrRef
+    const tags = session.tags ?? {}
+    const name = (tags.name ?? "").trim()
+    const ref = (tags.ref ?? "").trim()
+    const text = name || (tags.from && tags.to ? `${tags.from} → ${tags.to}` : `Relation ${session.relationId}`)
+
     for (const title of routeTitles) {
-        title.classList.toggle("title-unnamed", !name)
-        title.querySelector(".route-name").innerText = name
+        title.querySelector(".route-name").innerText = text
         // a long name is cut off
-        title.querySelector(".title-main").title = name
+        title.querySelector(".route-title").title = text
+
+        const badge = title.querySelector(".line-badge")
+        badge.classList.toggle("d-none", !ref)
+        badge.innerText = ref
+        colourBadge(badge, tags.colour)
     }
 }
 

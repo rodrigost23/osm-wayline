@@ -16,7 +16,7 @@ const town = () => ({
     nodes: { 1: [47.6, -122.34], 2: [47.6, -122.33], 3: [47.6, -122.2], 4: [47.6, -122.19] },
     ways: { 10: { nodes: [1, 2], tags: ROAD }, 20: { nodes: [3, 4], tags: { ...ROAD, railway: "tram" } } },
     relations: {
-        1: { tags: { ...ROUTE_TAGS, name: " Bus 1: A => B ", from: "A", to: "B", network: "Metro", operator: "City" }, members: [["way", 10, ""]] },
+        1: { tags: { ...ROUTE_TAGS, name: " Bus 1: A => B ", from: "A", to: "B", colour: " #8C4799 ", network: "Metro", operator: "City" }, members: [["way", 10, ""]] },
         2: { tags: { ...ROUTE_TAGS, name: "Bus 1: B => A", from: "B", to: "A" }, members: [["way", 10, ""]] },
         3: { tags: { ...PTV2, route: "tram", ref: "T" }, members: [["way", 20, ""]] },
         // cannot be edited: not PTv2, a ferry, and a relation that is no route
@@ -25,7 +25,7 @@ const town = () => ({
         6: { tags: { type: "multipolygon", "public_transport:version": "2" }, members: [["way", 20, ""]] },
         7: { tags: { ...PTV2, type: "disused:route", "disused:route": "trolleybus", ref: "7" }, members: [["way", 20, ""]] },
         // the master of Bus 1, with a variant that is somewhere else
-        50: { tags: { type: "route_master", route_master: "bus", ref: "1", name: "Bus 1", network: "Metro" }, members: [["relation", 2, ""], ["relation", 99, ""], ["relation", 1, ""]] },
+        50: { tags: { type: "route_master", route_master: "bus", ref: "1", name: "Bus 1", colour: "#00814F", network: "Metro" }, members: [["relation", 2, ""], ["relation", 99, ""], ["relation", 1, ""]] },
         51: { tags: { type: "route_master", route_master: "bus", ref: "X" }, members: [["relation", 98, ""]] },
     },
 })
@@ -44,11 +44,11 @@ test("the routes in a box are listed with what tells them apart, under their rou
 
     assert.deepEqual(result, {
         routes: [
-            { id: 1, ref: "1", name: "Bus 1: A => B", from: "A", to: "B", vehicle: "bus", network: "Metro", operator: "City", masterId: 50 },
-            { id: 2, ref: "1", name: "Bus 1: B => A", from: "B", to: "A", vehicle: "bus", network: "", operator: "", masterId: 50 },
+            { id: 1, ref: "1", name: "Bus 1: A => B", from: "A", to: "B", colour: "#8C4799", vehicle: "bus", network: "Metro", operator: "City", masterId: 50 },
+            { id: 2, ref: "1", name: "Bus 1: B => A", from: "B", to: "A", colour: "", vehicle: "bus", network: "", operator: "", masterId: 50 },
         ],
         // the master's own order; its variant outside the box is not listed
-        masters: [{ id: 50, ref: "1", name: "Bus 1", network: "Metro", routeIds: [2, 1] }],
+        masters: [{ id: 50, ref: "1", name: "Bus 1", colour: "#00814F", network: "Metro", routeIds: [2, 1] }],
         truncated: false,
         dataSource: "Overpass",
     })
@@ -148,8 +148,8 @@ test("a route in two masters is listed under the one with the lower id, and a ma
         ],
     )
     assert.deepEqual(result.masters, [
-        { id: 50, ref: "early", name: "", network: "", routeIds: [1] },
-        { id: 60, ref: "late", name: "", network: "", routeIds: [2] },
+        { id: 50, ref: "early", name: "", colour: "", network: "", routeIds: [1] },
+        { id: 60, ref: "late", name: "", colour: "", network: "", routeIds: [2] },
     ])
 })
 
@@ -198,7 +198,7 @@ test("Postpass finds the routes through their ways, then their masters", async (
             [2, "B", 50],
         ],
     )
-    assert.deepEqual(result.masters, [{ id: 50, ref: "1", name: "Bus 1", network: "", routeIds: [1, 2] }])
+    assert.deepEqual(result.masters, [{ id: 50, ref: "1", name: "Bus 1", colour: "", network: "", routeIds: [1, 2] }])
 
     assert.deepEqual(queries, [buildRoutesInBoxSql(WEST), buildRouteMastersSql([2, 1, 5])])
 })

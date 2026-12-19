@@ -2,6 +2,7 @@
 // open one without knowing its relation id.
 import { call, describeError } from "./engineClient.js"
 import { describeFound, filterGroups, groupRoutes, routeTitle } from "./core/routeList.js"
+import { colourBadge } from "./core/lineColour.js"
 import { escapeHtml } from "./core/text.js"
 import { ROUTES_IN_BOX_MAX_SIDE } from "./engine/config.js"
 import { loadRelation } from "./loadView.js"
@@ -13,7 +14,8 @@ const statusElement = document.getElementById("find-routes-status")
 const filterInput = document.getElementById("find-routes-filter")
 const listElement = document.getElementById("find-routes-list")
 
-const FIND_LABEL = "Find routes in this view"
+const findLabel = findBtn.querySelector(".btn-label")
+const FIND_LABEL = findLabel.innerText
 
 // what the last search found (see core/routeList.js), or null before the first
 let groups = null
@@ -38,31 +40,45 @@ const viewBounds = () => {
 const updateButton = () => {
     const tooFar = viewBounds() === null
     findBtn.disabled = searching || tooFar
-    findBtn.innerText = searching ? "Searching…" : tooFar ? "Zoom in to find routes" : FIND_LABEL
+    findLabel.innerText = searching ? "Searching…" : tooFar ? "Zoom in to find routes" : FIND_LABEL
 }
 
-const refBadge = (group) => {
-    const badge = document.createElement("span")
-    badge.className = "route-ref"
-    badge.innerText = group.ref || "–"
-    return badge
+// A row of the list, as in the design: the line's badge (none for a variant, which sits under
+// its line), the title and a line under it of what else there is to say.
+const rowContent = (group, title, about) => {
+    const parts = []
+    if (group) {
+        const badge = document.createElement("span")
+        badge.className = "line-badge"
+        badge.innerText = group.ref || "–"
+        colourBadge(badge, group.colour)
+        parts.push(badge)
+    }
+
+    const text = document.createElement("span")
+    text.className = "route-row-text"
+    const titleElement = document.createElement("span")
+    titleElement.className = "route-row-title"
+    titleElement.innerText = title
+    text.appendChild(titleElement)
+    if (about) {
+        const aboutElement = document.createElement("span")
+        aboutElement.className = "route-row-sub"
+        aboutElement.innerText = about
+        text.appendChild(aboutElement)
+    }
+    parts.push(text)
+    return parts
 }
 
-const routeButton = (route, label, className) => {
+const routeButton = (route, content, className) => {
     const button = document.createElement("button")
     button.type = "button"
-    button.className = `list-group-item list-group-item-action ${className}`
+    button.className = `route-row ${className}`
     button.title = `Open relation ${route.id}`
-    button.append(...label)
+    button.append(...content)
     button.onclick = () => loadRelation(route.id, { restoreDraft: true })
     return button
-}
-
-const muted = (text) => {
-    const element = document.createElement("span")
-    element.className = "text-muted"
-    element.innerText = text
-    return element
 }
 
 const render = () => {
@@ -75,31 +91,29 @@ const render = () => {
     listElement.innerHTML = ""
 
     for (const group of shown) {
-        const about = [group.vehicle !== "bus" ? group.vehicle : "", group.network].filter(Boolean).join(" · ")
+        const about = [group.network, group.vehicle !== "bus" ? group.vehicle : ""].filter(Boolean)
 
         // a line with one route: the route itself
         if (group.masterId === null) {
             const route = group.routes[0]
-            const label = [refBadge(group), ` ${routeTitle(route)}`]
-            if (about) label.push(" ", muted(about))
-            listElement.appendChild(routeButton(route, label, "route-line"))
+            listElement.appendChild(routeButton(route, rowContent(group, routeTitle(route), about.join(" · ")), "route-line"))
             continue
         }
 
         // a line with variants: opens to show them
         const line = document.createElement("details")
-        line.className = "list-group-item p-0"
+        line.className = "route-group"
         // while filtering, what matched is in view at once
         line.open = filterInput.value.trim() !== "" && shown.length <= 5
 
         const summary = document.createElement("summary")
-        summary.className = "route-line"
-        summary.append(refBadge(group), ` ${group.name || routeTitle(group.routes[0])} `, muted([about, `${group.routes.length}`].filter(Boolean).join(" · ")))
+        summary.className = "route-row route-line"
+        summary.append(...rowContent(group, group.name || routeTitle(group.routes[0]), [...about, `${group.routes.length} routes`].join(" · ")))
         line.appendChild(summary)
 
         const variants = document.createElement("div")
-        variants.className = "list-group list-group-flush"
-        for (const route of group.routes) variants.appendChild(routeButton(route, [routeTitle(route)], "route-variant"))
+        variants.className = "route-variants"
+        for (const route of group.routes) variants.appendChild(routeButton(route, rowContent(null, routeTitle(route), ""), "route-variant"))
         line.appendChild(variants)
 
         listElement.appendChild(line)

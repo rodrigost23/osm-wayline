@@ -1,9 +1,10 @@
 // The list of routes found on the map, as the load view shows it.
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import { lineColour, textOn } from "../static/js/core/lineColour.js"
 import { compareRefs, describeFound, filterGroups, groupRoutes, routeTitle } from "../static/js/core/routeList.js"
 
-const route = (id, fields = {}) => ({ id, ref: "", name: "", from: "", to: "", vehicle: "bus", network: "", operator: "", masterId: null, ...fields })
+const route = (id, fields = {}) => ({ id, ref: "", name: "", from: "", to: "", colour: "", vehicle: "bus", network: "", operator: "", masterId: null, ...fields })
 
 const FOUND = {
     routes: [
@@ -16,6 +17,43 @@ const FOUND = {
     ],
     masters: [{ id: 50, ref: "10", name: "Bus 10", network: "Metro", routeIds: [2, 1] }],
 }
+
+test("a line has the colour of its master, else the first of its routes that has one, else none", () => {
+    const found = {
+        routes: [
+            route(1, { ref: "1", masterId: 50, colour: "#112233" }),
+            route(2, { ref: "1", masterId: 50 }),
+            route(3, { ref: "2", masterId: 60 }),
+            route(4, { ref: "2", masterId: 60, colour: "#aabbcc" }),
+            route(5, { ref: "3", colour: "#00814F" }),
+            route(6, { ref: "4" }),
+        ],
+        masters: [
+            { id: 50, ref: "1", name: "", colour: "#ff0000", network: "", routeIds: [1, 2] },
+            { id: 60, ref: "2", name: "", colour: "", network: "", routeIds: [3, 4] },
+        ],
+    }
+    assert.deepEqual(
+        groupRoutes(found).map((g) => [g.ref, g.colour]),
+        [
+            ["1", "#ff0000"],
+            ["2", "#aabbcc"],
+            ["3", "#00814F"],
+            ["4", ""],
+        ],
+    )
+})
+
+test("a colour tag is used when CSS reads it as a colour, with dark or white text on it", () => {
+    assert.equal(lineColour("#8C4799"), "#8C4799")
+    assert.equal(lineColour(" #fc0 "), "#fc0")
+    for (const value of ["", "red", "#12", "#12345", "#gggggg", "rgb(0,0,0)", undefined, null]) assert.equal(lineColour(value), null, String(value))
+
+    assert.equal(textOn("#8C4799"), "#ffffff")
+    assert.equal(textOn("#FFCD00"), "#0f172a")
+    assert.equal(textOn("#fff"), "#0f172a")
+    assert.equal(textOn("#000"), "#ffffff")
+})
 
 test("route numbers sort as numbers, then letters, and routes without one come last", () => {
     assert.deepEqual(["10", "C", "", "2", "10A", "1"].sort(compareRefs), ["1", "2", "10", "10A", "C", ""])

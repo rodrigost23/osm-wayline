@@ -1,0 +1,586 @@
+/* The Wayline design system, expressed the way Bootstrap 5.3 expects a theme to be:
+   by overriding its own CSS variables, light in :root and dark under data-bs-theme="dark",
+   and by setting the --bs-btn-*, --bs-dropdown-* ... variables that components read.
+   Loaded after bootstrap.min.css and before style.css, so no Bootstrap rule is edited and
+   the app's own CSS builds on the --wl-* tokens below.
+
+   Colour is for state only: green is verified or ready, amber a warning that does not
+   block, red a blocking error. Blue is the one action colour. */
+
+:root,
+[data-bs-theme="light"] {
+  /* ---- Wayline tokens, light ---- */
+  --wl-primary: #1d4ed8;
+  --wl-primary-hover: #1e40af;
+  --wl-primary-soft: #dbeafe;
+  --wl-on-primary: #fff;
+  --wl-success: #15803d;
+  --wl-success-container: #dcfce7;
+  --wl-on-success-container: #166534;
+  --wl-warning: #b45309;
+  --wl-warning-container: #fef3c7;
+  --wl-on-warning-container: #92400e;
+  --wl-error: #b91c1c;
+  --wl-error-container: #fee2e2;
+  --wl-on-error-container: #7f1d1d;
+  --wl-surface: #fff;
+  --wl-surface-low: #fafafa;
+  --wl-surface-container: #f4f4f5;
+  --wl-surface-high: #e4e4e7;
+  --wl-surface-highest: #d4d4d8;
+  --wl-on-surface: #0f172a;
+  --wl-on-surface-variant: #475569;
+  --wl-outline: #64748b;
+  --wl-outline-variant: #e4e4e7;
+  --wl-secondary: #334155;
+  --wl-map-land: #e8ebef;
+
+  /* the parts of a stop: a stop position is teal, a stop area purple (a platform is blue) */
+  --wl-stop-position-bg: #ccfbf1;
+  --wl-stop-position-fg: #115e59;
+  --wl-stop-area-bg: #f3e8ff;
+  --wl-stop-area-fg: #6b21a8;
+  --wl-stop-position-hover: #99f6e4;
+  --wl-stop-area-hover: #e9d5ff;
+
+  /* ---- spacing ---- */
+  --wl-gutter-xs: 4px;
+  --wl-gutter-sm: 8px;
+  --wl-gutter-md: 12px;
+  --wl-gutter-lg: 16px;
+  --wl-gutter-xl: 24px;
+  --wl-panel-inset: 12px;
+  --wl-section: 32px;
+
+  /* ---- type ---- */
+  --wl-font-display: "Schibsted Grotesk", system-ui, sans-serif;
+  --wl-font-body: "Inter", system-ui, sans-serif;
+  --wl-font-code: "Spline Sans Mono", ui-monospace, monospace;
+
+  /* ---- motion ---- */
+  --wl-dur-state: 100ms;
+  --wl-dur-enter: 200ms;
+  --wl-dur-exit: 140ms;
+  --wl-ease-state: ease-out;
+  --wl-ease-enter: cubic-bezier(.2, 0, 0, 1);
+
+  /* ---- Bootstrap: palette ---- */
+  --bs-primary: var(--wl-primary);
+  --bs-primary-rgb: 29, 78, 216;
+  --bs-secondary: var(--wl-secondary);
+  --bs-secondary-rgb: 51, 65, 85;
+  --bs-success: var(--wl-success);
+  --bs-success-rgb: 21, 128, 61;
+  --bs-warning: var(--wl-warning);
+  --bs-warning-rgb: 180, 83, 9;
+  --bs-danger: var(--wl-error);
+  --bs-danger-rgb: 185, 28, 28;
+  --bs-info: var(--wl-primary);
+  --bs-info-rgb: 29, 78, 216;
+  --bs-light: var(--wl-surface-container);
+  --bs-light-rgb: 244, 244, 245;
+  --bs-dark: var(--wl-on-surface);
+  --bs-dark-rgb: 15, 23, 42;
+
+  --bs-primary-text-emphasis: #1e3a8a;
+  --bs-success-text-emphasis: var(--wl-on-success-container);
+  --bs-warning-text-emphasis: var(--wl-on-warning-container);
+  --bs-danger-text-emphasis: var(--wl-on-error-container);
+  --bs-primary-bg-subtle: var(--wl-primary-soft);
+  --bs-success-bg-subtle: var(--wl-success-container);
+  --bs-warning-bg-subtle: var(--wl-warning-container);
+  --bs-danger-bg-subtle: var(--wl-error-container);
+  --bs-primary-border-subtle: #bfdbfe;
+  --bs-success-border-subtle: #bbf7d0;
+  --bs-warning-border-subtle: #fde68a;
+  --bs-danger-border-subtle: #fecaca;
+
+  /* ---- Bootstrap: body, surfaces, text ---- */
+  --bs-body-font-family: var(--wl-font-body);
+  --bs-body-font-size: .8125rem; /* body-md, 13px */
+  --bs-body-line-height: 1.54;
+  --bs-body-color: var(--wl-on-surface);
+  --bs-body-color-rgb: 15, 23, 42;
+  --bs-body-bg: var(--wl-surface);
+  --bs-body-bg-rgb: 255, 255, 255;
+  --bs-emphasis-color: var(--wl-on-surface);
+  --bs-secondary-color: var(--wl-on-surface-variant);
+  --bs-secondary-bg: var(--wl-surface-high);
+  --bs-tertiary-color: var(--wl-outline);
+  --bs-tertiary-bg: var(--wl-surface-container);
+  --bs-heading-color: var(--wl-on-surface);
+  --bs-font-monospace: var(--wl-font-code);
+  --bs-code-color: var(--wl-on-surface);
+  --bs-border-color: var(--wl-outline-variant);
+  --bs-border-color-translucent: rgba(15, 23, 42, .1);
+
+  /* ---- Bootstrap: links, focus, forms ---- */
+  --bs-link-color: var(--wl-primary);
+  --bs-link-color-rgb: 29, 78, 216;
+  --bs-link-hover-color: var(--wl-primary-hover);
+  --bs-link-hover-color-rgb: 30, 64, 175;
+  --bs-focus-ring-color: rgba(29, 78, 216, .2);
+  --bs-form-valid-color: var(--wl-success);
+  --bs-form-valid-border-color: var(--wl-success);
+  --bs-form-invalid-color: var(--wl-error);
+  --bs-form-invalid-border-color: var(--wl-error);
+
+  /* ---- Bootstrap: shape ---- */
+  --bs-border-radius: 6px;
+  --bs-border-radius-sm: 4px;
+  --bs-border-radius-lg: 8px;
+  --bs-border-radius-xl: 8px;
+  --bs-border-radius-2xl: 8px;
+  --bs-border-radius-pill: 9999px;
+}
+
+[data-bs-theme="dark"] {
+  --wl-primary: #93c5fd;
+  --wl-primary-hover: #bfdbfe;
+  --wl-primary-soft: #1d4ed8;
+  --wl-on-primary: #00287b;
+  --wl-success: #4ade80;
+  --wl-success-container: #14532d;
+  --wl-on-success-container: #dcfce7;
+  --wl-warning: #fbbf24;
+  --wl-warning-container: #78350f;
+  --wl-on-warning-container: #fef3c7;
+  --wl-error: #fca5a5;
+  --wl-error-container: #991b1b;
+  --wl-on-error-container: #fee2e2;
+  --wl-surface: #111827;
+  --wl-surface-low: #1e293b;
+  --wl-surface-container: #263143;
+  --wl-surface-high: #334155;
+  --wl-surface-highest: #3f4e63;
+  --wl-on-surface: #f3f4f6;
+  --wl-on-surface-variant: #cbd5e1;
+  --wl-outline: #94a3b8;
+  --wl-outline-variant: #334155;
+  --wl-secondary: #94a3b8;
+
+  --wl-stop-position-bg: #134e4a;
+  --wl-stop-position-fg: #99f6e4;
+  --wl-stop-area-bg: #581c87;
+  --wl-stop-area-fg: #e9d5ff;
+  --wl-stop-position-hover: #115e59;
+  --wl-stop-area-hover: #6b21a8;
+
+  --bs-primary-rgb: 147, 197, 253;
+  --bs-secondary-rgb: 148, 163, 184;
+  --bs-success-rgb: 74, 222, 128;
+  --bs-warning-rgb: 251, 191, 36;
+  --bs-danger-rgb: 252, 165, 165;
+  --bs-info-rgb: 147, 197, 253;
+  --bs-light-rgb: 38, 49, 67;
+  --bs-dark-rgb: 243, 244, 246;
+  --bs-primary-text-emphasis: #bfdbfe;
+  --bs-primary-border-subtle: #1e40af;
+  --bs-success-border-subtle: #166534;
+  --bs-warning-border-subtle: #92400e;
+  --bs-danger-border-subtle: #7f1d1d;
+  --bs-body-color-rgb: 243, 244, 246;
+  --bs-body-bg-rgb: 17, 24, 39;
+  --bs-link-color-rgb: 147, 197, 253;
+  --bs-link-hover-color-rgb: 191, 219, 254;
+  --bs-focus-ring-color: rgba(147, 197, 253, .35);
+  --bs-border-color-translucent: rgba(243, 244, 246, .12);
+  color-scheme: dark;
+}
+
+/* ---- Type: Schibsted Grotesk for headings, Inter for the rest, Spline Sans Mono for ids ---- */
+h1, h2, h3, h4, h5, h6,
+.h1, .h2, .h3, .h4, .h5, .h6 {
+  font-family: var(--wl-font-display);
+  letter-spacing: -.1px;
+}
+
+h5, .h5 { font-size: 1rem; line-height: 22px; font-weight: 600; } /* title-lg */
+h6, .h6 { font-size: .875rem; line-height: 20px; font-weight: 600; } /* title-md */
+small, .small { font-size: .75rem; line-height: 16px; } /* body-sm */
+.form-label { font-weight: 600; }
+
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+  font-size: 20px;
+}
+
+/* ---- Components: Bootstrap reads these variables ---- */
+.btn {
+  --bs-btn-font-size: .8125rem;
+  --bs-btn-font-weight: 600;
+  --bs-btn-border-radius: var(--bs-border-radius);
+  --bs-btn-focus-shadow-rgb: 29, 78, 216;
+  transition-property: color, background-color, border-color, box-shadow;
+  transition-duration: var(--wl-dur-state);
+  transition-timing-function: var(--wl-ease-state);
+}
+
+.btn-primary {
+  --bs-btn-color: var(--wl-on-primary);
+  --bs-btn-bg: var(--wl-primary);
+  --bs-btn-border-color: var(--wl-primary);
+  --bs-btn-hover-color: var(--wl-on-primary);
+  --bs-btn-hover-bg: var(--wl-primary-hover);
+  --bs-btn-hover-border-color: var(--wl-primary-hover);
+  --bs-btn-active-color: var(--wl-on-primary);
+  --bs-btn-active-bg: var(--wl-primary-hover);
+  --bs-btn-active-border-color: var(--wl-primary-hover);
+  /* the design's disabled primary: a grey fill and muted text, not a faded blue */
+  --bs-btn-disabled-color: var(--wl-on-surface-variant);
+  --bs-btn-disabled-bg: var(--wl-surface-highest);
+  --bs-btn-disabled-border-color: var(--wl-surface-highest);
+  --bs-btn-disabled-opacity: .6;
+}
+
+.btn-primary:disabled,
+.btn-primary.disabled {
+  cursor: not-allowed;
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--wl-primary);
+  --bs-btn-border-color: var(--wl-primary);
+  --bs-btn-hover-color: var(--wl-on-primary);
+  --bs-btn-hover-bg: var(--wl-primary);
+  --bs-btn-hover-border-color: var(--wl-primary);
+  --bs-btn-active-color: var(--wl-on-primary);
+  --bs-btn-active-bg: var(--wl-primary);
+  --bs-btn-active-border-color: var(--wl-primary);
+  --bs-btn-disabled-color: var(--wl-primary);
+  --bs-btn-disabled-border-color: var(--wl-primary);
+}
+
+.btn-secondary {
+  --bs-btn-color: var(--wl-on-surface);
+  --bs-btn-bg: var(--wl-surface-container);
+  --bs-btn-border-color: var(--wl-outline-variant);
+  --bs-btn-hover-color: var(--wl-on-surface);
+  --bs-btn-hover-bg: var(--wl-surface-high);
+  --bs-btn-hover-border-color: var(--wl-outline-variant);
+  --bs-btn-active-color: var(--wl-on-surface);
+  --bs-btn-active-bg: var(--wl-surface-high);
+  --bs-btn-active-border-color: var(--wl-outline-variant);
+  --bs-btn-disabled-color: var(--wl-on-surface-variant);
+  --bs-btn-disabled-bg: var(--wl-surface-container);
+  --bs-btn-disabled-border-color: var(--wl-outline-variant);
+}
+
+.btn-outline-secondary {
+  --bs-btn-color: var(--wl-on-surface-variant);
+  --bs-btn-border-color: var(--wl-outline-variant);
+  --bs-btn-hover-color: var(--wl-on-surface);
+  --bs-btn-hover-bg: var(--wl-surface-container);
+  --bs-btn-hover-border-color: var(--wl-outline);
+  --bs-btn-active-color: var(--wl-on-surface);
+  --bs-btn-active-bg: var(--wl-surface-high);
+  --bs-btn-active-border-color: var(--wl-outline);
+}
+
+.btn-light {
+  --bs-btn-color: var(--wl-on-surface);
+  --bs-btn-bg: var(--wl-surface-container);
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-color: var(--wl-on-surface);
+  --bs-btn-hover-bg: var(--wl-surface-high);
+  --bs-btn-hover-border-color: transparent;
+}
+
+.btn-link {
+  --bs-btn-color: var(--wl-primary);
+  --bs-btn-hover-color: var(--wl-primary-hover);
+  --bs-btn-active-color: var(--wl-primary-hover);
+  --bs-btn-font-weight: 500;
+}
+
+/* Wayline text actions are semibold colour, not underlined links */
+a {
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.btn,
+.btn:hover,
+.dropdown-item,
+.dropdown-item:hover,
+.navbar-brand {
+  text-decoration: none;
+}
+
+.btn {
+  --bs-btn-padding-x: .75rem;
+  --bs-btn-padding-y: .45rem;
+  --bs-btn-border-width: 0;
+}
+
+.btn-sm {
+  --bs-btn-padding-x: .625rem;
+  --bs-btn-padding-y: .3rem;
+  --bs-btn-font-size: .75rem;
+}
+
+/* The secondary actions are tonal in Wayline: a filled grey chip with no outline, the
+   text blue for the action that moves forward and dark for the rest. Bootstrap's outline
+   variants carry that role here. */
+.btn-outline-primary {
+  --bs-btn-color: var(--wl-primary);
+  --bs-btn-bg: var(--wl-surface-container);
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-color: var(--wl-primary-hover);
+  --bs-btn-hover-bg: var(--wl-surface-high);
+  --bs-btn-hover-border-color: transparent;
+  --bs-btn-active-color: var(--wl-primary-hover);
+  --bs-btn-active-bg: var(--wl-surface-high);
+  --bs-btn-active-border-color: transparent;
+  --bs-btn-disabled-color: var(--wl-on-surface-variant);
+  --bs-btn-disabled-bg: var(--wl-surface-container);
+  --bs-btn-disabled-border-color: transparent;
+}
+
+.btn-outline-secondary {
+  --bs-btn-color: var(--wl-on-surface);
+  --bs-btn-bg: var(--wl-surface-container);
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-color: var(--wl-on-surface);
+  --bs-btn-hover-bg: var(--wl-surface-high);
+  --bs-btn-hover-border-color: transparent;
+  --bs-btn-active-color: var(--wl-on-surface);
+  --bs-btn-active-bg: var(--wl-surface-high);
+  --bs-btn-active-border-color: transparent;
+}
+
+/* a field is outlined in the stronger outline colour, not the hairline */
+.form-control,
+.form-select {
+  border-color: var(--wl-outline);
+}
+
+.form-control.form-control-sm:not(textarea),
+.form-select.form-select-sm {
+  min-height: 32px;
+  padding-top: .25rem;
+  padding-bottom: .25rem;
+}
+
+.form-control::placeholder {
+  color: var(--wl-on-surface-variant);
+  opacity: .8;
+}
+
+.form-control,
+.form-select {
+  font-size: .8125rem;
+  transition-property: border-color, box-shadow;
+  transition-duration: var(--wl-dur-state);
+  transition-timing-function: var(--wl-ease-state);
+}
+
+/* focus is a 2px primary ring, the field's border turning primary with a faint halo */
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--wl-primary);
+  box-shadow: 0 0 0 2px var(--bs-focus-ring-color);
+}
+
+.btn {
+  --bs-btn-focus-box-shadow: 0 0 0 2px var(--wl-primary);
+}
+
+.btn:focus-visible {
+  outline: 0;
+}
+
+a:focus-visible,
+.dropdown-item:focus-visible,
+.form-check-input:focus-visible {
+  outline: 2px solid var(--wl-primary);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* Fields and buttons are 36px tall and share a row with a gap between them, each with its
+   own rounded corners: Wayline has no joined input group. */
+.form-control:not(textarea),
+.form-select {
+  min-height: 36px;
+  padding-top: .35rem;
+  padding-bottom: .35rem;
+}
+
+.btn:not(.btn-sm):not(.btn-link) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+}
+
+.input-group {
+  flex-wrap: nowrap;
+  gap: var(--wl-gutter-sm);
+}
+
+.input-group > .form-control,
+.input-group > .form-select,
+.input-group > .btn {
+  margin-left: 0 !important;
+  border-radius: var(--bs-border-radius) !important;
+}
+
+.dropdown-menu {
+  --bs-dropdown-font-size: .8125rem;
+  --bs-dropdown-border-radius: var(--bs-border-radius-lg);
+  --bs-dropdown-link-active-bg: var(--wl-primary-soft);
+  --bs-dropdown-link-active-color: var(--wl-on-surface);
+  --bs-dropdown-link-hover-bg: var(--wl-surface-container);
+  --bs-dropdown-divider-bg: var(--wl-outline-variant);
+}
+
+.modal {
+  --bs-modal-border-radius: var(--bs-border-radius-lg);
+  --bs-modal-header-border-color: var(--wl-outline-variant);
+  --bs-modal-footer-border-color: var(--wl-outline-variant);
+  --bs-modal-padding: var(--wl-gutter-lg);
+  --bs-modal-header-padding: var(--wl-gutter-md) var(--wl-gutter-lg);
+  --bs-modal-box-shadow: 0 8px 24px rgba(0, 0, 0, .14);
+}
+
+.modal-header {
+  gap: var(--wl-gutter-sm);
+  background: var(--wl-surface-low);
+  border-top-left-radius: var(--bs-modal-inner-border-radius);
+  border-top-right-radius: var(--bs-modal-inner-border-radius);
+}
+
+.modal-title {
+  flex: 1;
+  font-size: 1rem;
+}
+
+/* state is the only thing that gets colour in a message */
+.modal-state { font-size: 20px; }
+.modal-header[data-state="info"] .modal-state { color: var(--wl-primary); }
+.modal-header[data-state="success"] .modal-state { color: var(--wl-success); }
+.modal-header[data-state="warning"] .modal-state { color: var(--wl-warning); }
+.modal-header[data-state="danger"] .modal-state { color: var(--wl-error); }
+
+/* A busy button keeps its content, hidden, and shows a spinner over it. Swapping the
+   content for a spinner changes the button's size, and any label length (another
+   language, say) would change it differently. */
+.btn.is-loading:not(.btn-icon) {
+  position: relative;
+  pointer-events: none;
+}
+
+.btn.is-loading:not(.btn-icon) > * {
+  visibility: hidden;
+}
+
+.btn.is-loading:not(.btn-icon)::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: wl-spin .75s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn.is-loading:not(.btn-icon)::after { animation-duration: 2s; }
+}
+
+/* a 32px icon-only button: quiet until hovered, as in the design's headers */
+.btn-icon {
+  --bs-btn-padding-x: 0;
+  --bs-btn-padding-y: 0;
+  --bs-btn-color: var(--wl-on-surface-variant);
+  --bs-btn-bg: transparent;
+  --bs-btn-hover-color: var(--wl-on-surface);
+  --bs-btn-hover-bg: var(--wl-surface-container);
+  --bs-btn-active-color: var(--wl-on-surface);
+  --bs-btn-active-bg: var(--wl-surface-high);
+  --bs-btn-disabled-color: var(--wl-on-surface-variant);
+  --bs-btn-disabled-bg: transparent;
+  --bs-btn-disabled-opacity: .5;
+  width: 32px;
+  min-height: 32px;
+  height: 32px;
+  flex: none;
+  justify-content: center;
+}
+
+.btn-icon .material-symbols-outlined { font-size: 16px; }
+
+.btn-icon.is-loading .material-symbols-outlined {
+  animation: wl-spin 1s linear infinite;
+}
+
+@keyframes wl-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-icon.is-loading .material-symbols-outlined { animation: none; }
+}
+
+.table {
+  --bs-table-border-color: var(--wl-outline-variant);
+  --bs-table-striped-bg: var(--wl-surface-low);
+  --bs-table-hover-bg: var(--wl-surface-container);
+}
+
+.alert-light {
+  --bs-alert-color: var(--wl-on-surface-variant);
+  --bs-alert-bg: var(--wl-surface-low);
+  --bs-alert-border-color: var(--wl-outline-variant);
+}
+
+.progress {
+  --bs-progress-bg: var(--wl-surface-high);
+  --bs-progress-bar-bg: var(--wl-primary);
+}
+
+.badge {
+  --bs-badge-font-size: .75rem;
+  --bs-badge-font-weight: 600;
+}
+
+/* a surface coming in, as the design specifies: 200ms, easing out */
+@keyframes wl-surface-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+.modal.show .modal-dialog {
+  animation: wl-surface-enter var(--wl-dur-enter) var(--wl-ease-enter);
+}
+
+/* Popper positions a dropdown with an inline transform, and an animation that
+   sets transform replaces it, so the menu would sit at 0,0 until it ends.
+   A dropdown fades in only. */
+@keyframes wl-fade-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.dropdown-menu.show {
+  animation: wl-fade-enter var(--wl-dur-enter) var(--wl-ease-enter);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .form-control, .form-select { transition-duration: 0ms; }
+  .dropdown-menu.show, .modal.show .modal-dialog { animation: none; }
+}

@@ -370,6 +370,10 @@ export const createSession = () => {
         get redoLabel() {
             return history.redoLabel
         },
+        // how many changes there are to undo (a draft may have come without them)
+        get undoCount() {
+            return history.undoCount
+        },
 
         // What calc_route needs to calculate the route as it is now, or null
         // when there is nothing to calculate from.

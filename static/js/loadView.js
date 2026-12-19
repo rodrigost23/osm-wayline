@@ -6,7 +6,6 @@ import { showMessage } from "./messageBox.js"
 import { session } from "./session.js"
 import { wantSubmit } from "./views.js"
 
-const busAnimationElement = document.getElementById("bus-animation")
 const loadRelationForm = document.getElementById("load-relation-form")
 const loadRelationBtn = loadRelationForm.querySelector("button[type=submit]")
 const relationIdInput = loadRelationForm.querySelector("input[name=relation-id]")
@@ -49,9 +48,10 @@ export const loadRelation = (id, { restoreDraft }) => {
     showTitle(id)
     relationIdInput.value = `${id}`
     relationIdInput.disabled = true
-    loadRelationBtn.classList.add("btn-secondary")
+    // the label stays in place, hidden under the spinner (see .is-loading in theme.css), so the
+    // button never changes size
     loadRelationBtn.classList.add("is-loading")
-    loadRelationBtn.innerHTML = busAnimationElement.innerHTML
+    loadRelationBtn.setAttribute("aria-busy", "true")
 
     // A draft is restored on fresh data: the same map cells are downloaded
     // again, and the saved decisions put back.
@@ -83,9 +83,8 @@ export const loadRelation = (id, { restoreDraft }) => {
         .finally(() => {
             showTitle()
             relationIdInput.disabled = false
-            loadRelationBtn.classList.remove("btn-secondary")
             loadRelationBtn.classList.remove("is-loading")
-            loadRelationBtn.innerHTML = "Load"
+            loadRelationBtn.setAttribute("aria-busy", "false")
         })
 }
 
@@ -141,22 +140,29 @@ const renderDraftsList = () => {
 
     for (const draft of drafts) {
         const item = document.createElement("div")
-        item.className = "list-group-item d-flex align-items-center p-0"
+        item.className = "route-row-item"
 
         const open = document.createElement("button")
-        open.className = "btn btn-link btn-sm text-start text-decoration-none flex-grow-1 px-2 py-1"
+        open.type = "button"
+        open.className = "route-row"
         open.title = "Continue editing"
-        const name = document.createElement("div")
+        const text = document.createElement("span")
+        text.className = "route-row-text"
+        const name = document.createElement("span")
+        name.className = "route-row-title"
         name.innerText = draft.nameOrRef ? `#${draft.relationId} · ${draft.nameOrRef}` : `#${draft.relationId}`
-        const savedAt = document.createElement("div")
-        savedAt.className = "text-muted"
+        const savedAt = document.createElement("span")
+        savedAt.className = "route-row-sub"
         savedAt.innerText = `saved ${formatSavedAt(draft.savedAt)}`
-        open.append(name, savedAt)
+        text.append(name, savedAt)
+        open.appendChild(text)
         open.onclick = () => loadRelation(draft.relationId, { restoreDraft: true })
 
         const discard = document.createElement("button")
-        discard.className = "btn btn-sm btn-link text-danger text-decoration-none px-2"
+        discard.type = "button"
+        discard.className = "route-row-action"
         discard.title = "Discard these changes"
+        discard.setAttribute("aria-label", `Discard your unsaved changes to relation ${draft.relationId}`)
         discard.innerHTML = '<span class="ph ph-x" aria-hidden="true"></span>'
         discard.onclick = () => {
             if (!confirm(`Discard your unsaved changes to relation ${draft.relationId}?`)) return

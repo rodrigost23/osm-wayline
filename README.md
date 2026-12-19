@@ -11,12 +11,12 @@ and the stops. We work out the path, the order and the roles.
 
 <img width="1147" alt="A bus route open in the editor: its tags and warnings in a panel, its roads and stops on the map" src="docs/editor.webp" />
 
-Enter the ID of a route relation and press **Load**. Don't know the ID? Zoom in on the map, press **Find routes in this view** and pick one from the list.
+Enter the ID of a route relation and press **Load**. Don't know the ID? Zoom in on the map, press **Find in view** and pick one from the list.
 
 Click a road to add it to the route or take it off, and click a stop to do the same. After every change we recheck the route for possible errors. Right-click a road on the route to make it the start or the
 end.
 
-When it looks right, press **Finish editing** to review your changes, then **Upload to OSM**. You
+When it looks right, press **Review & upload** to review your changes, then **Upload to OSM**. You
 can also **Download .osc** and open the change in JOSM instead.
 
 ## What's different from OSM Relatify

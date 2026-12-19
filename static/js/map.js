@@ -427,16 +427,6 @@ layerControl.addEventListener("keydown", (e) => {
     setLayerPanelOpen(false)
     layerButton.focus()
 })
-map.addControl(control(layerControl), "top-right")
-
-map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right")
-
-// zoom to where the user is, once a click (no following them around). The
-// browser asks for permission first; without geolocation the button is
-// disabled.
-map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: false }, trackUserLocation: false }), "top-right")
-map.addControl(new maplibregl.ScaleControl(), "bottom-left")
-
 // open in openstreetmap
 const osmButton = createElementFromHTML(`
     <div class="maplibregl-ctrl maplibregl-ctrl-group">
@@ -445,7 +435,6 @@ const osmButton = createElementFromHTML(`
         </button>
     </div>`)
 osmButton.firstElementChild.onclick = () => openInOpenStreetMap()
-map.addControl(control(osmButton), "top-right")
 
 // data download progress
 const downloadBar = createElementFromHTML(`
@@ -455,7 +444,18 @@ const downloadBar = createElementFromHTML(`
             <div class="progress-bar progress-bar-striped progress-bar-animated" style="width:100%"></div>
         </div>
     </div>`)
+
+// The bottom-right corner, from the credits upwards: MapLibre stacks a control added to a
+// bottom corner above the ones before it. The scale is at the bottom left.
 map.addControl(control(downloadBar), "bottom-right")
+map.addControl(control(osmButton), "bottom-right")
+// zoom to where the user is, once a click (no following them around). The
+// browser asks for permission first; without geolocation the button is
+// disabled.
+map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: false }, trackUserLocation: false }), "bottom-right")
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right")
+map.addControl(control(layerControl), "bottom-right")
+map.addControl(new maplibregl.ScaleControl(), "bottom-left")
 
 export const showDownloadBar = () => downloadBar.classList.remove("d-none")
 
