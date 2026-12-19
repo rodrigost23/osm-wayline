@@ -179,7 +179,6 @@ const processDataAge = (data: QueryResult) => {
 // The stops and the tags are two tabs of the view. The warnings of the route
 // are at the top of the stops, which they are mostly about.
 const tabs = [...document.querySelectorAll<HTMLElement>("#view-edit .view-tab")]
-const warningCount = byId("edit-warnings-count", HTMLElement)
 
 const selectTab = (selected: HTMLElement, { focus = false }: { focus?: boolean } = {}) => {
     for (const tab of tabs) {
@@ -213,16 +212,6 @@ document.querySelector<HTMLElement>("#view-edit .view-tabs")!.addEventListener("
 // a relation that is closed or another that is opened starts at the stops
 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 session.on("clear", () => selectTab(tabs[0]!))
-
-// How many warnings the route has, on its tab, in the colour of the worst. A
-// number is never the only sign: the tab's label says it too.
-const showWarningCount = (count: number, severity: number) => {
-    warningCount.classList.toggle("d-none", count === 0)
-    warningCount.innerText = String(count)
-    warningCount.classList.toggle("view-tab-count-high", severity >= SEVERITY_HIGH)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    tabs[0]!.setAttribute("aria-label", count ? `Stops, ${count} ${count === 1 ? "warning" : "warnings"}` : "Stops")
-}
 
 // --- the route ---
 
@@ -431,8 +420,6 @@ const processRouteWarnings = (data: RouteWarnings) => {
             showMe.click()
         })
     }
-
-    showWarningCount(editWarnings.querySelectorAll(".warning").length, highestSeverityLevel)
 
     // the failures of a calculation come without a route
     const canFinish = highestSeverityLevel === SEVERITY_LOW && data.relationCheck !== "pending"
