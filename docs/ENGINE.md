@@ -62,7 +62,7 @@ it:
 
 | Subject | File |
 |---|---|
-| What is downloaded for a route, the track a tram route runs on, how `oneway` tags are read, merging download cells | [overpass.ts](../src/engine/overpass.ts), [postpass.js](../src/engine/postpass.js) |
+| What is downloaded for a route, the track a tram route runs on, how `oneway` tags are read, merging download cells | [overpass.ts](../src/engine/overpass.ts), [postpass.ts](../src/engine/postpass.ts) |
 | The relation's own stops and platforms, whatever the download found | [memberStops.ts](../src/engine/memberStops.ts) |
 | Pairing stop positions with platforms, and which of them are on the route | [stops.ts](../src/engine/stops.ts) |
 | The path search: which paths it looks at, what makes one better than another, turning round, and the order of stops along the path | [route.ts](../src/engine/route.ts), [stopsOnPath.ts](../src/engine/stopsOnPath.ts) |
@@ -109,7 +109,7 @@ The page downloads from Postpass unless the visitor picks Overpass under "Downlo
 Settings, which also has a field for a Postpass endpoint other than the default. The engine on its
 own uses Overpass unless `configure` is given `usePostpass: true`. With Postpass, loading a
 relation works like this
-([postpass.js](../src/engine/postpass.js)):
+([postpass.ts](../src/engine/postpass.ts)):
 
 1. The relation and its member ways come from the OpenStreetMap API, which gives the area to
    download. So do the relation's own stops and platforms, as with Overpass

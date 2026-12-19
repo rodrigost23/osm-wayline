@@ -517,7 +517,7 @@ export class Overpass {
         throw lastError
     }
 
-    // The two methods below are the data source: postpass.js overrides them.
+    // The two methods below are the data source: postpass.ts overrides them.
 
     // The relation's member ways, as objects with "id" and "bounds".
     async _queryRelationWayBounds(relationId: number | string): Promise<{ id: number; bounds: Bbox }[]> {
@@ -530,7 +530,7 @@ export class Overpass {
     // The session only keeps the cache of one editing session apart from the next.
     // It is also given the relation's route ways (see queryRelation), which
     // this query does not need: it gets every road, whatever its tags.
-    // postpass.js also takes the relation's route ways
+    // postpass.ts also takes the relation's route ways
     _downloadCells(session: string, cellBbs: Bbox[], cellBbsExpanded: Bbox[], routeType: string, memberWays?: Set<number>): Promise<any[][]>
     _downloadCells(session: string, cellBbs: Bbox[], cellBbsExpanded: Bbox[], routeType: string): Promise<any[][]> {
         const timeout = 180
@@ -771,7 +771,7 @@ export class Overpass {
 const withoutUndefined = (object: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(object).filter(([, value]) => value !== undefined))
 
 // The relations and ways of a split way, from Overpass's JSON, in the shape
-// that parseParentsXml (postpass.js) gives the OSM API's XML, which the change
+// that parseParentsXml (postpass.ts) gives the OSM API's XML, which the change
 // is built from: attributes as "@name", ids, refs and versions as numbers,
 // attributes in the order Overpass writes them in XML, and no list where there
 // is nothing to list. (A tag key that is a number, rare, comes first in JSON.)

@@ -18,27 +18,35 @@
 import { DEFAULT_POSTPASS_API_INTERPRETER } from "./config.ts"
 import { HttpStatusError } from "./errors.ts"
 import { bboxContains, center } from "./geo.ts"
+import type { Bbox } from "./geo.ts"
+import type { Request } from "./net.ts"
 import { batches, gatherLimited } from "./openstreetmap.ts"
+import type { OpenStreetMap } from "./openstreetmap.ts"
 import { needsAllMemberWays, relationTags } from "./parentRelations.ts"
 import { Overpass, ROUTABLE_HIGHWAY, ROUTABLE_HIGHWAY_DESIGNATED, TRAM_TRACK, checkUrl, collectParents, isRoutable, isRoutableMember } from "./overpass.ts"
+import type { StopElement, WayElement } from "./overpass.ts"
+import type { Parents } from "./relationBuilder.ts"
+import type { Tags } from "./tags.ts"
 import { parseXml } from "./xml.ts"
+
+type ElementType = "node" | "way" | "relation"
 
 // The OSM API's XML: ids, refs and versions as numbers.
 const NUMERIC_ATTRIBUTES = new Set(["id", "ref", "changeset", "uid", "version"])
 
-const parseParentsXml = (text) =>
+const parseParentsXml = (text: string): any =>
     parseXml(text, {
         forceList: ["relation", "way", "member", "tag", "nd"],
         convertAttribute: (name, value) => (NUMERIC_ATTRIBUTES.has(name) ? Number(value) : value),
     })
 
 const SERVICE = "Postpass"
-const TYPES = { N: "node", W: "way", R: "relation" }
+const TYPES: Record<string, ElementType> = { N: "node", W: "way", R: "relation" }
 
 // Tags that put an object on the list of possible stops and platforms. This is
 // deliberately wider than what is shown: the exact rules are applied to the
 // current tags in isStop(), and the wider set also leads to the stop areas.
-const STOP_CANDIDATE_TAGS = [
+const STOP_CANDIDATE_TAGS: [key: string, value: string][] = [
     ["public_transport", "platform"],
     ["public_transport", "stop_position"],
     ["highway", "bus_stop"],
@@ -50,13 +58,13 @@ const BUS_ACCESS_KEYS = ["bus", "psv", "bus:conditional"]
 // Any of these keys makes an object a possible member of a stop area.
 const STOP_AREA_MEMBER_KEYS = ["public_transport", "railway", "disused:public_transport", "disused:railway"]
 
-const sqlList = (values) =>
+const sqlList = (values: Iterable<string>): string =>
     [...values]
         .sort()
         .map((v) => `'${v.replaceAll("'", "''")}'`)
         .join(",")
 
-const sqlArea = (bbs) =>
+const sqlArea = (bbs: Bbox[]): string =>
     `(${bbs
         .map(
             (bb) =>
@@ -64,13 +72,13 @@ const sqlArea = (bbs) =>
         )
         .join(" OR ")})`
 
-const sqlTagEquals = ([k, v]) => `tags @> '${JSON.stringify({ [k]: v })}'`
+const sqlTagEquals = ([k, v]: [key: string, value: string]): string => `tags @> '${JSON.stringify({ [k]: v })}'`
 
 // Ids of the ways that can carry the route. A superset of isRoutable(), and for
 // buses of the relation's route ways in the area, whatever their tags; they
 // are sorted out with isRoutableMember() (see isRoad). memberWays: their OSM ids.
-export const buildRoadsSql = (cellBbs, routeType, memberWays = []) => {
-    let tags
+export const buildRoadsSql = (cellBbs: Bbox[], routeType: string, memberWays: Iterable<number> = []): string => {
+    let tags: string
     if (routeType === "bus") {
         const designated = `tags ?| ARRAY[${sqlList(BUS_ACCESS_KEYS)}]`
         tags =
@@ -86,7 +94,7 @@ export const buildRoadsSql = (cellBbs, routeType, memberWays = []) => {
 }
 
 // Ids of everything that may be a stop or a platform.
-export const buildStopsSql = (cellBbsExpanded) =>
+export const buildStopsSql = (cellBbsExpanded: Bbox[]): string =>
     `SELECT osm_type, osm_id FROM postpass_pointlinepolygon WHERE (${STOP_CANDIDATE_TAGS.map(sqlTagEquals).join(" OR ")}) AND ${sqlArea(cellBbsExpanded)}`
 
 // The most stop areas one query returns for each member type, and the most
@@ -111,7 +119,7 @@ const STOP_AREA_MEMBER_TYPES = ["N", "W"]
 // out. When a branch returns as many rows as the limit allows there may be
 // more, and the area has to be asked for in parts (see _stopAreaIds). The
 // estimate also grows with the number of boxes, so those are limited too.
-export const buildStopAreasSql = (cellBbsExpanded) => {
+export const buildStopAreasSql = (cellBbsExpanded: Bbox[]): string => {
     const tags = [`tags ?| ARRAY[${sqlList(STOP_AREA_MEMBER_KEYS)}]`, ...STOP_CANDIDATE_TAGS.map(sqlTagEquals)].join(" OR ")
     return (
         "WITH c AS (SELECT osm_type, osm_id FROM postpass_pointlinepolygon" +
@@ -133,7 +141,7 @@ export const RESTRICTIONS_LIMIT = 1000
 // Ids of the turn restrictions with a road in the area among their members
 // (see turnRestrictions.ts). They have no geometry in the database either,
 // and are found through their ways, in the form that the stop areas are.
-export const buildRestrictionsSql = (cellBbs) =>
+export const buildRestrictionsSql = (cellBbs: Bbox[]): string =>
     "WITH c AS (SELECT osm_id FROM postpass_line" +
     ` WHERE osm_type='W' AND tags ? 'highway' AND ${sqlArea(cellBbs)}) ` +
     "SELECT id AS osm_id FROM planet_osm_rels" +
@@ -148,7 +156,7 @@ export const ROUTES_LIMIT = 1000
 // Route relations have no geometry in the database either, so they are found
 // through the roads and tram tracks in the box, as the stop areas are through
 // their stops. The LIMIT is there for the same reason as above.
-export const buildRoutesInBoxSql = (bb) =>
+export const buildRoutesInBoxSql = (bb: Bbox): string =>
     "WITH w AS (SELECT osm_id FROM postpass_line" +
     ` WHERE osm_type='W' AND (tags ? 'highway' OR tags @> '{"railway":"tram"}') AND ${sqlArea([bb])}) ` +
     "SELECT id, tags FROM planet_osm_rels" +
@@ -160,14 +168,14 @@ export const buildRoutesInBoxSql = (bb) =>
 // The route masters the given routes are members of: rows of { id, tags, routes },
 // where routes is the ids of all the relations in the master. The database has
 // no index for this, so it takes some seconds however few routes there are.
-export const buildRouteMastersSql = (routeIds) =>
+export const buildRouteMastersSql = (routeIds: number[]): string =>
     "SELECT id, tags, planet_osm_member_ids(members,'R'::character(1)) AS routes FROM planet_osm_rels" +
     ` WHERE planet_osm_member_ids(members,'R'::character(1)) && ARRAY[${routeIds.map(Number).join(",")}]::bigint[]` +
     ` AND tags @> '{"type":"route_master"}'` +
     ` LIMIT ${ROUTES_LIMIT}`
 
 // The two halves of a box, cut across its longer side.
-const halveBox = (bb) => {
+const halveBox = (bb: Bbox): [Bbox, Bbox] => {
     if (bb.maxlon - bb.minlon >= bb.maxlat - bb.minlat) {
         const lon = (bb.minlon + bb.maxlon) / 2
         return [{ ...bb, maxlon: lon }, { ...bb, minlon: lon }]
@@ -181,53 +189,57 @@ const SMALLEST_BOX = 0.001
 
 // The Overpass road filter and isRoutable(), on the way's current tags; for a
 // route way of the relation (memberWays, OSM ids), isRoutableMember().
-const isRoad = (way, routeType, memberWays) => {
+const isRoad = (way: { id: number; tags?: Tags; nodes?: number[] }, routeType: string, memberWays: Set<number>): boolean => {
     const tags = way.tags ?? {}
     if (!way.nodes?.length) return false
     if (routeType === "bus")
         return "highway" in tags && !("footway" in tags) && (isRoutable(tags, routeType) || (memberWays.has(way.id) && isRoutableMember(tags, routeType)))
-    if (routeType === "tram") return TRAM_TRACK.includes(tags.railway)
+    // includes() is false for a way with no railway tag
+    if (routeType === "tram") return TRAM_TRACK.includes(tags["railway"]!)
     throw new Error(`Unsupported route type '${routeType}'`)
 }
 
 // The Overpass stop and platform filters of buildQuery(), on the current tags.
-const isStop = (element, routeType) => {
+const isStop = (element: { type: string; tags?: Tags }, routeType: string): boolean => {
     const tags = element.tags ?? {}
     const isNode = element.type === "node"
-    const publicTransport = tags.public_transport
+    const publicTransport = tags["public_transport"]
     const named = "name" in tags
     const labelled = named || "ref" in tags
 
     if (routeType === "bus") return publicTransport === "platform" || (isNode && publicTransport === "stop_position")
     if (routeType === "tram") {
-        if (publicTransport === "platform") return (tags.railway === "platform" && labelled) || ("tram" in tags && named)
-        return isNode && publicTransport === "stop_position" && tags.railway === "tram_stop" && named
+        if (publicTransport === "platform") return (tags["railway"] === "platform" && labelled) || ("tram" in tags && named)
+        return isNode && publicTransport === "stop_position" && tags["railway"] === "tram_stop" && named
     }
     throw new Error(`Unsupported route type '${routeType}'`)
 }
 
-const contains = (bbs, node) => bbs.some((bb) => bboxContains(bb, [node.lat, node.lon]))
+const contains = (bbs: Bbox[], node: { lat: number; lon: number }): boolean => bbs.some((bb) => bboxContains(bb, [node.lat, node.lon]))
 
-const point = (element, lat, lon) => ({ type: element.type, id: element.id, lat, lon, tags: { ...element.tags } })
+const point = (element: { type: string; id: number; tags?: Tags }, lat: number, lon: number): StopElement => ({ type: element.type, id: element.id, lat, lon, tags: { ...element.tags } })
 
-const ascending = (a, b) => a - b
+const ascending = (a: number, b: number): number => a - b
 
 export class Postpass extends Overpass {
-    name = "Postpass"
+    override name = "Postpass"
+    declare osm: OpenStreetMap
+    declare url: string
 
-    constructor(request, osm, options) {
+    constructor(request: Request, osm: OpenStreetMap, options?: { log?: (message: string) => void }) {
         super(request, options)
         this.osm = osm
         this.url = DEFAULT_POSTPASS_API_INTERPRETER
     }
 
-    setUrl(url) {
+    setUrl(url: string | null | undefined): void {
         url = (url ?? "").trim() || DEFAULT_POSTPASS_API_INTERPRETER
         checkUrl(url, "The Postpass URL must start with https:// or http://")
         this.url = url
     }
 
-    async _sql(sql) {
+    // the rows are the server's
+    async _sql(sql: string): Promise<any[]> {
         // A form-encoded POST without extra headers is a "simple" cross-origin
         // request. The server does not answer preflight requests, so keep it so.
         const r = await this.request(SERVICE, "POST", this.url, { form: { data: sql, "options[geojson]": "false" }, timeout: 120 })
@@ -243,30 +255,30 @@ export class Postpass extends Overpass {
         return data.result
     }
 
-    async _queryRelationWayBounds(relationId) {
+    override async _queryRelationWayBounds(relationId: number | string): Promise<{ type: string; id: number; bounds: Bbox }[]> {
         // No index needed for this: the relation's own ways come from the OSM API.
         const elements = (await this.osm.getRelationFull(relationId)) ?? []
         const nodes = new Map(elements.filter((e) => e.type === "node").map((e) => [e.id, e]))
-        const result = []
+        const result: { type: string; id: number; bounds: Bbox }[] = []
         for (const way of elements) {
             if (way.type !== "way") continue
-            const wayNodes = (way.nodes ?? []).map((n) => nodes.get(n)).filter(Boolean)
+            const wayNodes = (way.nodes ?? []).map((n: number) => nodes.get(n)).filter(Boolean)
             if (wayNodes.length === 0) continue
             result.push({
                 type: "way",
                 id: way.id,
                 bounds: {
-                    minlat: Math.min(...wayNodes.map((n) => n.lat)),
-                    minlon: Math.min(...wayNodes.map((n) => n.lon)),
-                    maxlat: Math.max(...wayNodes.map((n) => n.lat)),
-                    maxlon: Math.max(...wayNodes.map((n) => n.lon)),
+                    minlat: Math.min(...wayNodes.map((n: { lat: number }) => n.lat)),
+                    minlon: Math.min(...wayNodes.map((n: { lon: number }) => n.lon)),
+                    maxlat: Math.max(...wayNodes.map((n: { lat: number }) => n.lat)),
+                    maxlon: Math.max(...wayNodes.map((n: { lon: number }) => n.lon)),
                 },
             })
         }
         return result
     }
 
-    _downloadCells(session, cellBbs, cellBbsExpanded, routeType, memberWays = new Set()) {
+    override _downloadCells(session: string, cellBbs: Bbox[], cellBbsExpanded: Bbox[], routeType: string, memberWays: Set<number> = new Set()): Promise<any[][]> {
         const key = JSON.stringify([session, cellBbs, cellBbsExpanded, routeType, [...memberWays].sort((a, b) => a - b)])
         return this.cellsCache.get(key, () => this._downloadCellsNow(cellBbs, cellBbsExpanded, routeType, memberWays))
     }
@@ -275,9 +287,9 @@ export class Postpass extends Overpass {
     // search: (boxes) -> { ids: Set, cutOff }, one query; cutOff says that the
     // limit of the query may have cut the answer off. Then the boxes are asked
     // for in two parts, and so on. what: the relations, for the log.
-    async _idsInBoxes(bbs, search, what) {
+    async _idsInBoxes(bbs: Bbox[], search: (boxes: Bbox[]) => Promise<{ ids: Set<number>; cutOff: boolean }>, what: string): Promise<Set<number>> {
         if (bbs.length > STOP_AREA_BOXES) {
-            const ids = new Set()
+            const ids = new Set<number>()
             for (let i = 0; i < bbs.length; i += STOP_AREA_BOXES)
                 for (const id of await this._idsInBoxes(bbs.slice(i, i + STOP_AREA_BOXES), search, what)) ids.add(id)
             return ids
@@ -286,9 +298,10 @@ export class Postpass extends Overpass {
         const { ids, cutOff } = await search(bbs)
         if (!cutOff) return ids
 
-        let parts
+        let parts: Bbox[][]
+        // with one box, bbs[0] is it
         if (bbs.length > 1) parts = [bbs.slice(0, Math.ceil(bbs.length / 2)), bbs.slice(Math.ceil(bbs.length / 2))]
-        else if (Math.max(bbs[0].maxlon - bbs[0].minlon, bbs[0].maxlat - bbs[0].minlat) > SMALLEST_BOX) parts = halveBox(bbs[0]).map((bb) => [bb])
+        else if (Math.max(bbs[0]!.maxlon - bbs[0]!.minlon, bbs[0]!.maxlat - bbs[0]!.minlat) > SMALLEST_BOX) parts = halveBox(bbs[0]!).map((bb) => [bb])
         else {
             this.log(`[POSTPASS] More ${what} in one small box than a query returns, some are left out`)
             return ids
@@ -299,8 +312,8 @@ export class Postpass extends Overpass {
     }
 
     // Ids of the stop areas with a member in the boxes.
-    _stopAreaIds(bbs) {
-        const search = async (boxes) => {
+    _stopAreaIds(bbs: Bbox[]): Promise<Set<number>> {
+        const search = async (boxes: Bbox[]) => {
             const rows = await this._sql(buildStopAreasSql(boxes))
             const cutOff = STOP_AREA_MEMBER_TYPES.some((type) => rows.filter((row) => row.via === type).length >= STOP_AREA_LIMIT)
             return { ids: new Set(rows.map((row) => row.osm_id)), cutOff }
@@ -309,24 +322,26 @@ export class Postpass extends Overpass {
     }
 
     // Ids of the turn restrictions of the roads in the boxes.
-    _restrictionIds(bbs) {
-        const search = async (boxes) => {
+    _restrictionIds(bbs: Bbox[]): Promise<Set<number>> {
+        const search = async (boxes: Bbox[]) => {
             const rows = await this._sql(buildRestrictionsSql(boxes))
             return { ids: new Set(rows.map((row) => row.osm_id)), cutOff: rows.length >= RESTRICTIONS_LIMIT }
         }
         return this._idsInBoxes(bbs, search, "turn restrictions")
     }
 
-    async _downloadCellsNow(cellBbs, cellBbsExpanded, routeType, memberWays) {
+    // the element lists of buildQuery in overpass.ts
+    async _downloadCellsNow(cellBbs: Bbox[], cellBbsExpanded: Bbox[], routeType: string, memberWays: Set<number>): Promise<any[][]> {
         const osm = this.osm
 
         // 1. Postpass: which objects? One query at a time, to go easy on the server.
-        const roadIds = new Set((await this._sql(buildRoadsSql(cellBbs, routeType, memberWays))).map((row) => row.osm_id))
-        const candidateIds = { node: new Set(), way: new Set(), relation: new Set() }
-        for (const row of await this._sql(buildStopsSql(cellBbsExpanded))) candidateIds[TYPES[row.osm_type]].add(row.osm_id)
+        const roadIds = new Set<number>((await this._sql(buildRoadsSql(cellBbs, routeType, memberWays))).map((row) => row.osm_id))
+        const candidateIds: Record<ElementType, Set<number>> = { node: new Set(), way: new Set(), relation: new Set() }
+        // the osm_type of the rows is N, W or R
+        for (const row of await this._sql(buildStopsSql(cellBbsExpanded))) candidateIds[TYPES[row.osm_type]!].add(row.osm_id)
         const stopAreaIds = await this._stopAreaIds(cellBbsExpanded)
         // turn restrictions are for buses (see turnRestrictions.ts)
-        const restrictionIds = routeType === "bus" ? await this._restrictionIds(cellBbs) : new Set()
+        const restrictionIds: Set<number> = routeType === "bus" ? await this._restrictionIds(cellBbs) : new Set()
         this.log(
             `[POSTPASS] ${roadIds.size} ways, ${candidateIds.node.size + candidateIds.way.size + candidateIds.relation.size} possible stops, ` +
                 `${stopAreaIds.size} stop areas, ${restrictionIds.size} turn restrictions`,
@@ -339,11 +354,11 @@ export class Postpass extends Overpass {
         const stopAreas = [...relations.values()].filter((r) => r.tags?.public_transport === "stop_area").sort((a, b) => a.id - b.id)
         for (const relation of stopAreas) relation.members ??= []
 
-        const platformRefs = { node: new Set(), way: new Set(), relation: new Set() }
-        const stopRefs = new Set()
+        const platformRefs: Record<ElementType, Set<number>> = { node: new Set(), way: new Set(), relation: new Set() }
+        const stopRefs = new Set<number>()
         for (const relation of stopAreas)
             for (const m of relation.members) {
-                if (m.role === "platform") platformRefs[m.type]?.add(m.ref)
+                if (m.role === "platform") platformRefs[m.type as ElementType]?.add(m.ref)
                 if (m.role === "stop" && m.type === "node") stopRefs.add(m.ref)
             }
 
@@ -373,10 +388,10 @@ export class Postpass extends Overpass {
         const fulls = await gatherLimited(pointRelationIds.map((id) => () => osm.getRelationFull(id)))
 
         // 3. The same lists as the Overpass query produces.
-        const points = new Map()
+        const points = new Map<string, StopElement>()
         for (const node of nodes.values()) points.set(`node/${node.id}`, point(node, node.lat, node.lon))
         for (const way of pointWays) {
-            const c = center((way.nodes ?? []).map((n) => nodes.get(n)).filter(Boolean))
+            const c = center((way.nodes ?? []).map((n: number) => nodes.get(n)).filter(Boolean))
             if (c !== null) points.set(`way/${way.id}`, point(way, ...c))
         }
         for (const [i, relationId] of pointRelationIds.entries()) {
@@ -386,10 +401,10 @@ export class Postpass extends Overpass {
             if (relation && c !== null) points.set(`relation/${relationId}`, point(relation, ...c))
         }
 
-        const roadElements = []
-        const roadNodeIds = new Set()
+        const roadElements: WayElement[] = []
+        const roadNodeIds = new Set<number>()
         for (const way of roads) {
-            if (way.nodes.some((n) => !nodes.has(n))) {
+            if (way.nodes.some((n: number) => !nodes.has(n))) {
                 // a node was deleted between the two downloads: the way has changed since
                 this.log(`[POSTPASS] Way ${way.id} changed during the download, skipping`)
                 continue
@@ -404,7 +419,7 @@ export class Postpass extends Overpass {
             .map((n) => ({ ...points.get(`node/${n}`) }))
 
         // Each list gets its own copies: the stop area tags are merged into them later.
-        const typeOrder = ["node", "relation", "way"] // by name, for a stable order
+        const typeOrder: ElementType[] = ["node", "relation", "way"] // by name, for a stable order
         const stopElements = typeOrder
             .flatMap((type) => [...candidateIds[type]].sort(ascending).map((id) => points.get(`${type}/${id}`)))
             .filter((p) => p && isStop(p, routeType) && (p.type !== "node" || contains(cellBbsExpanded, p)))
@@ -431,7 +446,11 @@ export class Postpass extends Overpass {
     // The route relations in a box (see routesInBox.ts), found through their ways.
     // The tags are those of the index, a few minutes old: enough for a list to
     // pick from. A relation that is opened is read from OpenStreetMap again.
-    async queryRoutesInBox(bb) {
+    override async queryRoutesInBox(bb: Bbox): Promise<{
+        routes: { id: number; tags: Tags }[]
+        masters: { id: number; tags?: Tags | undefined; routeIds: number[] }[]
+        truncated: boolean
+    }> {
         const routes = (await this._sql(buildRoutesInBoxSql(bb))).map((row) => ({ id: row.id, tags: row.tags ?? {} }))
         const masters = routes.length === 0 ? [] : await this._sql(buildRouteMastersSql(routes.map((route) => route.id)))
         return {
@@ -445,13 +464,13 @@ export class Postpass extends Overpass {
     //
     // These relations are about to be edited, so this does not go through
     // Postpass at all: the OSM API lists the relations of a way directly.
-    async _queryParents(wayIds) {
+    override async _queryParents(wayIds: number[]): Promise<Parents> {
         const osm = this.osm
         const sortedIds = [...wayIds].sort(ascending)
         const wayIdSet = new Set(wayIds)
 
         const texts = await gatherLimited(sortedIds.map((id) => () => osm.getWayRelationsXmlText(id)))
-        const relations = new Map()
+        const relations = new Map<number, any>()
         for (const text of texts)
             for (const relation of parseParentsXml(text).osm.relation ?? []) {
                 delete relation["@visible"]
@@ -463,7 +482,7 @@ export class Postpass extends Overpass {
         // Only the neighbours are looked at (to orient the split parts), so only
         // they are fetched; and every way of a restriction or the like, which
         // is checked as a whole (see parentRelations.ts).
-        const neighbourIds = new Set()
+        const neighbourIds = new Set<number>()
         for (const relation of relations.values()) {
             const members = relation.member
             if (members.length <= 1) continue

@@ -5,7 +5,7 @@ import { test } from "node:test"
 import { ROUTES_IN_BOX_MAX_SIDE } from "../src/engine/config.ts"
 import { createEngine } from "../src/engine/engine.js"
 import { buildRoutesInBoxQuery } from "../src/engine/overpass.ts"
-import { ROUTES_LIMIT, buildRouteMastersSql, buildRoutesInBoxSql } from "../src/engine/postpass.js"
+import { ROUTES_LIMIT, buildRouteMastersSql, buildRoutesInBoxSql } from "../src/engine/postpass.ts"
 import { checkedBox, summarizeRoutes } from "../src/engine/routesInBox.ts"
 import { ROAD, ROUTE_TAGS, makeWorld } from "./support/world.mjs"
 

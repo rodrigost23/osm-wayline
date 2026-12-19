@@ -118,7 +118,7 @@ export class OpenStreetMap {
     }
 
     // A relation with its members and the nodes of its member ways; null if it is gone.
-    async getRelationFull(relationId: number): Promise<any[] | null> {
+    async getRelationFull(relationId: number | string): Promise<any[] | null> {
         const r = await this._request("GET", `/0.6/relation/${relationId}/full.json`, { timeout: 60 })
         if (r.statusCode === 404 || r.statusCode === 410) return null
         r.raiseForStatus()
