@@ -1,4 +1,4 @@
-// What the routing benchmark measures on one relation (see run.mjs).
+// What the routing benchmark measures on one relation (see run.ts).
 //
 // A relation that is mapped well lists its ways in the order they are driven.
 // That list is the reference: the route search is given the relation's ways
@@ -8,6 +8,36 @@ import { createEngine } from "../../src/engine/engine.ts"
 import { makeRequest } from "../../src/engine/net.ts"
 import { OpenStreetMap } from "../../src/engine/openstreetmap.ts"
 import { MAX_SEARCH_STEPS, searchRoute } from "../../src/engine/route.ts"
+import type { RouteSearchInput } from "../../src/engine/engine.ts"
+import type { Transport } from "../../src/engine/net.ts"
+import type { DownloadedWay } from "../../src/engine/overpass.ts"
+
+// A step of a path: [piece id, travelled forward].
+export type Step = [wayId: string, forward: boolean]
+
+// The way members as a path, or why they are not one (see mappedWalk).
+export type MappedWalk = { walk?: Step[]; problem?: string; member?: number; way?: string | undefined }
+
+// An OSM way of the relation: its pieces in order, and its nodes (see mappedWalk).
+type OsmWay = { pieces: DownloadedWay[]; nodes: number[]; closed: boolean; oneway: number }
+
+// What measureRelation gives (see there).
+export type Measurement = {
+    id: number
+    name: string
+    pieces: number
+    stops: number
+    mapped: string
+    steps: number
+    ms: number
+    stopped: boolean
+    warnings: Record<string, number>
+    at?: { member: number | undefined; way: string | undefined }
+    defaultEnds?: boolean
+    path?: string
+    stopList?: string
+    extra?: { ways: number; one?: Record<string, number>; oneSteps?: number; all?: { outcome: string; steps: number } }
+}
 
 // A search that takes more steps than this is given up: where the search
 // gives up by itself, and the page says that the ways are too complex.
@@ -21,7 +51,7 @@ export const EXTRA_STEP_LIMIT = 200_000
 const TRIALS = 12
 
 const WAY_ROLES = ["", "forward", "backward", "route"]
-const isRouteWay = (member) => member.type === "way" && WAY_ROLES.includes(member.role)
+const isRouteWay = (member: { type: string; role: string }): boolean => member.type === "way" && WAY_ROLES.includes(member.role)
 
 // The relation's way members as a path over the pieces the editor cuts ways
 // into, in the form route.searchRoute gives a path.
@@ -30,36 +60,36 @@ const isRouteWay = (member) => member.type === "way" && WAY_ROLES.includes(membe
 // -> { walk: [[piece id, travelled forward]] }, or, where the list is not a
 // path that can be driven as the editor reads the map,
 // { problem, member: index among the way members, way: its id }
-export const mappedWalk = (ways, members) => {
+export const mappedWalk = (ways: Record<string, DownloadedWay>, members: { type: string; ref: number; role: string }[]): MappedWalk => {
     const refs = members.filter(isRouteWay).map((member) => String(member.ref))
 
-    const piecesOf = new Map()
+    const piecesOf = new Map<string, [number, DownloadedWay][]>()
     for (const way of Object.values(ways)) {
-        const [base, number] = way.id.split("_")
+        const [base, number] = way.id.split("_") as [string, string?]
         if (!piecesOf.has(base)) piecesOf.set(base, [])
-        piecesOf.get(base).push([Number(number ?? 1), way])
+        piecesOf.get(base)!.push([Number(number ?? 1), way])
     }
     // an OSM way: its pieces in order, and its nodes
-    const wayOf = (ref) => {
+    const wayOf = (ref: string): OsmWay | null => {
         const numbered = piecesOf.get(ref)
         if (!numbered) return null
         const pieces = numbered.sort((a, b) => a[0] - b[0]).map(([, piece]) => piece)
-        const nodes = []
+        const nodes: number[] = []
         for (const piece of pieces) nodes.push(...(nodes.length > 0 ? piece.nodes.slice(1) : piece.nodes))
-        return { pieces, nodes, closed: nodes[0] === nodes.at(-1), oneway: pieces[0].oneway }
+        return { pieces, nodes, closed: nodes[0] === nodes.at(-1), oneway: pieces[0]!.oneway }
     }
     // the nodes at which a way can be entered or left
-    const endsOf = (way) => new Set(way.closed ? way.nodes : [way.nodes[0], way.nodes.at(-1)])
+    const endsOf = (way: OsmWay) => new Set(way.closed ? way.nodes : [way.nodes[0]!, way.nodes.at(-1)!])
 
-    const walk = []
-    let at = null // the node the path has reached
-    let previous = null // the way before
+    const walk: Step[] = []
+    let at: number | null = null // the node the path has reached
+    let previous: OsmWay | null = null // the way before
     for (const [i, ref] of refs.entries()) {
-        const problem = (text, member = i) => ({ problem: text, member, way: refs[member] })
+        const problem = (text: string, member = i): MappedWalk => ({ problem: text, member, way: refs[member] })
 
         const way = wayOf(ref)
         if (!way) return problem("has a way that is not loaded as a road")
-        const next = i + 1 < refs.length ? wayOf(refs[i + 1]) : null
+        const next = i + 1 < refs.length ? wayOf(refs[i + 1]!) : null
         if (i + 1 < refs.length && !next) return problem("has a way that is not loaded as a road", i + 1)
         const nextEnds = next ? endsOf(next) : null
 
@@ -70,23 +100,24 @@ export const mappedWalk = (ways, members) => {
             if (index === -1) return problem("has a gap")
             for (let taken = 0; taken === 0 || !nextEnds.has(at); taken++) {
                 if (taken === way.pieces.length) return problem("has a gap", i + 1)
-                const piece = way.pieces[index++ % way.pieces.length]
+                const piece = way.pieces[index++ % way.pieces.length]!
                 walk.push([piece.id, true])
-                at = piece.nodes.at(-1)
+                at = piece.nodes.at(-1)!
             }
             previous = way
             continue
         }
 
-        const first = way.nodes[0]
-        const last = way.nodes.at(-1)
-        let forward
+        const first = way.nodes[0]!
+        const last = way.nodes.at(-1)!
+        let forward: boolean
         if (at === first) forward = true
         else if (at === last) forward = false
         else if (at !== null) {
             // joined or left part-way along, which takes a way that is cut there
             if (way.nodes.includes(at)) return problem("has a whole way where only a part is driven")
-            if (previous.nodes.includes(first) || previous.nodes.includes(last)) return problem("has a whole way where only a part is driven", i - 1)
+            // a way before it, which ended at `at`
+            if (previous!.nodes.includes(first) || previous!.nodes.includes(last)) return problem("has a whole way where only a part is driven", i - 1)
             return problem("has a gap")
         }
         // the first way: towards the second
@@ -95,7 +126,7 @@ export const mappedWalk = (ways, members) => {
         else if (nextEnds.has(last)) forward = true
         else if (nextEnds.has(first)) forward = false
         else if (way.nodes.some((node) => nextEnds.has(node))) return problem("has a whole way where only a part is driven")
-        else if (next.nodes.includes(first) || next.nodes.includes(last)) return problem("has a whole way where only a part is driven", i + 1)
+        else if (next!.nodes.includes(first) || next!.nodes.includes(last)) return problem("has a whole way where only a part is driven", i + 1)
         else return problem("has a gap", i + 1)
 
         if (way.oneway === (forward ? -1 : 1)) return problem("drives a one-way way against its direction")
@@ -106,8 +137,8 @@ export const mappedWalk = (ways, members) => {
     return { walk }
 }
 
-const keyOf = ([wayId, forward]) => `${wayId}:${forward ? "+" : "-"}`
-const samePath = (a, b) => a.length === b.length && a.every((step, i) => keyOf(step) === keyOf(b[i]))
+const keyOf = ([wayId, forward]: Step): string => `${wayId}:${forward ? "+" : "-"}`
+const samePath = (a: Step[], b: Step[]): boolean => a.length === b.length && a.every((step, i) => keyOf(step) === keyOf(b[i]!))
 
 // What became of the path when ways were added to the selection.
 // path: the path found with them; reference: the path without them; added:
@@ -118,12 +149,12 @@ const samePath = (a, b) => a.length === b.length && a.every((step, i) => keyOf(s
 //                      often than before
 //   "alternative"      an added way is driven, and nothing is driven again
 //   "other"            another path over the ways that were there
-export const outcomeOf = (path, reference, added, endWayId) => {
+export const outcomeOf = (path: Step[], reference: Step[], added: Set<string>, endWayId: string): string => {
     if (samePath(path, reference)) return "unchanged"
     if (path.at(-1)?.[0] !== endWayId) return "end not reached"
 
-    const times = (list) => {
-        const counts = new Map()
+    const times = (list: Step[]): Map<string, number> => {
+        const counts = new Map<string, number>()
         for (const step of list) counts.set(keyOf(step), (counts.get(keyOf(step)) ?? 0) + 1)
         return counts
     }
@@ -133,9 +164,9 @@ export const outcomeOf = (path, reference, added, endWayId) => {
 }
 
 // The stop members of two member lists ("node/1"): "same", "other order" or "other members".
-const compareStopLists = (mapped, found) => {
+const compareStopLists = (mapped: string[], found: string[]): string => {
     if (mapped.length === found.length && mapped.every((key, i) => key === found[i])) return "same"
-    const sorted = (list) => [...list].sort().join()
+    const sorted = (list: string[]): string => [...list].sort().join()
     return sorted(mapped) === sorted(found) ? "other order" : "other members"
 }
 
@@ -164,11 +195,16 @@ const compareStopLists = (mapped, found) => {
 //            oneSteps: the most steps one of those searches took,
 //            all: { outcome, steps }, with all of them selected }
 // }
-export const measureRelation = async (relationId, transport, { limit = STEP_LIMIT, extraLimit = EXTRA_STEP_LIMIT } = {}) => {
-    let input = null
-    let count = null
+export const measureRelation = async (
+    relationId: number,
+    transport: Transport,
+    { limit = STEP_LIMIT, extraLimit = EXTRA_STEP_LIMIT }: { limit?: number; extraLimit?: number } = {},
+): Promise<Measurement> => {
+    // set by the search
+    let input = null as RouteSearchInput | null
+    let count = null as { steps: number; limit: number; stopped?: boolean } | null
     let ms = 0
-    const routeSearch = (searchInput) => {
+    const routeSearch = (searchInput: RouteSearchInput) => {
         input = searchInput
         count = { steps: 0, limit }
         const started = performance.now()
@@ -181,57 +217,59 @@ export const measureRelation = async (relationId, transport, { limit = STEP_LIMI
     const engine = createEngine({ transport, routeSearch })
     const query = await engine.call("query", { relationId })
     const relation = await new OpenStreetMap(makeRequest(transport)).getRelation(relationId)
-    const calculate = (startWay, stopWay) =>
+    const calculate = (startWay: string, stopWay: string) =>
         engine.call(
             "calc_route",
             buildCalcInput({ relationId, ways: query.ways, busStops: query.busStops, startWay, stopWay, tags: query.tags, restrictions: query.restrictions, turnNodes: query.turnNodes }),
         )
 
     const mapped = mappedWalk(query.ways, relation.members)
-    const start = mapped.walk ? mapped.walk[0][0] : query.startWay.id
-    const end = mapped.walk ? mapped.walk.at(-1)[0] : query.stopWay.id
+    const start = mapped.walk ? mapped.walk[0]![0] : query.startWay.id
+    const end = mapped.walk ? mapped.walk.at(-1)![0] : query.stopWay.id
     const route = await calculate(start, end)
 
-    const result = {
+    // the search has run
+    const result: Measurement = {
         id: relationId,
         name: query.nameOrRef,
-        pieces: input.ways.size,
-        stops: input.collections.length,
+        pieces: input!.ways.size,
+        stops: input!.collections.length,
         mapped: mapped.problem ?? "ok",
-        steps: count.steps,
+        steps: count!.steps,
         ms: Math.round(ms),
-        stopped: Boolean(count.stopped),
+        stopped: Boolean(count!.stopped),
         warnings: {},
     }
     for (const warning of route.warnings) result.warnings[warning.code] = (result.warnings[warning.code] ?? 0) + warning.extra.length
     if (mapped.problem) return { ...result, at: { member: mapped.member, way: mapped.way } }
 
-    const found = route.ways.map((routeWay) => [routeWay.way.id, !routeWay.reversed_latLngs])
+    const found = route.ways.map((routeWay): Step => [routeWay.way.id, !routeWay.reversed_latLngs])
     result.defaultEnds = query.startWay.id === start && query.stopWay.id === end
-    result.path = count.stopped ? "limit" : samePath(found, mapped.walk) ? "same" : "different"
+    result.path = count!.stopped ? "limit" : samePath(found, mapped.walk!) ? "same" : "different"
     if (result.path !== "same") return result
 
-    const stopKeys = (members, idOf) => members.filter((member) => !isRouteWay(member)).map((member) => `${member.type}/${idOf(member)}`)
+    const stopKeys = <M extends { type: string; role: string }>(members: M[], idOf: (member: M) => string | number): string[] => members.filter((member) => !isRouteWay(member)).map((member) => `${member.type}/${idOf(member)}`)
     result.stopList = compareStopLists(
-        stopKeys(relation.members, (member) => member.ref),
+        stopKeys(relation.members as { type: string; ref: number; role: string }[], (member) => member.ref),
         stopKeys(route.members, (member) => member.id),
     )
 
     // the ways that join two junctions of the route, and are not on it
-    const junctions = new Set()
-    for (const [wayId] of mapped.walk) for (const node of [query.ways[wayId].nodes[0], query.ways[wayId].nodes.at(-1)]) junctions.add(node)
+    const junctions = new Set<number>()
+    for (const [wayId] of mapped.walk!) for (const node of [query.ways[wayId]!.nodes[0]!, query.ways[wayId]!.nodes.at(-1)!]) junctions.add(node)
     const extraWays = Object.values(query.ways).filter(
-        (way) => !way.member && way.nodes[0] !== way.nodes.at(-1) && junctions.has(way.nodes[0]) && junctions.has(way.nodes.at(-1)),
+        (way) => !way.member && way.nodes[0] !== way.nodes.at(-1) && junctions.has(way.nodes[0]!) && junctions.has(way.nodes.at(-1)!),
     )
     result.extra = { ways: extraWays.length }
     if (extraWays.length === 0) return result
 
-    const searchWith = (added) => {
-        const ways = new Map(input.ways)
+    const searchWith = (added: DownloadedWay[]) => {
+        // the ways as query gave them
+        const ways = new Map(input!.ways as Map<string, DownloadedWay>)
         for (const way of added) ways.set(way.id, { ...way, member: true })
-        const trial = { steps: 0, limit: extraLimit }
-        const path = searchRoute(ways, start, end, input.collections, input.restrictions, trial).path
-        const outcome = trial.stopped ? "limit" : outcomeOf(path, mapped.walk, new Set(added.map((way) => way.id)), end)
+        const trial: { steps: number; limit: number; stopped?: boolean } = { steps: 0, limit: extraLimit }
+        const path = searchRoute(ways, start, end, input!.collections, input!.restrictions, trial).path
+        const outcome = trial.stopped ? "limit" : outcomeOf(path, mapped.walk!, new Set(added.map((way) => way.id)), end)
         return { outcome, steps: trial.steps }
     }
 

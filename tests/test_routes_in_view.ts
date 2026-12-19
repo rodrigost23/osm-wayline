@@ -1,5 +1,5 @@
 // Finding the routes in a part of the map, to open one without knowing its
-// id: from Overpass (the made-up map of support/world.mjs) and from Postpass.
+// id: from Overpass (the made-up map of support/world.ts) and from Postpass.
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { ROUTES_IN_BOX_MAX_SIDE } from "../src/engine/config.ts"
@@ -7,12 +7,15 @@ import { createEngine } from "../src/engine/engine.ts"
 import { buildRoutesInBoxQuery } from "../src/engine/overpass.ts"
 import { ROUTES_LIMIT, buildRouteMastersSql, buildRoutesInBoxSql } from "../src/engine/postpass.ts"
 import { checkedBox, summarizeRoutes } from "../src/engine/routesInBox.ts"
-import { ROAD, ROUTE_TAGS, makeWorld } from "./support/world.mjs"
+import type { Transport } from "../src/engine/net.ts"
+import type { Tags } from "../src/engine/tags.ts"
+import { ROAD, ROUTE_TAGS, makeWorld } from "./support/world.ts"
+import type { WorldMap } from "./support/world.ts"
 
 // Two streets a long way apart: Bus 1 runs both ways on the western one, the
 // tram and an old-style bus route on the eastern one.
 const PTV2 = { type: "route", "public_transport:version": "2" }
-const town = () => ({
+const town = (): WorldMap => ({
     nodes: { 1: [47.6, -122.34], 2: [47.6, -122.33], 3: [47.6, -122.2], 4: [47.6, -122.19] },
     ways: { 10: { nodes: [1, 2], tags: ROAD }, 20: { nodes: [3, 4], tags: { ...ROAD, railway: "tram" } } },
     relations: {
@@ -80,10 +83,10 @@ test("one Overpass query asks for the routes and their masters", async () => {
 
     assert.equal(world.requests.length, 1)
     assert.equal(
-        new URLSearchParams(world.requests[0].body).get("data"),
+        new URLSearchParams(world.requests[0]!.body!).get("data"),
         '[out:json][timeout:60];rel["public_transport:version"="2"][type~"^(disused:|was:)?route$"](47.590000,-122.350000,47.610000,-122.320000)->.r;.r out tags qt;rel(br.r)[type=route_master];out body qt;',
     )
-    assert.equal(buildRoutesInBoxQuery(WEST, 60), new URLSearchParams(world.requests[0].body).get("data"))
+    assert.equal(buildRoutesInBoxQuery(WEST, 60), new URLSearchParams(world.requests[0]!.body!).get("data"))
 })
 
 test("a box that is too large is refused before anything is asked", async () => {
@@ -96,7 +99,7 @@ test("a box that is too large is refused before anything is asked", async () => 
     ]) {
         const { ok, error } = await engine.dispatch("routes_in_view", { bounds })
         assert.equal(ok, false)
-        assert.deepEqual([error.status, error.code], [400, "area_too_large"])
+        assert.deepEqual([error!.status, error!.code], [400, "area_too_large"])
     }
     assert.equal(world.requests.length, 0)
 
@@ -119,8 +122,8 @@ test("a box that is not one is a bad request", async () => {
     ]) {
         const { ok, error } = await engine.dispatch("routes_in_view", { bounds })
         assert.equal(ok, false, JSON.stringify(bounds))
-        assert.equal(error.status, 400, JSON.stringify(bounds))
-        assert.equal(error.code, undefined, JSON.stringify(bounds))
+        assert.equal(error!.status, 400, JSON.stringify(bounds))
+        assert.equal(error!.code, undefined, JSON.stringify(bounds))
     }
     assert.equal(world.requests.length, 0)
 
@@ -129,7 +132,7 @@ test("a box that is not one is a bad request", async () => {
 })
 
 test("a route in two masters is listed under the one with the lower id, and a master's doubled member once", () => {
-    const route = (id) => ({ id, tags: { ...ROUTE_TAGS } })
+    const route = (id: number) => ({ id, tags: { ...ROUTE_TAGS } })
     const result = summarizeRoutes(
         [route(3), route(1), route(2)],
         [
@@ -154,8 +157,9 @@ test("a route in two masters is listed under the one with the lower id, and a ma
 })
 
 test("tags that are not text are left out", () => {
-    const { routes } = summarizeRoutes([{ id: 1, tags: { ...ROUTE_TAGS, ref: 5, name: null, from: ["a"] } }], [])
-    assert.deepEqual([routes[0].ref, routes[0].name, routes[0].from, routes[0].vehicle], ["", "", "", "bus"])
+    // tags as JSON can give them
+    const { routes } = summarizeRoutes([{ id: 1, tags: { ...ROUTE_TAGS, ref: 5, name: null, from: ["a"] } as unknown as Tags }], [])
+    assert.deepEqual([routes[0]!.ref, routes[0]!.name, routes[0]!.from, routes[0]!.vehicle], ["", "", "", "bus"])
 })
 
 // --- Postpass ---
@@ -163,11 +167,11 @@ test("tags that are not text are left out", () => {
 const POSTPASS = "https://pp.example/api/interpreter"
 
 // rows: what the routes query answers; masterRows: what the masters query does
-const postpassEngine = async (rows, masterRows = []) => {
-    const queries = []
-    const transport = async (method, url, body) => {
+const postpassEngine = async (rows: object[], masterRows: object[] = []) => {
+    const queries: string[] = []
+    const transport: Transport = async (_method, url, body) => {
         if (url !== POSTPASS) throw new Error("unexpected request to a server other than Postpass")
-        const sql = new URLSearchParams(body).get("data")
+        const sql = new URLSearchParams(body!).get("data")!
         queries.push(sql)
         const result = sql.includes("route_master") ? masterRows : rows
         return { status: 200, text: JSON.stringify({ postpass_properties: { timestamp: "2026-01-01T00:00:00Z" }, result }) }

@@ -1,7 +1,7 @@
-// The routes of the routing benchmark (see run.mjs): [group, relation ids].
+// The routes of the routing benchmark (see run.ts): [group, relation ids].
 // They are live OpenStreetMap relations, recorded as they were on the day of
 // the recording, so one can have been reworked or deleted since.
-export const GROUPS = [
+export const GROUPS: [group: string, relationIds: number[]][] = [
     // routes the engine did not complete: https://github.com/watmildon/humPTy-osm/issues/30
     ["issue 30", [12696013, 12696014, 12696828, 19570156, 18820739, 19326934, 16808482, 11834596, 16384009, 16384010]],
     // stops in another order than on the relation: https://github.com/watmildon/humPTy-osm/issues/29

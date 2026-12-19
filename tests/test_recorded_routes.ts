@@ -3,14 +3,14 @@
 // state).
 //
 // The recordings are not in the repository (they are OpenStreetMap data, and
-// large). Without them these tests are skipped. See tests/recorded/run.mjs.
+// large). Without them these tests are skipped. See tests/recorded/run.ts.
 import assert from "node:assert/strict"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
 import { createEngine } from "../src/engine/engine.ts"
-import { RELATIONS, firstDifference, haveFixtures, normalize, runRelation } from "./recorded/scenarios.mjs"
-import { ROOT, loadFixture, replayTransport } from "./support/recordings.mjs"
+import { RELATIONS, firstDifference, haveFixtures, normalize, runRelation } from "./recorded/scenarios.ts"
+import { ROOT, loadFixture, replayTransport } from "./support/recordings.ts"
 
 const REFERENCE = join(ROOT, "tests/out/reference.json")
 const skip = !haveFixtures() ? "no recorded fixtures in tests/fixtures" : !existsSync(REFERENCE) ? "no reference results in tests/out" : false
@@ -22,7 +22,7 @@ for (const [relationId, description] of RELATIONS) {
     test(`relation ${relationId} (${description})`, { skip }, async () => {
         const engine = createEngine({ transport: replayTransport(loadFixture(relationId)) })
         const { results } = await runRelation(engine, relationId)
-        assert.ok(!("error" in results.query), JSON.stringify(results.query))
+        assert.ok(!("error" in results["query"]), JSON.stringify(results["query"]))
 
         const expected = JSON.parse(readFileSync(REFERENCE, "utf8"))[relationId]
         assert.deepEqual(Object.keys(results).sort(), Object.keys(expected).sort())

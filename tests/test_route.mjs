@@ -10,7 +10,7 @@ import { sortStopsOnPath } from "../src/engine/stopsOnPath.ts"
 import { relationTurnNodes, withTurnNodes } from "../src/engine/turnPoints.ts"
 import { parseXml } from "../src/engine/xml.ts"
 import { calcInput } from "./support/calcInput.ts"
-import { LAT, LON, PLATFORM, ROAD, ROUTE_TAGS, STEP, at, makeWorld, memberList, wayIds } from "./support/world.mjs"
+import { LAT, LON, PLATFORM, ROAD, ROUTE_TAGS, STEP, at, makeWorld, memberList, wayIds } from "./support/world.ts"
 
 // A street running east along nodes 1-6, 100 m or so apart, with a side street
 // north from node 4 and another one south from node 3.

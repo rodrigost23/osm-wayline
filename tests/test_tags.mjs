@@ -12,7 +12,7 @@ import { applyTagChanges, effectiveTagChanges, isNeededTag, newKeyProblem, tagCh
 import { parseXml } from "../src/engine/xml.ts"
 import { calcInput } from "./support/calcInput.ts"
 import { result } from "./support/session_data.ts"
-import { PLATFORM, ROAD, ROUTE_TAGS, codes, makeWorld } from "./support/world.mjs"
+import { PLATFORM, ROAD, ROUTE_TAGS, codes, makeWorld } from "./support/world.ts"
 
 const TAGS = { ...ROUTE_TAGS, from: "A", to: "B" }
 

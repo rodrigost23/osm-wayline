@@ -6,8 +6,11 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createEngine } from "../src/engine/engine.ts"
 import { isRoutable, isRoutableMember } from "../src/engine/overpass.ts"
+import type { Tags } from "../src/engine/tags.ts"
 import { calcInput } from "./support/calcInput.ts"
-import { PLATFORM, ROAD, ROUTE_TAGS, SOURCES, at, codes, makeWorld } from "./support/world.mjs"
+import { PLATFORM, ROAD, ROUTE_TAGS, SOURCES, at, codes, makeWorld } from "./support/world.ts"
+import type { SourceSettings, WorldMap } from "./support/world.ts"
+import type { LatLng } from "../src/engine/geo.ts"
 
 // A street of ways 10, 11 and 12, all members, east along nodes 1-6, with two
 // ways that are not members from its end: 30 to node 7, 31 to node 8.
@@ -15,9 +18,9 @@ import { PLATFORM, ROAD, ROUTE_TAGS, SOURCES, at, codes, makeWorld } from "./sup
 //                       7   8
 //                        \ /
 //   1 - 2 - 3 - 4 - 5 - 6
-const NODES = { 1: at(0), 2: at(1), 3: at(2), 4: at(3), 5: at(4), 6: at(5), 7: at(4.5, 1), 8: at(5.5, 1), 101: at(1, -0.1), 103: at(4, -0.1) }
+const NODES: Record<string, LatLng> = { 1: at(0), 2: at(1), 3: at(2), 4: at(3), 5: at(4), 6: at(5), 7: at(4.5, 1), 8: at(5.5, 1), 101: at(1, -0.1), 103: at(4, -0.1) }
 
-const street = ({ way11 = ROAD, way30 = ROAD, way31 = ROAD } = {}) => ({
+const street = ({ way11 = ROAD, way30 = ROAD, way31 = ROAD }: { way11?: Tags; way30?: Tags; way31?: Tags } = {}): WorldMap => ({
     nodes: NODES,
     nodeTags: { 101: PLATFORM("First"), 103: PLATFORM("Last") },
     ways: {
@@ -41,15 +44,15 @@ const street = ({ way11 = ROAD, way30 = ROAD, way31 = ROAD } = {}) => ({
     },
 })
 
-const load = async (definition, settings) => {
+const load = async (definition: WorldMap, settings: SourceSettings) => {
     const engine = createEngine({ transport: makeWorld(definition).transport })
     await engine.call("configure", { overpassUrls: ["https://overpass.example/api/interpreter"], ...settings })
     return { engine, query: await engine.call("query", { relationId: 1 }) }
 }
 
-const routeWays = (route) => route.ways.map((routeWay) => routeWay.way.id)
+const routeWays = (route: { ways: { way: { id: string } }[] }): string[] => route.ways.map((routeWay) => routeWay.way.id)
 
-const MEMBER_CASES = [
+const MEMBER_CASES: [string, Tags][] = [
     ["a driveway", { highway: "service", service: "driveway" }],
     ["a parking aisle", { highway: "service", service: "parking_aisle" }],
     ["a road closed to traffic", { highway: "residential", access: "private" }],

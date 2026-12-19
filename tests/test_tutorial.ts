@@ -7,7 +7,7 @@ import { test } from "node:test"
 
 import { readStartParams } from "../src/core/startParams.ts"
 import { clampStep, markSeen, opensOnLoad, readSeen, TUTORIAL_SEEN_KEY } from "../src/core/tutorial.ts"
-import { fakeStorage } from "./support/storage.mjs"
+import { fakeStorage } from "./support/storage.ts"
 
 // a Storage whose every method throws, as when the browser turns storage off
 const brokenStorage = () => {

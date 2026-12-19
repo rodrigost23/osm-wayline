@@ -12,20 +12,20 @@ node tests/browser_smoke.mjs --overpass   # the same, downloading with Overpass
 
 ## The test files
 
-`npm test` runs the files named `tests/test_*.mjs`. Each says at the top what it covers. They
+`npm test` runs the files named `tests/test_*.ts` and `tests/test_*.mjs`. Each says at the top what it covers. They
 are of these kinds:
 
 | Kind | Where to start |
 |---|---|
 | The engine's building blocks: spatial search, assignment, name matching, grid arithmetic, XML | `test_spatial.ts`, `test_text.ts` |
 | The engine's methods with a fake network: both download sources, Overpass failover, error messages, the upload sequence | `test_engine_api.mjs`, `test_postpass.mjs` |
-| Finding routes in a box, from both download sources | `test_routes_in_view.mjs` |
+| Finding routes in a box, from both download sources | `test_routes_in_view.ts` |
 | A route on a tiny made-up map: loading, routing, members, roles, warnings and the osmChange. Larger subjects have files of their own, such as how ways are cut, the relation's own members, light rail and the driving side | `test_route.mjs` |
-| The other relations of a way the route splits, on the [test maps](#test-maps) | `test_restrictions.mjs` |
+| The other relations of a way the route splits, on the [test maps](#test-maps) | `test_restrictions.ts` |
 | Turn restrictions and the route: which hold for a bus, reading them from the download, and what the search and the warnings make of them | `test_turn_restrictions.mjs` |
 | Editing the relation's tags, from the change to the change file | `test_tags.mjs` |
-| Real routes with [recorded traffic](#recorded-routes), compared with stored results. Skipped without the recordings and the stored results | `test_recorded_routes.mjs` |
-| The [routing benchmark](#the-routing-benchmark)'s own parts, on made-up maps | `test_benchmark.mjs` |
+| Real routes with [recorded traffic](#recorded-routes), compared with stored results. Skipped without the recordings and the stored results | `test_recorded_routes.ts` |
+| The [routing benchmark](#the-routing-benchmark)'s own parts, on made-up maps | `test_benchmark.ts` |
 | Page code that needs no page (`src/core/`): the editing session, undo, drafts, the two queues, the list of routes found, when the tutorial opens, text made from OpenStreetMap data, the background map made for editing routes | `test_session.ts`, `test_tutorial.ts`, `test_route_style.ts` |
 
 ## The check
@@ -77,7 +77,7 @@ route shortened as its `_test_edit` says, the change applied, unchanged cases in
 change touched are tagged `_test_change=modified` or `created`, and a route that got warnings about
 other relations `_test_warnings` (`A relation_invalid`: the relation labelled A). Open both in JOSM
 to review a case. `node tools/build-after-maps.mjs` writes them again; run it after changing a map or
-what the engine does with one, and review the difference. `test_restrictions.mjs` fails while they
+what the engine does with one, and review the difference. `test_restrictions.ts` fails while they
 are out of date.
 
 ## Recorded routes
@@ -86,18 +86,18 @@ The recorded-routes test needs recordings, which are not in the repository (they
 and large):
 
 ```sh
-node tests/recorded/run.mjs record                           # query live servers, store tests/fixtures/
-node tests/recorded/run.mjs replay tests/out/reference.json  # the results to compare with from now on
+node tests/recorded/run.ts record                           # query live servers, store tests/fixtures/
+node tests/recorded/run.ts replay tests/out/reference.json  # the results to compare with from now on
 ```
 
 `record` queries real servers for the routes listed in
-[tests/recorded/scenarios.mjs](../tests/recorded/scenarios.mjs). Each route is loaded, calculated,
+[tests/recorded/scenarios.ts](../tests/recorded/scenarios.ts). Each route is loaded, calculated,
 exported, shortened so that a way has to be split, exported again, and extended with a newly
 downloaded area. `replay` runs the same steps on the recordings. Store its results as the
 reference when the engine is in a state you trust; `npm test` then reports any step whose result
 changes.
 
-When the engine starts to read something new from the OpenStreetMap API, `node tests/recorded/run.mjs topup`
+When the engine starts to read something new from the OpenStreetMap API, `node tests/recorded/run.ts topup`
 adds just those reads to the recordings (elements by id and `relation/{id}/full.json`, from
 api.openstreetmap.org, read-only) and changes nothing that is there; anything else missing stops
 it without saving, unless `--known results.json` shows that step failing the same way already, and
@@ -117,14 +117,14 @@ does on real routes, and is the way to judge a change to the search
 ([route.ts](../src/engine/route.ts)). It is run by hand, and needs recordings of its own:
 
 ```sh
-node tests/benchmark/run.mjs record                       # query live servers, store tests/fixtures/benchmark/
-node tests/benchmark/run.mjs run tests/out/before.json    # measure, print the summary, write the results
+node tests/benchmark/run.ts record                       # query live servers, store tests/fixtures/benchmark/
+node tests/benchmark/run.ts run tests/out/before.json    # measure, print the summary, write the results
 # ... change the search ...
-node tests/benchmark/run.mjs run tests/out/after.json
-node tests/benchmark/run.mjs compare tests/out/before.json tests/out/after.json
+node tests/benchmark/run.ts run tests/out/after.json
+node tests/benchmark/run.ts compare tests/out/before.json tests/out/after.json
 ```
 
-`record` downloads the relations in [tests/benchmark/relations.mjs](../tests/benchmark/relations.mjs)
+`record` downloads the relations in [tests/benchmark/relations.ts](../tests/benchmark/relations.ts)
 that are not recorded yet: the routes of two issues, the [routes to try by hand](TEST-ROUTES.md),
 and twelve ordinary routes in each of six cities. Each recording is the relation and the map
 around it as they were that day. `run` takes a minute or two on the search as it is now, on
@@ -132,7 +132,7 @@ several threads.
 
 A relation that is mapped well lists its ways in the order they are driven, so that list is what
 the search should find. For each relation the benchmark measures
-([measure.mjs](../tests/benchmark/measure.mjs) has the details):
+([measure.ts](../tests/benchmark/measure.ts) has the details):
 
 - **Whether the way members are a path that can be driven**, as the editor reads the map. Where
   they are not (a gap, a way that is not a road, a one-way way against its direction, a whole way

@@ -13,7 +13,7 @@ import { Postpass, RESTRICTIONS_LIMIT, buildRestrictionsSql } from "../src/engin
 import { searchRoute, selectBest } from "../src/engine/route.ts"
 import { buildTurnRestrictions, busRestriction } from "../src/engine/turnRestrictions.ts"
 import { calcInput } from "./support/calcInput.ts"
-import { PLATFORM, POSTPASS_URL, ROAD, ROUTE_TAGS, at, makeWorld, wayIds } from "./support/world.mjs"
+import { PLATFORM, POSTPASS_URL, ROAD, ROUTE_TAGS, at, makeWorld, wayIds } from "./support/world.ts"
 
 // ---------- which restrictions hold for a bus ----------
 

@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import { KEY_PREFIX } from "../src/core/storageKeys.ts"
-import { fakeStorage } from "./support/storage.mjs"
+import { fakeStorage } from "./support/storage.ts"
 
 const storage = fakeStorage()
 globalThis.sessionStorage = storage

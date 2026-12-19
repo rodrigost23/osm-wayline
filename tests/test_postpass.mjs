@@ -7,7 +7,7 @@ import { createEngine } from "../src/engine/engine.ts"
 import { isRoutable } from "../src/engine/overpass.ts"
 import { makeRequest } from "../src/engine/net.ts"
 import { Postpass, STOP_AREA_BOXES, STOP_AREA_LIMIT, buildRoadsSql, buildStopAreasSql, buildStopsSql } from "../src/engine/postpass.ts"
-import { ROUTE_TAGS } from "./support/world.mjs"
+import { ROUTE_TAGS } from "./support/world.ts"
 
 const OSM = "https://api.openstreetmap.org/api"
 const POSTPASS = "https://pp.example/api/interpreter"

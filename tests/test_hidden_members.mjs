@@ -10,7 +10,7 @@ import { buildMembers, keepHiddenMembers } from "../src/engine/relationBuilder.t
 import { buildStopCollections, stopFromData } from "../src/engine/stops.ts"
 import { parseXml } from "../src/engine/xml.ts"
 import { calcInput } from "./support/calcInput.ts"
-import { PLATFORM, ROAD, ROUTE_TAGS, SOURCES, at, codes, makeWorld, memberList } from "./support/world.mjs"
+import { PLATFORM, ROAD, ROUTE_TAGS, SOURCES, at, codes, makeWorld, memberList } from "./support/world.ts"
 
 // A street running east along nodes 1-6, with a side street north from node
 // 5, and two footpaths that are members of the relation but no roads.

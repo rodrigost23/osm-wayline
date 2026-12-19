@@ -7,8 +7,10 @@ import { createEngine } from "../src/engine/engine.ts"
 import { TRAM_TRACK, buildQuery } from "../src/engine/overpass.ts"
 import { buildRoadsSql } from "../src/engine/postpass.ts"
 import { getRouteType } from "../src/engine/tags.ts"
+import type { Tags } from "../src/engine/tags.ts"
 import { calcInput } from "./support/calcInput.ts"
-import { ROUTE_TAGS, SOURCES, at, codes, makeWorld, memberList, wayIds } from "./support/world.mjs"
+import { ROUTE_TAGS, SOURCES, at, codes, makeWorld, memberList, wayIds } from "./support/world.ts"
+import type { SourceSettings, WorldMap } from "./support/world.ts"
 
 // A line running east: tram track (way 10), light rail track (11), tram track
 // again (12), with a stop on each; the one on the light rail track is tagged
@@ -18,10 +20,10 @@ import { ROUTE_TAGS, SOURCES, at, codes, makeWorld, memberList, wayIds } from ".
 //                   7
 //                   |
 //   1 - 8 - 2 - 3 - 4 - 9 - 5 - 6
-const STOP = (name) => ({ public_transport: "stop_position", railway: "tram_stop", name })
+const STOP = (name: string): Tags => ({ public_transport: "stop_position", railway: "tram_stop", name })
 const TRAM_TAGS = { ...ROUTE_TAGS, route: "tram", name: "Tram 1" }
 
-const line = ({ members = [], route = TRAM_TAGS } = {}) => ({
+const line = ({ members = [], route = TRAM_TAGS }: { members?: [string, number, string][]; route?: Tags } = {}): WorldMap => ({
     nodes: { 1: at(0), 8: at(1), 2: at(2), 3: at(3), 4: at(4), 9: at(5), 5: at(6), 6: at(7), 7: at(4, 1) },
     nodeTags: { 8: STOP("West"), 3: { public_transport: "stop_position", railway: "stop", light_rail: "yes", name: "Bridge" }, 9: STOP("East") },
     ways: {
@@ -39,7 +41,7 @@ const line = ({ members = [], route = TRAM_TAGS } = {}) => ({
     },
 })
 
-const load = async (definition, settings) => {
+const load = async (definition: WorldMap, settings: SourceSettings) => {
     const world = makeWorld(definition)
     const engine = createEngine({ transport: world.transport })
     await engine.call("configure", { overpassUrls: ["https://overpass.example/api/interpreter"], ...settings })
@@ -80,7 +82,7 @@ for (const [source, settings] of SOURCES) {
         assert.ok(!codes(without).includes("members_not_loaded"))
 
         // the branch can be driven on as well
-        query.ways["13"].member = true
+        query.ways["13"]!.member = true
         const branch = await engine.call("calc_route", calcInput(1, query, { deselect: new Set(["12"]), stopWay: "13" }))
         assert.deepEqual(wayIds(branch), ["10", "11", "13"])
     })
@@ -93,7 +95,7 @@ for (const [source, settings] of SOURCES) {
         assert.deepEqual(wayIds(route), ["10", "11", "12"])
         assert.equal(memberList(route).at(-1), "way/14:")
         const hidden = route.warnings.find((w) => w.code === "members_not_loaded")
-        assert.deepEqual(hidden.extra, ["way/14"])
+        assert.deepEqual(hidden!.extra, ["way/14"])
     })
 }
 
@@ -105,7 +107,7 @@ test("a light rail route is still not one this editor edits", () => {
 test("a bus route does not load track", async () => {
     const definition = line({ route: ROUTE_TAGS })
     definition.ways[20] = { nodes: [1, 8, 2], tags: { highway: "residential" } }
-    definition.relations[1].members = [["way", 20, ""]]
+    definition.relations[1]!.members = [["way", 20, ""]]
     for (const [, settings] of SOURCES) {
         const { query } = await load(definition, settings)
         assert.deepEqual(Object.keys(query.ways), ["20"])

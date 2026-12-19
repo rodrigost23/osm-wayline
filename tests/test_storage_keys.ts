@@ -2,7 +2,7 @@
 // "relatify." names are moved to "humpty." names (page code).
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { fakeStorage } from "./support/storage.mjs"
+import { fakeStorage } from "./support/storage.ts"
 
 // Loading the module moves what is in the global storages.
 const local = fakeStorage({ "relatify.osmAccessToken": "token", baseLayer: "OpenStreetMap" })

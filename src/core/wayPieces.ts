@@ -21,8 +21,8 @@ export type WayPiece = {
     oneway?: number
     roundabout?: boolean
     length?: number
-    turn_in_place_start?: boolean
-    turn_in_place_end?: boolean
+    turn_in_place_start?: boolean | undefined
+    turn_in_place_end?: boolean | undefined
 }
 
 // The loaded pieces: { id: piece }.

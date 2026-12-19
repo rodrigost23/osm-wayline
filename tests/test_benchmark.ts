@@ -1,14 +1,17 @@
 // The routing benchmark's own parts (tests/benchmark): reading a relation's
 // way members as a path, telling what became of a path, and measuring a
-// relation, on tiny made-up maps (see support/world.mjs). The benchmark
+// relation, on tiny made-up maps (see support/world.ts). The benchmark
 // itself needs recordings of real routes and is run by hand.
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createEngine } from "../src/engine/engine.ts"
 import { searchRoute } from "../src/engine/route.ts"
-import { mappedWalk, measureRelation, outcomeOf } from "./benchmark/measure.mjs"
-import { compare, summarize } from "./benchmark/run.mjs"
-import { PLATFORM, ROAD, ROUTE_TAGS, at, makeWorld } from "./support/world.mjs"
+import { mappedWalk, measureRelation, outcomeOf } from "./benchmark/measure.ts"
+import { compare, summarize } from "./benchmark/run.ts"
+import type { MappedWalk, Step } from "./benchmark/measure.ts"
+import type { Result, Run } from "./benchmark/run.ts"
+import type { WorldMap } from "./support/world.ts"
+import { PLATFORM, ROAD, ROUTE_TAGS, at, makeWorld } from "./support/world.ts"
 
 // A street running east along nodes 1-6, with a side street north from node 4
 // and another one south from node 3, as in test_route.mjs.
@@ -18,7 +21,7 @@ import { PLATFORM, ROAD, ROUTE_TAGS, at, makeWorld } from "./support/world.mjs"
 //   1 - 2 - 3 - 4 - 5 - 6
 //           |
 //           7
-const street = (wayMembers = [10, 11, 12], ways = {}) => ({
+const street = (wayMembers = [10, 11, 12], ways: WorldMap["ways"] = {}): WorldMap => ({
     nodes: { 1: at(0), 2: at(1), 3: at(2), 4: at(3), 5: at(4), 6: at(5), 7: at(2, -1), 8: at(3, 1), 101: at(1, -0.1), 102: at(4, -0.1) },
     nodeTags: { 101: PLATFORM("First"), 102: PLATFORM("Second") },
     ways: {
@@ -29,16 +32,16 @@ const street = (wayMembers = [10, 11, 12], ways = {}) => ({
         14: { nodes: [4, 8], tags: ROAD },
         ...ways,
     },
-    relations: { 1: { tags: ROUTE_TAGS, members: [["node", 101, "platform"], ["node", 102, "platform"], ...wayMembers.map((id) => ["way", id, ""])] } },
+    relations: { 1: { tags: ROUTE_TAGS, members: [["node", 101, "platform"], ["node", 102, "platform"], ...wayMembers.map((id): [string, number, string] => ["way", id, ""])] } },
 })
 
 // The relation's way members as a path, on the map as the engine loads it.
-const walkOf = async (definition) => {
+const walkOf = async (definition: WorldMap) => {
     const query = await createEngine({ transport: makeWorld(definition).transport }).call("query", { relationId: 1 })
-    const members = definition.relations[1].members.map(([type, ref, role]) => ({ type, ref, role }))
+    const members = definition.relations[1]!.members.map(([type, ref, role]) => ({ type, ref, role }))
     return mappedWalk(query.ways, members)
 }
-const steps = (walk) => walk.map(([wayId, forward]) => `${wayId}${forward ? "+" : "-"}`)
+const steps = (walk: MappedWalk["walk"]) => walk!.map(([wayId, forward]) => `${wayId}${forward ? "+" : "-"}`)
 
 test("way members in the order they are driven are a path", async () => {
     assert.deepEqual(steps((await walkOf(street())).walk), ["10+", "11+", "12+"])
@@ -56,7 +59,7 @@ test("a way that the editor cuts into pieces is its pieces, in the order driven"
     definition.nodes[9] = at(-1)
     assert.deepEqual(steps((await walkOf(definition)).walk), ["11+", "10_1_2+", "10_2_2+", "12+"])
 
-    definition.relations[1].members = [["way", 12, ""], ["way", 10, ""], ["way", 11, ""]]
+    definition.relations[1]!.members = [["way", 12, ""], ["way", 10, ""], ["way", 11, ""]]
     assert.deepEqual(steps((await walkOf(definition)).walk), ["12-", "10_2_2-", "10_1_2-", "11-"])
 })
 
@@ -100,7 +103,7 @@ test("way members that are not a path say why, and where", async () => {
 })
 
 test("what became of a path when ways were added", () => {
-    const path = (...list) => list.map((step) => [step.slice(0, -1), step.endsWith("+")])
+    const path = (...list: string[]): Step[] => list.map((step) => [step.slice(0, -1), step.endsWith("+")])
     const reference = path("10+", "11+", "12+")
     const added = new Set(["15"])
 
@@ -149,14 +152,14 @@ test("measuring with extra ways selected", async () => {
     const result = await measureRelation(1, makeWorld(definition).transport)
 
     assert.equal(result.path, "same")
-    assert.equal(result.extra.ways, 1)
+    assert.equal(result.extra!.ways, 1)
     // which outcome is for the search to decide: one search with the way, and
     // the same search again for "all"
-    const [[outcome, count], ...others] = Object.entries(result.extra.one)
+    const [[outcome, count], ...others] = Object.entries(result.extra!.one!) as [[string, number], ...[string, number][]]
     assert.equal(count, 1)
     assert.deepEqual(others, [])
     assert.ok(["unchanged", "alternative", "loop", "other"].includes(outcome), outcome)
-    assert.deepEqual(result.extra.all, { outcome, steps: result.extra.oneSteps })
+    assert.deepEqual(result.extra!.all, { outcome, steps: result.extra!.oneSteps })
 })
 
 test("measuring a relation whose members are not a path still searches, between the ends the editor picks", async () => {
@@ -197,7 +200,7 @@ test("a search is given up at the step limit, with the best path it has by then"
 })
 
 test("comparing two runs lists the relations that differ", () => {
-    const result = (overrides = {}) => ({
+    const result = (overrides: Partial<Record<keyof Result, unknown>> = {}) => ({
         id: 1,
         name: "Bus 1",
         mapped: "ok",
@@ -209,14 +212,14 @@ test("comparing two runs lists the relations that differ", () => {
         stopList: "same",
         extra: { ways: 2, one: { loop: 2 }, oneSteps: 600, all: { outcome: "loop", steps: 700 } },
         ...overrides,
-    })
-    const before = { limit: 1000, extraLimit: 100, results: { 1: result(), 2: result({ id: 2, name: "Bus 2" }), 3: result({ id: 3, name: "" }) } }
+    }) as Result
+    const before: Run = { limit: 1000, extraLimit: 100, results: { 1: result(), 2: result({ id: 2, name: "Bus 2" }), 3: result({ id: 3, name: "" }) } }
 
     assert.equal(compare(before, before), "0 relation(s) differ")
     // times, and steps that differ a little, are not differences
     assert.equal(compare(before, { ...before, results: { ...before.results, 1: result({ ms: 900, steps: 520 }) } }), "0 relation(s) differ")
 
-    const after = {
+    const after: Run = {
         ...before,
         results: {
             1: result({ steps: 90_000, extra: { ways: 2, one: { loop: 1, unchanged: 1 }, oneSteps: 600, all: { outcome: "unchanged", steps: 5000 } } }),

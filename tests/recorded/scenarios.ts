@@ -1,12 +1,13 @@
 // The recorded routes: a handful of real routes, run through the engine
-// with recorded network traffic (tests/fixtures, see run.mjs), and how their
+// with recorded network traffic (tests/fixtures, see run.ts), and how their
 // results are compared.
 import { existsSync } from "node:fs"
+import type { Engine, MethodName, MethodResult } from "../../src/engine/engine.ts"
 import { calcInput } from "../support/calcInput.ts"
-import { fixturePath } from "../support/recordings.mjs"
+import { fixturePath } from "../support/recordings.ts"
 
 // PTv2 routes used as test data: [relation id, description]
-export const RELATIONS = [
+export const RELATIONS: [relationId: number, description: string][] = [
     [6752443, "bus, Seattle"],
     [6833791, "bus, Seattle, short"],
     [5145486, "bus, Seattle, long"],
@@ -22,11 +23,11 @@ export const haveFixtures = () => RELATIONS.every(([relationId]) => existsSync(f
 // Shortens the route so that it ends part-way along an OSM way. Returns
 // [new stop way id, way ids to deselect]. The generated change then has to
 // split that way and update the other relations it belongs to.
-const pickTruncation = (calcResult) => {
+const pickTruncation = (calcResult: MethodResult<"calc_route">): [string, Set<string>] | null => {
     const path = calcResult.ways.map((w) => w.way.id)
     for (let k = Math.floor((path.length * 2) / 3); k < path.length - 1; k++) {
-        const current = path[k]
-        const following = path[k + 1]
+        const current = path[k]!
+        const following = path[k + 1]!
         if (!current.includes("_") || current.split("_")[0] !== following.split("_")[0]) continue
         const kept = new Set(path.slice(0, k + 1))
         const dropped = new Set(path.slice(k + 1).filter((id) => !kept.has(id)))
@@ -35,20 +36,21 @@ const pickTruncation = (calcResult) => {
     return null
 }
 
-const pickMergeTargets = (queryResult) => {
+const pickMergeTargets = (queryResult: MethodResult<"query">) => {
     const ids = Object.keys(queryResult.downloadTriggers).sort()
-    return ids.length > 0 ? queryResult.downloadTriggers[ids[0]] : null
+    return ids.length > 0 ? queryResult.downloadTriggers[ids[0]!] : null
 }
 
 // Runs every step for one relation. -> { results: { step: result } }
-export const runRelation = async (engine, relationId) => {
-    const results = {}
-    const call = async (name, method, model) => {
+export const runRelation = async (engine: Pick<Engine, "dispatch">, relationId: number) => {
+    // each step's result, or its error
+    const results: Record<string, any> = {}
+    const call = async (name: string, method: MethodName, model: any) => {
         const envelope = await engine.dispatch(method, model)
         results[name] = envelope.ok ? envelope.result : { error: `${envelope.error.status}: ${envelope.error.detail}` }
         return results[name]
     }
-    const failed = (result) => typeof result === "object" && "error" in result
+    const failed = (result: any): boolean => typeof result === "object" && "error" in result
 
     const q = await call("query", "query", { relationId })
     if (failed(q)) return { results }
@@ -71,32 +73,33 @@ export const runRelation = async (engine, relationId) => {
 
 // --- comparing results ---
 
-const sortConnected = (way) => ({ ...way, connectedTo: [...way.connectedTo].sort() })
-const byXY = (a, b) => a.x - b.x || a.y - b.y
-const stopKey = (c) => [c.platform?.type ?? "", c.platform?.id ?? "", c.stop?.type ?? "", c.stop?.id ?? ""].join("\n")
+const sortConnected = (way: { connectedTo: string[] }) => ({ ...way, connectedTo: [...way.connectedTo].sort() })
+const byXY = (a: { x: number; y: number }, b: { x: number; y: number }): number => a.x - b.x || a.y - b.y
+const stopKey = (c: { platform?: { type: string; id: string } | null; stop?: { type: string; id: string } | null }): string => [c.platform?.type ?? "", c.platform?.id ?? "", c.stop?.type ?? "", c.stop?.id ?? ""].join("\n")
 
 // Removes the differences that are expected from one run to the next: random
 // ids, and the order of things that have none.
-export const normalize = (name, value) => {
+// value: a step's result, as JSON
+export const normalize = (name: string, value: any): any => {
     if (value === null || value === undefined) return value
     if (typeof value === "object" && "error" in value && Object.keys(value).length === 1) return value
     if (name.startsWith("query") || name.startsWith("merge")) {
         return {
             ...value,
-            downloadHistory: { history: value.downloadHistory.history.map((cells) => [...cells].sort(byXY)) },
-            busStops: [...value.busStops].sort((a, b) => (stopKey(a) < stopKey(b) ? -1 : stopKey(a) > stopKey(b) ? 1 : 0)),
-            ways: Object.fromEntries(Object.entries(value.ways).map(([k, w]) => [k, sortConnected(w)])),
+            downloadHistory: { history: value.downloadHistory.history.map((cells: { x: number; y: number }[]) => [...cells].sort(byXY)) },
+            busStops: [...value.busStops].sort((a: any, b: any) => (stopKey(a) < stopKey(b) ? -1 : stopKey(a) > stopKey(b) ? 1 : 0)),
+            ways: Object.fromEntries(Object.entries(value.ways).map(([k, w]: [string, any]) => [k, sortConnected(w)])),
             startWay: sortConnected(value.startWay),
             stopWay: sortConnected(value.stopWay),
-            downloadTriggers: Object.fromEntries(Object.entries(value.downloadTriggers).map(([k, v]) => [k, [...v].sort(byXY)])),
+            downloadTriggers: Object.fromEntries(Object.entries(value.downloadTriggers).map(([k, v]: [string, any]) => [k, [...v].sort(byXY)])),
         }
     }
     if (name.startsWith("calc")) {
         return {
             ...value,
-            ways: value.ways.map((w) => ({ ...w, way: sortConnected(w.way) })),
+            ways: value.ways.map((w: any) => ({ ...w, way: sortConnected(w.way) })),
             extraWaysToUpdate: value.extraWaysToUpdate.map(sortConnected),
-            warnings: value.warnings.map((w) => ({ ...w, extra: [...w.extra].sort() })),
+            warnings: value.warnings.map((w: any) => ({ ...w, extra: [...w.extra].sort() })),
         }
     }
     if (name.startsWith("osc")) return value.replace(/generator="[^"]*"/, 'generator="X"')
@@ -105,12 +108,13 @@ export const normalize = (name, value) => {
 
 // Describes the first difference between two JSON values, or returns null.
 // floatTolerance is relative.
-export const firstDifference = (a, b, path = "", floatTolerance = 0) => {
+// a, b: JSON values
+export const firstDifference = (a: any, b: any, path = "", floatTolerance = 0): string | null => {
     if (typeof a === "number" && typeof b === "number") {
         if (a === b || Math.abs(a - b) <= floatTolerance * Math.max(Math.abs(a), Math.abs(b), 1)) return null
         return `${path}: ${a} != ${b}`
     }
-    const kind = (v) => (v === null ? "null" : Array.isArray(v) ? "array" : typeof v)
+    const kind = (v: unknown): string => (v === null ? "null" : Array.isArray(v) ? "array" : typeof v)
     if (kind(a) !== kind(b)) return `${path}: ${kind(a)} != ${kind(b)}`
     if (kind(a) === "array") {
         if (a.length !== b.length) return `${path}: length ${a.length} != ${b.length}`

@@ -24,7 +24,7 @@ import { cutForUpload } from "./cutWays.ts"
 import { baseWayId, splitElementId } from "./elementId.ts"
 import { ApiError, AssertionError, HttpStatusError, NetworkError, assert } from "./errors.ts"
 import { lengthAndMidpoint } from "./geo.ts"
-import type { Bbox, Cell, LatLng } from "./geo.ts"
+import type { Cell, LatLng } from "./geo.ts"
 import { fetchMemberStops } from "./memberStops.ts"
 import { fetchTransport, makeRequest } from "./net.ts"
 import type { Transport } from "./net.ts"
@@ -69,16 +69,16 @@ export type CalcRoute = BuiltRoute & { members: RelationMember[]; warnings: Warn
 
 // What calc_route takes (see calcInput.ts).
 export type CalcModel = {
-    relationId: number | string
+    relationId: number | string | null
     startWay: string
     stopWay: string
     ways: Map<string, GivenWay> | [string, GivenWay][] | Record<string, GivenWay>
     busStops: RouteStop[]
-    tags: Tags
+    tags: Tags | null
     loaded: { stops: string[]; ways: string[] }
     restrictions: TurnRestriction[]
     turnNodes: number[]
-    tagChanges?: TagChanges
+    tagChanges?: TagChanges | undefined
 }
 
 // An engine method, and the options of call().
@@ -281,7 +281,7 @@ export const createEngine = ({
     // { bounds: { minlat, minlon, maxlat, maxlon } }, no larger than
     // ROUTES_IN_BOX_MAX_SIDE either way.
     // -> { routes, masters, truncated, dataSource } (see summarizeRoutes)
-    const routes_in_view = async (model: { bounds: Bbox }) => {
+    const routes_in_view = async (model: { bounds?: Parameters<typeof checkedBox>[0] }) => {
         const bb = checkedBox(model.bounds)
         log("Searching for routes")
         const found = await timed("Searching for routes", () => source().queryRoutesInBox(bb))
@@ -463,8 +463,9 @@ export const createEngine = ({
         }
         stopIfCancelled()
 
-        // the tag changes, members and warnings are added below
-        const route = finalizeRoute(found, members, collections, model.tags) as CalcRoute
+        // the page gives the relation's tags; the tag changes, members and
+        // warnings are added below
+        const route = finalizeRoute(found, members, collections, model.tags as Tags) as CalcRoute
         if (Object.keys(tagChanges).length > 0) route.tagChanges = tagChanges
 
         // The leftover pieces, in the order given: every way that is not
@@ -581,7 +582,7 @@ export const createEngine = ({
         method: M,
         model: Parameters<Methods[M]>[0],
         options?: CallOptions,
-    ): Promise<{ ok: true; result: Awaited<ReturnType<Methods[M]>> } | { ok: false; error: ErrorDescription }> => {
+    ): Promise<{ ok: true; result: Awaited<ReturnType<Methods[M]>>; error?: undefined } | { ok: false; error: ErrorDescription; result?: undefined }> => {
         try {
             return { ok: true, result: await call(method, model, options) }
         } catch (error) {
@@ -592,3 +593,11 @@ export const createEngine = ({
 
     return { call, dispatch, clearCaches, source }
 }
+
+export type Engine = ReturnType<typeof createEngine>
+export type MethodName = Parameters<Engine["call"]>[0]
+// stands for an engine in the types below
+declare const anEngine: Engine
+// What an engine method takes and what it gives.
+export type MethodModel<M extends MethodName> = Parameters<typeof anEngine.call<M>>[1]
+export type MethodResult<M extends MethodName> = Awaited<ReturnType<typeof anEngine.call<M>>>

@@ -7,9 +7,9 @@ import type { Tags } from "../../src/engine/tags.ts"
 import type { TurnRestriction } from "../../src/engine/turnRestrictions.ts"
 
 // a result of the engine's query, with what is read here
-type QueryAnswer = {
-    ways: Record<string, InputWay>
-    busStops: InputCollection[]
+type QueryAnswer<Way extends InputWay, C extends InputCollection> = {
+    ways: Record<string, Way>
+    busStops: C[]
     startWay: InputWay
     stopWay: InputWay
     tags: Tags
@@ -17,9 +17,9 @@ type QueryAnswer = {
     turnNodes?: number[]
 }
 
-export const calcInput = (
+export const calcInput = <Way extends InputWay, C extends InputCollection>(
     relationId: number,
-    queryResult: QueryAnswer,
+    queryResult: QueryAnswer<Way, C>,
     { deselect = new Set<string>(), stopWay = null }: { deselect?: Set<string>; stopWay?: string | null } = {},
 ) =>
     buildCalcInput({

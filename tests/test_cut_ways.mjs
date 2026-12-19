@@ -9,7 +9,7 @@ import { createEngine } from "../src/engine/engine.ts"
 import { ringStart } from "../src/engine/relationBuilder.ts"
 import { parseXml } from "../src/engine/xml.ts"
 import { calcInput } from "./support/calcInput.ts"
-import { PLATFORM, ROAD, ROUTE_TAGS, at, makeWorld, memberList, wayIds } from "./support/world.mjs"
+import { PLATFORM, ROAD, ROUTE_TAGS, at, makeWorld, memberList, wayIds } from "./support/world.ts"
 
 // ---------- the rule, on piece numbers ----------
 

@@ -4,7 +4,7 @@
 // testdata-roundabouts.osm (a roundabout, a closed way, split by the route),
 // and testdata-roundabouts-lhd.osm (the same where traffic keeps to the left).
 // See src/engine/parentRelations.ts for what is supported, and
-// support/testMaps.mjs for how a case is run.
+// support/testMaps.ts for how a case is run.
 //
 // The maps are JOSM files: open them in JOSM to see each case, and their
 // *-after.osm files to see what the engine makes of them. The expectations
@@ -13,10 +13,13 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { WARNING_RELATION_INVALID, WARNING_RELATION_NOT_UPDATED } from "../src/engine/codes.ts"
-import { TEST_MAPS, afterUrl, buildAfterMap, loadMap, runCase, tagsOf } from "./support/testMaps.mjs"
+import { TEST_MAPS, afterUrl, buildAfterMap, loadMap, runCase, tagsOf } from "./support/testMaps.ts"
+import type { LatLng } from "../src/engine/geo.ts"
+import type { Tags } from "../src/engine/tags.ts"
+import type { TestMap, XmlElement } from "./support/testMaps.ts"
 
 // The ways of a case are named "W (Test 3)" and so on.
-const shortName = (tags) => tags.name.split(" ")[0]
+const shortName = (tags: Tags) => tags["name"]!.split(" ")[0]
 
 // Runs a case: its warnings, and the other relations in the change as
 // { label: [members] }. A way that is not split is its name ("X"). A piece of
@@ -25,45 +28,48 @@ const shortName = (tags) => tags.name.split(" ")[0]
 // middle ("R:w-s"); for any other the distance of its ends from the west end
 // of the way, in steps of the map's grid ("W:2-4" is the piece of W from M to E).
 const COMPASS = ["e", "ne", "n", "nw", "w", "sw", "s", "se"]
-const relationsAfter = async (map, testId) => {
+const relationsAfter = async (map: TestMap, testId: number | string) => {
     const { routeId, warnings, change } = await runCase(map, testId)
 
     const changedWays = new Map([...(change.modify.way ?? []), ...(change.create?.way ?? [])].map((way) => [Number(way["@id"]), way]))
-    const coords = (nodeId) => map.nodes[Number(nodeId)]
-    const pieceLabel = (piece) => {
-        const name = tagsOf(piece).name
-        const original = Object.values(map.ways).find((way) => way.tags.name === name) // the names are unique
-        const nodes = piece.nd.map((nd) => coords(nd["@ref"]))
+    const coords = (nodeId: number | string) => map.nodes[Number(nodeId)]!
+    const pieceLabel = (piece: XmlElement) => {
+        const name = tagsOf(piece)["name"]
+        const original = Object.values(map.ways).find((way) => way.tags["name"] === name)! // the names are unique
+        const nodes: LatLng[] = piece.nd.map((nd: XmlElement) => coords(nd["@ref"]))
         if (original.nodes[0] === original.nodes.at(-1)) {
             const ring = original.nodes.slice(1).map(coords)
-            const [lat0, lon0] = [0, 1].map((k) => ring.reduce((sum, c) => sum + c[k], 0) / ring.length)
-            const compass = ([lat, lon]) => COMPASS[(Math.round(Math.atan2(lat - lat0, lon - lon0) / (Math.PI / 4)) + 8) % 8]
-            return `${shortName(tagsOf(piece))}:${compass(nodes[0])}-${compass(nodes.at(-1))}`
+            const [lat0, lon0] = [0, 1].map((k) => ring.reduce((sum, c) => sum + c[k]!, 0) / ring.length) as [number, number]
+            const compass = ([lat, lon]: LatLng) => COMPASS[(Math.round(Math.atan2(lat - lat0, lon - lon0) / (Math.PI / 4)) + 8) % 8]
+            return `${shortName(tagsOf(piece))}:${compass(nodes[0]!)}-${compass(nodes.at(-1)!)}`
         }
         const westLon = Math.min(...original.nodes.map((n) => coords(n)[1]))
         const xs = nodes.map(([, lon]) => Math.round((lon - westLon) / 0.0012))
         return `${shortName(tagsOf(piece))}:${Math.min(...xs)}-${Math.max(...xs)}`
     }
-    const label = (member) => {
+    const label = (member: XmlElement) => {
         if (member["@type"] === "node") return "node"
         const id = Number(member["@ref"])
         const way = changedWays.get(id)
-        if (!way) return map.ways[id].tags.name ? shortName(map.ways[id].tags) : "way"
+        if (!way) return map.ways[id]!.tags["name"] ? shortName(map.ways[id]!.tags) : "way"
         return pieceLabel(way)
     }
 
-    const relations = {}
+    const relations: Record<string, string[]> = {}
     for (const relation of change.modify.relation) {
         if (relation["@id"] === routeId) continue
-        relations[map.relations[relation["@id"]].tags._test_label] = relation.member.map((m) => `${m["@role"] || "-"}:${label(m)}`)
+        relations[map.relations[relation["@id"]]!.tags["_test_label"]!] = relation.member.map((m: XmlElement) => `${m["@role"] || "-"}:${label(m)}`)
     }
     return { warnings, relations }
 }
 
 // What each case should give: the members of each changed relation, by its
 // _test_label. A relation that is not listed must not be in the change.
+// A case: what it is, and the warning and the other relations it gives.
+type Expected = { title: string; warning?: string; relations?: Record<string, string[]> }
+
 const EAST = ["from:W:2-4", "via:node", "to:X"]
-const SUPPORTED = {
+const SUPPORTED: Record<string, Expected> = {
     1: { title: "from way split, from piece is new", relations: { A: EAST } },
     2: { title: "from way split, from piece keeps the id", relations: {} },
     3: { title: "to way split", relations: { A: ["from:X", "via:node", "to:W:2-4"] } },
@@ -100,7 +106,7 @@ const SUPPORTED = {
     20: { title: "tunnel with a junction inside", relations: { A: ["through:W:0-2", "through:W:2-4", "through:Y", "portal:node", "portal:node"] } },
 }
 
-const supportedMap = loadMap(TEST_MAPS[0]).map
+const supportedMap = loadMap(TEST_MAPS[0]!).map
 for (const [testId, expected] of Object.entries(SUPPORTED)) {
     test(`supported ${testId}: ${expected.title}`, async () => {
         const { warnings, relations } = await relationsAfter(supportedMap, testId)
@@ -113,7 +119,7 @@ for (const [testId, expected] of Object.entries(SUPPORTED)) {
 // is left out of the change.
 const INVALID = WARNING_RELATION_INVALID
 const NOT_UPDATED = WARNING_RELATION_NOT_UPDATED
-const UNSUPPORTED = {
+const UNSUPPORTED: Record<string, Expected> = {
     1: { title: "from way does not reach the via node", warning: INVALID, relations: { B: EAST } },
     2: { title: "to way does not reach the via node", warning: INVALID },
     3: { title: "no via member", warning: INVALID },
@@ -134,7 +140,7 @@ const UNSUPPORTED = {
     18: { title: "restriction of one member", warning: INVALID },
 }
 
-const invalidMap = loadMap(TEST_MAPS[1]).map
+const invalidMap = loadMap(TEST_MAPS[1]!).map
 for (const [testId, expected] of Object.entries(UNSUPPORTED)) {
     test(`not updated ${testId}: ${expected.title}`, async () => {
         const { warnings, relations } = await relationsAfter(invalidMap, testId)
@@ -146,19 +152,19 @@ for (const [testId, expected] of Object.entries(UNSUPPORTED)) {
 test("the warnings stop the route from being finished, and uploading refuses", async () => {
     const { engine, routeId, calculated, query } = await runCase(invalidMap, 1, { change: false })
     const warning = calculated.warnings.find((w) => w.code === WARNING_RELATION_INVALID)
-    assert.equal(warning.severity, 1) // high
-    assert.match(warning.message, /restriction \d+, which is broken: the from way \d+ does not start or end at the via node/)
+    assert.equal(warning!.severity, 1) // high
+    assert.match(warning!.message, /restriction \d+, which is broken: the from way \d+ does not start or end at the via node/)
 
     await assert.rejects(
         engine.call("upload_osm", { relationId: Number(routeId), route: calculated, tags: query.tags, accessToken: "token" }),
-        (error) => error.code === "relations_not_updated" && error.element.type === "relation",
+        (error: { code: string; element: { type: string } }) => error.code === "relations_not_updated" && error.element.type === "relation",
     )
 })
 
 // A roundabout split by the route: closed ways. Here the relation labelled A
 // (and B) is updated, or left out with a warning.
-const ROUND = (...pieces) => pieces.map((piece) => `-:R:${piece}`)
-const ROUNDABOUTS = {
+const ROUND = (...pieces: string[]) => pieces.map((piece) => `-:R:${piece}`)
+const ROUNDABOUTS: Record<string, Expected> = {
     1: { title: "another route through the roundabout", relations: { A: ["-:V", ...ROUND("w-e", "e-w"), "-:Z"] } },
     2: { title: "roundabout drawn from another arm", relations: { A: ["-:V", ...ROUND("w-e", "e-n", "n-w"), "-:Z"] } },
     3: { title: "roundabout drawn from a node between arms", relations: { A: ["-:V", ...ROUND("w-e", "e-nw", "nw-w"), "-:Z"] } },
@@ -181,11 +187,11 @@ const ROUNDABOUTS = {
 // The left-hand traffic map is the same, mirrored north to south: its
 // roundabouts are drawn clockwise, the routes go round them clockwise, and the
 // arm N is the south arm Y.
-const MIRROR = { n: "s", s: "n", ne: "se", se: "ne", nw: "sw", sw: "nw", N: "Y", Y: "N" }
-const mirrored = (label) => label.replace(/(?<=[-:])(ne|se|nw|sw|n|s|N|Y)(?=-|$)/g, (point) => MIRROR[point])
+const MIRROR: Record<string, string> = { n: "s", s: "n", ne: "se", se: "ne", nw: "sw", sw: "nw", N: "Y", Y: "N" }
+const mirrored = (label: string) => label.replace(/(?<=[-:])(ne|se|nw|sw|n|s|N|Y)(?=-|$)/g, (point) => MIRROR[point]!)
 
 for (const [index, lhd] of [false, true].entries()) {
-    const map = loadMap(TEST_MAPS[2 + index]).map
+    const map = loadMap(TEST_MAPS[2 + index]!).map
     for (const [testId, expected] of Object.entries(ROUNDABOUTS)) {
         const relations = Object.fromEntries(Object.entries(expected.relations ?? {}).map(([label, members]) => [label, lhd ? members.map(mirrored) : members]))
         test(`roundabout${lhd ? ", left-hand traffic," : ""} ${testId}: ${expected.title}`, async () => {
@@ -198,7 +204,7 @@ for (const [index, lhd] of [false, true].entries()) {
 
 for (const url of TEST_MAPS) {
     const name = url.pathname.split("/").at(-1)
-    test(`${name.replace(/\.osm$/, "-after.osm")} is what the engine makes of ${name}`, async () => {
+    test(`${name!.replace(/\.osm$/, "-after.osm")} is what the engine makes of ${name}`, async () => {
         const stored = readFileSync(afterUrl(url), "utf8").replace(/\r\n/g, "\n")
         assert.equal(stored, await buildAfterMap(url), "out of date: run node tools/build-after-maps.mjs and review the difference")
     })

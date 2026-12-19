@@ -8,15 +8,19 @@ import { createEngine } from "../src/engine/engine.ts"
 import { Overpass, buildQuery, isBusElement } from "../src/engine/overpass.ts"
 import { buildStopCollections, stopFromData } from "../src/engine/stops.ts"
 import { calcInput } from "./support/calcInput.ts"
-import { LAT, LON, ROUTE_TAGS, SOURCES, at, makeWorld } from "./support/world.mjs"
+import type { LatLng } from "../src/engine/geo.ts"
+import type { Collection, Stop } from "../src/engine/stops.ts"
+import type { Tags } from "../src/engine/tags.ts"
+import type { SourceSettings, WorldMap } from "./support/world.ts"
+import { LAT, LON, ROUTE_TAGS, SOURCES, at, makeWorld } from "./support/world.ts"
 
 const PLATFORM = { public_transport: "platform" }
 const POSITION = { public_transport: "stop_position" }
-const STOP = (name) => ({ highway: "bus_stop", ...PLATFORM, name })
+const STOP = (name: string): Tags => ({ highway: "bus_stop", ...PLATFORM, name })
 
 // A street along nodes 1-6, with the relation's stops 101 and 103 at its
 // ends, and between them stops that are not the relation's.
-const street = (nodes, nodeTags, members = []) => ({
+const street = (nodes: WorldMap["nodes"], nodeTags: Record<string, Tags>, members: WorldMap["relations"][string]["members"] = []): WorldMap => ({
     nodes: { 1: at(0), 2: at(1), 3: at(2), 4: at(3), 5: at(4), 6: at(5), 101: at(0, -0.1), 103: at(5, -0.1), ...nodes },
     nodeTags: { 101: STOP("First"), 103: STOP("Last"), ...nodeTags },
     ways: { 10: { nodes: [1, 2, 3, 4, 5, 6], tags: { highway: "residential" } } },
@@ -25,13 +29,13 @@ const street = (nodes, nodeTags, members = []) => ({
     },
 })
 
-const load = async (definition, settings = {}) => {
+const load = async (definition: WorldMap, settings: SourceSettings = {}) => {
     const engine = createEngine({ transport: makeWorld(definition).transport })
     await engine.call("configure", { overpassUrls: ["https://overpass.example/api/interpreter"], ...settings })
     return { engine, query: await engine.call("query", { relationId: 1 }) }
 }
-const keyOf = (element) => (element ? `${element.type}/${element.id}` : "-")
-const pairsOf = (collections) => collections.map((c) => `${keyOf(c.platform)}+${keyOf(c.stop)}`).sort()
+const keyOf = (element: Stop | null) => (element ? `${element.type}/${element.id}` : "-")
+const pairsOf = (collections: Collection[]) => collections.map((c) => `${keyOf(c.platform)}+${keyOf(c.stop)}`).sort()
 
 for (const [source, settings] of SOURCES) {
     test(`${source}: unnamed stops, and platforms without a highway tag, are loaded and can be put on the route`, async () => {
@@ -78,10 +82,16 @@ test("a stop for buses, or for nothing else, is a bus route's", () => {
         assert.equal(isBusElement(tags), false, JSON.stringify(tags))
 })
 
+// _queryRelation as this test calls it, with no member ways
+type WithoutMemberWays = {
+    _queryRelation(...args: DropLast<Parameters<Overpass["_queryRelation"]>>): ReturnType<Overpass["_queryRelation"]>
+}
+type DropLast<T extends unknown[]> = T extends [...infer Rest, unknown] ? Rest : never
+
 test("a stop without a name of its own keeps the name of its stop area", async () => {
     const [lat, lon] = at(0)
-    const node = (id, tags) => ({ type: "node", id, lat, lon, tags })
-    const source = new Overpass(async () => assert.fail("no request is expected"))
+    const node = (id: number, tags?: Tags) => ({ type: "node", id, lat, lon, tags })
+    const source = new Overpass(async () => assert.fail("no request is expected")) as Overpass & WithoutMemberWays
     source._queryRelationHistory = async () => [
         [
             [{ type: "way", id: 10, nodes: [1, 2], tags: { highway: "residential" } }],
@@ -97,13 +107,13 @@ test("a stop without a name of its own keeps the name of its stop area", async (
     ]
     const { stopCollections } = await source._queryRelation(1, null, [{ x: 0, y: 0 }], "bus", async () => [])
     assert.deepEqual(
-        stopCollections.map((c) => c.stop.name),
+        stopCollections.map((c) => c.stop!.name),
         ["Area"],
     )
 })
 
 test("unnamed stops are paired one to one, the nearest first, and none is left out", () => {
-    const stop = (id, tags, [lat, lon]) => stopFromData({ type: "node", id, lat, lon, tags })
+    const stop = (id: number, tags: Tags, [lat, lon]: LatLng) => stopFromData({ type: "node", id, lat, lon, tags })
     const stops = [
         stop(1, PLATFORM, at(0, -0.05)),
         stop(2, PLATFORM, at(0, 0.08)),
@@ -118,7 +128,7 @@ test("unnamed stops are paired one to one, the nearest first, and none is left o
 })
 
 // metres east and north of a corner
-const nearCorner = (east, north) => [LAT + north / 111_320, LON + east / 75_060]
+const nearCorner = (east: number, north: number): LatLng => [LAT + north / 111_320, LON + east / 75_060]
 
 // https://github.com/watmildon/humPTy-osm/issues/29, relation 16256011: the
 // stops on Franklin Street at Greenpoint Avenue are named "Franklin Street &
@@ -126,7 +136,7 @@ const nearCorner = (east, north) => [LAT + north / 111_320, LON + east / 75_060]
 // Avenue & Franklin Street". The platforms carry a number, the stop positions
 // do not, and the names match whatever the order of their words.
 test("stops named after the same two streets, in the other order, are not paired across the corner", () => {
-    const stop = (id, tags, latLng) => stopFromData({ type: "node", id, lat: latLng[0], lon: latLng[1], tags })
+    const stop = (id: number, tags: Tags, latLng: LatLng) => stopFromData({ type: "node", id, lat: latLng[0], lon: latLng[1], tags })
     const franklin = "Franklin Street & Greenpoint Avenue"
     const greenpoint = "Greenpoint Avenue & Franklin Street"
     const stops = [
@@ -147,7 +157,7 @@ test("stops named after the same two streets, in the other order, are not paired
 })
 
 test("the order of the words still does not matter where no name has them in the same order", () => {
-    const stop = (id, tags, latLng) => stopFromData({ type: "node", id, lat: latLng[0], lon: latLng[1], tags })
+    const stop = (id: number, tags: Tags, latLng: LatLng) => stopFromData({ type: "node", id, lat: latLng[0], lon: latLng[1], tags })
     const stops = [
         stop(1, { ...STOP("Franklin Street & Greenpoint Avenue"), ref: "901308" }, nearCorner(6, 25)),
         stop(2, { ...POSITION, name: "Greenpoint Avenue & Franklin Street" }, nearCorner(0, 25)),
@@ -157,7 +167,7 @@ test("the order of the words still does not matter where no name has them in the
 
 test("a stop position goes with the platform of its own name, not with a station-wide one", () => {
     // modelled on Annecy Gare routière (platform 495067457, stop position 5650325908)
-    const stop = (id, tags, east, north) => stopFromData({ type: "node", id, lat: 45.9015 + north / 111_320, lon: 6.1197 + east / 77_550, tags })
+    const stop = (id: number, tags: Tags, east: number, north: number) => stopFromData({ type: "node", id, lat: 45.9015 + north / 111_320, lon: 6.1197 + east / 77_550, tags })
     const name = "Annecy Gare routière"
     const stops = [stop(300, { ...STOP("Gare Routière"), ref: "gare routière" }, 50, 20)]
     for (let bay = 1; bay <= 12; bay++) {
