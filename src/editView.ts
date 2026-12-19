@@ -229,8 +229,12 @@ const showWarningCount = (count: number, severity: number) => {
 // Takes ways off the route, except its first and last way: the unused ways
 // of a warning.
 const removeUnusedWays = (wayIds: (string | number)[]) => {
+    // the warning comes with a route, which has a start and an end
+    const loaded = session.loaded()
+    const { startWay, stopWay } = session
+    if (!loaded || !startWay || !stopWay) throw new Error("Unused ways are taken off the route, but it has no start or end")
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const pieces = wayIds.filter((wayId) => wayId !== session.startWay!.id && wayId !== session.stopWay!.id).map((wayId) => session.ways![wayId]!)
+    const pieces = wayIds.filter((wayId) => wayId !== startWay.id && wayId !== stopWay.id).map((wayId) => loaded.ways[wayId]!)
     session.commit(waysEntry(pieces.length === 1 ? "Deselect unused way" : `Deselect ${pieces.length} unused ways`, pieces, false))
 }
 
@@ -248,8 +252,9 @@ const SHOW_ME = '<button class="btn primary btn-primary">Show me</button>'
 
 // Shows a loaded way at an OpenStreetMap zoom level; nothing when it is not loaded.
 const showWay = (wayId: string | number, osmZoom: number) => {
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const way = session.ways![wayId]
+    const loaded = session.loaded()
+    if (!loaded) throw new Error(`Way ${wayId} is to be shown, but no relation is loaded`)
+    const way = loaded.ways[wayId]
     if (way) showOnMap(way.midpoint, osmZoom)
 }
 
@@ -277,8 +282,9 @@ const processRouteWarnings = (data: RouteWarnings) => {
                 // show me
                 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 const wayId = warning.extra[0]!
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                const way = session.ways![wayId]
+                const loaded = session.loaded()
+                if (!loaded) throw new Error(`Way ${wayId} is to be shown, but no relation is loaded`)
+                const way = loaded.ways[wayId]
                 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 showOnMap(way!.midpoint, 19)
             }
@@ -305,8 +311,10 @@ const processRouteWarnings = (data: RouteWarnings) => {
 
             // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             child.querySelector<HTMLElement>("button.secondary")!.onclick = () => {
+                const loaded = session.loaded()
+                if (!loaded) throw new Error("The route is to end or start at a way, but no relation is loaded")
                 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                const way = session.ways![warning.extra[0]!]
+                const way = loaded.ways[warning.extra[0]!]
                 if (!way) return
                 if (atEnd) session.commit(endpointEntry("Set end", "stop", session.stopWay, way))
                 else session.commit(endpointEntry("Set start", "start", session.startWay, way))
@@ -343,12 +351,13 @@ const processRouteWarnings = (data: RouteWarnings) => {
                 // known by, with its type ("node/104"), as a node and a way
                 // can have the same number
                 const stopKey = warning.extra[0]
-                // TODO(ts-migration): core's stop types and the engine's disagree (ids are numbers in one, text in the other), so they are cast; a value is asserted not to be null or undefined, not checked
-                const stop = session.stops!.find((c) => typedId(bestOf(c as never)) === stopKey)
+                const loaded = session.loaded()
+                if (!loaded) throw new Error(`Stop ${stopKey} is to be shown, but no relation is loaded`)
+                // TODO(ts-migration): core's stop types and the engine's disagree (ids are numbers in one, text in the other), so they are cast
+                const stop = loaded.stops.find((c) => typedId(bestOf(c as never)) === stopKey)
 
                 // where its pin is
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                if (stop) showOnMap(pinPlacer(session.stops!)(stop), 19)
+                if (stop) showOnMap(pinPlacer(loaded.stops)(stop), 19)
             }
 
             editWarnings.appendChild(child)

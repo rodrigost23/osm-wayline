@@ -244,9 +244,10 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
             e.stopPropagation()
             // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
             if ((e.target as Element).closest("a")) return
+            const loaded = session.loaded()
+            if (!loaded) throw new Error("A stop of the route is shown, but no relation is loaded")
             // where its pin is, placed among all the stops as on the map
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            slideTo(pinPlacer(session.stops!)(data.busStops[index]), 17)
+            slideTo(pinPlacer(loaded.stops)(data.busStops[index]), 17)
         }
     }
 }
@@ -343,8 +344,10 @@ let uploading = false
 
 // A route can be uploaded once it is calculated and the other relations of
 // the ways it splits are checked.
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const routeReady = () => Boolean(session.route) && session.route!.relationCheck !== "pending"
+const routeReady = () => {
+    const route = session.route
+    return route !== null && route.relationCheck !== "pending"
+}
 
 // Uploading needs an OpenStreetMap login; everything else works without one.
 export const updateUploadButton = (): void => {
@@ -379,17 +382,18 @@ submitUploadBtn.onclick = () => {
     // no route of what is on the screen: nothing to upload
     if (!routeReady() || uploading) return
 
+    // a route is only calculated for a loaded relation
     const uploadRelationId = session.relationId
+    const loaded = session.loaded()
+    if (uploadRelationId === null || !loaded) throw new Error("There is a route, but no relation is loaded")
     const uploadEpoch = session.epoch
     setUploading(true)
 
     call("upload_osm", {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        relationId: uploadRelationId!,
+        relationId: uploadRelationId,
         // TODO(ts-migration): the session's route type is looser than the engine's CalcRoute, so it is cast
         route: session.route as CalcRoute,
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        tags: session.tags!,
+        tags: loaded.tags,
         relationVersion: session.baseVersion,
         accessToken: getAccessToken(),
     })

@@ -10,17 +10,18 @@ import type { CalcRoute, MethodModel } from "./engine/engine.ts"
 export const downloadOsmChange = (button: HTMLButtonElement): void => {
     if (!session.route) return
 
+    // a route is only calculated for a loaded relation
+    const relationId = session.relationId
+    const loaded = session.loaded()
+    if (relationId === null || !loaded) throw new Error("There is a route, but no relation is loaded")
+
     button.disabled = true
 
-    const relationId = session.relationId
-
     call("download_osm_change", {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        relationId: relationId!,
+        relationId: relationId,
         // TODO(ts-migration): the session's route type is looser than the engine's CalcRoute, so it is cast
         route: session.route as CalcRoute,
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        tags: session.tags!,
+        tags: loaded.tags,
         relationVersion: session.baseVersion,
     // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
     } as MethodModel<"download_osm_change">)

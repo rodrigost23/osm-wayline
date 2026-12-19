@@ -24,8 +24,9 @@ const toggleBtn = byId("edit-tags-toggle", HTMLElement)
 
 let editing = false
 
-// A row of the table and what brings it up to date with its tag.
-type RowView = { row: HTMLTableRowElement; update: (row: TagRow) => void }
+// A row of the table and what brings it up to date with its tag. needed: the
+// tags are being edited, and this one cannot be taken off.
+type RowView = { row: HTMLTableRowElement; update: (row: TagRow, needed: boolean) => void }
 
 const showProblem = (problem: string | null): void => {
     problemElement.innerText = problem ?? ""
@@ -34,13 +35,13 @@ const showProblem = (problem: string | null): void => {
 
 // Gives the tag a value, or takes it off (null). Returns whether it could.
 const setTag = (key: string, value: string | null): boolean => {
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const problem = tagChangeProblem(session.tags!, key, value)
+    const loaded = session.loaded()
+    if (!loaded) throw new Error(`The tag ${key} is set, but no relation is loaded`)
+    const problem = tagChangeProblem(loaded.tags, key, value)
     showProblem(problem)
     if (problem) return false
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const verb = value === null ? "Remove" : tagValue(session.tags!, key) === null ? "Add" : "Change"
+    const verb = value === null ? "Remove" : tagValue(loaded.tags, key) === null ? "Add" : "Change"
     // TODO(ts-migration): tagEntry wants relation tags that are not null, which the session type does not promise
     session.commit(tagEntry(`${verb} tag ${key}`, key, value, session as { relationTags: Tags; tagChanges: TagChanges }))
     return true
@@ -89,15 +90,16 @@ const createRow = (key: string): RowView => {
         else input.value = value
     }
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    button.onclick = () => setTag(key, tagValue(session.tags!, key) === null ? tagValue(session.relationTags!, key) : null)
+    button.onclick = () => {
+        const loaded = session.loaded()
+        if (!loaded) throw new Error(`The tag ${key} is changed, but no relation is loaded`)
+        return setTag(key, tagValue(loaded.tags, key) === null ? tagValue(loaded.relationTags, key) : null)
+    }
 
     let shown: string | null = null // the value in the input, so that what is being typed is left alone
-    const update = ({ value, original: before }: TagRow): void => {
+    const update = ({ value, original: before }: TagRow, needed: boolean): void => {
         const empty = value === null && before === null // a field to fill in
         const removed = value === null && !empty
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const needed = editing && isNeededTag(session.tags!, key)
         row.className = empty ? "tag-empty" : removed ? "tag-removed" : value !== before ? "tag-changed" : ""
         // while editing, the standard tags stand out, and those to leave alone are greyed
         const standard = STANDARD_KEYS.includes(key)
@@ -130,10 +132,11 @@ let shownRows: Map<string, RowView> = new Map() // key -> { row, update }
 
 // Rows that stay are kept, not made again: one of them may have the focus.
 const render = () => {
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const all = session.tags ? tagRows(session.relationTags!, session.tags) : []
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const rows = editing ? editRows(all, session.tags!) : summaryRows(all)
+    const loaded = session.loaded()
+    // the tags are edited only while a relation is loaded
+    if (editing && !loaded) throw new Error("The tags are edited, but no relation is loaded")
+    const all = loaded ? tagRows(loaded.relationTags, loaded.tags) : []
+    const rows = loaded && editing ? editRows(all, loaded.tags) : summaryRows(all)
     const before = shownRows
     shownRows = new Map<string, RowView>(rows.map(({ key }) => [key, before.get(key) ?? createRow(key)]))
 
@@ -142,11 +145,11 @@ const render = () => {
     // it keeps the focus.
     const wanted: Element[] = []
     for (const row of rows) {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (editing && isNeededTag(session.tags!, row.key) && !wanted.includes(addRow)) wanted.push(addRow)
+        const needed = loaded !== null && editing && isNeededTag(loaded.tags, row.key)
+        if (needed && !wanted.includes(addRow)) wanted.push(addRow)
         const view = shownRows.get(row.key)
         if (!view) throw new Error(`The tag ${row.key} has no row`)
-        view.update(row)
+        view.update(row, needed)
         wanted.push(view.row)
     }
 

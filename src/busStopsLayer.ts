@@ -47,9 +47,10 @@ const STOP_WARNINGS = [WARNING_STOPS_FAR_AWAY, WARNING_STOPS_NOT_REACHED]
 let warnedIds: Set<string> = new Set()
 
 // Each stop pin has a ring when it is checked off, and another when a warning names it.
-const withRings = (shownStop: ShownStop) => {
+// stops: the session's, which the shown stops index.
+const withRings = (stops: StopCollection[]) => (shownStop: ShownStop) => {
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const collection = session.stops![shownStop.index]!
+    const collection = stops[shownStop.index]!
     // TODO(ts-migration): core's stop types and the engine's disagree (ids are numbers in one, text in the other), so they are cast
     const elements = [collection.platform, collection.stop].filter(Boolean) as StopElement[]
     return {
@@ -60,17 +61,19 @@ const withRings = (shownStop: ShownStop) => {
 }
 
 // Under the name that shows when a stop is pointed at, the lines that serve it.
-const withRouteRefs = <S extends ShownStop>(shownStop: S) => ({
+// stops: as for withRings.
+const withRouteRefs = (stops: StopCollection[]) => <S extends ShownStop>(shownStop: S) => ({
     ...shownStop,
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    name: shownStop.name + routeRefsHtml(session.stops![shownStop.index]!, session.tags?.["ref"]),
+    name: shownStop.name + routeRefsHtml(stops[shownStop.index]!, session.tags?.["ref"]),
 })
 
 // What tells a platform from a stop position on the map, and a pair's line and circle.
-const withPair = <S extends ShownStop>(shownStop: S) => ({
+// stops: as for withRings.
+const withPair = (stops: StopCollection[]) => <S extends ShownStop>(shownStop: S) => ({
     ...shownStop,
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    ...pairDrawing(session.stops![shownStop.index]!, shownStop.latLng),
+    ...pairDrawing(stops[shownStop.index]!, shownStop.latLng),
 })
 
 // Shown are the member stops, and the others near a member way.
@@ -79,7 +82,8 @@ const draw = () => {
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         surroundings!.search({ minX: latLng[0], minY: latLng[1], maxX: latLng[0], maxY: latLng[1] }).length > 0
 
-    const shown = session.stops && surroundings ? visibleStops(session.stops, isNearRoute).map(withRings).map(withRouteRefs).map(withPair) : []
+    const stops = session.stops
+    const shown = stops && surroundings ? visibleStops(stops, isNearRoute).map(withRings(stops)).map(withRouteRefs(stops)).map(withPair(stops)) : []
 
     // the pins show the vehicle of the route: route=bus, trolleybus or tram
     showStops(shown, stopKindOf(session.tags))
@@ -279,22 +283,20 @@ setMapHandlers({
         const clicked = session.stops?.[index]
         if (pending && clicked) return finishPick(pending, clicked, part)
 
+        // a stop is found only where its collection is (see stopAt)
         const stop = stopAt(index)
-        if (!stop) return
+        if (!stop || !clicked) return
 
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const collection = session.stops![index]!
         const member = !stop.member
-        session.commit(stopEntry(`${member ? "Add" : "Remove"} ${stopLabel(collection)}`, collection, member))
+        session.commit(stopEntry(`${member ? "Add" : "Remove"} ${stopLabel(clicked)}`, clicked, member))
     },
     stopContextMenu: (index: number, latLng: LatLng) => {
         setPending(null)
         const stop = stopAt(index)
-        if (!stop) return
+        const collection = session.stops?.[index]
+        if (!stop || !collection) return
 
         // a stop on the route offers the choice of entry and exit
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const collection = session.stops![index]!
         const entryExit = isStopMember(collection)
             ? {
                   choice: entryExitOf(collection),

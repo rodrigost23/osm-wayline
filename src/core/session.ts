@@ -113,6 +113,21 @@ export type SessionEvents = {
 
 type Listener<E extends keyof SessionEvents> = (detail: SessionEvents[E]) => void
 
+// The parts of the session that a loaded relation always has: they are set
+// together when a relation is loaded, and are all null when none is (see
+// loaded()). The start and the end of the route, the route and the relation's
+// ID are not among them: each can be missing while a relation is loaded.
+export type Loaded = {
+    // the relation's tags as they are on OpenStreetMap
+    relationTags: Record<string, string>
+    // the same, with the user's changes made
+    tags: Record<string, string>
+    ways: Ways
+    stops: StopCollection[]
+    // the stops as the engine paired them, without the user's pairs
+    baseStops: StopCollection[]
+}
+
 // The turn-round points of a query result or a draft, or null where it has none.
 const turnNodesOf = (list: unknown): number[] | null => (Array.isArray(list) ? list.filter(Number.isSafeInteger) : null)
 
@@ -186,16 +201,16 @@ export const createSession = () => {
     const history = createHistory({ onChange: () => emit("history") })
 
     const currentTagChanges = () => effectiveTagChanges(relationTags ?? {}, Object.fromEntries(tagChanges))
-    // called once a relation's tags are loaded
-    const updateTags = () => {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        tags = applyTagChanges(relationTags!, currentTagChanges())
+    // called once a relation's tags are loaded, with those tags
+    const updateTags = (loadedTags: Record<string, string>) => {
+        tags = applyTagChanges(loadedTags, currentTagChanges())
     }
     // There are changes only to the tags of a loaded relation.
     const currentName = () => {
         const changes = currentTagChanges()
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        return Object.hasOwn(changes, "name") || Object.hasOwn(changes, "ref") ? nameOrRefOf(tags!) : nameOrRef
+        if (!Object.hasOwn(changes, "name") && !Object.hasOwn(changes, "ref")) return nameOrRef
+        if (tags === null) throw new Error("The name of the relation is changed, but no relation is loaded")
+        return nameOrRefOf(tags)
     }
 
     // What the route was calculated from has changed: the route goes. Called
@@ -260,7 +275,10 @@ export const createSession = () => {
             if (change) tagChanges.set(key, change.value)
             else tagChanges.delete(key)
         }
-        if (changes.tags?.length) updateTags()
+        if (changes.tags?.length) {
+            if (relationTags === null) throw new Error("The tags are changed, but no relation is loaded")
+            updateTags(relationTags)
+        }
 
         for (const [key, change] of changes.memberFixes ?? []) {
             if (change) memberFixes.set(key, change.to)
@@ -285,6 +303,12 @@ export const createSession = () => {
 
         get relationId() {
             return relationId
+        },
+        // The parts of the loaded relation, or null when no relation is
+        // loaded. They are read as they are now: a change can replace them.
+        loaded(): Loaded | null {
+            if (relationTags === null || tags === null || ways === null || stops === null || baseStops === null) return null
+            return { relationTags, tags, ways, stops, baseStops }
         },
         // the relation's tags, with the user's changes made
         get tags() {
@@ -397,7 +421,7 @@ export const createSession = () => {
             relationTags = data.tags
             if (draft) tagChanges = new Map(tagChangesOf(draft.tagChanges))
             else if (!merge) tagChanges = new Map()
-            updateTags()
+            updateTags(data.tags)
 
             // The start and the end of the route. One whose piece is gone
             // moves to the new piece covering most of it, and when there is
