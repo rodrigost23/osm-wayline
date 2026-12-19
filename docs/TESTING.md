@@ -18,12 +18,12 @@ are of these kinds:
 | Kind | Where to start |
 |---|---|
 | The engine's building blocks: spatial search, assignment, name matching, grid arithmetic, XML | `test_spatial.ts`, `test_text.ts` |
-| The engine's methods with a fake network: both download sources, Overpass failover, error messages, the upload sequence | `test_engine_api.mjs`, `test_postpass.mjs` |
+| The engine's methods with a fake network: both download sources, Overpass failover, error messages, the upload sequence | `test_engine_api.ts`, `test_postpass.ts` |
 | Finding routes in a box, from both download sources | `test_routes_in_view.ts` |
-| A route on a tiny made-up map: loading, routing, members, roles, warnings and the osmChange. Larger subjects have files of their own, such as how ways are cut, the relation's own members, light rail and the driving side | `test_route.mjs` |
+| A route on a tiny made-up map: loading, routing, members, roles, warnings and the osmChange. Larger subjects have files of their own, such as how ways are cut, the relation's own members, light rail and the driving side | `test_route.ts` |
 | The other relations of a way the route splits, on the [test maps](#test-maps) | `test_restrictions.ts` |
-| Turn restrictions and the route: which hold for a bus, reading them from the download, and what the search and the warnings make of them | `test_turn_restrictions.mjs` |
-| Editing the relation's tags, from the change to the change file | `test_tags.mjs` |
+| Turn restrictions and the route: which hold for a bus, reading them from the download, and what the search and the warnings make of them | `test_turn_restrictions.ts` |
+| Editing the relation's tags, from the change to the change file | `test_tags.ts` |
 | Real routes with [recorded traffic](#recorded-routes), compared with stored results. Skipped without the recordings and the stored results | `test_recorded_routes.ts` |
 | The [routing benchmark](#the-routing-benchmark)'s own parts, on made-up maps | `test_benchmark.ts` |
 | Page code that needs no page (`src/core/`): the editing session, undo, drafts, the two queues, the list of routes found, when the tutorial opens, text made from OpenStreetMap data, the background map made for editing routes | `test_session.ts`, `test_tutorial.ts`, `test_route_style.ts` |

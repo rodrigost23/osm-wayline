@@ -1,5 +1,5 @@
 // The checks on a calculated route (src/engine/warnings.ts), where they
-// need more than the routes of test_route.mjs can show.
+// need more than the routes of test_route.ts can show.
 import assert from "node:assert/strict"
 import { test } from "node:test"
 

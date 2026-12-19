@@ -5,12 +5,22 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createEngine } from "../src/engine/engine.ts"
+import type { MethodModel, MethodResult } from "../src/engine/engine.ts"
+import type { LatLng } from "../src/engine/geo.ts"
+import type { Transport } from "../src/engine/net.ts"
+import type { RelationMember } from "../src/engine/relationBuilder.ts"
+import type { Collection } from "../src/engine/stops.ts"
+import type { Tags } from "../src/engine/tags.ts"
 import { memberStopKind } from "../src/engine/memberStops.ts"
 import { buildMembers, keepHiddenMembers } from "../src/engine/relationBuilder.ts"
 import { buildStopCollections, stopFromData } from "../src/engine/stops.ts"
 import { parseXml } from "../src/engine/xml.ts"
 import { calcInput } from "./support/calcInput.ts"
 import { PLATFORM, ROAD, ROUTE_TAGS, SOURCES, at, codes, makeWorld, memberList } from "./support/world.ts"
+import type { SourceSettings, WorldMap } from "./support/world.ts"
+
+type Member = WorldMap["relations"][string]["members"][number]
+type Query = MethodResult<"query">
 
 // A street running east along nodes 1-6, with a side street north from node
 // 5, and two footpaths that are members of the relation but no roads.
@@ -19,7 +29,7 @@ import { PLATFORM, ROAD, ROUTE_TAGS, SOURCES, at, codes, makeWorld, memberList }
 //                                  9
 //                                  |
 //   1 - 2 - 3 - 4 - 5 - 6
-const NODES = {
+const NODES: Record<string, LatLng> = {
     1: at(0),
     2: at(1),
     3: at(2),
@@ -38,10 +48,10 @@ const NODES = {
     103: at(5, -0.1),
     401: at(40, -0.1), // far beyond the downloaded area
 }
-const NODE_TAGS = { 101: PLATFORM("First"), 201: { highway: "bus_stop" }, 102: PLATFORM("Second"), 103: PLATFORM("Third"), 401: PLATFORM("Far") }
-const FOOTWAY = { highway: "footway" }
+const NODE_TAGS: Record<string, Tags> = { 101: PLATFORM("First"), 201: { highway: "bus_stop" }, 102: PLATFORM("Second"), 103: PLATFORM("Third"), 401: PLATFORM("Far") }
+const FOOTWAY: Tags = { highway: "footway" }
 
-const MEMBERS = [
+const MEMBERS: Member[] = [
     ["node", 101, "platform_entry_only"],
     ["node", 201, "platform"],
     ["node", 301, ""],
@@ -53,7 +63,7 @@ const MEMBERS = [
     ["way", 12, ""],
 ]
 
-const street = ({ members = MEMBERS, ways = {} } = {}) => ({
+const street = ({ members = MEMBERS, ways = {} }: { members?: Member[]; ways?: WorldMap["ways"] } = {}): WorldMap => ({
     nodes: NODES,
     nodeTags: NODE_TAGS,
     ways: {
@@ -67,7 +77,7 @@ const street = ({ members = MEMBERS, ways = {} } = {}) => ({
     relations: { 1: { tags: ROUTE_TAGS, members } },
 })
 
-const load = async (definition, settings = {}, transport = null) => {
+const load = async (definition: WorldMap, settings: SourceSettings = {}, transport: Transport | null = null) => {
     const world = makeWorld(definition)
     const engine = createEngine({ transport: transport ?? world.transport })
     await engine.call("configure", { overpassUrls: ["https://overpass.example/api/interpreter"], ...settings })
@@ -75,11 +85,11 @@ const load = async (definition, settings = {}, transport = null) => {
     return { world, engine, query }
 }
 
-const keyOf = (element) => `${element.type}/${element.id}`
-const collectionWith = (query, key) => query.busStops.find((c) => [c.platform, c.stop].some((e) => e && keyOf(e) === key))
+const keyOf = (element: { type: string; id: string | number }) => `${element.type}/${element.id}`
+const collectionWith = (query: Query, key: string) => query.busStops.find((c) => [c.platform, c.stop].some((e) => e && keyOf(e) === key))
 
 // the query result with the stops of the given keys taken off the route
-const without = (query, ...keys) => ({
+const without = (query: Query, ...keys: string[]) => ({
     ...query,
     busStops: query.busStops.map((c) => {
         if (![c.platform, c.stop].some((e) => e && keys.includes(keyOf(e)))) return c
@@ -87,7 +97,7 @@ const without = (query, ...keys) => ({
     }),
 })
 
-const changedMembers = (osc) => {
+const changedMembers = (osc: string) => {
     const relation = [parseXml(osc).osmChange.modify.relation].flat().find((r) => r["@id"] === "1")
     return [relation.member].flat().map((m) => `${m["@type"]}/${m["@ref"]}:${m["@role"]}`)
 }
@@ -99,9 +109,9 @@ for (const [source, settings] of SOURCES) {
         // shown, on the route, though it has no name and no public_transport tag
         const unnamed = collectionWith(query, "node/201")
         assert.ok(unnamed, "the unnamed platform is shown")
-        assert.equal(unnamed.platform.member, true)
-        assert.equal(unnamed.platform.name, "")
-        assert.equal(unnamed.platform.public_transport, "platform")
+        assert.equal(unnamed.platform!.member, true)
+        assert.equal(unnamed.platform!.name, "")
+        assert.equal(unnamed.platform!.public_transport, "platform")
         assert.equal(collectionWith(query, "node/301"), undefined, "a member that is no stop is not shown")
 
         // the user takes stop 102 off the route
@@ -130,7 +140,7 @@ for (const [source, settings] of SOURCES) {
         })
         assert.ok(route.warnings.every((w) => w.severity === 0), "nothing that keeps the route from being finished")
 
-        const osc = await engine.call("download_osm_change", { relationId: 1, route, tags: query.tags })
+        const osc = await engine.call("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">)
         assert.deepEqual(changedMembers(osc), [
             "node/101:platform_entry_only",
             "node/201:platform",
@@ -165,7 +175,7 @@ test("a shown stop of the relation that is taken off the route is removed; what 
 })
 
 test("members that are not loaded are kept beside a way that the change splits", async () => {
-    const members = [...MEMBERS, ["way", 21, ""]]
+    const members: Member[] = [...MEMBERS, ["way", 21, ""]]
     // a side street cuts way 12 in two at node 5
     const { engine, query } = await load(street({ members, ways: { 15: { nodes: [5, 9], tags: ROAD } } }))
     assert.deepEqual(Object.keys(query.ways).filter((id) => id.startsWith("12")), ["12_1_2", "12_2_2"])
@@ -186,7 +196,7 @@ test("members that are not loaded are kept beside a way that the change splits",
         "way/21:",
     ])
 
-    const osc = await engine.call("download_osm_change", { relationId: 1, route, tags: query.tags })
+    const osc = await engine.call("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">)
     assert.deepEqual(changedMembers(osc), [
         "node/101:platform_entry_only",
         "node/201:platform",
@@ -205,12 +215,12 @@ test("members that are not loaded are kept beside a way that the change splits",
 })
 
 test("a stop of the relation outside the downloaded area is shown, is said to be far away, and can be taken off", async () => {
-    const members = [...MEMBERS.slice(0, 5), ["node", 401, "platform"], ...MEMBERS.slice(5)]
+    const members: Member[] = [...MEMBERS.slice(0, 5), ["node", 401, "platform"], ...MEMBERS.slice(5)]
     const { engine, query } = await load(street({ members }))
 
     const far = collectionWith(query, "node/401")
     assert.ok(far, "shown")
-    assert.equal(far.platform.member, true)
+    assert.equal(far.platform!.member, true)
 
     // it is placed by the nearest point of the route, here its end, and only
     // said to be far away (low): it does not keep the route from being finished
@@ -225,9 +235,9 @@ test("a stop of the relation outside the downloaded area is shown, is said to be
 
 test("a failed read of the relation's stops fails the load", async () => {
     const world = makeWorld(street())
-    const failing = async (method, url, body, headers) => {
+    const failing = async (method: string, url: string, body: string | null, headers: Record<string, string>) => {
         if (url.includes("/0.6/nodes.json")) return { status: 503, text: "busy" }
-        return world.transport(method, url, body, headers)
+        return (world.transport as (...args: unknown[]) => ReturnType<Transport>)(method, url, body, headers)
     }
     const engine = createEngine({ transport: failing })
     const answer = await engine.dispatch("query", { relationId: 1 })
@@ -240,7 +250,7 @@ test("the relation's stops are read in one request, and its ways that are no roa
     const reads = world.requests.filter((r) => r.url.includes("api.openstreetmap.org")).map((r) => new URL(r.url).pathname.replace(/^\/api/, ""))
     assert.deepEqual(reads, ["/0.6/relations.json", "/0.6/ways.json", "/0.6/nodes.json"])
     const ways = world.requests.find((r) => r.url.includes("/0.6/ways.json"))
-    assert.equal(new URL(ways.url).searchParams.get("ways"), "20")
+    assert.equal(new URL(ways!.url).searchParams.get("ways"), "20")
 })
 
 test("a stop position shared by two platforms, listed without either, gets a collection of its own", async () => {
@@ -257,12 +267,12 @@ test("a stop position shared by two platforms, listed without either, gets a col
     // two bays on either side of the street, served from the stop position at node 3
     definition.nodes = { ...NODES, 601: at(2, -0.1), 602: at(2, 0.1) }
     definition.nodeTags = { ...NODE_TAGS, 3: { public_transport: "stop_position", name: "Hub" }, 601: PLATFORM("Hub"), 602: PLATFORM("Hub") }
-    delete definition.nodeTags[201]
+    delete definition.nodeTags![201]
     const { engine, query } = await load(definition)
 
     const withStop = query.busStops.filter((c) => c.stop && keyOf(c.stop) === "node/3")
     assert.deepEqual(
-        withStop.map((c) => [c.platform ? keyOf(c.platform) : null, Boolean((c.platform ?? c.stop).member)]),
+        withStop.map((c) => [c.platform ? keyOf(c.platform) : null, Boolean((c.platform ?? c.stop)!.member)]),
         [
             ["node/601", false],
             ["node/602", false],
@@ -324,27 +334,27 @@ test("a member is a platform or a stop position by its tags, and when they do no
 })
 
 test("an unnamed stop position of the relation is not discarded next to named stops", () => {
-    const stop = (id, name, publicTransport, east) => stopFromData({ type: "node", id, lat: at(east)[0], lon: at(east)[1], tags: { public_transport: publicTransport, ...(name && { name }) } })
+    const stop = (id: number, name: string, publicTransport: string, east: number) => stopFromData({ type: "node", id, lat: at(east)[0], lon: at(east)[1], tags: { public_transport: publicTransport, ...(name && { name }) } })
     const stops = [stop(1, "Main", "platform", 0), stop(2, "", "stop_position", 0.1), stop(3, "", "stop_position", 0.2)]
 
-    const ids = (collections) => collections.flatMap((c) => [c.platform, c.stop]).filter(Boolean).map((s) => s.id).sort()
+    const ids = (collections: Collection[]) => collections.flatMap((c) => [c.platform, c.stop]).filter(Boolean).map((s) => s!.id).sort()
     assert.deepEqual(ids(buildStopCollections(stops)), ["1"])
     assert.deepEqual(ids(buildStopCollections(stops, new Set(["node/3"]))), ["1", "3"])
 })
 
 // ---------- where hidden members go ----------
 
-const relation = (...list) => list.map((text) => {
+const relation = (...list: string[]): RelationMember[] => list.map((text) => {
     const [key, role = ""] = text.split(":")
-    const [type, id] = key.split("/")
-    return { type, id, role }
+    const [type, id] = key!.split("/")
+    return { type, id, role } as RelationMember
 })
-const listed = (...list) => relation(...list)
-const show = (members) => members.map((m) => `${m.type}/${m.id}${m.role ? `:${m.role}` : ""}`)
+const listed = (...list: string[]) => relation(...list)
+const show = (members: RelationMember[]) => members.map((m) => `${m.type}/${m.id}${m.role ? `:${m.role}` : ""}`)
 
 test("a hidden stop among the stops goes after the member before it", () => {
     const members = relation("node/1:stop_entry_only", "node/2:platform_entry_only", "node/9", "node/3:platform", "node/4:platform_exit_only", "way/10", "way/11")
-    const hidden = (m) => m.id === "9"
+    const hidden = (m: RelationMember) => m.id === "9"
     // the user adds platform 5 after 4
     const built = listed("node/1:stop_entry_only", "node/2:platform_entry_only", "node/3:platform", "node/4:platform", "node/5:platform_exit_only", "way/10", "way/11")
 
@@ -362,7 +372,7 @@ test("a hidden stop among the stops goes after the member before it", () => {
 
 test("a hidden way in the middle of the ways keeps its place", () => {
     const members = relation("node/1:platform", "node/2:platform", "way/10", "way/20", "way/11", "way/12")
-    const hidden = (m) => m.id === "20"
+    const hidden = (m: RelationMember) => m.id === "20"
     // the user takes way 12 off
     assert.deepEqual(show(keepHiddenMembers(listed("node/1:platform", "node/2:platform", "way/10", "way/11"), members, hidden)), [
         "node/1:platform",
@@ -375,7 +385,7 @@ test("a hidden way in the middle of the ways keeps its place", () => {
 
 test("a hidden member with nothing before it goes first; one whose member before was removed goes after the one before that", () => {
     const members = relation("relation/77", "node/1:platform", "node/2:platform", "relation/88:platform", "node/3:platform", "way/10", "way/11")
-    const hidden = (m) => m.type === "relation"
+    const hidden = (m: RelationMember) => m.type === "relation"
     // the user takes platform 2 off
     assert.deepEqual(show(keepHiddenMembers(listed("node/1:platform", "node/3:platform", "way/10", "way/11"), members, hidden)), [
         "relation/77",
@@ -391,7 +401,7 @@ test("a member listed twice stands for its occurrence; several hidden in a row k
     // a roundtrip that lists platform 1 at both ends: what follows the first
     // 1 goes after the first 1 in the list, not after the last
     const members = relation("node/1:platform", "node/8", "node/9", "node/2:platform", "node/3:platform", "node/1:platform", "way/10")
-    const hidden = (m) => m.id === "8" || m.id === "9"
+    const hidden = (m: RelationMember) => m.id === "8" || m.id === "9"
     const built = listed("node/1:platform", "node/2:platform", "node/3:platform", "node/1:platform", "way/10")
     assert.deepEqual(show(keepHiddenMembers(built, members, hidden)), ["node/1:platform", "node/8", "node/9", "node/2:platform", "node/3:platform", "node/1:platform", "way/10"])
 
@@ -402,7 +412,7 @@ test("a member listed twice stands for its occurrence; several hidden in a row k
 
 test("pieces of a way stand for the way, and pieces in a row for one occurrence of it", () => {
     const members = relation("way/10", "way/12", "way/20", "way/11")
-    const hidden = (m) => m.id === "20"
+    const hidden = (m: RelationMember) => m.id === "20"
     // way 12 is driven in two pieces, then way 11
     const built = listed("way/10", "way/12_1_3", "way/12_2_3", "way/11")
     assert.deepEqual(show(keepHiddenMembers(built, members, hidden)), ["way/10", "way/12_1_3", "way/12_2_3", "way/20", "way/11"])
@@ -411,7 +421,7 @@ test("pieces of a way stand for the way, and pieces in a row for one occurrence 
 test("a hidden member between the way out and the way back along one way stays between them", () => {
     // out along way 20 to a turning circle and back; the relation lists 50 between
     const members = relation("way/10", "way/20", "way/50", "way/20", "way/10")
-    const hidden = (m) => m.id === "50"
+    const hidden = (m: RelationMember) => m.id === "50"
     // the same piece twice in a row is the route turning round: two occurrences
     assert.deepEqual(show(keepHiddenMembers(listed("way/10", "way/20_1_2", "way/20_1_2", "way/10"), members, hidden)), ["way/10", "way/20_1_2", "way/50", "way/20_1_2", "way/10"])
     assert.deepEqual(show(keepHiddenMembers(listed("way/10", "way/20", "way/20", "way/10"), members, hidden)), ["way/10", "way/20", "way/50", "way/20", "way/10"])
@@ -427,7 +437,7 @@ test("with nothing hidden the list is the one built", () => {
 const POSITION = { public_transport: "stop_position" }
 
 test("an unnamed stop position of the relation pairs with its named platform: an unedited relation is unchanged", async () => {
-    const members = [
+    const members: Member[] = [
         ["node", 2, "stop_entry_only"],
         ["node", 101, "platform_entry_only"],
         ["node", 5, "stop"],
@@ -453,7 +463,7 @@ test("an unnamed stop position of the relation pairs with its named platform: an
 
 test("a roundtrip that lists its first stop, an unnamed stop position and its platform, at both ends is unchanged", async () => {
     // a loop: east along 1-2-3, north along 3-33-31, west along 31-34-30, south back to 1
-    const members = [
+    const members: Member[] = [
         ["node", 2, "stop"],
         ["node", 101, "platform"],
         ["node", 33, "stop"],
@@ -486,7 +496,7 @@ test("a roundtrip that lists its first stop, an unnamed stop position and its pl
 })
 
 test("unnamed stop positions of the relation pair with the relation's named platforms beside them, one each", () => {
-    const stop = (id, name, tags, latLng) => stopFromData({ type: "node", id, lat: latLng[0], lon: latLng[1], tags: { ...tags, ...(name && { name }) } })
+    const stop = (id: number, name: string, tags: Tags, latLng: LatLng) => stopFromData({ type: "node", id, lat: latLng[0], lon: latLng[1], tags: { ...tags, ...(name && { name }) } })
     // two platforms of one name across a street, a stop position beside each
     const stops = [
         stop(1, "Main", { highway: "bus_stop", public_transport: "platform" }, at(2, -0.1)),
@@ -494,7 +504,7 @@ test("unnamed stop positions of the relation pair with the relation's named plat
         stop(3, "", POSITION, at(2, -0.02)),
         stop(4, "", POSITION, at(2, 0.02)),
     ]
-    const pairs = (collections) => collections.map((c) => `${c.platform?.id ?? "-"}+${c.stop?.id ?? "-"}`).sort()
+    const pairs = (collections: Collection[]) => collections.map((c) => `${c.platform?.id ?? "-"}+${c.stop?.id ?? "-"}`).sort()
 
     const all = new Set(["node/1", "node/2", "node/3", "node/4"])
     assert.deepEqual(pairs(buildStopCollections(stops, all)), ["1+3", "2+4"])
@@ -509,30 +519,30 @@ test("unnamed stop positions of the relation pair with the relation's named plat
 
 test("a stop position on the route alone and in a pair the user picks is listed once", async () => {
     // the relation lists stop position 5, not the platform 102 it is paired with
-    const members = [["node", 101, "platform_entry_only"], ["node", 5, "stop"], ["node", 103, "platform_exit_only"], ...MEMBERS.slice(5)]
+    const members: Member[] = [["node", 101, "platform_entry_only"], ["node", 5, "stop"], ["node", 103, "platform_exit_only"], ...MEMBERS.slice(5)]
     const definition = street({ members })
     definition.nodeTags = { ...NODE_TAGS, 5: { public_transport: "stop_position", name: "Second" } }
     const { engine, query } = await load(definition)
     const pair = query.busStops.find((c) => c.platform && c.stop && keyOf(c.platform) === "node/102")
-    assert.equal(keyOf(pair.stop), "node/5")
-    assert.ok(!pair.platform.member)
+    assert.equal(keyOf(pair!.stop!), "node/5")
+    assert.ok(!pair!.platform!.member)
 
     // the user puts the pair on the route
     const picked = {
         ...query,
         busStops: query.busStops.map((c) => (c === pair ? { platform: { ...c.platform, member: true }, stop: { ...c.stop, member: true } } : c)),
     }
-    const route = await engine.call("calc_route", calcInput(1, picked))
+    const route = await engine.call("calc_route", calcInput(1, picked as Query))
     assert.deepEqual(memberList(route).slice(0, 4), ["node/101:platform_entry_only", "node/5:stop", "node/102:platform", "node/103:platform_exit_only"])
     assert.ok(!codes(route).includes("stops_not_reached"))
 })
 
 test("a platform on the route alone and in a pair the user picks is listed once, with that stop position", async () => {
     const { engine, query } = await load(street())
-    const platform = collectionWith(query, "node/102").platform
-    const position = (id, member) => ({ ...stopFromData({ type: "node", id, lat: NODES[id][0], lon: NODES[id][1], tags: { public_transport: "stop_position", name: "Second" } }), member })
+    const platform = collectionWith(query, "node/102")!.platform
+    const position = (id: number, member: boolean) => ({ ...stopFromData({ type: "node", id, lat: NODES[id]![0], lon: NODES[id]![1], tags: { public_transport: "stop_position", name: "Second" } }), member })
     // a platform between two tracks: a pair with each stop position, and one of its own
-    const island = (pickedPair) => ({
+    const island = (pickedPair: boolean) => ({
         ...query,
         busStops: [
             ...query.busStops.filter((c) => c.platform && keyOf(c.platform) !== "node/102"),
@@ -542,18 +552,18 @@ test("a platform on the route alone and in a pair the user picks is listed once,
         ],
     })
 
-    const route = await engine.call("calc_route", calcInput(1, island(true)))
+    const route = await engine.call("calc_route", calcInput(1, island(true) as Query))
     assert.deepEqual(memberList(route).slice(2, 5), ["node/301:", "node/5:stop", "node/102:platform"])
     assert.ok(!codes(route).includes("stops_not_reached"))
 
     // the pair taken off again: the platform alone
-    const alone = await engine.call("calc_route", calcInput(1, island(false)))
+    const alone = await engine.call("calc_route", calcInput(1, island(false) as Query))
     assert.deepEqual(memberList(alone).slice(2, 4), ["node/301:", "node/102:platform"])
     assert.ok(!memberList(alone).includes("node/5:stop"))
 })
 
 test("a road that the relation lists with a platform role stays a way member, once", async () => {
-    const members = [
+    const members: Member[] = [
         ["node", 101, "platform_entry_only"],
         ["node", 102, "platform"],
         ["node", 103, "platform_exit_only"],
@@ -562,7 +572,7 @@ test("a road that the relation lists with a platform role stays a way member, on
         ["way", 12, ""],
     ]
     const definition = street({ members })
-    delete definition.nodeTags[201]
+    delete definition.nodeTags![201]
     const { engine, query } = await load(definition)
     assert.equal(collectionWith(query, "way/11"), undefined)
 
@@ -572,7 +582,7 @@ test("a road that the relation lists with a platform role stays a way member, on
 })
 
 test("a node and a way with the same number are two stops", async () => {
-    const members = [
+    const members: Member[] = [
         ["node", 101, "platform_entry_only"],
         ["node", 7, "platform"],
         ["way", 7, "platform"],
@@ -594,7 +604,7 @@ test("a node and a way with the same number are two stops", async () => {
 
 test("a platform of the relation that no pairing takes is kept where it is, as not loaded", async () => {
     // a bus stop node and a platform area of the same name: the node is the stop
-    const members = [["node", 101, "platform_entry_only"], ["node", 102, "platform"], ["way", 8, "platform"], ["node", 103, "platform_exit_only"], ...MEMBERS.slice(5)]
+    const members: Member[] = [["node", 101, "platform_entry_only"], ["node", 102, "platform"], ["way", 8, "platform"], ["node", 103, "platform_exit_only"], ...MEMBERS.slice(5)]
     const definition = street({ members, ways: { 8: { nodes: [80, 81], tags: { highway: "platform", public_transport: "platform", name: "Second" } } } })
     definition.nodes = { ...NODES, 80: at(3.95, -0.12), 81: at(4.05, -0.12) }
     const { engine, query } = await load(definition)
@@ -602,7 +612,7 @@ test("a platform of the relation that no pairing takes is kept where it is, as n
 
     const route = await engine.call("calc_route", calcInput(1, query))
     assert.deepEqual(memberList(route).slice(0, 4), ["node/101:platform_entry_only", "node/102:platform", "way/8:platform", "node/103:platform_exit_only"])
-    assert.ok(route.warnings.find((w) => w.code === "members_not_loaded").extra.includes("way/8"))
+    assert.ok(route.warnings.find((w) => w.code === "members_not_loaded")!.extra.includes("way/8"))
 })
 
 test("the stops on a roundtrip's first way go by type and id", () => {
@@ -613,20 +623,20 @@ test("the stops on a roundtrip's first way go by type and id", () => {
         latLngs: [[0, 0], [0, 1], [0, 2], [0, 3]],
         tags: { roundtrip: "yes" },
     }
-    const stops = (members) => members.filter((m) => m.type === "node").map((m) => m.id)
-    assert.deepEqual(stops(buildMembers(route, [], { firstWayStopIds: new Set(["node/1"]) })), ["1", "2", "3", "1"])
+    const stops = (members: RelationMember[]) => members.filter((m) => m.type === "node").map((m) => m.id)
+    assert.deepEqual(stops(buildMembers(route as never, [], { firstWayStopIds: new Set(["node/1"]) })), ["1", "2", "3", "1"])
     // way 1 is not node 1
-    assert.deepEqual(stops(buildMembers(route, [], { firstWayStopIds: new Set(["way/1"]) })), ["1", "2", "3"])
+    assert.deepEqual(stops(buildMembers(route as never, [], { firstWayStopIds: new Set(["way/1"]) })), ["1", "2", "3"])
 })
 
 // ---------- which stop an unnamed stop position or platform goes with ----------
 
-const members2 = (...list) => list.map((text) => {
+const members2 = (...list: string[]) => list.map((text) => {
     const [key, role = ""] = text.split(":")
-    const [type, id] = key.split("/")
-    return [type, Number(id), role]
+    const [type, id] = key!.split("/")
+    return [type, Number(id), role] as Member
 })
-const unchangedRoute = async (definition) => {
+const unchangedRoute = async (definition: WorldMap) => {
     const { engine, query } = await load(definition)
     const route = await engine.call("calc_route", calcInput(1, query))
     return { route, query }
@@ -690,17 +700,17 @@ test("an unnamed platform of the relation pairs with its named stop position", a
     const { route, query } = await unchangedRoute(definition)
 
     const pair = collectionWith(query, "node/102")
-    assert.equal(pair.stop && keyOf(pair.stop), "node/5")
+    assert.equal(pair!.stop && keyOf(pair!.stop), "node/5")
     assert.deepEqual(memberList(route), members.map(([type, ref, role]) => `${type}/${ref}:${role}`))
     assert.ok(codes(route).includes("unchanged"), JSON.stringify(codes(route)))
 })
 
 // ---------- a match is the pairing ----------
 
-const pairsOf = (query) => query.busStops.map((c) => `${c.platform ? keyOf(c.platform) : "-"}+${c.stop ? keyOf(c.stop) : "-"}`).sort()
-const asListed = (members) => members.map(([type, ref, role]) => `${type}/${ref}:${role}`)
+const pairsOf = (query: Query) => query.busStops.map((c) => `${c.platform ? keyOf(c.platform) : "-"}+${c.stop ? keyOf(c.stop) : "-"}`).sort()
+const asListed = (members: Member[]) => members.map(([type, ref, role]) => `${type}/${ref}:${role}`)
 
-for (const [label, lonely] of [["", at(1.6, -0.1)], [", and all three platforms nearest the first", at(0.6, -0.1)]]) {
+for (const [label, lonely] of [["", at(1.6, -0.1)], [", and all three platforms nearest the first", at(0.6, -0.1)]] as [string, LatLng][]) {
     test(`unnamed stop positions matched with platforms of a named group stay with those platforms${label}`, async () => {
         // Three platforms named "Main": 31 and 32 are the relation's, 33 is not.
         // Stop position 41 is 5 m from 31; 32 is nearer to 41 than to 42.
@@ -751,7 +761,7 @@ for (const [source, settings] of SOURCES)
     test(`${source}: the route's ways that cannot be loaded, such as footways, are named when the relation is opened`, async () => {
         // way 20 is a footway on the route; way 21 a footway that is no member;
         // way 7, with no role, a platform, which is shown as a stop
-        const members = [...MEMBERS, ["way", 7, ""]]
+        const members: Member[] = [...MEMBERS, ["way", 7, ""]]
         const definition = street({ members, ways: { 7: { nodes: [70, 71], tags: { highway: "platform", public_transport: "platform", name: "Far Side" } } } })
         definition.nodes = { ...NODES, 70: at(3.4, -0.1), 71: at(3.6, -0.1) }
         const { engine, query } = await load(definition, settings)

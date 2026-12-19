@@ -6,13 +6,17 @@ import { test } from "node:test"
 
 import { createHistory, isEmptyEntry, tagEntry, waysEntry } from "../src/core/history.ts"
 import { createSession } from "../src/core/session.ts"
+import type { QueryResult, Session } from "../src/core/session.ts"
 import { editRows, summaryRows, tagRows } from "../src/core/tagRows.ts"
 import { createEngine } from "../src/engine/engine.ts"
+import type { CalcModel, CalcRoute, Engine } from "../src/engine/engine.ts"
 import { applyTagChanges, effectiveTagChanges, isNeededTag, newKeyProblem, tagChangeProblem, tagValue } from "../src/engine/tags.ts"
+import type { TagChanges, Tags } from "../src/engine/tags.ts"
 import { parseXml } from "../src/engine/xml.ts"
 import { calcInput } from "./support/calcInput.ts"
 import { result } from "./support/session_data.ts"
 import { PLATFORM, ROAD, ROUTE_TAGS, codes, makeWorld } from "./support/world.ts"
+import type { WorldMap } from "./support/world.ts"
 
 const TAGS = { ...ROUTE_TAGS, from: "A", to: "B" }
 
@@ -38,17 +42,17 @@ test("a key that every object has is not a tag of every relation", () => {
 test("a tag needs a key and a value, of at most 255 characters as OpenStreetMap counts them", () => {
     assert.equal(tagChangeProblem(TAGS, "to", "Harbour"), null)
     assert.equal(tagChangeProblem(TAGS, "to", null), null)
-    assert.match(tagChangeProblem(TAGS, "", "x"), /needs a key/)
-    assert.match(tagChangeProblem(TAGS, "to", ""), /needs a value/)
+    assert.match(tagChangeProblem(TAGS, "", "x")!, /needs a key/)
+    assert.match(tagChangeProblem(TAGS, "to", "")!, /needs a value/)
     assert.equal(tagChangeProblem(TAGS, "to", "🚌".repeat(255)), null)
-    assert.match(tagChangeProblem(TAGS, "to", "x".repeat(256)), /value is longer than 255/)
-    assert.match(tagChangeProblem(TAGS, "k".repeat(256), "x"), /key is longer than 255/)
+    assert.match(tagChangeProblem(TAGS, "to", "x".repeat(256))!, /value is longer than 255/)
+    assert.match(tagChangeProblem(TAGS, "k".repeat(256), "x")!, /key is longer than 255/)
 })
 
 test("the tags that make it a route this editor can open cannot be broken", () => {
     for (const key of ["type", "route", "public_transport:version"]) {
-        assert.match(tagChangeProblem(TAGS, key, null), new RegExp(key))
-        assert.match(tagChangeProblem(TAGS, key, "something"), new RegExp(key))
+        assert.match(tagChangeProblem(TAGS, key, null)!, new RegExp(key))
+        assert.match(tagChangeProblem(TAGS, key, "something")!, new RegExp(key))
     }
     // the map was loaded for a bus: not a tram, but a trolleybus drives on the same roads
     assert.notEqual(tagChangeProblem(TAGS, "route", "tram"), null)
@@ -57,9 +61,9 @@ test("the tags that make it a route this editor can open cannot be broken", () =
 
 test("a new tag needs a key that looks like one, and that the relation does not have", () => {
     for (const key of ["via", "public_transport:version:note", "name:zh-Hant", "駅"]) assert.equal(newKeyProblem(TAGS, key), null, key)
-    assert.match(newKeyProblem(TAGS, "to"), /already has the tag to/)
-    assert.match(newKeyProblem(TAGS, "via=Harbour"), /no =/)
-    assert.match(newKeyProblem(TAGS, "opening hours"), /no spaces/)
+    assert.match(newKeyProblem(TAGS, "to")!, /already has the tag to/)
+    assert.match(newKeyProblem(TAGS, "via=Harbour")!, /no =/)
+    assert.match(newKeyProblem(TAGS, "opening hours")!, /no spaces/)
 
     // one that the relation has already can be changed and taken off
     assert.equal(tagChangeProblem({ ...TAGS, "opening hours": "24/7" }, "opening hours", "Mo-Fr"), null)
@@ -96,22 +100,22 @@ const opened = (data = result({ tags: TAGS })) => {
     session.load(data)
     return session
 }
-const set = (session, key, value) => session.commit(tagEntry(`Set ${key}`, key, value, session))
+const set = (session: Session, key: string, value: string | null) => session.commit(tagEntry(`Set ${key}`, key, value, session as { relationTags: Tags; tagChanges: TagChanges }))
 
 test("the user's changes are in the session's tags and go to the calculation, with undo and redo", () => {
     const session = opened()
-    const names = []
-    for (const event of /** @type {const} */ (["route", "edit"])) session.on(event, () => names.push(event))
-    assert.equal("tagChanges" in session.calcInput(), false, "nothing changed yet")
+    const names: string[] = []
+    for (const event of (["route", "edit"] as const)) session.on(event, () => names.push(event))
+    assert.equal("tagChanges" in session.calcInput()!, false, "nothing changed yet")
 
-    assert.deepEqual(set(session, "to", "C").tags, [["to", { value: "C" }]])
+    assert.deepEqual(set(session, "to", "C")!.tags, [["to", { value: "C" }]])
     assert.deepEqual(names, ["route", "edit"], "the route there was is dropped: it is uploaded with its tags")
     set(session, "from", null)
     set(session, "via", "X")
     assert.deepEqual(session.tags, { ...ROUTE_TAGS, to: "C", via: "X" })
     assert.deepEqual(session.relationTags, TAGS)
-    assert.deepEqual(session.calcInput().tags, session.tags)
-    assert.deepEqual(session.calcInput().tagChanges, { to: "C", from: null, via: "X" })
+    assert.deepEqual(session.calcInput()!.tags, session.tags)
+    assert.deepEqual(session.calcInput()!.tagChanges, { to: "C", from: null, via: "X" })
 
     assert.equal(set(session, "to", "C"), null, "no change")
 
@@ -121,10 +125,10 @@ test("the user's changes are in the session's tags and go to the calculation, wi
     assert.deepEqual(session.tags, TAGS)
     assert.deepEqual(session.tagChanges, {})
     session.redo()
-    assert.equal(session.tags.to, "C")
+    assert.equal(session.tags!["to"], "C")
 
     // a change of another kind does not mention tags
-    assert.equal("tags" in session.commit(waysEntry("Add way", [session.ways["4"]], true)), false)
+    assert.equal("tags" in session.commit(waysEntry("Add way", [session.ways!["4"]!], true))!, false)
 
     session.clear()
     assert.equal(session.tags, null)
@@ -143,7 +147,7 @@ test("a refresh keeps the user's changes, and takes every other tag as it is on 
 
     // undone, the tag is as it is there now, not as it was: that would undo their change
     session.undo()
-    assert.equal(session.tags.from, "Theirs")
+    assert.equal(session.tags!["from"], "Theirs")
     assert.deepEqual(session.tagChanges, { to: "C" })
 
     // made there as well: no change any more
@@ -157,7 +161,7 @@ test("a refresh keeps the user's changes, and takes every other tag as it is on 
 })
 
 test("a draft keeps the changed tags, and restores them on the tags there are then", () => {
-    const restore = (draft, tags = TAGS) => {
+    const restore = (draft: unknown, tags: Tags = TAGS) => {
         const restored = createSession()
         restored.open(5)
         restored.load(result({ tags, fetchMerge: true }), JSON.parse(JSON.stringify(draft)))
@@ -166,19 +170,19 @@ test("a draft keeps the changed tags, and restores them on the tags there are th
     const session = opened()
     set(session, "to", "C")
     set(session, "from", null)
-    const { draft, history } = session.toDraft()
+    const { draft, history } = session.toDraft()!
     assert.deepEqual(draft.tagChanges, { to: "C", from: null })
 
     const restored = restore({ ...draft, history }, { ...TAGS, operator: "Op" })
     assert.deepEqual(restored.tags, { ...ROUTE_TAGS, to: "C", operator: "Op" })
     restored.undo()
-    assert.equal(restored.tags.from, "A")
+    assert.equal((restored.tags as Tags)["from"], "A")
 
     // without changes, a draft is as it was before they were kept
     session.undo()
     session.undo()
-    assert.equal("tagChanges" in session.toDraft().draft, false)
-    assert.deepEqual(restore(session.toDraft().draft).tags, TAGS)
+    assert.equal("tagChanges" in session.toDraft()!.draft, false)
+    assert.deepEqual(restore(session.toDraft()!.draft).tags, TAGS)
 
     // what cannot be read is not taken
     for (const bad of ["nope", null, ["x"], 5]) assert.deepEqual(restore({ ...draft, tagChanges: bad }).tags, TAGS)
@@ -190,7 +194,7 @@ test("the relation goes by its changed name, also in the list of drafts", () => 
     assert.equal(session.nameOrRef, "Line 5")
     set(session, "name", "Bus 1: A => C")
     assert.equal(session.nameOrRef, "Bus 1: A => C")
-    assert.equal(session.toDraft().draft.nameOrRef, "Bus 1: A => C")
+    assert.equal(session.toDraft()!.draft.nameOrRef, "Bus 1: A => C")
     set(session, "name", null)
     assert.equal(session.nameOrRef, "1", "the number, without a name")
 })
@@ -230,7 +234,7 @@ test("while editing, the standard tags come first, those that cannot be taken of
 })
 
 test("while editing, a standard tag the relation does not have is a field to fill in", () => {
-    const rowOf = (relationTags, tags, key) => editRows(tagRows(relationTags, tags), tags).filter((row) => row.key === key)
+    const rowOf = (relationTags: Tags, tags: Tags, key: string) => editRows(tagRows(relationTags, tags), tags).filter((row) => row.key === key)
     assert.deepEqual(rowOf(ROUTE_TAGS, ROUTE_TAGS, "via"), [{ key: "via", value: null, original: null }])
     // filled in, it is a new tag; taken off, a tag of the relation keeps its value to put back
     assert.deepEqual(rowOf(ROUTE_TAGS, { ...ROUTE_TAGS, via: "X" }, "via"), [{ key: "via", value: "X", original: null }])
@@ -249,7 +253,7 @@ test("the route's number is shown without editing the tags, as the title has the
 // --- the change file ---
 
 const load = async () => {
-    const definition = {
+    const definition: WorldMap = {
         nodes: { 1: [47.605, -122.335], 2: [47.605, -122.334], 3: [47.605, -122.333], 101: [47.6049, -122.3349], 102: [47.6049, -122.3331] },
         nodeTags: { 101: PLATFORM("First"), 102: PLATFORM("Second") },
         ways: { 10: { nodes: [1, 2], tags: ROAD }, 11: { nodes: [2, 3], tags: ROAD } },
@@ -268,25 +272,25 @@ const load = async () => {
     const engine = createEngine({ transport: makeWorld(definition).transport })
     const session = createSession()
     session.open(1)
-    session.load(await engine.call("query", { relationId: 1 }))
+    session.load(await engine.call("query", { relationId: 1 }) as unknown as QueryResult)
     return { relations: definition.relations, engine, session }
 }
-const uploadedRelation = async (engine, route) => {
+const uploadedRelation = async (engine: Engine, route: CalcRoute) => {
     const osc = parseXml(await engine.call("download_osm_change", { relationId: 1, route, relationVersion: 3 }), { forceList: ["tag", "member"] })
     const { relation } = osc.osmChange.modify
-    return { tags: relation.tag.map((t) => [t["@k"], t["@v"]]), members: relation.member.map((m) => `${m["@type"]}/${m["@ref"]}:${m["@role"]}`) }
+    return { tags: relation.tag.map((t: Record<string, string>) => [t["@k"], t["@v"]]), members: relation.member.map((m: Record<string, string>) => `${m["@type"]}/${m["@ref"]}:${m["@role"]}`) }
 }
 
 test("a change of tags alone is a change to upload, with the members as they were", async () => {
     const { engine, session } = await load()
-    const before = await engine.call("calc_route", session.calcInput())
+    const before = await engine.call("calc_route", session.calcInput() as CalcModel)
     assert.deepEqual(codes(before), ["unchanged"])
     assert.equal("tagChanges" in before, false)
 
     set(session, "to", 'C & "D"')
     set(session, "from", null)
     set(session, "via", "X")
-    const route = await engine.call("calc_route", session.calcInput())
+    const route = await engine.call("calc_route", session.calcInput() as CalcModel)
     assert.deepEqual(codes(route), ["tags_removed"], "from is a tag that a route should have")
 
     const { tags, members } = await uploadedRelation(engine, route)
@@ -295,26 +299,26 @@ test("a change of tags alone is a change to upload, with the members as they wer
 
     // undone: nothing to upload again
     for (let i = 0; i < 3; i++) session.undo()
-    assert.deepEqual(codes(await engine.call("calc_route", session.calcInput())), ["unchanged"])
+    assert.deepEqual(codes(await engine.call("calc_route", session.calcInput() as CalcModel)), ["unchanged"])
 })
 
 test("a change that is on OpenStreetMap already is nothing to upload", async () => {
     const { engine, session } = await load()
-    const route = await engine.call("calc_route", { ...session.calcInput(), tagChanges: { to: "B", via: null } })
+    const route = await engine.call("calc_route", { ...session.calcInput(), tagChanges: { to: "B", via: null } } as CalcModel)
     assert.deepEqual(codes(route), ["unchanged"])
 })
 
 test("making the route a roundtrip counts in the same calculation", async () => {
     const { engine, session } = await load()
     set(session, "roundtrip", "yes")
-    assert.ok(codes(await engine.call("calc_route", session.calcInput())).includes("not_roundtrip"))
+    assert.ok(codes(await engine.call("calc_route", session.calcInput() as CalcModel)).includes("not_roundtrip"))
 })
 
 test("a roundtrip that is neither yes nor no gets a warning, also one that the relation has already", async () => {
     const { relations, engine, session } = await load()
-    for (const [value, warned] of [["yes", false], ["no", false], ["Yes", true], ["maybe", true]]) {
+    for (const [value, warned] of [["yes", false], ["no", false], ["Yes", true], ["maybe", true]] as [string, boolean][]) {
         set(session, "roundtrip", value)
-        const { warnings } = await engine.call("calc_route", session.calcInput())
+        const { warnings } = await engine.call("calc_route", session.calcInput() as CalcModel)
         const found = warnings.find((w) => w.code === "roundtrip_value")
         assert.equal(Boolean(found), warned, value)
         if (found) {
@@ -323,16 +327,16 @@ test("a roundtrip that is neither yes nor no gets a warning, also one that the r
         }
     }
 
-    relations[1].tags.roundtrip = "true"
+    relations[1]!.tags["roundtrip"] = "true"
     engine.clearCaches()
     session.open(1)
-    session.load(await engine.call("query", { relationId: 1 }))
-    assert.deepEqual(codes(await engine.call("calc_route", session.calcInput())), ["unchanged", "roundtrip_value"])
+    session.load(await engine.call("query", { relationId: 1 }) as unknown as QueryResult)
+    assert.deepEqual(codes(await engine.call("calc_route", session.calcInput() as CalcModel)), ["unchanged", "roundtrip_value"])
 })
 
 test("taking off the name, number or an end of the route gets a warning; never having had it does not", async () => {
     const { relations, engine, session } = await load()
-    const removed = async () => (await engine.call("calc_route", session.calcInput())).warnings.find((w) => w.code === "tags_removed")
+    const removed = async () => (await engine.call("calc_route", session.calcInput() as CalcModel)).warnings.find((w) => w.code === "tags_removed")
 
     set(session, "note", null)
     assert.equal(await removed(), undefined, "any other tag")
@@ -348,9 +352,9 @@ test("taking off the name, number or an end of the route gets a warning; never h
     session.undo()
     assert.equal(await removed(), undefined)
 
-    delete relations[1].tags.ref
+    delete relations[1]!.tags["ref"]
     engine.clearCaches()
-    session.load(await engine.call("query", { relationId: 1 }))
+    session.load(await engine.call("query", { relationId: 1 }) as unknown as QueryResult)
     set(session, "via", "X")
     assert.equal(await removed(), undefined)
 })
@@ -358,11 +362,11 @@ test("taking off the name, number or an end of the route gets a warning; never h
 test("changed tags do not get past a relation that someone else changed", async () => {
     const { relations, engine, session } = await load()
     set(session, "to", "C")
-    const route = await engine.call("calc_route", session.calcInput())
-    relations[1].version = 4
+    const route = await engine.call("calc_route", session.calcInput() as CalcModel)
+    relations[1]!.version = 4
     engine.clearCaches()
     const { error } = await engine.dispatch("download_osm_change", { relationId: 1, route, relationVersion: session.baseVersion })
-    assert.equal(error.code, "relation_conflict")
+    assert.equal(error!.code, "relation_conflict")
 })
 
 test("a calculation without tag changes, as by a script, uploads the tags as they are", async () => {

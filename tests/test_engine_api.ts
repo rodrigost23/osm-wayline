@@ -4,6 +4,7 @@ import assert from "node:assert/strict"
 import { beforeEach, test } from "node:test"
 import { CHANGESET_ID_PLACEHOLDER } from "../src/engine/config.ts"
 import { createEngine, makeComment } from "../src/engine/engine.ts"
+import type { CalcRoute, Engine, ErrorDescription } from "../src/engine/engine.ts"
 import { getRouteType } from "../src/engine/tags.ts"
 
 const OSM = "https://api.openstreetmap.org/api"
@@ -35,12 +36,14 @@ const ROUTE = {
     warnings: [],
 }
 
-let requests
-let overpassStatus
-let relationStatus
-let engine
+type SentRequest = { method: string; url: string; body: string | null; headers: Record<string, string> }
 
-const transport = async (method, url, body, headers) => {
+let requests: SentRequest[]
+let overpassStatus: Record<string, number | string>
+let relationStatus: number
+let engine: Engine
+
+const transport = async (method: string, url: string, body: string | null, headers: Record<string, string>): Promise<{ status: number; text: string }> => {
     requests.push({ method, url, body, headers })
 
     if (url.startsWith(OSM)) {
@@ -48,7 +51,7 @@ const transport = async (method, url, body, headers) => {
         if (path.startsWith("/0.6/relations.json")) return relationStatus === 200 ? { status: 200, text: RELATION_JSON } : { status: relationStatus, text: "" }
         if (path.startsWith("/0.6/relations")) return { status: 200, text: RELATION_XML }
         if (path === "/0.6/user/details.json") {
-            if (headers.Authorization !== "Bearer good-token") return { status: 401, text: "Unauthorized" }
+            if (headers["Authorization"] !== "Bearer good-token") return { status: 401, text: "Unauthorized" }
             return { status: 200, text: JSON.stringify({ user: { display_name: "u", changesets: { count: 41 } } }) }
         }
         if (path === "/0.6/changeset/create") return { status: 200, text: "123" }
@@ -61,9 +64,9 @@ const transport = async (method, url, body, headers) => {
     if (status === "unreachable") throw new TypeError(`cannot connect to ${url}`)
     if (status === "remark") return { status: 200, text: JSON.stringify({ elements: [], remark: "runtime error: Query timed out" }) }
     if (status === "not json") return { status: 200, text: "<html>busy</html>" }
-    if (status !== 200) return { status, text: "error page" }
+    if (status !== 200) return { status: status as number, text: "error page" }
     // the relations of split ways, or nothing
-    const elements = new URLSearchParams(body).get("data").includes("rel(bw)") ? PARENT_ELEMENTS : []
+    const elements = new URLSearchParams(body!).get("data")!.includes("rel(bw)") ? PARENT_ELEMENTS : []
     return { status: 200, text: JSON.stringify({ osm3s: { timestamp_osm_base: "2026-01-01T00:00:00Z" }, elements }) }
 }
 
@@ -106,7 +109,7 @@ test("Overpass falls back to the next endpoint", async () => {
         engine.clearCaches()
         overpassStatus = { "https://a.example/api": failure }
         const result = await engine.dispatch("query", { relationId: 1 })
-        assert.equal(result.error.status, 400, String(failure))
+        assert.equal(result.error!.status, 400, String(failure))
         assert.deepEqual(overpassRequests(), ["https://a.example/api", "https://b.example/api"], String(failure))
     }
 })
@@ -116,7 +119,7 @@ const SPLITTING_ROUTE = {
     ways: [{ way: { id: "30_1_2", nodes: [1, 2] } }],
     members: [{ id: "30_1_2" }],
     extraWaysToUpdate: [{ id: "30_2_2", nodes: [2, 3] }],
-}
+} as unknown as CalcRoute
 
 // https://github.com/watmildon/humPTy-osm/issues/33
 test("the relations of split ways: a failed answer is not taken for none", async () => {
@@ -135,7 +138,7 @@ test("the relations of split ways: a failed answer is not taken for none", async
         overpassStatus = { "https://a.example/api": failure, "https://b.example/api": failure }
         const result = await engine.dispatch("check_split_relations", { relationId: 1, route: SPLITTING_ROUTE })
         assert.equal(result.ok, false, String(failure))
-        assert.equal(result.error.status, failure === "remark" ? 504 : 502, String(failure))
+        assert.equal(result.error!.status, failure === "remark" ? 504 : 502, String(failure))
     }
     requests = []
     overpassStatus = {}
@@ -145,7 +148,7 @@ test("the relations of split ways: a failed answer is not taken for none", async
 })
 
 test("Overpass errors are explained without URLs", async () => {
-    const cases = [
+    const cases: [number | string, string, number][] = [
         [429, "rate limiting", 429],
         [504, "overloaded or unavailable", 504],
         ["unreachable", "Could not reach Overpass", 0],
@@ -154,7 +157,7 @@ test("Overpass errors are explained without URLs", async () => {
     for (const [failure, expected, status] of cases) {
         engine.clearCaches()
         overpassStatus = { "https://a.example/api": failure, "https://b.example/api": failure }
-        const { error } = await engine.dispatch("query", { relationId: 1 })
+        const { error } = (await engine.dispatch("query", { relationId: 1 })) as { error: ErrorDescription }
         assert.ok(error.detail.includes(expected), error.detail)
         assert.ok(!error.detail.includes("example"), error.detail)
         assert.equal(error.status, status)
@@ -163,14 +166,14 @@ test("Overpass errors are explained without URLs", async () => {
 
 test("the Overpass query is sent as a form field", async () => {
     await engine.dispatch("query", { relationId: 1 })
-    const request = requests.find((r) => r.body?.startsWith("data="))
-    assert.equal(new URLSearchParams(request.body).get("data"), "[out:json][timeout:60];rel(1);way(r);out ids bb qt;")
-    assert.ok(request.headers["Content-Type"].startsWith("application/x-www-form-urlencoded"))
+    const request = requests.find((r) => r.body?.startsWith("data="))!
+    assert.equal(new URLSearchParams(request.body!).get("data"), "[out:json][timeout:60];rel(1);way(r);out ids bb qt;")
+    assert.ok(request.headers["Content-Type"]!.startsWith("application/x-www-form-urlencoded"))
 })
 
 test("an invalid Overpass URL is rejected", async () => {
     const result = await engine.dispatch("configure", { overpassUrls: ["ftp://a.example/api"] })
-    assert.equal(result.error.status, 400)
+    assert.equal(result.error!.status, 400)
 })
 
 test("relations that cannot be edited are refused", async () => {
@@ -178,7 +181,7 @@ test("relations that cannot be edited are refused", async () => {
     assert.deepEqual((await engine.dispatch("query", { relationId: 1 })).error, { status: 404, detail: "Relation not found" })
     engine.clearCaches()
     relationStatus = 410
-    assert.equal((await engine.dispatch("query", { relationId: 1 })).error.status, 410)
+    assert.equal((await engine.dispatch("query", { relationId: 1 })).error!.status, 410)
 
     assert.equal(getRouteType({ type: "route", route: "bus", "public_transport:version": "2" }), "bus")
     assert.equal(getRouteType({ type: "route", route: "trolleybus", "public_transport:version": "2" }), "bus")
@@ -189,38 +192,38 @@ test("relations that cannot be edited are refused", async () => {
 })
 
 test("unknown methods and broken requests are reported, not thrown", async () => {
-    assert.equal((await engine.dispatch("nope", {})).error.status, 500)
-    const result = await engine.dispatch("calc_route", { relationId: 1, startWay: "1", stopWay: "1", ways: {}, busStops: [], tags: {} })
+    assert.equal((await engine.dispatch("nope" as never, {} as never)).error!.status, 500)
+    const result = await engine.dispatch("calc_route", { relationId: 1, startWay: "1", stopWay: "1", ways: {}, busStops: [], tags: {} } as never)
     assert.deepEqual(result.error, { status: 400, detail: "Start way not in ways" })
 })
 
 test("download of the change", async () => {
-    const osc = await engine.call("download_osm_change", { relationId: 1, route: ROUTE, tags: ROUTE.tags })
+    const osc = await engine.call("download_osm_change", { relationId: 1, route: ROUTE, tags: ROUTE.tags } as never)
     assert.ok(osc.includes('<relation id="1" version="3">'), osc)
-    assert.equal(osc.match(/<member /g).length, 2)
+    assert.equal(osc.match(/<member /g)!.length, 2)
     assert.ok(osc.indexOf("<member ") < osc.indexOf("<tag "))
     assert.ok(!osc.includes("changeset="))
     assert.ok(!osc.includes("timestamp="))
     assert.ok(!osc.includes("user="))
 
     // a second download gives the same document (nothing cached was changed)
-    assert.equal(await engine.call("download_osm_change", { relationId: 1, route: ROUTE, tags: ROUTE.tags }), osc)
+    assert.equal(await engine.call("download_osm_change", { relationId: 1, route: ROUTE, tags: ROUTE.tags } as never), osc)
 })
 
 test("upload requires a login", async () => {
-    const result = await engine.dispatch("upload_osm", { relationId: 1, route: ROUTE, tags: ROUTE.tags })
-    assert.equal(result.error.status, 401)
+    const result = await engine.dispatch("upload_osm", { relationId: 1, route: ROUTE, tags: ROUTE.tags } as never)
+    assert.equal(result.error!.status, 401)
     assert.ok(!requests.some((r) => r.method === "PUT"))
 })
 
 test("upload with a rejected token", async () => {
-    const result = await engine.dispatch("upload_osm", { relationId: 1, route: ROUTE, tags: ROUTE.tags, accessToken: "bad" })
-    assert.equal(result.error.status, 401)
+    const result = await engine.dispatch("upload_osm", { relationId: 1, route: ROUTE, tags: ROUTE.tags, accessToken: "bad" } as never)
+    assert.equal(result.error!.status, 401)
     assert.ok(!requests.some((r) => r.method === "PUT"))
 })
 
 test("upload sequence", async () => {
-    const result = await engine.call("upload_osm", { relationId: 1, route: ROUTE, tags: ROUTE.tags, accessToken: "good-token" })
+    const result = await engine.call("upload_osm", { relationId: 1, route: ROUTE, tags: ROUTE.tags, accessToken: "good-token" } as never)
     assert.deepEqual(result, { ok: true, error_code: null, error_message: null, changeset_id: 123 })
 
     const writes = requests.filter((r) => r.method !== "GET")
@@ -232,17 +235,17 @@ test("upload sequence", async () => {
             ["PUT", "/0.6/changeset/123/close"],
         ],
     )
-    for (const write of writes) assert.equal(write.headers.Authorization, "Bearer good-token")
+    for (const write of writes) assert.equal(write.headers["Authorization"], "Bearer good-token")
     // reading the relation and the ways does not need the token
-    assert.ok(requests.filter((r) => r.url.includes("/0.6/relations")).every((r) => !r.headers.Authorization))
+    assert.ok(requests.filter((r) => r.url.includes("/0.6/relations")).every((r) => !r.headers["Authorization"]))
 
-    const changeset = writes[0].body
+    const changeset = writes[0]!.body!
     assert.ok(changeset.includes('k="comment" v="Updated route: Bus 1, #1"'), changeset)
     assert.ok(changeset.includes('k="created_by" v="HumPTy-osm '))
     assert.ok(changeset.includes('k="changesets_count" v="42"'))
     assert.ok(changeset.includes('k="host" v="W"'))
 
-    const upload = writes[1].body
+    const upload = writes[1]!.body!
     assert.ok(upload.includes('<relation id="1" version="3" changeset="123">'), upload)
     assert.ok(!upload.includes(CHANGESET_ID_PLACEHOLDER))
     assert.ok(!upload.includes("\n\t"))
@@ -258,14 +261,14 @@ test("a failed upload still closes the changeset", async () => {
             return transport(method, url, body, headers)
         },
     })
-    const result = await failing.call("upload_osm", { relationId: 1, route: ROUTE, tags: ROUTE.tags, accessToken: "good-token" })
+    const result = await failing.call("upload_osm", { relationId: 1, route: ROUTE, tags: ROUTE.tags, accessToken: "good-token" } as never)
     assert.deepEqual(result, { ok: false, error_code: 409, error_message: "Version mismatch", changeset_id: 123 })
     assert.ok(requests.some((r) => r.url.endsWith("/0.6/changeset/123/close")))
 })
 
 // An engine whose fake OpenStreetMap answers the given paths its own way:
 // path -> () => answer (or throws, as a request that gets no answer)
-const engineWith = (overrides) =>
+const engineWith = (overrides: Record<string, () => { status: number; text: string }>) =>
     createEngine({
         transport: async (method, url, body, headers) => {
             const override = url.startsWith(OSM) ? overrides[url.slice(OSM.length)] : undefined
@@ -275,12 +278,12 @@ const engineWith = (overrides) =>
         },
     })
 
-const UPLOAD = { relationId: 1, route: ROUTE, tags: ROUTE.tags, accessToken: "good-token" }
+const UPLOAD = { relationId: 1, route: ROUTE, tags: ROUTE.tags, accessToken: "good-token" } as never
 const SUCCEEDED = { ok: true, error_code: null, error_message: null, changeset_id: 123 }
 const timeout = () => {
     throw new DOMException("The operation timed out.", "TimeoutError")
 }
-const changeset = (count) => () => ({ status: 200, text: JSON.stringify({ changeset: { id: 123, open: false, changes_count: count } }) })
+const changeset = (count: number) => () => ({ status: 200, text: JSON.stringify({ changeset: { id: 123, open: false, changes_count: count } }) })
 const paths = () => requests.filter((r) => r.url.startsWith(`${OSM}/0.6/changeset/`)).map((r) => [r.method, r.url.slice(OSM.length)])
 
 test("an upload that went in is a success, though the changeset cannot be closed", async () => {
@@ -324,7 +327,7 @@ test("an upload that gets no answer, and leaves no sign that it went in, is not 
 
 test("an upload reads the relation afresh, and empties the caches for what comes after it", async () => {
     const relationReads = () => requests.filter((r) => r.url.startsWith(`${OSM}/0.6/relations?`)).length
-    const download = () => engine.call("download_osm_change", { relationId: 1, route: ROUTE, tags: ROUTE.tags })
+    const download = () => engine.call("download_osm_change", { relationId: 1, route: ROUTE, tags: ROUTE.tags } as never)
 
     await download()
     await download()
@@ -345,7 +348,7 @@ test("changeset comments", () => {
 })
 
 test("errors that have a remedy say which they are, and leave the page's wording to the page", async () => {
-    const cases = [
+    const cases: [number | string, string][] = [
         [429, "overpass_rate_limited"],
         [504, "overpass_unavailable"],
         ["unreachable", "overpass_unreachable"],
@@ -353,7 +356,7 @@ test("errors that have a remedy say which they are, and leave the page's wording
     for (const [failure, code] of cases) {
         engine.clearCaches()
         overpassStatus = { "https://a.example/api": failure, "https://b.example/api": failure }
-        const { error } = await engine.dispatch("query", { relationId: 1 })
+        const { error } = (await engine.dispatch("query", { relationId: 1 })) as { error: ErrorDescription }
         assert.equal(error.code, code)
         assert.ok(!error.detail.includes("Settings"), error.detail)
     }
@@ -361,7 +364,7 @@ test("errors that have a remedy say which they are, and leave the page's wording
     // an error with nothing particular to do about it has no code at all
     engine.clearCaches()
     overpassStatus = { "https://a.example/api": 400, "https://b.example/api": 400 }
-    const { error } = await engine.dispatch("query", { relationId: 1 })
+    const { error } = (await engine.dispatch("query", { relationId: 1 })) as { error: ErrorDescription }
     assert.deepEqual(Object.keys(error).sort(), ["detail", "status"])
 })
 

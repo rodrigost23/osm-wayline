@@ -14,7 +14,7 @@ import type { WorldMap } from "./support/world.ts"
 import { PLATFORM, ROAD, ROUTE_TAGS, at, makeWorld } from "./support/world.ts"
 
 // A street running east along nodes 1-6, with a side street north from node 4
-// and another one south from node 3, as in test_route.mjs.
+// and another one south from node 3, as in test_route.ts.
 //
 //             8
 //             |

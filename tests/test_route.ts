@@ -1,5 +1,5 @@
 // Routing, members, warnings and the osmChange document, on a tiny made-up
-// map (see support/world.mjs): from loading the relation to the change file.
+// map (see support/world.ts): from loading the relation to the change file.
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createEngine } from "../src/engine/engine.ts"
@@ -9,8 +9,20 @@ import { angleBetweenWays, buildGraph, cannotBeat, searchRoute, selectBest, sele
 import { sortStopsOnPath } from "../src/engine/stopsOnPath.ts"
 import { relationTurnNodes, withTurnNodes } from "../src/engine/turnPoints.ts"
 import { parseXml } from "../src/engine/xml.ts"
+import type { CalcRoute, MethodModel, MethodResult, RouteSearchInput } from "../src/engine/engine.ts"
+import type { LatLng } from "../src/engine/geo.ts"
+import type { BuiltRoute, RelationMember, RouteStop } from "../src/engine/relationBuilder.ts"
+import type { FoundRoute, Path, RouteWay } from "../src/engine/route.ts"
+import type { Collection, Stop } from "../src/engine/stops.ts"
+import type { Tags } from "../src/engine/tags.ts"
+import type { OsmRelation } from "../src/engine/osm.ts"
 import { calcInput } from "./support/calcInput.ts"
 import { LAT, LON, PLATFORM, ROAD, ROUTE_TAGS, STEP, at, makeWorld, memberList, wayIds } from "./support/world.ts"
+import type { WorldMap } from "./support/world.ts"
+import type { XmlElement } from "./support/testMaps.ts"
+
+// A member of a relation on the made-up map: type, ref and role.
+type Member = [type: string, ref: number, role: string]
 
 // A street running east along nodes 1-6, 100 m or so apart, with a side street
 // north from node 4 and another one south from node 3.
@@ -36,7 +48,7 @@ const NODES = {
 }
 const STOPS = { 101: PLATFORM("First"), 102: PLATFORM("Second"), 103: PLATFORM("Third") }
 
-const street = (overrides = {}) => ({
+const street = (overrides: Partial<WorldMap> = {}): WorldMap => ({
     nodes: NODES,
     nodeTags: STOPS,
     ways: {
@@ -62,14 +74,14 @@ const street = (overrides = {}) => ({
     ...overrides,
 })
 
-const load = async (definition) => {
+const load = async (definition: WorldMap) => {
     const world = makeWorld(definition)
     const engine = createEngine({ transport: world.transport })
     const query = await engine.call("query", { relationId: 1 })
     return { world, engine, query }
 }
 
-const messages = (route) => route.warnings.map((w) => w.message)
+const messages = (route: Pick<CalcRoute, "warnings">) => route.warnings.map((w) => w.message)
 
 test("loading cuts ways at intersections and finds the members", async () => {
     const { query } = await load(street())
@@ -81,9 +93,9 @@ test("loading cuts ways at intersections and finds the members", async () => {
             .map((way) => way.id),
         ["10", "11", "12"],
     )
-    assert.deepEqual([...query.ways["11"].connectedTo].sort(), ["10", "12", "13", "14"])
-    assert.deepEqual(query.ways["10"].latLngs, [NODES[1], NODES[2], NODES[3]])
-    assert.ok(Math.abs(query.ways["11"].length - 90) < 5, String(query.ways["11"].length))
+    assert.deepEqual([...query.ways["11"]!.connectedTo].sort(), ["10", "12", "13", "14"])
+    assert.deepEqual(query.ways["10"]!.latLngs, [NODES[1], NODES[2], NODES[3]])
+    assert.ok(Math.abs(query.ways["11"]!.length - 90) < 5, String(query.ways["11"]!.length))
 
     assert.equal(query.startWay.id, "10")
     assert.equal(query.stopWay.id, "12")
@@ -93,7 +105,7 @@ test("loading cuts ways at intersections and finds the members", async () => {
     assert.equal(query.dataSource, "Overpass")
 
     assert.equal(query.busStops.length, 3)
-    assert.ok(query.busStops.every((c) => c.platform.member && c.stop === null))
+    assert.ok(query.busStops.every((c) => c.platform!.member && c.stop === null))
     // everything is inside the downloaded area
     assert.deepEqual(query.downloadTriggers, {})
 })
@@ -106,7 +118,7 @@ test("a route along the street", async () => {
     assert.ok(route.ways.every((w) => !w.reversed_latLngs))
     assert.deepEqual(route.latLngs, [NODES[1], NODES[2], NODES[3], NODES[4], NODES[5], NODES[6]])
     assert.deepEqual(
-        route.busStops.map((c) => c.platform.name),
+        route.busStops.map((c) => c.platform!.name),
         ["First", "Second", "Third"],
     )
     assert.deepEqual(memberList(route), [
@@ -127,12 +139,12 @@ test("a long last way is reached", async () => {
     // the last way goes on for 1.8 km, with the last two stops along it
     definition.nodes = { ...NODES, 5: at(13), 6: at(23), 102: at(13, -0.1), 103: at(23, -0.1) }
     const { engine, query } = await load(definition)
-    assert.ok(query.ways["12"].length > 1700)
+    assert.ok(query.ways["12"]!.length > 1700)
     const route = await engine.call("calc_route", calcInput(1, query))
 
     assert.deepEqual(wayIds(route), ["10", "11", "12"])
     assert.deepEqual(
-        route.busStops.map((c) => c.platform.name),
+        route.busStops.map((c) => c.platform!.name),
         ["First", "Second", "Third"],
     )
     assert.deepEqual(messages(route), ["The route is unchanged"])
@@ -141,7 +153,7 @@ test("a long last way is reached", async () => {
 // ---------- searching somewhere else, and stopping the search ----------
 
 // The page searches in another worker: what goes there and comes back is copied.
-const searchElsewhere = (input) => structuredClone(searchRoute(...Object.values(structuredClone(input))))
+const searchElsewhere = (input: RouteSearchInput) => structuredClone(searchRoute(...(Object.values(structuredClone(input)) as Parameters<typeof searchRoute>)))
 
 test("a search that runs elsewhere gives the same route", async () => {
     const definition = street()
@@ -157,12 +169,12 @@ test("a search that runs elsewhere gives the same route", async () => {
 test("a route calculation can be stopped while it searches", async () => {
     const definition = street()
     const { query } = await load(definition)
-    let searching
+    let searching: (value?: unknown) => void
     const started = new Promise((resolve) => (searching = resolve))
     // a search that never ends, other than by being stopped
-    const routeSearch = (_input, signal) =>
-        new Promise((_resolve, reject) => {
-            signal.addEventListener("abort", () => reject(new Error("stopped")))
+    const routeSearch = (_input: RouteSearchInput, signal: AbortSignal | null) =>
+        new Promise<FoundRoute>((_resolve, reject) => {
+            signal!.addEventListener("abort", () => reject(new Error("stopped")))
             searching()
         })
     const engine = createEngine({ transport: makeWorld(definition).transport, routeSearch })
@@ -179,7 +191,7 @@ test("a route calculation that was stopped before it searched does not search", 
     const definition = street()
     const { query } = await load(definition)
     let searches = 0
-    const engine = createEngine({ transport: makeWorld(definition).transport, routeSearch: () => searches++ })
+    const engine = createEngine({ transport: makeWorld(definition).transport, routeSearch: () => searches++ as never })
     const controller = new AbortController()
     controller.abort()
 
@@ -204,13 +216,13 @@ test("a search that fails is reported as it is, not as stopped", async () => {
 
 // ---------- how long the search takes ----------
 
-const memberWays = (query) => new Map(Object.values(query.ways).filter((way) => way.member).map((way) => [way.id, way]))
+const memberWays = (query: MethodResult<"query">) => new Map(Object.values(query.ways).filter((way) => way.member).map((way): [string, RouteWay] => [way.id, way]))
 
 test("selected ways that do not lead to the end way do not make the search longer", async () => {
-    const steps = async (definition) => {
+    const steps = async (definition: WorldMap) => {
         const { query } = await load(definition)
         const count = { steps: 0 }
-        const found = searchRoute(memberWays(query), "10", "12", query.busStopCollections ?? [], [], count)
+        const found = searchRoute(memberWays(query), "10", "12", (query as unknown as { busStopCollections?: Collection[] }).busStopCollections ?? [], [], count)
         assert.deepEqual(found.path, [["10", true], ["11", true], ["12", true]])
         assert.equal(found.stopped, false)
         return count.steps
@@ -224,7 +236,7 @@ test("selected ways that do not lead to the end way do not make the search longe
         21: { nodes: [20, 21], tags: ROAD },
         22: { nodes: [7, 22], tags: ROAD },
     })
-    for (const id of [13, 14, 20, 21, 22]) definition.relations[1].members.push(["way", id, ""])
+    for (const id of [13, 14, 20, 21, 22]) definition.relations[1]!.members.push(["way", id, ""])
 
     assert.equal(await steps(definition), await steps(street()))
 })
@@ -232,7 +244,7 @@ test("selected ways that do not lead to the end way do not make the search longe
 test("a path is not followed when nothing it leads to can be better than the best one", () => {
     // the best path so far: both stops, no restriction broken, 900 m of the
     // 1000 m of ways covered, 50 m of them driven twice
-    const best = { stopsCount: 1, almostStopsCount: 1, broken: 0, completeLength: 900, drivenAgain: 50 }
+    const best = { stopsCount: 1, almostStopsCount: 1, broken: 0, completeLength: 900, drivenAgain: 50 } as Path
     const within = { stops: 2, length: 1000 }
 
     // it can still cover the 100 m that the best path leaves out
@@ -253,7 +265,7 @@ test("a search that gives up says so, and the route cannot be finished", async (
     const { engine, query } = await load(definition)
 
     // the search itself, with a limit of two paths
-    const count = { steps: 0, limit: 2 }
+    const count: { steps: number; limit?: number; stopped?: boolean } = { steps: 0, limit: 2 }
     const cut = searchRoute(memberWays(query), "10", "12", [], [], count)
     assert.equal(cut.stopped, true)
     assert.equal(count.stopped, true)
@@ -299,7 +311,7 @@ test("a one-way street against the route stops it", async () => {
     const definition = street()
     definition.ways[11] = { nodes: [4, 3], tags: { ...ROAD, oneway: "yes" } }
     const { engine, query } = await load(definition)
-    assert.equal(query.ways["11"].oneway, 1)
+    assert.equal(query.ways["11"]!.oneway, 1)
     const route = await engine.call("calc_route", calcInput(1, query))
 
     assert.deepEqual(wayIds(route), ["10"])
@@ -315,14 +327,14 @@ test("a one-way street against the route stops it", async () => {
         route.warnings.map((w) => w.severity),
         [1, 1, 1, 1, 0],
     )
-    assert.deepEqual([...route.warnings[0].extra].sort(), ["11", "12"])
-    assert.deepEqual([...route.warnings[2].extra].sort(), ["node/102", "node/103"])
-    assert.deepEqual([...route.warnings[4].extra].sort(), ["node/102", "node/103"])
+    assert.deepEqual([...route.warnings[0]!.extra].sort(), ["11", "12"])
+    assert.deepEqual([...route.warnings[2]!.extra].sort(), ["node/102", "node/103"])
+    assert.deepEqual([...route.warnings[4]!.extra].sort(), ["node/102", "node/103"])
 })
 
 // https://github.com/watmildon/humPTy-osm/issues/17
 test("which way a way may be driven: 1 as drawn, -1 against it, 0 both", () => {
-    const cases = [
+    const cases: [Tags, number][] = [
         [{}, 0],
         [{ oneway: "yes" }, 1],
         [{ oneway: "-1" }, -1],
@@ -348,7 +360,7 @@ test("which way a way may be driven: 1 as drawn, -1 against it, 0 both", () => {
 
 test("which way a tram may go along its track", () => {
     const TRAM = { railway: "tram" }
-    const cases = [
+    const cases: [Tags, number][] = [
         [{}, 0],
         // tram tracks are mostly tagged with a preferred direction
         [{ "railway:preferred_direction": "forward" }, 1],
@@ -376,7 +388,7 @@ test("a oneway=-1 street drawn against the route is driven along it", async () =
     const definition = street()
     definition.ways[11] = { nodes: [4, 3], tags: { ...ROAD, oneway: "-1" } }
     const { engine, query } = await load(definition)
-    assert.equal(query.ways["11"].oneway, -1)
+    assert.equal(query.ways["11"]!.oneway, -1)
     const route = await engine.call("calc_route", calcInput(1, query))
 
     assert.deepEqual(wayIds(route), ["10", "11", "12"])
@@ -401,19 +413,19 @@ test("a oneway=-1 street drawn along the route stops it", async () => {
 // https://github.com/watmildon/humPTy-osm/issues/36
 test("a route of one one-way way is driven only the way it goes", async () => {
     // way 10 runs east along 1-2-3; the stops are listed east first, as if the route went west
-    const single = (tags) => ({
+    const single = (tags: Tags): WorldMap => ({
         nodes: { 1: at(0), 2: at(1), 3: at(2), 101: at(1.7, 0.1), 102: at(0.3, 0.1) },
         nodeTags: { 101: PLATFORM("East"), 102: PLATFORM("West") },
         ways: { 10: { nodes: [1, 2, 3], tags: { ...ROAD, ...tags } } },
         relations: { 1: { tags: ROUTE_TAGS, members: [["node", 101, "platform"], ["node", 102, "platform"], ["way", 10, ""]] } },
     })
-    const stopNames = (route) => route.busStops.map((c) => c.platform.tags.name)
+    const stopNames = (route: CalcRoute) => route.busStops.map((c) => c.platform!.tags["name"])
     for (const [tags, reversed, stops] of [
         [{}, true, ["East", "West"]],
         // east, so the stops come in that order
         [{ oneway: "yes" }, false, ["West", "East"]],
         [{ oneway: "-1" }, true, ["East", "West"]],
-    ]) {
+    ] as [Tags, boolean, string[]][]) {
         const { engine, query } = await load(single(tags))
         const route = await engine.call("calc_route", calcInput(1, query))
         assert.deepEqual(
@@ -431,7 +443,7 @@ test("a one-way way is not turned around on at a turning circle", async () => {
     for (const [oneway, nodes] of [
         ["yes", [2, 3]],
         ["-1", [3, 2]],
-    ]) {
+    ] as [string, number[]][]) {
         const { engine, query } = await load({
             nodes: { 1: at(0), 2: at(1), 3: at(2), 101: at(1.5, -0.1), 102: at(0.5, 0.1) },
             nodeTags: { 3: { highway: "turning_circle" }, 101: PLATFORM("Out"), 102: PLATFORM("Back") },
@@ -470,7 +482,7 @@ test("a reversible street is driven either way", async () => {
         const definition = street()
         definition.ways[11] = { nodes, tags: { ...ROAD, oneway: "reversible" } }
         const { engine, query } = await load(definition)
-        assert.equal(query.ways["11"].oneway, 0)
+        assert.equal(query.ways["11"]!.oneway, 0)
         const route = await engine.call("calc_route", calcInput(1, query))
         assert.deepEqual(wayIds(route), ["10", "11", "12"], String(nodes))
     }
@@ -478,7 +490,7 @@ test("a reversible street is driven either way", async () => {
 
 test("a member way off the route is reported", async () => {
     const definition = street()
-    definition.relations[1].members.splice(4, 0, ["way", 13, ""])
+    definition.relations[1]!.members.splice(4, 0, ["way", 13, ""])
     const { engine, query } = await load(definition)
     assert.equal(query.stopWay.id, "12")
     const route = await engine.call("calc_route", calcInput(1, query))
@@ -491,10 +503,10 @@ test("a member way off the route is reported", async () => {
 
 // The relation's way members in another order, as when a way is added at the
 // end of the list instead of in its place.
-const reordered = (wayIds) => {
+const reordered = (wayIds: number[]) => {
     const definition = street()
-    const members = definition.relations[1].members.filter(([type]) => type !== "way")
-    definition.relations[1].members = [...members, ...wayIds.map((id) => ["way", id, ""])]
+    const members = definition.relations[1]!.members.filter(([type]) => type !== "way")
+    definition.relations[1]!.members = [...members, ...wayIds.map((id): Member => ["way", id, ""])]
     return definition
 }
 
@@ -528,7 +540,7 @@ test("ways that lead up to a misplaced start are said to", async () => {
 test("an unused way at a route that ends at a dead end is only unused", async () => {
     // as in "a member way off the route is reported", with the side street at the end
     const definition = street()
-    definition.relations[1].members.push(["way", 14, ""])
+    definition.relations[1]!.members.push(["way", 14, ""])
     const { engine, query } = await load(definition)
     assert.equal(query.stopWay.id, "14")
     const route = await engine.call("calc_route", calcInput(1, query, { stopWay: "12" }))
@@ -544,7 +556,7 @@ test("an unused way at a route that ends at a dead end is only unused", async ()
 // A street east along nodes 1-4 that is divided between 2 and 3: 11 is the
 // eastbound carriageway, 15 the westbound one, by way of node 9 to the north.
 // The relation has both, as when a road is split into two and both halves stay.
-const divided = (north) => ({
+const divided = (north: number): WorldMap => ({
     nodes: { 1: at(0), 2: at(1), 3: at(2), 4: at(3), 9: at(1.5, north), 101: at(0.5, -0.1), 102: at(2.5, -0.1) },
     nodeTags: { 101: PLATFORM("First"), 102: PLATFORM("Second") },
     ways: {
@@ -589,8 +601,8 @@ test("the same for a long loop", async () => {
 
     assert.deepEqual(wayIds(route), ["10", "11", "12"])
     const warning = route.warnings.find((w) => w.code === "ways_not_used")
-    assert.equal(warning.severity, 1)
-    assert.deepEqual(warning.extra, ["15"])
+    assert.equal(warning!.severity, 1)
+    assert.deepEqual(warning!.extra, ["15"])
 })
 
 // The loop is a road through a transit centre, with a bay of the route on it:
@@ -598,8 +610,8 @@ test("the same for a long loop", async () => {
 test("a loop that serves a stop is not reported", async () => {
     const definition = divided(0.5)
     definition.nodes[103] = at(1.6, 0.6)
-    definition.nodeTags[103] = PLATFORM("Transit Center Bay 1")
-    definition.relations[1].members.splice(1, 0, ["node", 103, "platform"])
+    definition.nodeTags![103] = PLATFORM("Transit Center Bay 1")
+    definition.relations[1]!.members.splice(1, 0, ["node", 103, "platform"])
     const { engine, query } = await load(definition)
     const route = await engine.call("calc_route", calcInput(1, query))
 
@@ -611,7 +623,7 @@ test("a loop that serves a stop is not reported", async () => {
 test("a stop by the loop that is not a member does not count", async () => {
     const definition = divided(0.5)
     definition.nodes[103] = at(1.6, 0.6)
-    definition.nodeTags[103] = PLATFORM("Other direction")
+    definition.nodeTags![103] = PLATFORM("Other direction")
     const { engine, query } = await load(definition)
     const route = await engine.call("calc_route", calcInput(1, query))
 
@@ -637,7 +649,7 @@ const withBlock = () => {
         23: { nodes: [22, 7], tags: ROAD },
     })
     // before the last way, which stays the end of the route
-    definition.relations[1].members.splice(5, 0, ...[13, 20, 21, 22, 23].map((id) => ["way", id, ""]))
+    definition.relations[1]!.members.splice(5, 0, ...[13, 20, 21, 22, 23].map((id): Member => ["way", id, ""]))
     return definition
 }
 
@@ -659,26 +671,26 @@ test("a way driven out and back for a stop is not reported", async () => {
     const definition = withBlock()
     definition.nodes[104] = at(1.5, -2.1)
     definition.nodeTags = { ...definition.nodeTags, 104: PLATFORM("Round the block") }
-    definition.relations[1].members.splice(1, 0, ["node", 104, "platform"])
+    definition.relations[1]!.members.splice(1, 0, ["node", 104, "platform"])
     const { engine, query } = await load(definition)
     const route = await engine.call("calc_route", calcInput(1, query))
 
     assert.equal(wayIds(route).filter((id) => id === "13").length, 2)
-    assert.ok(route.busStops.some((c) => c.platform.name === "Round the block"))
+    assert.ok(route.busStops.some((c) => c.platform!.name === "Round the block"))
     assert.ok(!route.warnings.some((w) => w.code === "doubled_back"))
 })
 
 // The side street south from node 3 goes on beyond node 7 to a dead end at
 // node 20, where the route turns round. A stop of the route is on the first
 // part of it, on the right going down.
-const downAndBack = ({ stop }) => {
+const downAndBack = ({ stop }: { stop: boolean }) => {
     const definition = street()
     definition.nodes = { ...definition.nodes, 20: at(2, -2), 104: at(1.9, -0.5) }
     definition.ways[15] = { nodes: [7, 20], tags: ROAD }
-    definition.relations[1].members.splice(4, 0, ...[13, 15, 15, 13].map((id) => ["way", id, ""]))
+    definition.relations[1]!.members.splice(4, 0, ...[13, 15, 15, 13].map((id): Member => ["way", id, ""]))
     if (stop) {
         definition.nodeTags = { ...definition.nodeTags, 104: PLATFORM("Down the side street") }
-        definition.relations[1].members.splice(1, 0, ["node", 104, "platform"])
+        definition.relations[1]!.members.splice(1, 0, ["node", 104, "platform"])
     }
     return definition
 }
@@ -690,7 +702,7 @@ test("a stop on the way out is what the trip is for, also when the route drives 
 
     assert.deepEqual(wayIds(route), ["10", "13", "15", "15", "13", "11", "12"])
     assert.deepEqual(
-        route.busStops.map((c) => c.platform.name),
+        route.busStops.map((c) => c.platform!.name),
         ["First", "Down the side street", "Second", "Third"],
     )
     // neither the way with the stop nor the way beyond it, driven only to turn round
@@ -702,7 +714,7 @@ test("a trip out and back with no stop on it is reported, with every way of it",
     const route = await engine.call("calc_route", calcInput(1, query))
 
     assert.deepEqual(wayIds(route), ["10", "13", "15", "15", "13", "11", "12"])
-    assert.deepEqual([...route.warnings.find((w) => w.code === "doubled_back").extra].sort(), ["13", "15"])
+    assert.deepEqual([...route.warnings.find((w) => w.code === "doubled_back")!.extra].sort(), ["13", "15"])
 })
 
 test("a trip with no stop is reported also when it is off a trip that has one", async () => {
@@ -712,8 +724,8 @@ test("a trip with no stop is reported also when it is off a trip that has one", 
     definition.nodes = { ...definition.nodes, 30: at(0, -2), 104: at(1.5, -2.1) }
     definition.nodeTags = { ...definition.nodeTags, 104: PLATFORM("Round the block") }
     definition.ways[30] = { nodes: [21, 30], tags: ROAD }
-    definition.relations[1].members.splice(1, 0, ["node", 104, "platform"])
-    definition.relations[1].members.splice(-1, 0, ["way", 30, ""])
+    definition.relations[1]!.members.splice(1, 0, ["node", 104, "platform"])
+    definition.relations[1]!.members.splice(-1, 0, ["way", 30, ""])
     const { engine, query } = await load(definition)
     const route = await engine.call("calc_route", { ...calcInput(1, query), turnNodes: [30] })
 
@@ -730,7 +742,7 @@ test("a stop the route does not pass is reported", async () => {
     const definition = street()
     definition.nodes[104] = at(3, 2)
     definition.nodeTags = { ...STOPS, 104: PLATFORM("Far Away") }
-    definition.relations[1].members.unshift(["node", 104, "platform"])
+    definition.relations[1]!.members.unshift(["node", 104, "platform"])
     const { engine, query } = await load(definition)
     const route = await engine.call("calc_route", calcInput(1, query))
 
@@ -738,12 +750,12 @@ test("a stop the route does not pass is reported", async () => {
     assert.deepEqual(wayIds(route), ["10", "11", "12"])
     // it is still a member, placed at the nearest way, and flagged
     assert.ok(messages(route).includes("Some stops are far away"), messages(route).join())
-    assert.deepEqual(route.warnings.find((w) => w.message === "Some stops are far away").extra, ["node/104"])
+    assert.deepEqual(route.warnings.find((w) => w.message === "Some stops are far away")!.extra, ["node/104"])
 })
 
 test("existing roles are kept where they fit, and new members get the standard ones", async () => {
     const definition = street()
-    definition.relations[1].members = [
+    definition.relations[1]!.members = [
         ["node", 101, "platform"],
         ["node", 102, "platform_on_demand"],
         ["way", 10, "forward"],
@@ -754,7 +766,7 @@ test("existing roles are kept where they fit, and new members get the standard o
     // the user adds the third stop
     const input = calcInput(1, {
         ...query,
-        busStops: query.busStops.map((c) => ({ platform: { ...c.platform, member: true }, stop: c.stop })),
+        busStops: query.busStops.map((c) => ({ platform: { ...c.platform, member: true } as Stop, stop: c.stop })),
     })
     const route = await engine.call("calc_route", input)
 
@@ -801,12 +813,12 @@ test("a way used whole is one member, whatever it is cut into", async () => {
     assert.deepEqual(wayIds(route), ["20_1_3", "20_2_3", "20_3_3"])
     assert.deepEqual(memberList(route), ["node/101:platform_entry_only", "node/102:platform", "node/103:platform_exit_only", "way/20:"])
 
-    const osc = await engine.call("download_osm_change", { relationId: 1, route, tags: query.tags })
+    const osc = await engine.call("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">)
     const change = parseXml(osc, { forceList: ["way", "relation", "member"] }).osmChange
     assert.deepEqual(change.create, {})
     assert.equal(change.modify.way, undefined)
     assert.deepEqual(
-        change.modify.relation.map((r) => r["@id"]),
+        change.modify.relation.map((r: XmlElement) => r["@id"]),
         ["1"],
     )
 })
@@ -821,15 +833,15 @@ test("using part of a way splits it, in every relation it belongs to", async () 
 
     assert.deepEqual(wayIds(route), ["20_1_3"])
     assert.deepEqual(
-        route.extraWaysToUpdate.map((way) => way.id),
+        route.extraWaysToUpdate!.map((way) => way.id),
         ["20_2_3", "20_3_3"],
     )
     assert.deepEqual(memberList(route).slice(-1), ["way/20_1_2:"])
 
-    const osc = await engine.call("download_osm_change", { relationId: 1, route, tags: query.tags })
+    const osc = await engine.call("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">)
     const change = parseXml(osc, { forceList: ["way", "relation", "member", "nd", "tag"] }).osmChange
-    const refs = (way) => way.nd.map((nd) => nd["@ref"])
-    const members = (relation) => relation.member.map((m) => `${m["@type"]}/${m["@ref"]}:${m["@role"]}`)
+    const refs = (way: XmlElement) => way.nd.map((nd: XmlElement) => nd["@ref"])
+    const members = (relation: XmlElement) => relation.member.map((m: XmlElement) => `${m["@type"]}/${m["@ref"]}:${m["@role"]}`)
 
     // the first piece keeps the id, the others are new ways with the same tags
     assert.equal(change.modify.way.length, 1)
@@ -837,7 +849,7 @@ test("using part of a way splits it, in every relation it belongs to", async () 
     assert.equal(change.modify.way[0]["@version"], "2")
     assert.deepEqual(refs(change.modify.way[0]), ["1", "2", "3"])
     assert.deepEqual(
-        change.create.way.map((way) => [way["@id"], refs(way), way["@version"]]),
+        change.create.way.map((way: XmlElement) => [way["@id"], refs(way), way["@version"]]),
         [["-1", ["3", "4", "5", "6"], undefined]],
     )
     for (const way of [...change.create.way, ...change.modify.way]) {
@@ -848,7 +860,7 @@ test("using part of a way splits it, in every relation it belongs to", async () 
         assert.ok(!("@changeset" in way) && !("@user" in way) && !("@timestamp" in way))
     }
 
-    const relations = new Map(change.modify.relation.map((r) => [r["@id"], r]))
+    const relations = new Map<string, XmlElement>(change.modify.relation.map((r: XmlElement): [string, XmlElement] => [r["@id"], r]))
     assert.deepEqual([...relations.keys()].sort(), ["1", "2", "3", "4"])
     assert.deepEqual(members(relations.get("1")), ["node/101:platform_entry_only", "node/102:platform", "node/103:platform_exit_only", "way/20:"])
     // in the order of travel: towards way 21, and coming from it
@@ -860,10 +872,10 @@ test("using part of a way splits it, in every relation it belongs to", async () 
 
     // The query for those relations lists the split way.
     const parentsQuery = world.requests.map((r) => new URLSearchParams(r.body ?? "").get("data")).find((q) => q?.includes("(rel(bw);.r;)"))
-    assert.ok(parentsQuery.includes("way(20);(rel(bw);.r;)->.r;"), parentsQuery)
+    assert.ok(parentsQuery!.includes("way(20);(rel(bw);.r;)->.r;"), parentsQuery!)
 
     // Building the change again gives the same document.
-    assert.equal(await engine.call("download_osm_change", { relationId: 1, route, tags: query.tags }), osc)
+    assert.equal(await engine.call("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">), osc)
 })
 
 test("a split way that changed on OpenStreetMap is a conflict", async () => {
@@ -872,11 +884,11 @@ test("a split way that changed on OpenStreetMap is a conflict", async () => {
     const route = await engine.call("calc_route", calcInput(1, query, { deselect: new Set(["20_2_3", "20_3_3"]), stopWay: "20_1_3" }))
 
     // someone else splits the way in the meantime: way 20 is now just the first piece
-    definition.ways[20].nodes = [1, 2, 3]
+    definition.ways[20]!.nodes = [1, 2, 3]
     engine.clearCaches()
-    const result = await engine.dispatch("download_osm_change", { relationId: 1, route, tags: query.tags })
-    assert.equal(result.error.status, 409)
-    assert.ok(result.error.detail.includes("Way 20 was modified"), result.error.detail)
+    const result = await engine.dispatch("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">)
+    assert.equal(result.error!.status, 409)
+    assert.ok(result.error!.detail.includes("Way 20 was modified"), result.error!.detail)
     assert.ok(world.requests.length > 0)
 })
 
@@ -892,14 +904,14 @@ test("a split way that got a node on OpenStreetMap is a conflict, wherever the n
         const { engine, query } = await load(definition)
         const route = await engine.call("calc_route", calcInput(1, query, { deselect: new Set(["20_2_3", "20_3_3"]), stopWay: "20_1_3" }))
 
-        definition.ways[20].nodes = nodes
-        definition.ways[20].version = 3
+        definition.ways[20]!.nodes = nodes
+        definition.ways[20]!.version = 3
         engine.clearCaches()
-        const { error } = await engine.dispatch("download_osm_change", { relationId: 1, route, tags: query.tags })
+        const { error } = await engine.dispatch("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">)
 
         assert.equal(error?.code, "way_conflict", nodes.join())
-        assert.equal(error.status, 409)
-        assert.deepEqual(error.element, { type: "way", id: 20 })
+        assert.equal(error!.status, 409)
+        assert.deepEqual(error!.element, { type: "way", id: 20 })
     }
 })
 
@@ -908,10 +920,10 @@ test("a split way whose tags changed on OpenStreetMap is split with its new tags
     const { engine, query } = await load(definition)
     const route = await engine.call("calc_route", calcInput(1, query, { deselect: new Set(["20_2_3", "20_3_3"]), stopWay: "20_1_3" }))
 
-    definition.ways[20].tags = { ...ROAD, name: "Renamed", maxspeed: "30" }
-    definition.ways[20].version = 3
+    definition.ways[20]!.tags = { ...ROAD, name: "Renamed", maxspeed: "30" }
+    definition.ways[20]!.version = 3
     engine.clearCaches()
-    const osc = await engine.call("download_osm_change", { relationId: 1, route, tags: query.tags })
+    const osc = await engine.call("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">)
     const change = parseXml(osc, { forceList: ["way", "relation", "member", "nd", "tag"] }).osmChange
 
     assert.equal(change.modify.way[0]["@version"], "3")
@@ -933,30 +945,30 @@ test("a relation that changed on OpenStreetMap since it was loaded is a conflict
     assert.match(await engine.call("download_osm_change", change), /<relation id="1"[^>]* version="3"/)
 
     // someone else adds a member
-    definition.relations[1].members.push(["way", 13, ""])
-    definition.relations[1].version = 4
+    definition.relations[1]!.members.push(["way", 13, ""])
+    definition.relations[1]!.version = 4
     engine.clearCaches()
 
     for (const method of ["download_osm_change", "upload_osm"]) {
-        const { error } = await engine.dispatch(method, { ...change, accessToken: "token" })
+        const { error } = await engine.dispatch(method as "download_osm_change" | "upload_osm", { ...change, accessToken: "token" })
         assert.equal(error?.code, "relation_conflict", method)
-        assert.equal(error.status, 409)
-        assert.deepEqual(error.element, { type: "relation", id: 1 })
-        assert.ok(error.detail.includes("Relation 1 was modified") && error.detail.includes("version 3, now 4"), error.detail)
-        assert.ok(!error.detail.includes("Refresh the map data"), error.detail)
+        assert.equal(error!.status, 409)
+        assert.deepEqual(error!.element, { type: "relation", id: 1 })
+        assert.ok(error!.detail.includes("Relation 1 was modified") && error!.detail.includes("version 3, now 4"), error!.detail)
+        assert.ok(!error!.detail.includes("Refresh the map data"), error!.detail)
     }
 
     // without a version to compare with, the relation is taken as it is now
-    assert.match(await engine.call("download_osm_change", { relationId: 1, route, tags: query.tags }), /<relation id="1"[^>]* version="4"/)
+    assert.match(await engine.call("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">), /<relation id="1"[^>]* version="4"/)
 })
 
 test("incomplete pieces of a split way are refused", async () => {
     const { engine, query } = await load(longWay())
     const route = await engine.call("calc_route", calcInput(1, query, { deselect: new Set(["20_2_3", "20_3_3"]), stopWay: "20_1_3" }))
-    route.extraWaysToUpdate = route.extraWaysToUpdate.slice(0, 1)
-    const result = await engine.dispatch("download_osm_change", { relationId: 1, route, tags: query.tags })
-    assert.equal(result.error.status, 400)
-    assert.ok(result.error.detail.startsWith("Split ways are not complete"), result.error.detail)
+    route.extraWaysToUpdate = route.extraWaysToUpdate!.slice(0, 1)
+    const result = await engine.dispatch("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">)
+    assert.equal(result.error!.status, 400)
+    assert.ok(result.error!.detail.startsWith("Split ways are not complete"), result.error!.detail)
 })
 
 test("a roundtrip's path ends where it starts", async () => {
@@ -996,7 +1008,10 @@ test("a roundtrip's path ends where it starts", async () => {
 // both ends only when something says it starts and ends there. The stop
 // position is on the road (node 5), or beside it (node 6), where the route
 // does not pass over it.
-const square = (stopMembers, { roundtrip = "yes", ways = [10, 11, 12, 13], trailing = [], stopBesideRoad = false } = {}) => ({
+const square = (
+    stopMembers: Member[],
+    { roundtrip = "yes", ways = [10, 11, 12, 13], trailing = [], stopBesideRoad = false }: { roundtrip?: string; ways?: number[]; trailing?: Member[]; stopBesideRoad?: boolean } = {},
+): WorldMap => ({
     nodes: { 1: at(0), 2: at(1), 3: at(1, 1), 4: at(0, 1), 5: at(0.5), 6: at(0.5, -0.05), 101: at(0.5, -0.1), 102: at(1.1, 0.5), 103: at(0.5, 1.1) },
     nodeTags: {
         [stopBesideRoad ? 6 : 5]: { public_transport: "stop_position", bus: "yes", name: "South" },
@@ -1013,14 +1028,14 @@ const square = (stopMembers, { roundtrip = "yes", ways = [10, 11, 12, 13], trail
     relations: {
         1: {
             tags: { ...ROUTE_TAGS, roundtrip },
-            members: [...stopMembers, ...ways.map((id) => ["way", id, ""]), ...trailing],
+            members: [...stopMembers, ...ways.map((id): Member => ["way", id, ""]), ...trailing],
         },
     },
 })
-const stopMembersOf = (route) => memberList(route).filter((m) => m.startsWith("node/"))
-const unchanged = (route) => route.warnings.some((w) => w.code === "unchanged")
+const stopMembersOf = (route: CalcRoute) => memberList(route).filter((m) => m.startsWith("node/"))
+const unchanged = (route: Pick<CalcRoute, "warnings">) => route.warnings.some((w) => w.code === "unchanged")
 // South at both ends, by its stop position and its platform
-const SOUTH_AT_BOTH_ENDS = [
+const SOUTH_AT_BOTH_ENDS: Member[] = [
     ["node", 5, "stop"],
     ["node", 101, "platform"],
     ["node", 102, "platform"],
@@ -1166,30 +1181,30 @@ test("a route that is not a roundtrip never lists a stop at both ends", async ()
 test("which roundtrip stop is listed at both ends, from the member list and the path", () => {
     // stops 1, 2, 3 as platforms; ways [id, travelled backwards], each a
     // straight line east from where the last one ends
-    const route = (ways, stops = ["1", "2", "3"], { closed = false } = {}) => {
-        const latLngs = ways.map((_, i) => [0, i])
+    const route = (ways: [string, boolean][], stops = ["1", "2", "3"], { closed = false } = {}): BuiltRoute => {
+        const latLngs: LatLng[] = ways.map((_, i): LatLng => [0, i])
         latLngs.push(closed ? [0, 0] : [0, ways.length])
         return {
-            busStops: stops.map((id) => ({ platform: { id, type: "node" }, stop: null })),
-            ways: ways.map(([id, reversed]) => ({ way: { id }, reversed_latLngs: reversed })),
+            busStops: stops.map((id) => ({ platform: { id, type: "node" } as Stop, stop: null })),
+            ways: ways.map(([id, reversed]) => ({ way: { id } as RouteWay, reversed_latLngs: reversed })),
             latLngs: latLngs,
             tags: { roundtrip: "yes" },
         }
     }
-    const listed = (...ids) => ids.map((id) => ({ id, type: "node", role: "platform" }))
-    const stops = (members) => members.filter((m) => m.type === "node").map((m) => m.id)
-    const open = [
+    const listed = (...ids: string[]) => ids.map((id) => ({ id, type: "node", role: "platform" }))
+    const stops = (members: RelationMember[]) => members.filter((m) => m.type === "node").map((m) => m.id)
+    const open: [string, boolean][] = [
         ["10", false],
         ["11", false],
     ]
-    const again = [
+    const again: [string, boolean][] = [
         ["10", false],
         ["11", false],
         ["10", false],
     ]
     const ring = route(open, ["1", "2", "3"], { closed: true })
     // by type and id, as route.ts stopsOnFirstWay gives them
-    const onFirstWay = (ids) => ({ firstWayStopIds: new Set(ids.map((id) => `node/${id}`)) })
+    const onFirstWay = (ids: string[]) => ({ firstWayStopIds: new Set(ids.map((id) => `node/${id}`)) })
 
     // from the member list, on a path that ends where it starts
     assert.deepEqual(stops(buildMembers(ring, listed("3", "1", "2", "3"))), ["3", "1", "2", "3"])
@@ -1204,21 +1219,21 @@ test("which roundtrip stop is listed at both ends, from the member list and the 
     // list it at both ends
     assert.deepEqual(stops(buildMembers(route(open, ["1", "2"], { closed: true }), listed("2"))), ["1", "2"])
     const paired = route(open, ["1", "2"], { closed: true })
-    paired.busStops[1].stop = { id: "9", type: "node" }
+    paired.busStops[1]!.stop = { id: "9", type: "node" } as Stop
     const pair = [
         { id: "9", type: "node", role: "stop" },
         { id: "2", type: "node", role: "platform" },
     ]
     assert.deepEqual(stops(buildMembers(paired, pair)), ["1", "9", "2"])
     // nor the stop position at one end and the platform at the other
-    assert.deepEqual(stops(buildMembers(paired, [pair[0], ...listed("1"), pair[1]])), ["1", "9", "2"])
+    assert.deepEqual(stops(buildMembers(paired, [pair[0]!, ...listed("1"), pair[1]!])), ["1", "9", "2"])
     // the same id as another type is another object
     assert.deepEqual(stops(buildMembers(ring, [...listed("3", "1"), { id: "3", type: "way", role: "platform" }])), ["1", "2", "3"])
     // ways and other members do not count, only stops and platforms
     assert.deepEqual(stops(buildMembers(ring, [...listed("3", "1", "2", "3"), { id: "10", type: "way", role: "" }])), ["3", "1", "2", "3"])
     // the stop position the route left out of its pair, as it was given
     const reduced = route(open, ["1", "2", "3"], { closed: true })
-    const given = reduced.busStops.map((c, i) => (i === 0 ? { ...c, stop: { id: "9", type: "node" } } : c))
+    const given = reduced.busStops.map((c, i) => (i === 0 ? { ...c, stop: { id: "9", type: "node" } as Stop } : c))
     const listedByStop = [{ id: "9", type: "node", role: "stop" }, ...listed("2", "3"), { id: "9", type: "node", role: "stop" }]
     assert.deepEqual(stops(buildMembers(reduced, listedByStop)), ["1", "2", "3"])
     assert.deepEqual(stops(buildMembers(reduced, listedByStop, { collections: given })), ["1", "2", "3", "1"])
@@ -1228,7 +1243,7 @@ test("which roundtrip stop is listed at both ends, from the member list and the 
     // not when the first stop is not on that way
     assert.deepEqual(stops(buildMembers(route(again), [], onFirstWay([]))), ["1", "2", "3"])
     // nor when the way is driven the other way round at the end
-    const back = [
+    const back: [string, boolean][] = [
         ["10", false],
         ["11", false],
         ["10", true],
@@ -1248,15 +1263,15 @@ test("which roundtrip stop is listed at both ends, from the member list and the 
 
 // The street with two more platforms: 100 before 101, and 11 between 102 and
 // 103 (node 11, as there is a way 11).
-const streetWithMore = (members, tags = ROUTE_TAGS) =>
+const streetWithMore = (members: Member[], tags = ROUTE_TAGS) =>
     street({
         nodes: { ...NODES, 100: at(0.5, -0.1), 11: at(2.5, -0.1) },
         nodeTags: { ...STOPS, 100: PLATFORM("Zeroth"), 11: PLATFORM("Middle") },
         relations: { 1: { tags, members: [...members, ["way", 10, ""], ["way", 11, ""], ["way", 12, ""]] } },
     })
-const collectionOf = (query, id) => query.busStops.find((c) => c.platform?.id === id || c.stop?.id === id)
-const select = (query, ...ids) => {
-    for (const id of ids) collectionOf(query, id).platform.member = true
+const collectionOf = (query: MethodResult<"query">, id: string): RouteStop | undefined => query.busStops.find((c) => c.platform?.id === id || c.stop?.id === id)
+const select = (query: MethodResult<"query">, ...ids: string[]) => {
+    for (const id of ids) collectionOf(query, id)!.platform!.member = true
 }
 
 test("a stop that was first loses its automatic entry only when a stop is added before it", async () => {
@@ -1323,7 +1338,7 @@ test("a node does not take the role of a way with the same number", () => {
         ways: [{ way: { id: "7" } }],
         tags: {},
     }
-    const members = buildMembers(route, [
+    const members = buildMembers(route as unknown as BuiltRoute, [
         { id: "7", type: "node", role: "platform" },
         { id: "7", type: "way", role: "platform_exit_only" },
     ])
@@ -1337,18 +1352,18 @@ test("the relation's first and last stop include the stop position and platform 
     // Stops as the engine has them, each alone (stop positions 1 and 3 not
     // paired with a platform), along a line east; `near` puts one 20 m from
     // the one before it, the others are about 90 m apart.
-    const route = (...stops) => {
+    const route = (...stops: [type: string, id: string, near?: boolean][]) => {
         let east = 0
         const collections = stops.map(([type, id, near]) => {
             east += near ? 0.00027 : 0.0012
-            const element = { id, type: "node", latLng: [47.6, -122.4 + east] }
+            const element = { id, type: "node", latLng: [47.6, -122.4 + east] } as Stop
             return type === "stop" ? { platform: null, stop: element } : { platform: element, stop: null }
         })
-        return { route: { busStops: collections, ways: [{ way: { id: "10" } }], tags: {} }, collections }
+        return { route: { busStops: collections, ways: [{ way: { id: "10" } }] as BuiltRoute["ways"], tags: {} }, collections }
     }
-    const listed = (...members) => members.map(([id, role]) => ({ id, type: "node", role }))
-    const roles = ({ route, collections }, relation) =>
-        buildMembers(route, relation, { collections })
+    const listed = (...members: [id: string, role: string][]) => members.map(([id, role]) => ({ id, type: "node", role }))
+    const roles = ({ route, collections }: { route: Omit<BuiltRoute, "latLngs">; collections: RouteStop[] }, relation: RelationMember[]) =>
+        buildMembers(route as BuiltRoute, relation, { collections })
             .filter((m) => m.type === "node")
             .map((m) => `${m.id}:${m.role}`)
 
@@ -1484,7 +1499,7 @@ test("on a roundtrip, entry only and exit only stay where the relation has them,
 
 test("a roundtrip keeps the entry only and exit only of a stop listed at both ends, each where it is listed", async () => {
     // a terminus: entry only where the route starts, exit only where it ends
-    const terminus = [
+    const terminus: Member[] = [
         ["node", 5, "stop_entry_only"],
         ["node", 101, "platform_entry_only"],
         ["node", 102, "platform"],
@@ -1508,23 +1523,26 @@ test("a roundtrip keeps the entry only and exit only of a stop listed at both en
 test("entry only and exit only on a roundtrip: kept where the relation has them, never added", () => {
     // stops as platforms, in the order the route reaches them; ways [id,
     // travelled backwards]; `closed`: the path ends at the point it starts from
-    const route = (stops, { ways = ["10", "11"], closed = true, pairs = {}, choices = {} } = {}) => ({
+    const route = (
+        stops: string[],
+        { ways = ["10", "11"], closed = true, pairs = {}, choices = {} }: { ways?: string[]; closed?: boolean; pairs?: Record<string, string>; choices?: Record<string, string> } = {},
+    ): BuiltRoute => ({
         busStops: stops.map((id) => ({
-            platform: { id, type: "node" },
-            stop: pairs[id] ? { id: pairs[id], type: "node" } : null,
+            platform: { id, type: "node" } as Stop,
+            stop: pairs[id] ? ({ id: pairs[id], type: "node" } as Stop) : null,
             ...(choices[id] ? { entryExit: choices[id] } : {}),
         })),
-        ways: ways.map((id) => ({ way: { id }, reversed_latLngs: false })),
-        latLngs: [...ways.map((_, i) => [0, i]), closed ? [0, 0] : [0, ways.length]],
+        ways: ways.map((id) => ({ way: { id } as RouteWay, reversed_latLngs: false })),
+        latLngs: [...ways.map((_, i): LatLng => [0, i]), closed ? [0, 0] : [0, ways.length]],
         tags: { roundtrip: "yes" },
     })
-    const listed = (...members) => members.map((member) => member.split(":")).map(([id, role]) => ({ id, type: "node", role }))
-    const roles = (route, relation, options) =>
+    const listed = (...members: string[]) => members.map((member) => member.split(":") as [string, string]).map(([id, role]) => ({ id, type: "node", role }))
+    const roles = (route: BuiltRoute, relation: RelationMember[], options?: Parameters<typeof buildMembers>[2]) =>
         buildMembers(route, relation, options)
             .filter((m) => m.type === "node")
             .map((m) => `${m.id}:${m.role}`)
     const ring = route(["1", "2", "3"])
-    const same = (members) => assert.deepEqual(roles(ring, listed(...members)), members)
+    const same = (members: string[]) => assert.deepEqual(roles(ring, listed(...members)), members)
 
     // a stop listed at both ends: each listing keeps its own role
     same(["1:platform_entry_only", "2:platform", "3:platform", "1:platform_exit_only"])
@@ -1582,7 +1600,7 @@ test("entry only and exit only on a roundtrip: kept where the relation has them,
         ["1:platform_exit_only", "1:platform_entry_only"],
         ["1:platform_entry_only", "1:platform_entry_only"],
     ])
-        assert.deepEqual(roles(route(["2", "1", "3"]), listed(terminusRoles[0], "2:platform", "3:platform", terminusRoles[1])), ["2:platform", "1:platform", "3:platform"])
+        assert.deepEqual(roles(route(["2", "1", "3"]), listed(terminusRoles[0]!, "2:platform", "3:platform", terminusRoles[1]!)), ["2:platform", "1:platform", "3:platform"])
     // a route with that stop alone
     assert.deepEqual(roles(route(["1"]), listed("1:platform_entry_only", "2:platform", "1:platform_exit_only")), ["1:platform_entry_only", "1:platform_exit_only"])
     // only listings as a stop position or platform are read, and each as what it is
@@ -1602,23 +1620,23 @@ test("entry only and exit only on a roundtrip: kept where the relation has them,
         ["entry_only", "platform_entry_only"],
         ["exit_only", "platform_exit_only"],
     ]) {
-        const chosen = route(["1", "2", "3"], { choices: { 1: choice } })
+        const chosen = route(["1", "2", "3"], { choices: { 1: choice! } })
         assert.deepEqual(roles(chosen, listed("1:platform_entry_only", "2:platform", "3:platform", "1:platform_exit_only")), [`1:${role}`, "2:platform", "3:platform", `1:${role}`])
     }
 })
 
 test("a route that is not a roundtrip reads a stop the relation lists twice as before", () => {
-    const route = (stops) => ({
-        busStops: stops.map((id) => ({ platform: { id, type: "node" }, stop: null })),
-        ways: [{ way: { id: "10" }, reversed_latLngs: false }],
+    const route = (stops: string[]): BuiltRoute => ({
+        busStops: stops.map((id) => ({ platform: { id, type: "node" } as Stop, stop: null })),
+        ways: [{ way: { id: "10" } as RouteWay, reversed_latLngs: false }],
         latLngs: [
             [0, 0],
             [0, 1],
         ],
         tags: {},
     })
-    const listed = (...members) => members.map((member) => member.split(/:(.*)/)).map(([id, role]) => ({ id, type: "node", role }))
-    const roles = (route, relation) =>
+    const listed = (...members: string[]) => members.map((member) => member.split(/:(.*)/) as [string, string]).map(([id, role]) => ({ id, type: "node", role }))
+    const roles = (route: BuiltRoute, relation: RelationMember[]) =>
         buildMembers(route, relation)
             .filter((m) => m.type === "node")
             .map((m) => `${m.id}:${m.role}`)
@@ -1650,20 +1668,20 @@ test("the choice made in the editor overrides the rest, for the stop position an
             ["node", 103, "platform_exit_only"],
         ]),
     )
-    collectionOf(query, "101").entryExit = "entry_and_exit"
-    collectionOf(query, "102").entryExit = "entry_only"
-    collectionOf(query, "103").entryExit = "entry_only"
+    collectionOf(query, "101")!.entryExit = "entry_and_exit"
+    collectionOf(query, "102")!.entryExit = "entry_only"
+    collectionOf(query, "103")!.entryExit = "entry_only"
     let route = await engine.call("calc_route", calcInput(1, query))
     assert.deepEqual(stopMembersOf(route), ["node/101:platform", "node/102:platform_entry_only", "node/103:platform_entry_only"])
 
     // an unknown choice is no choice
-    collectionOf(query, "102").entryExit = "sometimes"
+    collectionOf(query, "102")!.entryExit = "sometimes"
     route = await engine.call("calc_route", calcInput(1, query))
     assert.equal(stopMembersOf(route)[1], "node/102:platform_exit_only")
 
     // a pair, on a roundtrip that lists it at both ends: both, at both ends
     const loop = await load(square(SOUTH_AT_BOTH_ENDS))
-    collectionOf(loop.query, "101").entryExit = "exit_only"
+    collectionOf(loop.query, "101")!.entryExit = "exit_only"
     route = await loop.engine.call("calc_route", { ...calcInput(1, loop.query), stopWay: "13" })
     assert.deepEqual(stopMembersOf(route), [
         "node/5:stop_exit_only",
@@ -1683,7 +1701,7 @@ test("a turning circle lets the route turn around", async () => {
         ways: { 10: { nodes: [1, 2], tags: ROAD }, 11: { nodes: [2, 3], tags: ROAD } },
         relations: { 1: { tags: ROUTE_TAGS, members: [["node", 101, "platform"], ["node", 102, "platform"], ["way", 10, ""], ["way", 11, ""]] } },
     })
-    assert.equal(query.ways["11"].turn_in_place_end, true)
+    assert.equal(query.ways["11"]!.turn_in_place_end, true)
     const route = await engine.call("calc_route", { ...calcInput(1, query), startWay: "10", stopWay: "10" })
 
     // way 11 is driven to its end and back, and listed out and back
@@ -1695,7 +1713,7 @@ test("a turning circle lets the route turn around", async () => {
     assert.deepEqual(memberList(route).slice(-4), ["way/10:", "way/11:", "way/11:", "way/10:"])
     // each platform is passed on its own side of the street
     assert.deepEqual(
-        route.busStops.map((c) => c.platform.name),
+        route.busStops.map((c) => c.platform!.name),
         ["Out", "Back"],
     )
 })
@@ -1720,7 +1738,7 @@ test("a split way out to a turning circle is listed out and back", async () => {
     // the whole of way 20 each time
     assert.deepEqual(memberList(route).slice(-4), ["way/10:", "way/20:", "way/20:", "way/10:"])
     assert.deepEqual(
-        route.busStops.map((c) => c.platform.name),
+        route.busStops.map((c) => c.platform!.name),
         ["Out", "Back"],
     )
 })
@@ -1728,8 +1746,8 @@ test("a split way out to a turning circle is listed out and back", async () => {
 // https://github.com/watmildon/humPTy-osm/issues/37 and https://github.com/watmildon/humPTy-osm/issues/14
 test("pieces a route drives on in one go are one member, the way itself when that is all of it", () => {
     // "<": the piece is driven backwards
-    const members = (...ids) =>
-        buildMembers({ busStops: [], ways: ids.map((id) => ({ way: { id: id.replace("<", "") }, reversed_latLngs: id.endsWith("<") })), tags: {} }, []).map((m) => m.id)
+    const members = (...ids: string[]) =>
+        buildMembers({ busStops: [], ways: ids.map((id) => ({ way: { id: id.replace("<", "") } as RouteWay, reversed_latLngs: id.endsWith("<") })), tags: {} } as unknown as BuiltRoute, []).map((m) => m.id)
     // all the pieces, forwards or backwards: the way
     assert.deepEqual(members("10", "20_1_2", "20_2_2", "10"), ["10", "20", "10"])
     assert.deepEqual(members("10", "20_2_2<", "20_1_2<", "10"), ["10", "20", "10"])
@@ -1750,23 +1768,23 @@ test("pieces a route drives on in one go are one member, the way itself when tha
 // The street, with a stop of the route at the far end of the side street south
 // from node 3, where nothing is mapped: a bus drives down to it, turns round
 // and comes back up.
-const withStopDownTheSideStreet = (wayMembers) => {
+const withStopDownTheSideStreet = (wayMembers: number[]) => {
     const definition = street()
     definition.nodes[104] = at(2.1, -0.9)
     definition.nodeTags = { ...STOPS, 104: PLATFORM("Down the side street") }
-    definition.relations[1].members = [
-        ...[101, 104, 102, 103].map((id) => ["node", id, "platform"]),
-        ...wayMembers.map((id) => ["way", id, ""]),
+    definition.relations[1]!.members = [
+        ...[101, 104, 102, 103].map((id): Member => ["node", id, "platform"]),
+        ...wayMembers.map((id): Member => ["way", id, ""]),
     ]
     return definition
 }
-const isHigh = (warning) => warning.severity === 1
+const isHigh = (warning: { severity: number }) => warning.severity === 1
 
 test("a way the relation lists twice in a row is driven out and back", async () => {
     const { engine, query } = await load(withStopDownTheSideStreet([10, 13, 13, 11, 12]))
     // the route turns round at the end of way 13 that way 10 does not touch
     assert.deepEqual(query.turnNodes, [7])
-    assert.equal(query.ways["13"].turn_in_place_end, false, "the map has nothing there")
+    assert.equal(query.ways["13"]!.turn_in_place_end, false, "the map has nothing there")
 
     const route = await engine.call("calc_route", calcInput(1, query))
     assert.deepEqual(wayIds(route), ["10", "13", "13", "11", "12"])
@@ -1776,7 +1794,7 @@ test("a way the relation lists twice in a row is driven out and back", async () 
     )
     assert.deepEqual(memberList(route).slice(-5), ["way/10:", "way/13:", "way/13:", "way/11:", "way/12:"])
     assert.deepEqual(
-        route.busStops.map((c) => c.platform.name),
+        route.busStops.map((c) => c.platform!.name),
         ["First", "Down the side street", "Second", "Third"],
     )
     assert.deepEqual(route.warnings.filter(isHigh), [])
@@ -1789,8 +1807,8 @@ test("without a turn-round point the route does not double back", async () => {
     const route = await engine.call("calc_route", { ...calcInput(1, query), turnNodes: [] })
 
     assert.deepEqual(wayIds(route), ["10", "11", "12"])
-    assert.deepEqual(route.warnings.find((w) => w.code === "ways_not_used").extra, ["13"])
-    assert.deepEqual(route.warnings.find((w) => w.code === "stops_not_reached").extra, ["node/104"])
+    assert.deepEqual(route.warnings.find((w) => w.code === "ways_not_used")!.extra, ["13"])
+    assert.deepEqual(route.warnings.find((w) => w.code === "stops_not_reached")!.extra, ["node/104"])
 })
 
 test("a turn-round point the user marks lets the route double back", async () => {
@@ -1807,7 +1825,7 @@ test("a turn-round point the user marks lets the route double back", async () =>
     assert.deepEqual(route.warnings.filter(isHigh), [])
 
     // the ways given are left as they were
-    assert.equal(query.ways["13"].turn_in_place_end, false)
+    assert.equal(query.ways["13"]!.turn_in_place_end, false)
 })
 
 test("a turn-round point can be at a junction", async () => {
@@ -1841,7 +1859,7 @@ test("a turn-round point does nothing on a one-way way, or where the route has n
 test("a marked turn taken for no stop is reported like any other", async () => {
     // the side street is on the route, with no stop down it
     const definition = street()
-    definition.relations[1].members.splice(4, 0, ["way", 13, ""], ["way", 13, ""])
+    definition.relations[1]!.members.splice(4, 0, ["way", 13, ""], ["way", 13, ""])
     const { engine, query } = await load(definition)
     assert.deepEqual(query.turnNodes, [7])
     const route = await engine.call("calc_route", calcInput(1, query))
@@ -1864,7 +1882,7 @@ test("the turn-round points a member list says", () => {
         [40, ["40"]],
         [50, ["50"]],
     ])
-    const turns = (refs, role = "") => relationTurnNodes({ members: refs.map((ref) => ({ type: "way", ref, role })) }, ways, idMap)
+    const turns = (refs: number[], role = "") => relationTurnNodes({ members: refs.map((ref) => ({ type: "way", ref, role })) } as OsmRelation, ways, idMap)
 
     // out along 10 and 20 and back: at the end of the whole way 20, not of a piece
     assert.deepEqual(turns([10, 20, 20, 10]), [4])
@@ -1908,7 +1926,7 @@ test("a piece that ends at a turn-round point can be turned on there", () => {
 // The same street with a turning circle, in London: traffic keeps to the left,
 // so a bus going east serves the stops on the north side.
 test("where traffic keeps to the left, stops are served from the left", async () => {
-    const london = (east, north = 0) => [51.5 + north * STEP, -0.12 + east * STEP]
+    const london = (east: number, north = 0): LatLng => [51.5 + north * STEP, -0.12 + east * STEP]
     const { engine, query } = await load({
         nodes: { 1: london(0), 2: london(1), 3: london(2), 101: london(1.5, -0.1), 102: london(0.5, 0.1) },
         nodeTags: { 3: { highway: "turning_circle" }, 101: PLATFORM("South"), 102: PLATFORM("North") },
@@ -1921,7 +1939,7 @@ test("where traffic keeps to the left, stops are served from the left", async ()
     // north on the way out, south on the way back: the other way round from
     // "a turning circle lets the route turn around"
     assert.deepEqual(
-        route.busStops.map((c) => c.platform.name),
+        route.busStops.map((c) => c.platform!.name),
         ["North", "South"],
     )
 })
@@ -1929,8 +1947,8 @@ test("where traffic keeps to the left, stops are served from the left", async ()
 // ---------- which way a stop is next to ----------
 
 // metres east and north of the street's first node
-const metres = (east, north) => [LAT + north / 111_320, LON + east / 75_060]
-const STOP_POSITION = (name) => ({ public_transport: "stop_position", bus: "yes", name })
+const metres = (east: number, north: number): LatLng => [LAT + north / 111_320, LON + east / 75_060]
+const STOP_POSITION = (name: string) => ({ public_transport: "stop_position", bus: "yes", name })
 
 // https://github.com/watmildon/humPTy-osm/issues/29, relation 2283346: the
 // way into a terminus runs beside the way out of it, and the last stop's
@@ -1978,7 +1996,7 @@ test("a stop is next to the way closest to its line, not to the points along it"
 
     assert.deepEqual(wayIds(route), ["20", "21", "22", "23"])
     assert.deepEqual(
-        route.busStops.map((c) => c.platform.name),
+        route.busStops.map((c) => c.platform!.name),
         ["Depot", "Hill", "Terminus"],
     )
     assert.deepEqual(messages(route), ["The route is unchanged"])
@@ -1990,7 +2008,7 @@ test("a stop is next to the way closest to its line, not to the points along it"
 // the route drives out and back on, and on the way back it is on the kerb
 // side: the stop is served then.
 test("a stop at a junction the route passes twice is served where it is on the kerb side", async () => {
-    const definition = {
+    const definition: WorldMap = {
         nodes: {
             1: metres(-150, 0),
             2: metres(-5, 0),
@@ -2020,7 +2038,7 @@ test("a stop at a junction the route passes twice is served where it is on the k
                     ["node", 3, "stop"],
                     ["node", 101, "platform"],
                     ["node", 103, "platform_exit_only"],
-                    ...[30, 31, 32, 33, 34, 31, 35].map((id) => ["way", id, ""]),
+                    ...[30, 31, 32, 33, 34, 31, 35].map((id): Member => ["way", id, ""]),
                 ],
             },
         },
@@ -2030,20 +2048,20 @@ test("a stop at a junction the route passes twice is served where it is on the k
 
     assert.deepEqual(wayIds(route), ["30", "31", "32", "33", "34", "31", "35"])
     assert.deepEqual(
-        route.busStops.map((c) => c.platform.name),
+        route.busStops.map((c) => c.platform!.name),
         ["Loop", "Corner", "End"],
     )
     assert.deepEqual(messages(route), ["The route is unchanged"])
 })
 
 test("a stop is also next to the ways through its stop position that it is beside, and about as close to", () => {
-    const way = (id, latLngs) => ({ id, latLngs })
+    const way = (id: string, latLngs: LatLng[]) => ({ id, latLngs })
     // west into a junction, north from it, and east from it
     const west = way("1", [metres(-100, 0), metres(-5, 0), metres(0, 0)])
     const north = way("2", [metres(0, 0), metres(0, 100)])
     const east = way("3", [metres(0, 0), metres(100, 0)])
-    const stopAt = (platform, stop = metres(0, 0)) => ({ platform: { id: "p", type: "node", latLng: platform }, stop: { id: "s", type: "node", latLng: stop } })
-    const nextTo = (collection, options = { alongStopPosition: true }) =>
+    const stopAt = (platform: LatLng, stop = metres(0, 0)): Collection => ({ platform: { id: "p", type: "node", latLng: platform } as Stop, stop: { id: "s", type: "node", latLng: stop } as Stop })
+    const nextTo = (collection: Collection, options: { alongStopPosition?: boolean } = { alongStopPosition: true }) =>
         sortStopsOnPath([collection], [west, north, east], options).map((entry) => `${entry.neighborId}${entry.also ? " also" : ""}`)
 
     // closest to the way from the west; beside the way north, 1.5 m farther;
@@ -2060,7 +2078,7 @@ test("a stop is also next to the ways through its stop position that it is besid
 })
 
 test("choosing between two paths", () => {
-    const path = (overrides) => ({ path: [1], visitedStops: new Map(), stopsCount: 0, almostStopsCount: 0, length: 100, completeLength: 100, angleSum: 0, ...overrides })
+    const path = (overrides: Partial<Path>) => ({ path: [1] as never, visitedStops: new Map(), stopsCount: 0, almostStopsCount: 0, length: 100, completeLength: 100, angleSum: 0, ...overrides }) as Path
     const base = path({})
 
     // covering more of the ways wins over a shorter, straighter path
@@ -2092,7 +2110,7 @@ test("choosing between two paths", () => {
 })
 
 test("the angle between two connected ways", () => {
-    const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 0.5, `${actual} != ${expected}`)
+    const close = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 0.5, `${actual} != ${expected}`)
     close(angleBetweenWays([at(0), at(1)], [at(1), at(2)]), 180) // straight on
     close(angleBetweenWays([at(0), at(1)], [at(1), at(1, 1)]), 90) // a turn
     close(angleBetweenWays([at(0), at(1)], [at(2), at(1)]), 180) // straight on, the other way drawn in reverse
@@ -2101,7 +2119,7 @@ test("the angle between two connected ways", () => {
 
 test("the angle between two ways that meet at the start of the first is measured where they meet", () => {
     // https://github.com/watmildon/humPTy-osm/issues/38
-    const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 0.5, `${actual} != ${expected}`)
+    const close = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 0.5, `${actual} != ${expected}`)
     close(angleBetweenWays([at(1), at(0)], [at(1), at(1, 1)]), 90)
     close(angleBetweenWays([at(1), at(0)], [at(1, 1), at(1)]), 90)
     close(angleBetweenWays([at(1), at(0)], [at(1), at(2)]), 180)
@@ -2113,7 +2131,7 @@ test("how much the path turns into each way that can follow, in the direction of
     // Way 1 is driven east to at(1). From there way 2 goes straight on, way 3
     // turns north and way 4 goes nearly straight back. Way 5 goes west from
     // at(0), the other end of way 1.
-    const turnsFrom = (first, firstNode) => {
+    const turnsFrom = (first: LatLng[] & { extra?: Partial<RouteWay> }, firstNode: "start" | "end") => {
         const ways = new Map(
             [
                 [1, first],
@@ -2123,9 +2141,9 @@ test("how much the path turns into each way that can follow, in the direction of
                 [5, [at(0), at(-1)]],
             ].map(([id, latLngs]) => [id, { id, latLngs, oneway: 0, connectedTo: [1, 2, 3, 4, 5].filter((other) => other !== id) }]),
         )
-        Object.assign(ways.get(1), first.extra)
-        const graph = buildGraph(ways)
-        return Object.fromEntries(selectNeighbors(graph.get(1)[firstNode]).map(([neighbor, turn]) => [neighbor.way.id, Math.round(turn)]))
+        Object.assign(ways.get(1)!, first.extra)
+        const graph = buildGraph(ways as never)
+        return Object.fromEntries(selectNeighbors(graph.get(1 as never)![firstNode]).map(([neighbor, turn]) => [neighbor.way.id, Math.round(turn)]))
     }
 
     // drawn east, and drawn west and driven against the way it is drawn
@@ -2133,12 +2151,12 @@ test("how much the path turns into each way that can follow, in the direction of
         assert.deepEqual(Object.keys(turns).sort(), ["2", "3", "4"])
         assert.equal(turns[2], 0)
         assert.equal(turns[3], 90)
-        assert.ok(turns[4] > 150, `nearly straight back turns ${turns[4]}`)
+        assert.ok(turns[4]! > 150, `nearly straight back turns ${turns[4]}`)
     }
 
     // where the bus may turn round at the end of way 1, way 5 is reached by
     // turning round and driving way 1 back west, straight on into way 5
-    const first = [at(0), at(1)]
+    const first: LatLng[] & { extra?: Partial<RouteWay> } = [at(0), at(1)]
     first.extra = { turn_in_place_end: true }
     const turns = turnsFrom(first, "start")
     assert.equal(turns[5], 180)
@@ -2173,11 +2191,11 @@ test("a conflict says which error it is, and does not name the page's buttons", 
     const { engine, query } = await load(definition)
     const route = await engine.call("calc_route", calcInput(1, query, { deselect: new Set(["20_2_3", "20_3_3"]), stopWay: "20_1_3" }))
 
-    definition.ways[20].nodes = [1, 2, 3]
+    definition.ways[20]!.nodes = [1, 2, 3]
     engine.clearCaches()
-    const { error } = await engine.dispatch("download_osm_change", { relationId: 1, route, tags: query.tags })
+    const { error } = await engine.dispatch("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">)
 
-    assert.equal(error.code, "way_conflict")
-    assert.equal(error.status, 409)
-    assert.ok(!error.detail.includes("Refresh the map data"), error.detail)
+    assert.equal(error!.code, "way_conflict")
+    assert.equal(error!.status, 409)
+    assert.ok(!error!.detail.includes("Refresh the map data"), error!.detail)
 })

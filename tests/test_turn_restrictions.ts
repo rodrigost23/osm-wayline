@@ -1,7 +1,7 @@
 // Turn restrictions and the route: which of them hold for a bus, how they are
 // read from the download onto the pieces of the ways, and what the route
 // search and the warnings make of them. On a made-up junction (see
-// support/world.mjs) shaped like the one of
+// support/world.ts) shaped like the one of
 // https://github.com/watmildon/humPTy-osm/issues/65.
 import assert from "node:assert/strict"
 import { test } from "node:test"
@@ -14,11 +14,20 @@ import { searchRoute, selectBest } from "../src/engine/route.ts"
 import { buildTurnRestrictions, busRestriction } from "../src/engine/turnRestrictions.ts"
 import { calcInput } from "./support/calcInput.ts"
 import { PLATFORM, POSTPASS_URL, ROAD, ROUTE_TAGS, at, makeWorld, wayIds } from "./support/world.ts"
+import type { QueryResult } from "../src/core/session.ts"
+import type { CalcRoute, MethodModel } from "../src/engine/engine.ts"
+import type { OpenStreetMap } from "../src/engine/openstreetmap.ts"
+import type { Path } from "../src/engine/route.ts"
+import type { Tags } from "../src/engine/tags.ts"
+import type { WorldMap } from "./support/world.ts"
+
+// A member of a relation on a made-up map: [type, ref, role].
+type Member = WorldMap["relations"][string]["members"][number]
 
 // ---------- which restrictions hold for a bus ----------
 
 test("a restriction holds for a bus unless it says otherwise", () => {
-    const read = (tags) => busRestriction({ type: "restriction", ...tags })
+    const read = (tags: Tags) => busRestriction({ type: "restriction", ...tags })
 
     assert.deepEqual(read({ restriction: "no_left_turn" }), { kind: "no", value: "no_left_turn" })
     assert.deepEqual(read({ restriction: "only_straight_on" }), { kind: "only", value: "only_straight_on" })
@@ -66,16 +75,16 @@ const ID_MAP = new Map([
     [4, ["4"]],
     [5, ["5"]],
 ])
-const relation = (id, restriction, members, tags = {}) => ({
+const relation = (id: number, restriction: string, members: Member[], tags: Tags = {}) => ({
     type: "relation",
     id,
     tags: { type: "restriction", restriction, ...tags },
     members: members.map(([type, ref, role]) => ({ type, ref, role })),
 })
-const read = (...relations) => buildTurnRestrictions(relations, PIECES, ID_MAP)
+const read = (...relations: ReturnType<typeof relation>[]) => buildTurnRestrictions(relations, PIECES, ID_MAP)
 
 test("a restriction with a via node names the pieces at the node, and how they are driven", () => {
-    const from1to2 = [
+    const from1to2: Member[] = [
         ["way", 1, "from"],
         ["node", 3, "via"],
         ["way", 2, "to"],
@@ -115,7 +124,7 @@ test("a restriction with via ways names every piece on the way through", () => {
 })
 
 test("a restriction that is not whole and clear is left out", () => {
-    const members = (from, via, to) => [["way", from, "from"], via, ["way", to, "to"]]
+    const members = (from: number, via: Member, to: number): Member[] => [["way", from, "from"], via, ["way", to, "to"]]
     // a way that was not downloaded as a road
     assert.deepEqual(read(relation(60, "no_left_turn", members(9, ["node", 3, "via"], 2))), [])
     // the from way does not end at the via node
@@ -146,7 +155,10 @@ test("a restriction that is not whole and clear is left out", () => {
 //       2 --16
 //       | 10
 //       1
-const junction = (wayMembers, { restrictionTags = { restriction: "only_straight_on" }, stopOnSideStreet = false } = {}) => ({
+const junction = (
+    wayMembers: number[],
+    { restrictionTags = { restriction: "only_straight_on" }, stopOnSideStreet = false }: { restrictionTags?: Tags; stopOnSideStreet?: boolean } = {},
+): WorldMap => ({
     nodes: { 1: at(0, 0), 2: at(0, 1), 3: at(0, 2), 4: at(1, 2), 5: at(2, 2), 6: at(0, 3), 103: at(0.5, 1.9) },
     nodeTags: stopOnSideStreet ? { 103: PLATFORM("Side Street") } : {},
     ways: {
@@ -158,18 +170,18 @@ const junction = (wayMembers, { restrictionTags = { restriction: "only_straight_
         16: { nodes: [2, 4], tags: { ...ROAD, oneway: "yes" } },
     },
     relations: {
-        1: { tags: ROUTE_TAGS, members: [...(stopOnSideStreet ? [["node", 103, "platform"]] : []), ...wayMembers.map((id) => ["way", id, ""])] },
+        1: { tags: ROUTE_TAGS, members: [...(stopOnSideStreet ? [["node", 103, "platform"] as Member] : []), ...wayMembers.map((id): Member => ["way", id, ""])] },
         50: { tags: { type: "restriction", ...restrictionTags }, members: [["way", 11, "from"], ["node", 3, "via"], ["way", 12, "to"]] },
     },
 })
 
-const load = async (definition, configuration = null) => {
+const load = async (definition: WorldMap, configuration: MethodModel<"configure"> | null = null) => {
     const engine = createEngine({ transport: makeWorld(definition).transport })
     if (configuration) await engine.call("configure", configuration)
     const query = await engine.call("query", { relationId: 1 })
     return { engine, query }
 }
-const turnWarnings = (route) => route.warnings.filter((w) => w.code.startsWith("turn_"))
+const turnWarnings = (route: CalcRoute) => route.warnings.filter((w) => w.code.startsWith("turn_"))
 
 test("the download reads the turn restrictions of the ways", async () => {
     const { query } = await load(junction([10, 11, 13, 14]))
@@ -208,12 +220,12 @@ test("with a way that is allowed, the route takes that one", async () => {
 
     assert.deepEqual(wayIds(route), ["10", "16", "14"])
     assert.deepEqual(turnWarnings(route), [])
-    assert.deepEqual(route.warnings.find((w) => w.code === "ways_not_used").extra, ["11", "13"])
+    assert.deepEqual(route.warnings.find((w) => w.code === "ways_not_used")!.extra, ["11", "13"])
 })
 
 test("without the restriction, the same selection goes by the longer way that covers more", async () => {
     const definition = junction([10, 11, 13, 16, 14])
-    delete definition.relations[50]
+    delete (definition.relations as Partial<WorldMap["relations"]>)[50]
     const { engine, query } = await load(definition)
     const route = await engine.call("calc_route", calcInput(1, query))
 
@@ -228,7 +240,7 @@ test("a member stop is a reason to make the turn", async () => {
 
     assert.deepEqual(wayIds(route), ["10", "11", "13", "14"])
     assert.deepEqual(
-        route.busStops.map((c) => c.platform.name),
+        route.busStops.map((c) => c.platform!.name),
         ["Side Street"],
     )
     assert.deepEqual(
@@ -243,7 +255,7 @@ test("a restriction that keeps the route from a selected way is named with it", 
     const route = await engine.call("calc_route", calcInput(1, query))
 
     assert.deepEqual(wayIds(route), ["10", "11", "12"])
-    assert.deepEqual(route.warnings.find((w) => w.code === "ways_not_used").extra, ["13"])
+    assert.deepEqual(route.warnings.find((w) => w.code === "ways_not_used")!.extra, ["13"])
     assert.deepEqual(turnWarnings(route), [
         {
             severity: 0,
@@ -276,8 +288,8 @@ test("the editing session keeps the restrictions with the map, and gives them to
     const { query } = await load(junction([10, 11, 13, 14]))
     const session = createSession()
     session.open(1)
-    session.load(query)
-    assert.deepEqual(session.calcInput().restrictions, query.restrictions)
+    session.load(query as unknown as QueryResult)
+    assert.deepEqual(session.calcInput()!.restrictions, query.restrictions)
     session.clear()
     assert.equal(session.calcInput(), null)
 })
@@ -287,7 +299,7 @@ test("the editing session keeps the restrictions with the map, and gives them to
 // A divided road: east along 1-2-3 (ways 20, 21), west along 6-5-4 (ways 22,
 // 23), and a crossing from node 2 to node 5 (way 24). The U-turn from way 20
 // over the crossing to way 23 is not allowed (restriction 51, with a via way).
-const dividedRoad = () => {
+const dividedRoad = (): WorldMap => {
     const oneway = { ...ROAD, oneway: "yes" }
     return {
         nodes: { 1: at(0, 0), 2: at(1, 0), 3: at(2, 0), 4: at(0, 0.2), 5: at(1, 0.2), 6: at(2, 0.2) },
@@ -299,7 +311,7 @@ const dividedRoad = () => {
             24: { nodes: [2, 5], tags: ROAD },
         },
         relations: {
-            1: { tags: ROUTE_TAGS, members: [20, 24, 23].map((id) => ["way", id, ""]) },
+            1: { tags: ROUTE_TAGS, members: [20, 24, 23].map((id): Member => ["way", id, ""]) },
             51: { tags: { type: "restriction", restriction: "no_u_turn" }, members: [["way", 20, "from"], ["way", 24, "via"], ["way", 23, "to"]] },
         },
     }
@@ -319,7 +331,7 @@ test("a restriction with a via way is broken by the whole way through it", async
     // onto the crossing and the other way from there is another turn: not this restriction
     const definition = dividedRoad()
     definition.ways[22] = { nodes: [5, 6], tags: { ...ROAD, oneway: "yes" } }
-    definition.relations[1].members = [20, 24, 22].map((id) => ["way", id, ""])
+    definition.relations[1]!.members = [20, 24, 22].map((id): Member => ["way", id, ""])
     const other = await load(definition)
     const allowed = await other.engine.call("calc_route", calcInput(1, other.query))
     assert.deepEqual(wayIds(allowed), ["20", "24", "22"])
@@ -340,7 +352,7 @@ test("the search says where the path breaks a restriction", async () => {
 })
 
 test("choosing between two paths: stops, then restrictions, then the ways covered", () => {
-    const path = (overrides) => ({ path: [1], stopsCount: 0, almostStopsCount: 0, length: 100, completeLength: 100, angleSum: 0, broken: 0, drivenAgain: 0, ...overrides })
+    const path = (overrides: Partial<Record<keyof Path, unknown>>) => ({ path: [1], stopsCount: 0, almostStopsCount: 0, length: 100, completeLength: 100, angleSum: 0, broken: 0, drivenAgain: 0, ...overrides }) as Path
     const base = path({})
 
     // breaking a restriction is worse than covering less
@@ -385,19 +397,19 @@ test("the Postpass query for restrictions asks for ids, in the area, up to a lim
 
 test("when the limit is reached, the area is asked for in parts", async () => {
     // restrictions at points [lon, lat]; the server gives at most the limit
-    const points = [
-        ...Array.from({ length: 700 }, (_, i) => [-122.339, 47.605, i + 1]),
-        ...Array.from({ length: 700 }, (_, i) => [-122.331, 47.605, 5000 + i]),
+    const points: [lon: number, lat: number, id: number][] = [
+        ...Array.from({ length: 700 }, (_, i): [number, number, number] => [-122.339, 47.605, i + 1]),
+        ...Array.from({ length: 700 }, (_, i): [number, number, number] => [-122.331, 47.605, 5000 + i]),
     ]
-    const queries = []
-    const transport = async (method, url, body) => {
-        const sql = new URLSearchParams(body).get("data")
-        const boxes = [...sql.matchAll(/ST_MakeEnvelope\(([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+),4326\)/g)].map((m) => m.slice(1, 5).map(Number))
+    const queries: number[][][] = []
+    const transport = async (_method: string, _url: string, body: string | null) => {
+        const sql = new URLSearchParams(body!).get("data")
+        const boxes = [...sql!.matchAll(/ST_MakeEnvelope\(([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+),4326\)/g)].map((m) => m.slice(1, 5).map(Number) as [number, number, number, number])
         queries.push(boxes)
         const inside = points.filter(([lon, lat]) => boxes.some(([minlon, minlat, maxlon, maxlat]) => minlon <= lon && lon <= maxlon && minlat <= lat && lat <= maxlat))
         return { status: 200, text: JSON.stringify({ result: inside.slice(0, RESTRICTIONS_LIMIT).map(([, , id]) => ({ osm_id: id })) }) }
     }
-    const postpass = new Postpass(makeRequest(transport), null)
+    const postpass = new Postpass(makeRequest(transport), null as unknown as OpenStreetMap)
     postpass.setUrl(POSTPASS_URL)
 
     const ids = await postpass._restrictionIds(BBS)
