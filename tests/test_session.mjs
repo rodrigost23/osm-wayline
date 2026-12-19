@@ -1,10 +1,10 @@
-// The editing session (static/js/core/session.js, page code): taking in query
+// The editing session (src/core/session.js, page code): taking in query
 // results, the user's changes, drafts, and the events the page listens to.
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { endpointEntry, entryExitEntry, stopEntry, turnEntry, waysEntry } from "../static/js/core/history.js"
-import { createSession } from "../static/js/core/session.js"
+import { endpointEntry, entryExitEntry, stopEntry, turnEntry, waysEntry } from "../src/core/history.js"
+import { createSession } from "../src/core/session.js"
 import { piece, platform, result } from "./support/session_data.mjs"
 
 const opened = (data = result()) => {

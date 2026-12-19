@@ -1,8 +1,8 @@
-// The OpenStreetMap login (static/js/auth.js, page code).
+// The OpenStreetMap login (src/auth.js, page code).
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { KEY_PREFIX } from "../static/js/core/storageKeys.js"
+import { KEY_PREFIX } from "../src/core/storageKeys.js"
 import { fakeStorage } from "./support/storage.mjs"
 
 const storage = fakeStorage()
@@ -32,7 +32,7 @@ const openAt = (href) => {
 }
 
 openAt("https://watmildon.github.io/humPTy-osm/index.html")
-const { login, completeLogin } = await import("../static/js/auth.js")
+const { login, completeLogin } = await import("../src/auth.js")
 
 test("login sends the directory address as the redirect URI when the page is opened as .../index.html", async () => {
     await login()

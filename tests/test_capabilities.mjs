@@ -2,7 +2,7 @@
 // fake windows.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { hasStorage, hasWebGl2, missingCapabilities, PROBLEMS } from "../static/js/core/capabilities.js"
+import { hasStorage, hasWebGl2, missingCapabilities, PROBLEMS } from "../src/core/capabilities.js"
 
 const storage = { getItem: () => null }
 const blocked = () => {

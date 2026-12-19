@@ -2,11 +2,11 @@
 // id: from Overpass (the made-up map of support/world.mjs) and from Postpass.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { ROUTES_IN_BOX_MAX_SIDE } from "../static/js/engine/config.js"
-import { createEngine } from "../static/js/engine/engine.js"
-import { buildRoutesInBoxQuery } from "../static/js/engine/overpass.js"
-import { ROUTES_LIMIT, buildRouteMastersSql, buildRoutesInBoxSql } from "../static/js/engine/postpass.js"
-import { checkedBox, summarizeRoutes } from "../static/js/engine/routesInBox.js"
+import { ROUTES_IN_BOX_MAX_SIDE } from "../src/engine/config.js"
+import { createEngine } from "../src/engine/engine.js"
+import { buildRoutesInBoxQuery } from "../src/engine/overpass.js"
+import { ROUTES_LIMIT, buildRouteMastersSql, buildRoutesInBoxSql } from "../src/engine/postpass.js"
+import { checkedBox, summarizeRoutes } from "../src/engine/routesInBox.js"
 import { ROAD, ROUTE_TAGS, makeWorld } from "./support/world.mjs"
 
 // Two streets a long way apart: Bus 1 runs both ways on the western one, the

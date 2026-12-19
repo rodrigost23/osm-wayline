@@ -4,9 +4,9 @@
 // same from both download sources.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { createEngine } from "../static/js/engine/engine.js"
-import { Overpass, buildQuery, isBusElement } from "../static/js/engine/overpass.js"
-import { buildStopCollections, stopFromData } from "../static/js/engine/stops.js"
+import { createEngine } from "../src/engine/engine.js"
+import { Overpass, buildQuery, isBusElement } from "../src/engine/overpass.js"
+import { buildStopCollections, stopFromData } from "../src/engine/stops.js"
 import { calcInput } from "./support/calcInput.mjs"
 import { LAT, LON, ROUTE_TAGS, SOURCES, at, makeWorld } from "./support/world.mjs"
 

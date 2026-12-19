@@ -1,8 +1,8 @@
-// Undo and redo (static/js/core/history.js), and the draft that keeps them
-// (static/js/core/drafts.js).
+// Undo and redo (src/core/history.js), and the draft that keeps them
+// (src/core/drafts.js).
 import assert from "node:assert/strict"
 import { beforeEach, test } from "node:test"
-import { HISTORY_LIMIT, createHistory, endpointEntry, entryExitEntry, isEmptyEntry, resolveEntry, stopEntry, turnEntry, waysEntry } from "../static/js/core/history.js"
+import { HISTORY_LIMIT, createHistory, endpointEntry, entryExitEntry, isEmptyEntry, resolveEntry, stopEntry, turnEntry, waysEntry } from "../src/core/history.js"
 
 // nodes 1..20 in a north-south line, 0.001° (about 111 m) apart
 const latLngOf = (node) => [47.6 + node * 0.001, -122.4]
@@ -363,7 +363,7 @@ globalThis.localStorage = {
     setItem: (key, value) => storage.set(key, String(value)),
     removeItem: (key) => storage.delete(key),
 }
-const { listDrafts, loadDraft, relationIdOfDraftKey, removeDraft, saveDraft } = await import("../static/js/core/drafts.js")
+const { listDrafts, loadDraft, relationIdOfDraftKey, removeDraft, saveDraft } = await import("../src/core/drafts.js")
 
 beforeEach(() => storage.clear())
 

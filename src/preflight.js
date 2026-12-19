@@ -1,5 +1,5 @@
 // Checks that the browser can run the page before anything else of it loads
-// (app.js imports this first). When it cannot, the page is replaced with a
+// (main.ts imports this first). When it cannot, the page is replaced with a
 // message that says why, and loading stops here: a module that throws while it
 // loads keeps the modules after it from loading.
 import { missingCapabilities, PROBLEMS } from "./core/capabilities.js"

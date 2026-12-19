@@ -1,12 +1,12 @@
 // Name comparison and clean-up, element ids, grid arithmetic, and XML.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { elementId, splitElementId } from "../static/js/engine/elementId.js"
-import { extract, tokenRatio } from "../static/js/engine/fuzz.js"
-import { bboxFromGridCells, bboxString, extendBboxMeters, floorDiv, gridCells, haversineDistance } from "../static/js/engine/geo.js"
-import { extractNumbers, normalizeName } from "../static/js/engine/names.js"
-import { stopFromData } from "../static/js/engine/stops.js"
-import { buildXml, parseXml } from "../static/js/engine/xml.js"
+import { elementId, splitElementId } from "../src/engine/elementId.js"
+import { extract, tokenRatio } from "../src/engine/fuzz.js"
+import { bboxFromGridCells, bboxString, extendBboxMeters, floorDiv, gridCells, haversineDistance } from "../src/engine/geo.js"
+import { extractNumbers, normalizeName } from "../src/engine/names.js"
+import { stopFromData } from "../src/engine/stops.js"
+import { buildXml, parseXml } from "../src/engine/xml.js"
 
 const close = (actual, expected, delta = 1e-9) => assert.ok(Math.abs(actual - expected) <= delta, `${actual} != ${expected}`)
 

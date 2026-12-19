@@ -418,11 +418,11 @@ const svgImage = (image, size, density) => {
 // [image name, file, width in pixels, file over a dark background (if not the
 // same)]: a stop that is not part of the route is drawn smaller
 const PINS = [
-    ...STOP_KINDS.map((kind) => [stopImage(kind, true), `static/img/pins/stop_${kind}_on.svg`, 26]),
-    ["stop-off", "static/img/pins/stop_off.svg", 22, "static/img/pins/stop_off_dark.svg"],
-    ["start", "static/img/pins/start.svg", 24],
-    ["finish", "static/img/pins/finish.svg", 24],
-    ["turn", "static/img/pins/turn.svg", 22],
+    ...STOP_KINDS.map((kind) => [stopImage(kind, true), `${import.meta.env.BASE_URL}img/pins/stop_${kind}_on.svg`, 26]),
+    ["stop-off", `${import.meta.env.BASE_URL}img/pins/stop_off.svg`, 22, `${import.meta.env.BASE_URL}img/pins/stop_off_dark.svg`],
+    ["start", `${import.meta.env.BASE_URL}img/pins/start.svg`, 24],
+    ["finish", `${import.meta.env.BASE_URL}img/pins/finish.svg`, 24],
+    ["turn", `${import.meta.env.BASE_URL}img/pins/turn.svg`, 22],
 ]
 
 // [image name, colour]

@@ -4,11 +4,11 @@
 // kept as it is, where it is.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { createEngine } from "../static/js/engine/engine.js"
-import { memberStopKind } from "../static/js/engine/memberStops.js"
-import { buildMembers, keepHiddenMembers } from "../static/js/engine/relationBuilder.js"
-import { buildStopCollections, stopFromData } from "../static/js/engine/stops.js"
-import { parseXml } from "../static/js/engine/xml.js"
+import { createEngine } from "../src/engine/engine.js"
+import { memberStopKind } from "../src/engine/memberStops.js"
+import { buildMembers, keepHiddenMembers } from "../src/engine/relationBuilder.js"
+import { buildStopCollections, stopFromData } from "../src/engine/stops.js"
+import { parseXml } from "../src/engine/xml.js"
 import { calcInput } from "./support/calcInput.mjs"
 import { PLATFORM, ROAD, ROUTE_TAGS, SOURCES, at, codes, makeWorld, memberList } from "./support/world.mjs"
 

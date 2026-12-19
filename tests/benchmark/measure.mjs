@@ -3,11 +3,11 @@
 // A relation that is mapped well lists its ways in the order they are driven.
 // That list is the reference: the route search is given the relation's ways
 // and its first and last way, and should find the same path.
-import { buildCalcInput } from "../../static/js/engine/calcInput.js"
-import { createEngine } from "../../static/js/engine/engine.js"
-import { makeRequest } from "../../static/js/engine/net.js"
-import { OpenStreetMap } from "../../static/js/engine/openstreetmap.js"
-import { MAX_SEARCH_STEPS, searchRoute } from "../../static/js/engine/route.js"
+import { buildCalcInput } from "../../src/engine/calcInput.js"
+import { createEngine } from "../../src/engine/engine.js"
+import { makeRequest } from "../../src/engine/net.js"
+import { OpenStreetMap } from "../../src/engine/openstreetmap.js"
+import { MAX_SEARCH_STEPS, searchRoute } from "../../src/engine/route.js"
 
 // A search that takes more steps than this is given up: where the search
 // gives up by itself, and the page says that the ways are too complex.

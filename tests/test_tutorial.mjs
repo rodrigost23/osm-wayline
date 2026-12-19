@@ -1,12 +1,12 @@
-// The tutorial's rules (static/js/core/tutorial.js, page code): keeping that
+// The tutorial's rules (src/core/tutorial.js, page code): keeping that
 // the visitor has been shown it, with storage that works, that throws and that
 // is missing; when the tutorial opens by itself as the page loads; and keeping
 // a step's index within the steps there are.
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { readStartParams } from "../static/js/core/startParams.js"
-import { clampStep, markSeen, opensOnLoad, readSeen, TUTORIAL_SEEN_KEY } from "../static/js/core/tutorial.js"
+import { readStartParams } from "../src/core/startParams.js"
+import { clampStep, markSeen, opensOnLoad, readSeen, TUTORIAL_SEEN_KEY } from "../src/core/tutorial.js"
 import { fakeStorage } from "./support/storage.mjs"
 
 // a Storage whose every method throws, as when the browser turns storage off

@@ -1,9 +1,9 @@
-// Which ways and stops are shown on the map (static/js/core/visibility.js,
+// Which ways and stops are shown on the map (src/core/visibility.js,
 // page code).
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { STOP_NEAR_WAY_METERS, memberSegmentBoxes, pinPlacer, visibleStops, visibleWayIds } from "../static/js/core/visibility.js"
+import { STOP_NEAR_WAY_METERS, memberSegmentBoxes, pinPlacer, visibleStops, visibleWayIds } from "../src/core/visibility.js"
 
 const way = (id, member, connectedTo = [], latLngs = []) => ({ id, member, connectedTo, latLngs })
 const waysOf = (...list) => Object.fromEntries(list.map((w) => [w.id, w]))

@@ -17,18 +17,18 @@
   <meta property="og:site_name" content="HumPTy-osm">
   <meta property="og:title" content="Put Public Transport routes back together">
   <meta property="og:description" content="A web editor for OpenStreetMap bus, trolleybus and tram routes that runs entirely in your browser.">
-  <meta property="og:image" content="https://watmildon.github.io/humPTy-osm/static/img/hero.png">
+  <meta property="og:image" content="https://watmildon.github.io/humPTy-osm/img/hero.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1920">
   <meta property="og:image:height" content="960">
   <meta property="og:image:alt" content="An egg on a brick wall. Its shell is a street map, and a bus route stitches the crack in it.">
   <meta name="twitter:card" content="summary_large_image">
 
-  <link rel="icon" type="image/svg+xml" href="static/img/favicon/icon.svg">
-  <link rel="icon" sizes="512x512" type="image/png" href="static/img/favicon/512.png">
-  <link rel="apple-touch-icon" sizes="180x180" type="image/png" href="static/img/favicon/180.png">
+  <link rel="icon" type="image/svg+xml" href="/img/favicon/icon.svg">
+  <link rel="icon" sizes="512x512" type="image/png" href="/img/favicon/512.png">
+  <link rel="apple-touch-icon" sizes="180x180" type="image/png" href="/img/favicon/180.png">
 
-  <link rel="stylesheet" href="static/css/main.css" />
+  <link rel="stylesheet" href="/src/css/main.css" />
 </head>
 
 <body>
@@ -50,7 +50,7 @@
 
     <!-- Over the top of the map, to the right of the panel. In the middle: the changes made, while a
          relation is open (undoButtons.js, editView.js): undo, redo, how many, whether they are kept
-         in this browser, and discard. At the right: the login or the account (app.js) and the
+         in this browser, and discard. At the right: the login or the account (main.ts) and the
          help and settings button. Signing in is only needed to upload. -->
     <div class="top-bar">
       <div class="top-bar-centre">
@@ -299,7 +299,7 @@
         <div class="modal-body tutorial-steps">
 
           <section class="tutorial-step tutorial-welcome text-center" aria-labelledby="tutorial-step-1">
-            <img class="mb-3" src="static/img/favicon/icon.svg" width="72" height="72" alt="">
+            <img class="mb-3" src="/img/favicon/icon.svg" width="72" height="72" alt="">
             <h6 class="fs-3 fw-bold mb-3" id="tutorial-step-1">Welcome to HumPTy-osm</h6>
             <p class="tutorial-lead mx-auto">Take the pain out of public transport routes on OpenStreetMap.
               You pick the roads and the stops, and we work out the path, the order, and the roles.</p>
@@ -331,19 +331,19 @@
               <div class="tutorial-popup popup-sm">
                 <div class="btn-group text-center">
                   <span class="btn btn-sm btn-light d-flex flex-column align-items-center">
-                    <img class="mb-1" src="static/img/pins/start.svg" width="24" height="24" alt="">
+                    <img class="mb-1" src="/img/pins/start.svg" width="24" height="24" alt="">
                     <div>Set <b>START</b></div>
                   </span>
                   <span class="btn btn-sm btn-light d-flex flex-column align-items-center">
-                    <img class="mb-1" src="static/img/pins/finish.svg" width="24" height="24" alt="">
+                    <img class="mb-1" src="/img/pins/finish.svg" width="24" height="24" alt="">
                     <div>Set <b>END</b></div>
                   </span>
                   <span class="btn btn-sm btn-light d-flex flex-column align-items-center">
-                    <img class="mb-1" src="static/img/pins/turn.svg" width="24" height="24" alt="">
+                    <img class="mb-1" src="/img/pins/turn.svg" width="24" height="24" alt="">
                     <div>Add <b>U-TURN</b></div>
                   </span>
                   <span class="btn btn-sm btn-light d-flex flex-column align-items-center">
-                    <img class="mb-1" src="static/img/brands/openstreetmap.svg" width="24" height="24" alt="">
+                    <img class="mb-1" src="/img/brands/openstreetmap.svg" width="24" height="24" alt="">
                     <div>Inspect</div>
                   </span>
                 </div>
@@ -361,8 +361,8 @@
                 <span class="tutorial-swatch tutorial-swatch-member"></span><span>A road on the route</span>
                 <span class="tutorial-swatch tutorial-swatch-other"></span><span>A road that is not</span>
                 <span class="tutorial-swatch tutorial-swatch-member tutorial-swatch-route"></span><span>The path we worked out</span>
-                <span class="tutorial-swatch"><img src="static/img/pins/stop_bus_on.svg" width="26" height="26" alt=""></span><span>A stop on the route</span>
-                <span class="tutorial-swatch"><img src="static/img/pins/stop_off.svg" width="22" height="22" alt=""></span><span>A stop that is not</span>
+                <span class="tutorial-swatch"><img src="/img/pins/stop_bus_on.svg" width="26" height="26" alt=""></span><span>A stop on the route</span>
+                <span class="tutorial-swatch"><img src="/img/pins/stop_off.svg" width="22" height="22" alt=""></span><span>A stop that is not</span>
               </div>
             </div>
             <h6 class="fw-bold" id="tutorial-step-4">Pick the roads and the stops</h6>
@@ -377,7 +377,7 @@
                 <span class="btn btn-primary w-100">Review &amp; upload</span>
                 <span class="icon tutorial-then">arrow_back</span>
                 <span class="btn btn-primary w-100 mb-1">
-                  <img src="static/img/brands/openstreetmap.svg" class="icon-on-dark" alt="" height="20">
+                  <img src="/img/brands/openstreetmap.svg" class="icon-on-dark" alt="" height="20">
                   Upload to OSM
                 </span>
                 <span class="btn btn-sm btn-secondary w-100"><span class="icon">download</span> Download .osc</span>
@@ -405,7 +405,7 @@
     </div>
   </div>
 
-  <script src="static/js/app.js" type="module"></script>
+  <script type="module" src="/src/main.ts"></script>
 
 </body>
 

@@ -3,7 +3,7 @@
 // testdata-restrictions-invalid.osm (ones it leaves alone and warns about) and
 // testdata-roundabouts.osm (a roundabout, a closed way, split by the route),
 // and testdata-roundabouts-lhd.osm (the same where traffic keeps to the left).
-// See static/js/engine/parentRelations.js for what is supported, and
+// See src/engine/parentRelations.js for what is supported, and
 // support/testMaps.mjs for how a case is run.
 //
 // The maps are JOSM files: open them in JOSM to see each case, and their
@@ -12,7 +12,7 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
-import { WARNING_RELATION_INVALID, WARNING_RELATION_NOT_UPDATED } from "../static/js/engine/codes.js"
+import { WARNING_RELATION_INVALID, WARNING_RELATION_NOT_UPDATED } from "../src/engine/codes.js"
 import { TEST_MAPS, afterUrl, buildAfterMap, loadMap, runCase, tagsOf } from "./support/testMaps.mjs"
 
 // The ways of a case are named "W (Test 3)" and so on.

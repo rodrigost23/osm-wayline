@@ -3,10 +3,10 @@
 // on. Other track is not, and a member on it is kept as it is.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { createEngine } from "../static/js/engine/engine.js"
-import { TRAM_TRACK, buildQuery } from "../static/js/engine/overpass.js"
-import { buildRoadsSql } from "../static/js/engine/postpass.js"
-import { getRouteType } from "../static/js/engine/tags.js"
+import { createEngine } from "../src/engine/engine.js"
+import { TRAM_TRACK, buildQuery } from "../src/engine/overpass.js"
+import { buildRoadsSql } from "../src/engine/postpass.js"
+import { getRouteType } from "../src/engine/tags.js"
 import { calcInput } from "./support/calcInput.mjs"
 import { ROUTE_TAGS, SOURCES, at, codes, makeWorld, memberList, wayIds } from "./support/world.mjs"
 

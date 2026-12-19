@@ -8,7 +8,7 @@ import assert from "node:assert/strict"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
-import { createEngine } from "../static/js/engine/engine.js"
+import { createEngine } from "../src/engine/engine.js"
 import { RELATIONS, firstDifference, haveFixtures, normalize, runRelation } from "./recorded/scenarios.mjs"
 import { ROOT, loadFixture, replayTransport } from "./support/recordings.mjs"
 

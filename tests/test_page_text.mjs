@@ -1,4 +1,4 @@
-// Text and HTML made from OpenStreetMap data (static/js/core/text.js, page
+// Text and HTML made from OpenStreetMap data (src/core/text.js, page
 // code). Names and tags are written by anyone, so they must never reach the
 // page as markup.
 import assert from "node:assert/strict"
@@ -15,7 +15,7 @@ import {
     stopLabel,
     styleStopName,
     unsupportedWaysHtml,
-} from "../static/js/core/text.js"
+} from "../src/core/text.js"
 
 test("escapeHtml leaves no character that can start markup or end an attribute", () => {
     assert.equal(escapeHtml(`<img src=x onerror="alert(1)">`), "&lt;img src=x onerror=&quot;alert(1)&quot;&gt;")

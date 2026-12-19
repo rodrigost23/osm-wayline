@@ -39,12 +39,12 @@ that one of the tests needs.
 
 ## Deploying
 
-First edit [config.js](config.js), as below, then `npm run build` and publish the `dist/` folder to
+First edit [src/config.js](src/config.js), as below, then `npm run build` and publish the `dist/` folder to
 any static host. The addresses in it are relative, so it works from any folder. The host must serve
 `.mjs` files as JavaScript (MapLibre's worker is one); the common ones do. `npm run preview`
-serves `dist/` locally. `config.js` is part of the build, so a change to it needs a new build.
+serves `dist/` locally. `src/config.js` is part of the build, so a change to it needs a new build.
 
-In `config.js`:
+In `src/config.js`:
 
 1. **`osmClientId`**: register an application at
    <https://www.openstreetmap.org/oauth2/applications>.
@@ -111,18 +111,19 @@ What the engine does in each case is described in the code, next to the code tha
 
 | Path | Contents |
 |---|---|
-| `index.html`, `config.js` | The page and its configuration |
-| `static/js/` | The page's scripts: what is on screen. Each part of the editor reads the one editing session and listens for its events, and `app.js` loads them all: what is on the map (`waysLayer.js`, `busStopsLayer.js`, `waysEndpoint.js`), the panel over the map with its three views (`loadView.js`, with `routeFinder.js` for finding routes in view, `editView.js`, with `tagEditor.js` for the relation's tags, `submitView.js`), undo (`undoButtons.js`), saving drafts (`draftSaver.js`) and the two queues (`queues.js`). `tutorial.js` is the dialog that says how the editor is used, opened once for a new visitor and from the help button. Only `map.js` and `mapView.js` touch the map library: the first sets up the map, the second draws on it and handles clicks. The engine runs in a worker, `worker.js`, and `engineClient.js` is the page's side of it; `routeWorker.js` and `routeSearcher.js` run the route search in a worker of its own |
-| `static/js/core/` | Page logic that needs no page, so it also runs (and is tested) under Node. `session.js` is the editing session: the relation that is open, the map data loaded for it, the user's changes and the calculated route. With it: the two queues (calculating the route after every change, downloading map), undo history, drafts, carrying a selection over when ways are cut differently, which ways and stops to show, the list of routes found in view (`routeList.js`), whether the visitor has been shown the tutorial and when it opens by itself (`tutorial.js`), the background map made for editing routes (`routeStyle.js`), text for the page |
-| `static/js/engine/` | The engine. `engine.js` is the entry point |
+| `index.html` | The page. Its one script is the entry point `src/main.ts`, which loads the rest |
+| `src/config.js` | The configuration |
+| `src/` | The page's scripts: what is on screen. Each part of the editor reads the one editing session and listens for its events, and `main.ts` loads them all: what is on the map (`waysLayer.js`, `busStopsLayer.js`, `waysEndpoint.js`), the panel over the map with its three views (`loadView.js`, with `routeFinder.js` for finding routes in view, `editView.js`, with `tagEditor.js` for the relation's tags, `submitView.js`), undo (`undoButtons.js`), saving drafts (`draftSaver.js`) and the two queues (`queues.js`). `tutorial.js` is the dialog that says how the editor is used, opened once for a new visitor and from the help button. Only `map.js` and `mapView.js` touch the map library: the first sets up the map, the second draws on it and handles clicks. The engine runs in a worker, `worker.js`, and `engineClient.js` is the page's side of it; `routeWorker.js` and `routeSearcher.js` run the route search in a worker of its own |
+| `src/core/` | Page logic that needs no page, so it also runs (and is tested) under Node. `session.js` is the editing session: the relation that is open, the map data loaded for it, the user's changes and the calculated route. With it: the two queues (calculating the route after every change, downloading map), undo history, drafts, carrying a selection over when ways are cut differently, which ways and stops to show, the list of routes found in view (`routeList.js`), whether the visitor has been shown the tutorial and when it opens by itself (`tutorial.js`), the background map made for editing routes (`routeStyle.js`), text for the page |
+| `src/engine/` | The engine. `engine.js` is the entry point |
 | `tests/` | Tests |
 | `docs/` | More for developers: testing, the engine, routes to try. Also the README's picture of the editor |
-| `vite.config.js` | The build and the development server. `static/img/` is copied into `dist/` as it is, because the page names those files in strings; everything else is found from the imports |
-| `static/css/main.css` | The one stylesheet the page links: Bootstrap, `theme.css`, MapLibre's, then `style.css` |
+| `vite.config.js` | The build and the development server. `public/` is copied into `dist/` as it is, because the page names those files in strings (the images, which scripts reach with `import.meta.env.BASE_URL`); everything else is found from the imports |
+| `src/css/main.css` | The one stylesheet the page links: Bootstrap, `theme.css`, MapLibre's, then `style.css` |
 | `tools/check.mjs` | Checks of the source that the tests cannot make (see [docs/TESTING.md](docs/TESTING.md#the-check)) |
 | `tools/build-after-maps.mjs` | Writes the `*-after.osm` files of the test maps (see [docs/TESTING.md](docs/TESTING.md#test-maps)) |
 | `tools/build-left-hand-traffic.mjs` | Makes the outlines of the places that drive on the left; its comment says how |
-| `tools/build-hero.mjs` | Draws the picture at the top of the README and in link previews, `static/img/hero.png`; its comment says how to change it, such as adding a route type. With `--sticker` it draws only the egg, for printing |
+| `tools/build-hero.mjs` | Draws the picture at the top of the README and in link previews, `public/img/hero.png`; its comment says how to change it, such as adding a route type. With `--sticker` it draws only the egg, for printing |
 | `tools/build-screenshot.mjs` | Takes the README's picture of the editor, `docs/editor.webp`. Run it again when the page looks different |
 | `tools/browser.mjs` | Finds Chrome or Edge for the two above and for `tests/browser_smoke.mjs` |
 | `.github/workflows/ci.yml` | Runs the tests, the checks and the build on GitHub for every push |

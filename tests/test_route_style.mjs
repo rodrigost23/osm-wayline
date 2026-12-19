@@ -4,7 +4,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { routeStyle } from "../static/js/core/routeStyle.js"
+import { routeStyle } from "../src/core/routeStyle.js"
 
 // the layers of the Shortbread schema 1.1 (https://shortbread-tiles.org/schema/1.1/)
 const SHORTBREAD_LAYERS = new Set([

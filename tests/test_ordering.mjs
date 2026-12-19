@@ -2,10 +2,10 @@
 // are merged into boxes, and the order of things that are otherwise equal.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { bboxContains } from "../static/js/engine/geo.js"
-import { optimizeCellsAndGetBbs } from "../static/js/engine/overpass.js"
-import { connectedComponents } from "../static/js/engine/spatial.js"
-import { sortStopsOnPath } from "../static/js/engine/stopsOnPath.js"
+import { bboxContains } from "../src/engine/geo.js"
+import { optimizeCellsAndGetBbs } from "../src/engine/overpass.js"
+import { connectedComponents } from "../src/engine/spatial.js"
+import { sortStopsOnPath } from "../src/engine/stopsOnPath.js"
 import { makeRandom } from "./support/random.mjs"
 
 const GRID = 0.01

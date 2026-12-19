@@ -1,4 +1,4 @@
-// Builds static/js/engine/leftHandTraffic.js, the outlines of the places that
+// Builds src/engine/leftHandTraffic.js, the outlines of the places that
 // drive on the left, from the borders of country-coder
 // (https://github.com/rapideditor/country-coder, ISC licence), which iD and
 // Rapid use for the same question.
@@ -15,7 +15,7 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
-const OUT = join(ROOT, "static/js/engine/leftHandTraffic.js")
+const OUT = join(ROOT, "src/engine/leftHandTraffic.js")
 
 const [bordersPath, commit] = process.argv.slice(2)
 if (!bordersPath || !commit) {

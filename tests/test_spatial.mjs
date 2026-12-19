@@ -2,8 +2,8 @@
 // assignment solver: checked against brute force.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { linearSumAssignment } from "../static/js/engine/assignment.js"
-import { HaversineIndex, connectedComponents } from "../static/js/engine/spatial.js"
+import { linearSumAssignment } from "../src/engine/assignment.js"
+import { HaversineIndex, connectedComponents } from "../src/engine/spatial.js"
 import { makeRandom } from "./support/random.mjs"
 
 const rad = (x) => (x * Math.PI) / 180

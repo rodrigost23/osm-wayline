@@ -70,7 +70,7 @@ More trolleybuses: 6802021 (route 3, Madrona → Downtown Seattle; 81 pieces, 21
 
 ## Left-hand traffic
 
-A stop is served from the side of the road that traffic keeps to where the stop is (see [drivingSide.js](../static/js/engine/drivingSide.js)). London, Sydney and Tokyo above already drive on the left. These add other places, and loops, where the driving side decides which way round the route goes. All of them loaded in the engine on 2026-12-12.
+A stop is served from the side of the road that traffic keeps to where the stop is (see [drivingSide.js](../src/engine/drivingSide.js)). London, Sydney and Tokyo above already drive on the left. These add other places, and loops, where the driving side decides which way round the route goes. All of them loaded in the engine on 2026-12-12.
 
 | ID | Route | Line | Pieces | Stops | Notes |
 |---|---|---|---|---|---|

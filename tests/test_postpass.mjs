@@ -3,10 +3,10 @@
 // their current tags.
 import assert from "node:assert/strict"
 import { beforeEach, test } from "node:test"
-import { createEngine } from "../static/js/engine/engine.js"
-import { isRoutable } from "../static/js/engine/overpass.js"
-import { makeRequest } from "../static/js/engine/net.js"
-import { Postpass, STOP_AREA_BOXES, STOP_AREA_LIMIT, buildRoadsSql, buildStopAreasSql, buildStopsSql } from "../static/js/engine/postpass.js"
+import { createEngine } from "../src/engine/engine.js"
+import { isRoutable } from "../src/engine/overpass.js"
+import { makeRequest } from "../src/engine/net.js"
+import { Postpass, STOP_AREA_BOXES, STOP_AREA_LIMIT, buildRoadsSql, buildStopAreasSql, buildStopsSql } from "../src/engine/postpass.js"
 import { ROUTE_TAGS } from "./support/world.mjs"
 
 const OSM = "https://api.openstreetmap.org/api"

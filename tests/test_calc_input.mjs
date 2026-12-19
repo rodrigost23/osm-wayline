@@ -1,9 +1,9 @@
-// The input of calc_route (static/js/engine/calcInput.js), as the page, the
+// The input of calc_route (src/engine/calcInput.js), as the page, the
 // other tests and scripts build it.
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { buildCalcInput } from "../static/js/engine/calcInput.js"
+import { buildCalcInput } from "../src/engine/calcInput.js"
 
 const way = (id, member) => ({ id, member })
 const waysOf = (...list) => Object.fromEntries(list.map((w) => [w.id, w]))

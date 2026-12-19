@@ -25,13 +25,13 @@ are of these kinds:
 | Editing the relation's tags, from the change to the change file | `test_tags.mjs` |
 | Real routes with [recorded traffic](#recorded-routes), compared with stored results. Skipped without the recordings and the stored results | `test_recorded_routes.mjs` |
 | The [routing benchmark](#the-routing-benchmark)'s own parts, on made-up maps | `test_benchmark.mjs` |
-| Page code that needs no page (`static/js/core/`): the editing session, undo, drafts, the two queues, the list of routes found, when the tutorial opens, text made from OpenStreetMap data, the background map made for editing routes | `test_session.mjs`, `test_tutorial.mjs`, `test_route_style.mjs` |
+| Page code that needs no page (`src/core/`): the editing session, undo, drafts, the two queues, the list of routes found, when the tutorial opens, text made from OpenStreetMap data, the background map made for editing routes | `test_session.mjs`, `test_tutorial.mjs`, `test_route_style.mjs` |
 
 ## The check
 
 `npm run check` covers what the tests cannot reach. The tests only load the modules that run
 under Node, so the check parses every script, makes sure every import of the page's scripts
-(`config.js` and `static/js/`) names a file and an export that exist, and holds the layers
+(`src/config.js` and `src/`) names a file and an export that exist, and holds the layers
 apart: `engine/` imports nothing outside itself, `core/` only itself and the engine, both must
 load without a page, and no modules may import each other in a circle.
 
@@ -40,9 +40,9 @@ load without a page, and no modules may import each other in a circle.
 `tests/browser_smoke.mjs` runs the whole page in headless Chrome or Edge, starting with the
 tutorial a first-time visitor sees. It talks to real
 servers, so it is run by hand: the OpenStreetMap API, and for the map data the Postpass server
-in `config.js`, which has been the steadier choice. With
+in `src/config.js`, which has been the steadier choice. With
 `--overpass` it uses Overpass instead: the servers the development server is given (see
-[Run locally](../DEVELOPING.md#run-locally)), and otherwise the public one in `config.js`. It
+[Run locally](../DEVELOPING.md#run-locally)), and otherwise the public one in `src/config.js`. It
 starts `vite` itself, so it needs `npm install` first.
 
 ## Test maps
@@ -105,7 +105,7 @@ reviewing what changed.
 
 The tests say whether the route search still does what it did. The benchmark says how well it
 does on real routes, and is the way to judge a change to the search
-([route.js](../static/js/engine/route.js)). It is run by hand, and needs recordings of its own:
+([route.js](../src/engine/route.js)). It is run by hand, and needs recordings of its own:
 
 ```sh
 node tests/benchmark/run.mjs record                       # query live servers, store tests/fixtures/benchmark/

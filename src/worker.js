@@ -1,4 +1,4 @@
-// Runs the engine (static/js/engine) off the main thread, so that the page
+// Runs the engine (src/engine) off the main thread, so that the page
 // stays responsive. The search for the route, which can take very long, runs
 // in one more worker, so that the engine stays free as well.
 //

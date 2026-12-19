@@ -1,6 +1,6 @@
 // Page entry point.
 import "./preflight.js" // first: it stops the page in a browser that cannot run it
-import { config } from "../../config.js"
+import { config } from "./config.js"
 import { completeLogin, fetchUser, getAccessToken, isLoginReturn, loginAvailable, logout } from "./auth.js"
 import { showMessage } from "./messageBox.js"
 import "./tooltips.js"
@@ -8,6 +8,19 @@ import { applySettings } from "./settings.js"
 import { showTutorialOnLoad } from "./tutorial.js"
 import { readStartParams } from "./core/startParams.js"
 import { escapeHtml } from "./core/text.js"
+
+// The account as OpenStreetMap gives it: the picture is optional.
+type User = {
+    display_name: string
+    img?: { href?: string } | null
+}
+
+// An element of the page by its id. A missing one is a bug in index.html, so it stops here.
+const byId = (id: string): HTMLElement => {
+    const found = document.getElementById(id)
+    if (!found) throw new Error(`no element with the id ${id}`)
+    return found
+}
 
 // Whether the page comes back from signing in, asked before completeLogin
 // takes the answer out of the address.
@@ -21,38 +34,40 @@ const loginError = await completeLogin()
 // opens a relation, and how the page comes back from signing in.
 const start = readStartParams(window.location.search)
 
-applySettings().catch((error) => console.error(error))
+applySettings().catch((error: unknown) => console.error(error))
 
-const userBox = document.getElementById("user-box")
+const userBox = byId("user-box")
 
 // The account chip, at the top right: the picture and name of whoever is
 // signed in, or the app's own, as signing in is only needed to upload. Its
 // menu holds the sign-in (or the profile and sign-out), the help, the
 // settings and the source code of this deployment.
-const element = (tag, className, text) => {
+const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] => {
     const created = document.createElement(tag)
     created.className = className
     if (text !== undefined) created.innerText = text
     return created
 }
 
+type MenuRow = { text: string; icon?: string; href?: string; onClick?: () => void; modal?: string }
+
 // a row of the menu: a link, a button, or one that opens a dialog
-const menuItem = (menu, { text, icon, href, onClick, modal }) => {
+const menuItem = (menu: HTMLElement, { text, icon, href, onClick, modal }: MenuRow): void => {
     const li = document.createElement("li")
     const row = element(href ? "a" : "button", "dropdown-item")
     if (icon) row.appendChild(element("span", `icon menu-item-icon${icon === "help" ? " icon-primary" : ""}`, icon))
     row.appendChild(element("span", "menu-item-text", text))
     // a link that leaves this page says so
     if (href) row.appendChild(element("span", "icon menu-item-external", "open_in_new"))
-    if (href) {
+    if (href && row instanceof HTMLAnchorElement) {
         row.href = href
         row.target = "_blank"
         row.rel = "noopener"
-    } else {
+    } else if (row instanceof HTMLButtonElement) {
         row.type = "button"
         if (modal) {
-            row.dataset.bsToggle = "modal"
-            row.dataset.bsTarget = modal
+            row.dataset["bsToggle"] = "modal"
+            row.dataset["bsTarget"] = modal
         }
         if (onClick) row.onclick = onClick
     }
@@ -60,11 +75,9 @@ const menuItem = (menu, { text, icon, href, onClick, modal }) => {
     menu.appendChild(li)
 }
 
-const menuDivider = (menu) => menu.appendChild(element("li", "dropdown-divider"))
-
 // the picture, or a symbol when there is none or it does not load
-const chipPicture = (user) => {
-    const symbol = () => element("span", "icon account-chip-dot", "person")
+const chipPicture = (user: User | null): HTMLElement => {
+    const symbol = (): HTMLElement => element("span", "icon account-chip-dot", "person")
     if (!user?.img?.href) return symbol()
     const img = element("img", "account-chip-avatar")
     img.src = user.img.href
@@ -77,7 +90,7 @@ const chipPicture = (user) => {
 
 // Signed out: a "Log in" pill that logs in, with no menu behind it. Signed in:
 // the picture and name, which open the profile and the sign-out.
-const renderChip = ({ user = null, checking = false } = {}) => {
+const renderChip = ({ user = null, checking = false }: { user?: User | null; checking?: boolean } = {}): void => {
     userBox.innerHTML = ""
 
     if (checking) {
@@ -105,7 +118,7 @@ const renderChip = ({ user = null, checking = false } = {}) => {
 
     const toggle = element("button", "account-chip-toggle dropdown-toggle")
     toggle.type = "button"
-    toggle.dataset.bsToggle = "dropdown"
+    toggle.dataset["bsToggle"] = "dropdown"
     toggle.setAttribute("aria-expanded", "false")
     toggle.setAttribute("aria-label", `Account: ${user.display_name}`)
     toggle.title = user.display_name
@@ -127,17 +140,17 @@ const renderChip = ({ user = null, checking = false } = {}) => {
     userBox.appendChild(menu)
 }
 
-const renderUser = (user) => renderChip({ user })
+const renderUser = (user: User | null): void => renderChip({ user })
 
 // The round button beside it: what the old top bar held. The app's own name
 // and tagline, the help, the settings and the source code of this deployment.
-const helpBox = document.getElementById("help-box")
+const helpBox = byId("help-box")
 
-const renderHelp = () => {
+const renderHelp = (): void => {
     const toggle = element("button", "help-button")
     toggle.appendChild(element("span", "icon", "more_horiz"))
     toggle.type = "button"
-    toggle.dataset.bsToggle = "dropdown"
+    toggle.dataset["bsToggle"] = "dropdown"
     toggle.setAttribute("aria-expanded", "false")
     toggle.setAttribute("aria-label", "HumPTy-osm menu")
     toggle.title = "Help and settings"
@@ -162,7 +175,7 @@ renderHelp()
 
 // Signed in, until OpenStreetMap says who it is: the chip waits, so that it
 // does not show a signed-out menu for a moment first.
-const renderChecking = () => renderChip({ checking: true })
+const renderChecking = (): void => renderChip({ checking: true })
 
 // The chip is drawn before the editor is loaded below, which takes a while
 // on a first visit. Signed out, "Sign In" needs no request; signed in, the

@@ -1,4 +1,4 @@
-// Calls into the engine (static/js/engine), which runs in a worker (worker.js).
+// Calls into the engine (src/engine), which runs in a worker (worker.js).
 import { describeEngineError, describeEngineErrorHtml, escapeHtml } from "./core/text.js"
 
 // An error of the engine: { status, detail, code, element } (see describeError in engine.js).

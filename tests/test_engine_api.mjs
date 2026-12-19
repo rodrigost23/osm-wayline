@@ -2,9 +2,9 @@
 // messages, and the changeset upload sequence.
 import assert from "node:assert/strict"
 import { beforeEach, test } from "node:test"
-import { CHANGESET_ID_PLACEHOLDER } from "../static/js/engine/config.js"
-import { createEngine, makeComment } from "../static/js/engine/engine.js"
-import { getRouteType } from "../static/js/engine/tags.js"
+import { CHANGESET_ID_PLACEHOLDER } from "../src/engine/config.js"
+import { createEngine, makeComment } from "../src/engine/engine.js"
+import { getRouteType } from "../src/engine/tags.js"
 
 const OSM = "https://api.openstreetmap.org/api"
 

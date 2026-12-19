@@ -1,6 +1,6 @@
 // Vite builds the site into dist/ (npm run build) and serves it while developing (npm run dev).
-// index.html is the entry; static/js/app.js is its only script, and the three workers are
-// found from the new Worker(new URL(...)) calls that start them.
+// index.html is the entry; src/main.ts is its only script, and the three workers are
+// found from the new Worker(new URL(...)) calls that start them. public/ is copied as it is.
 import { cpSync, existsSync, mkdirSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -9,7 +9,7 @@ import { defineConfig } from "vite"
 const root = dirname(fileURLToPath(import.meta.url))
 
 // Local development convenience: private Overpass endpoints are put in front of
-// the defaults in the served copy of config.js. The file on disk is not
+// the defaults in the served copy of src/config.js. The file on disk is not
 // changed, and nothing is added to a build. Sources, in order: OVERPASS_URL or
 // OVERPASS_PRIMARY_URL, then .overpass-url in this folder; followed by
 // OVERPASS_SECONDARY_URL, then .overpass-secondary-url. These URLs can be
@@ -36,21 +36,20 @@ const privateEndpoints = {
         if (count > 0) console.log(`Using ${count} private Overpass endpoint(s) from local configuration`)
     },
     transform(code, id) {
-        if (id !== join(root, "config.js")) return null
+        if (id !== join(root, "src/config.js")) return null
         const urls = privateOverpassUrls()
         if (urls.length === 0) return null
         return `${code}\n// added by vite.config.js\nconfig.defaultOverpassUrls.unshift(...${JSON.stringify(urls)})\n`
     },
 }
 
-// What the page names by a string and not an import is not found by the build: the map pins and
-// icons (static/img/..., see mapView.js), and the licence texts, which the AGPL and the libraries ask to keep.
+// The licence texts, which the AGPL and the libraries ask to keep, are not imported by the page,
+// so the build does not find them. The images are in public/, which Vite copies as it is.
 const copiedFiles = {
     name: "copy-unreferenced-files",
     apply: "build",
     closeBundle() {
         const out = join(root, "dist")
-        cpSync(join(root, "static/img"), join(out, "static/img"), { recursive: true })
         mkdirSync(join(out, "licenses"), { recursive: true })
         cpSync(join(root, "LICENSE"), join(out, "LICENSE"))
         for (const [from, to] of [
@@ -66,7 +65,6 @@ export default defineConfig({
     root,
     // relative, so the site works from any folder: GitHub Pages serves it from /humPTy-osm/
     base: "./",
-    publicDir: false,
     plugins: [privateEndpoints, copiedFiles],
     // the workers import each other's modules, which needs the module format
     worker: { format: "es" },

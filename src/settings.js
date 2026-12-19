@@ -1,5 +1,5 @@
 import { Modal } from "bootstrap"
-import { config } from "../../config.js"
+import { config } from "./config.js"
 import { call } from "./engineClient.js"
 import { KEY_PREFIX } from "./core/storageKeys.js"
 

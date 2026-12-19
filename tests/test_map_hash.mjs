@@ -1,9 +1,9 @@
 // The map view from the page's address, or the one kept from last time
-// (static/js/core/mapHash.js, page code).
+// (src/core/mapHash.js, page code).
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { initialMapView, readMapHash } from "../static/js/core/mapHash.js"
+import { initialMapView, readMapHash } from "../src/core/mapHash.js"
 
 test("an address without a map view asks for none", () => {
     assert.equal(readMapHash(""), null)

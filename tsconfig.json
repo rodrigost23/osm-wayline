@@ -16,5 +16,5 @@
     "skipLibCheck": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["static/js", "tests", "tools", "vite.config.js", "config.js"]
+  "include": ["src", "tests", "tools", "vite.config.js"]
 }

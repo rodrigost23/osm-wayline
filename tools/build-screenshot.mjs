@@ -9,7 +9,7 @@
 //
 // It uses the development server with a new browser profile, so the map data
 // comes from where a first-time visitor's does: the Postpass server in
-// config.js.
+// src/config.js.
 import { spawn } from "node:child_process"
 import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -96,12 +96,12 @@ const take = async () => {
     await waitFor("loading the relation", `document.getElementById("view-edit")?.classList.contains("d-none") === false`)
     await waitFor(
         "calculating the route",
-        `import("/static/js/session.js").then(({ session }) => Boolean(session.route) && session.route.relationCheck !== "pending")`,
+        `import("/src/session.js").then(({ session }) => Boolean(session.route) && session.route.relationCheck !== "pending")`,
     )
-    await evaluate(`import("/static/js/map.js").then(({ showOnMap }) => void showOnMap(${JSON.stringify(VIEW.center)}, ${VIEW.zoom}))`)
+    await evaluate(`import("/src/map.js").then(({ showOnMap }) => void showOnMap(${JSON.stringify(VIEW.center)}, ${VIEW.zoom}))`)
     // the panel is see-through unless the pointer is on it
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 200, y: 92 })
-    await waitFor("drawing the map", `import("/static/js/map.js").then(({ map }) => map.areTilesLoaded())`, 60000)
+    await waitFor("drawing the map", `import("/src/map.js").then(({ map }) => map.areTilesLoaded())`, 60000)
     await sleep(3000) // the tiles and the panel fade in
 
     const { data } = await send("Page.captureScreenshot", { format: "webp", quality: QUALITY })

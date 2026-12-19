@@ -1,4 +1,4 @@
-// Stop collections and their place on the route (static/js/core/stops.js,
+// Stop collections and their place on the route (src/core/stops.js,
 // page code).
 import assert from "node:assert/strict"
 import { test } from "node:test"
@@ -15,7 +15,7 @@ import {
     stopElement,
     stopKeys,
     stopMemberKeys,
-} from "../static/js/core/stops.js"
+} from "../src/core/stops.js"
 
 const platform = (id, member, type = "node") => ({ type, id, member })
 const position = (id, member) => ({ type: "node", id, member })

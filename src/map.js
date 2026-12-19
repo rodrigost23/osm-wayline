@@ -439,7 +439,7 @@ layerControl.addEventListener("keydown", (e) => {
 const osmButton = createElementFromHTML(`
     <div class="maplibregl-ctrl maplibregl-ctrl-group">
         <button type="button" title="Open in OpenStreetMap" aria-label="Open in OpenStreetMap">
-            <img src="static/img/brands/openstreetmap.svg" height="20" alt="">
+            <img src="${import.meta.env.BASE_URL}img/brands/openstreetmap.svg" height="20" alt="">
         </button>
     </div>`)
 osmButton.firstElementChild.onclick = () => openInOpenStreetMap()

@@ -30,12 +30,13 @@ const scripts = (dir, extensions) =>
         .filter((path) => !IGNORED(path))
         .sort()
 
-const pageModules = [join(ROOT, "config.js"), ...scripts("static/js", [".js"])]
+// main.ts is the entry point: TypeScript checks it, and it is not loaded here
+const pageModules = scripts("src", [".js"])
 
 const layerOf = (path) => {
     const name = rel(path)
-    if (name.startsWith("static/js/engine/")) return "engine"
-    if (name.startsWith("static/js/core/")) return "core"
+    if (name.startsWith("src/engine/")) return "engine"
+    if (name.startsWith("src/core/")) return "core"
     return "page"
 }
 

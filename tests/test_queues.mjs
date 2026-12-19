@@ -1,14 +1,14 @@
-// The two queues of the page (static/js/core/routeQueue.js and
+// The two queues of the page (src/core/routeQueue.js and
 // downloadQueue.js, page code): calculating the route when the session
 // changes, and downloading map data. The engine is replaced by calls that are
 // answered by hand, so that answers can arrive in any order.
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { MAX_RETRY_INTERVAL, MIN_RETRY_INTERVAL, createDownloadQueue } from "../static/js/core/downloadQueue.js"
-import { waysEntry } from "../static/js/core/history.js"
-import { createRouteQueue } from "../static/js/core/routeQueue.js"
-import { createSession } from "../static/js/core/session.js"
+import { MAX_RETRY_INTERVAL, MIN_RETRY_INTERVAL, createDownloadQueue } from "../src/core/downloadQueue.js"
+import { waysEntry } from "../src/core/history.js"
+import { createRouteQueue } from "../src/core/routeQueue.js"
+import { createSession } from "../src/core/session.js"
 import { piece, result } from "./support/session_data.mjs"
 
 // call() of the engine: every call waits in `calls` until the test answers it.

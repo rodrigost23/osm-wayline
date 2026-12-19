@@ -4,8 +4,8 @@
 // itself needs recordings of real routes and is run by hand.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { createEngine } from "../static/js/engine/engine.js"
-import { searchRoute } from "../static/js/engine/route.js"
+import { createEngine } from "../src/engine/engine.js"
+import { searchRoute } from "../src/engine/route.js"
 import { mappedWalk, measureRelation, outcomeOf } from "./benchmark/measure.mjs"
 import { compare, summarize } from "./benchmark/run.mjs"
 import { PLATFORM, ROAD, ROUTE_TAGS, at, makeWorld } from "./support/world.mjs"

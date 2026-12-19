@@ -1,8 +1,8 @@
 // The list of routes found on the map, as the load view shows it.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { lineColour, textOn } from "../static/js/core/lineColour.js"
-import { compareRefs, describeFound, filterGroups, groupRoutes, routeTitle } from "../static/js/core/routeList.js"
+import { lineColour, textOn } from "../src/core/lineColour.js"
+import { compareRefs, describeFound, filterGroups, groupRoutes, routeTitle } from "../src/core/routeList.js"
 
 const route = (id, fields = {}) => ({ id, ref: "", name: "", from: "", to: "", colour: "", vehicle: "bus", network: "", operator: "", masterId: null, ...fields })
 

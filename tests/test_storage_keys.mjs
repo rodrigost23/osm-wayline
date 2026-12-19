@@ -9,7 +9,7 @@ const local = fakeStorage({ "relatify.osmAccessToken": "token", baseLayer: "Open
 const session = fakeStorage({ "relatify.oauthPending": "{}" })
 globalThis.localStorage = local
 globalThis.sessionStorage = session
-const { KEY_PREFIX, moveOldKeys } = await import("../static/js/core/storageKeys.js")
+const { KEY_PREFIX, moveOldKeys } = await import("../src/core/storageKeys.js")
 
 test("loading the module moves the old keys of both storages", () => {
     assert.equal(KEY_PREFIX, "humpty.")

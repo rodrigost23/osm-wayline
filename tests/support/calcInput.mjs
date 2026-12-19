@@ -1,7 +1,7 @@
 // The route calculation request for a query result, built by the function the
 // page uses. deselect: way ids to take off the route first; stopWay: another
 // last way.
-import { buildCalcInput } from "../../static/js/engine/calcInput.js"
+import { buildCalcInput } from "../../src/engine/calcInput.js"
 
 export const calcInput = (relationId, queryResult, { deselect = new Set(), stopWay = null } = {}) =>
     buildCalcInput({

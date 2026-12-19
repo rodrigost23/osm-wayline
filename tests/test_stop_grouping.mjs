@@ -1,9 +1,9 @@
 // Which stop collections are on the route as it is on OpenStreetMap
-// (assignMembers in static/js/engine/stops.js).
+// (assignMembers in src/engine/stops.js).
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { addUnplacedMembers, assignMembers } from "../static/js/engine/stops.js"
+import { addUnplacedMembers, assignMembers } from "../src/engine/stops.js"
 
 const element = (type, id) => ({ type, id: String(id), member: null, name: "Hub", latLng: [47.6, -122.4] })
 const relationWith = (...members) => ({ members: members.map(([type, ref, role]) => ({ type, ref, role })) })

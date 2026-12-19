@@ -1,4 +1,4 @@
-// Draws static/img/hero.png, the picture at the top of the README and in the
+// Draws public/img/hero.png, the picture at the top of the README and in the
 // preview of a link to the site (the og: tags of index.html): the egg of the
 // logo on a brick wall, with a street map for a shell and a route that stitches
 // its crack.
@@ -25,7 +25,7 @@
 //
 // To change it:
 // - Another route type: add it to VEHICLES. Its pin is
-//   static/img/pins/stop_<name>_on.svg. There is room for one more.
+//   public/img/pins/stop_<name>_on.svg. There is room for one more.
 // - The words: NAME and TAGLINE. The tagline is made as wide as the name by
 //   hand, with its font-size in STYLE.
 // - The map: the streets are a grid, STREETS_X by STREETS_Y, and BLOCKS joins
@@ -47,7 +47,7 @@ if (STICKER && extname(outPath ?? "") !== ".png") {
     console.error("usage: node tools/build-hero.mjs --sticker <output path, .png>")
     process.exit(2)
 }
-const OUT = resolve(outPath ?? join(ROOT, "static/img/hero.png"))
+const OUT = resolve(outPath ?? join(ROOT, "public/img/hero.png"))
 
 const WIDTH = 1280
 const HEIGHT = 640
@@ -90,7 +90,7 @@ const ROUTE = [[225, 402], [166, 402], [166, 112], [284, 112], [284, 344], [343,
 const STOPS = [[166, 325], [166, 150], [225, 112], [284, 165], [313, 344]]
 
 // --- the egg: "egg_with_crack" from Pinhead (https://pinhead.ink, CC0), as in
-// static/img/favicon/icon.svg, in its own units, EGG_UNIT to one of the map ---
+// public/img/favicon/icon.svg, in its own units, EGG_UNIT to one of the map ---
 
 const EGG_UNIT = 30
 const EGG_TILT = 5
@@ -257,7 +257,7 @@ const drawMap = () => {
 // --- pins: the page's own ---
 
 const readPin = (name) => {
-    const source = readFileSync(join(ROOT, `static/img/pins/${name}.svg`), "utf8")
+    const source = readFileSync(join(ROOT, `public/img/pins/${name}.svg`), "utf8")
     return {
         size: Number(source.match(/viewBox="0 0 (\d+)/)[1]),
         shapes: source.replace(/<!--[\s\S]*?-->/g, "").replace(/^[\s\S]*?<svg[^>]*>/, "").replace("</svg>", ""),

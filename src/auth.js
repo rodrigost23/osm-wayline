@@ -1,7 +1,7 @@
 // OpenStreetMap login: OAuth 2 authorization code flow with PKCE, entirely in
 // the browser. There is no client secret; the access token is kept in
 // localStorage and sent only to the OpenStreetMap API.
-import { config } from "../../config.js"
+import { config } from "./config.js"
 import { KEY_PREFIX } from "./core/storageKeys.js"
 
 const TOKEN_KEY = `${KEY_PREFIX}osmAccessToken`

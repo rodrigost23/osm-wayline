@@ -1,8 +1,8 @@
-// Which side of the road traffic keeps to (static/js/engine/drivingSide.js).
+// Which side of the road traffic keeps to (src/engine/drivingSide.js).
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { isLeftHandTraffic } from "../static/js/engine/drivingSide.js"
+import { isLeftHandTraffic } from "../src/engine/drivingSide.js"
 
 const LEFT = {
     London: [51.5, -0.12],

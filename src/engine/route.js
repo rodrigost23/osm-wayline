@@ -32,7 +32,7 @@
 // MAX_SEARCH_STEPS paths, with the best one it has by then, and says so
 // (`stopped`). Until then it cannot be interrupted: the page runs it in a
 // worker of its own and stops it by ending that worker (see
-// static/js/routeSearcher.js).
+// src/routeSearcher.js).
 import { degrees, haversineDistance, latLngKey, sameLatLng } from "./geo.js"
 import { bestOf, typedId } from "./stops.js"
 import { sortStopsOnPath } from "./stopsOnPath.js"
