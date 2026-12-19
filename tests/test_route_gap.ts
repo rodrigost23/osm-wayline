@@ -83,6 +83,8 @@ test("a missing way is a gap, said by the ways on either side and where it is", 
     const [lat, lng] = gap.at!
     const [wantLat, wantLng] = between(NODES[3], NODES[4])
     assert.ok(Math.abs(lat - wantLat) < 1e-9 && Math.abs(lng - wantLng) < 1e-9, `${lat},${lng}`)
+    // the two ends across it, to be marked on the map: where way 22 stops and way 24 starts
+    assert.deepEqual(gap.ends, [NODES[3], NODES[4]])
 })
 
 test("with a gap, the ways, the end and the stops after it are not reported as not used and not reached", async () => {

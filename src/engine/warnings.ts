@@ -37,7 +37,8 @@ import { DESCRIPTIVE_KEYS } from "./tags.ts"
 import type { Step, TurnRestriction } from "./turnRestrictions.ts"
 
 // A warning. A turn restriction's also says which ways (`ways`) and where
-// (`at`); the one about members that were not loaded lists them (`members`).
+// (`at`); a gap's, besides, the ends of its two ways across it (`ends`); the
+// one about members that were not loaded lists them (`members`).
 export type Warning = {
     severity: number
     code: string
@@ -45,6 +46,7 @@ export type Warning = {
     extra: (string | number)[]
     ways?: string[]
     at?: LatLng | null
+    ends?: LatLng[]
     members?: { type: string; id: number; role: string }[]
 }
 
@@ -272,7 +274,7 @@ const misplacedEnds = (route: BuiltRoute, ways: Map<string, RouteWay>, unusedWay
 }
 
 // A gap between two pieces of the selected ways (see routeGaps).
-type Gap = { ways: [string, string]; at: LatLng }
+type Gap = { ways: [string, string]; at: LatLng; ends: [LatLng, LatLng] }
 
 // The gaps that keep the route from its end: the members come in pieces that
 // do not touch (ways touch where they share a node), and the start way is not
@@ -372,7 +374,7 @@ const routeGaps = (route: BuiltRoute, ways: Map<string, RouteWay>, endWayId: str
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const { jump, piece: before } = cameFrom[piece]!
         const [, wayA, wayB, endA, endB] = jump
-        gaps.unshift({ ways: [wayA, wayB], at: [(endA[0] + endB[0]) / 2, (endA[1] + endB[1]) / 2] })
+        gaps.unshift({ ways: [wayA, wayB], at: [(endA[0] + endB[0]) / 2, (endA[1] + endB[1]) / 2], ends: [endA, endB] })
         piece = before
     }
     return gaps
@@ -425,7 +427,7 @@ export const checkForIssues = (
     // mended.
     const gaps = routeGaps(route, ways, endWayId)
     for (const gap of gaps)
-        warnings.push({ ...warning(SEVERITY_HIGH, WARNING_ROUTE_GAP, "The route has a gap", gap.ways), ways: gap.ways, at: gap.at })
+        warnings.push({ ...warning(SEVERITY_HIGH, WARNING_ROUTE_GAP, "The route has a gap", gap.ways), ways: gap.ways, at: gap.at, ends: gap.ends })
 
     if (gaps.length === 0 && unusedWayIds.length > 0) warnings.push(warning(SEVERITY_HIGH, WARNING_WAYS_NOT_USED, "Some ways are not used", unusedWayIds))
 

@@ -73,7 +73,7 @@ const FAR = 9
 const collection = (features: Feature[] = []): FeatureCollection => ({ type: "FeatureCollection", features })
 
 // What the sources hold; set before the map has loaded, it is drawn once it has.
-const data = { ways: collection(), stops: collection(), pairLines: collection(), pairStops: collection(), endpoints: collection(), turns: collection() }
+const data = { ways: collection(), stops: collection(), pairLines: collection(), pairStops: collection(), endpoints: collection(), turns: collection(), gaps: collection() }
 let ready = false
 
 // (A source is missing for a moment while a new background is put in; it is
@@ -172,6 +172,13 @@ export const showTurnPoints = (latLngs: LatLng[]): void => {
     push("turns")
 }
 
+// The ends of the ways on either side of each gap in the route (see engine/codes.ts,
+// WARNING_ROUTE_GAP): positions, each marked; nothing is drawn across the gap.
+export const showGaps = (latLngs: LatLng[]): void => {
+    data.gaps = collection(latLngs.map((latLng) => ({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: toLngLat(latLng) } })))
+    push("gaps")
+}
+
 // The calculated route, drawn as a line of dashes moving along it; null for none.
 export const showRoute = (latLngs: LatLng[] | null): void => {
     // TODO(ts-migration): cast to LngLat[], not checked; a value is asserted not to be null or undefined, not checked
@@ -188,6 +195,7 @@ export const shownCounts = () => ({
     warnedStops: shownStops.filter((stop) => stop.warned).length,
     endpoints: data.endpoints.features.length,
     turnPoints: data.turns.features.length,
+    gapEnds: data.gaps.features.length,
     ready,
     pinImages: PINS.filter(([name]) => map.hasImage(name)).length,
     pinImagesExpected: PINS.length,
@@ -583,6 +591,7 @@ const addOverlay = () => {
     map.addSource("pairStops", { type: "geojson", data: data.pairStops, promoteId: "position" })
     map.addSource("endpoints", { type: "geojson", data: data.endpoints })
     map.addSource("turns", { type: "geojson", data: data.turns })
+    map.addSource("gaps", { type: "geojson", data: data.gaps })
 
     const line: LineLayerSpecification["layout"] = { "line-cap": "round", "line-join": "round" }
     const icon: SymbolLayerSpecification["layout"] = { "icon-allow-overlap": true, "icon-ignore-placement": true }
@@ -634,6 +643,20 @@ const addOverlay = () => {
     addFlowLayer()
     // under the stops: a stop at the same place stays in sight, and is what a click there is for
     addOverlayLayer({ id: "turns", type: "symbol", source: "turns", layout: { ...icon, "icon-image": "turn" } })
+    // each end of a way at a gap, as the design marks it: a pale red halo, and in it a white dot
+    // ringed in red; over the route, under the stops
+    addOverlayLayer({
+        id: "gaps-halo",
+        type: "circle",
+        source: "gaps",
+        paint: { "circle-radius": 16, "circle-color": MAP.error, "circle-opacity": 0.18, "circle-stroke-width": 1.5, "circle-stroke-color": MAP.error, "circle-stroke-opacity": 0.5 },
+    })
+    addOverlayLayer({
+        id: "gaps",
+        type: "circle",
+        source: "gaps",
+        paint: { "circle-radius": 6.5, "circle-color": "#fff", "circle-stroke-width": 3, "circle-stroke-color": MAP.error },
+    })
     // The stops, off the route under those on it, so that a stop on the route is never covered
     // by one that is not. Each side has, from the bottom: the tether from a platform to the stop
     // position it is paired with, the circle on that stop position, the circle of a stop

@@ -7,6 +7,7 @@ export const MAP = {
     selected: "#1D4ED8",
     start: "#17693F",
     end: "#B91C1C",
+    error: "#B91C1C", // a blocking error, as a gap in the route
 }
 
 // The route's colour tag, as OSM carries it. A route without one keeps the orange the map has

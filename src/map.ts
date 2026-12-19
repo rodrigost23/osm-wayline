@@ -342,14 +342,26 @@ const boundsOf = (latLngs: LatLng[]) => {
     return bounds
 }
 
+// Whether any of the positions is in the part of the map that the panel does
+// not cover (see followPanel).
 export const isAnyInView = (latLngs: LatLng[]): boolean => {
-    const view = map.getBounds()
-    return latLngs.some((latLng) => view.contains(toLngLat(latLng)))
+    const { top = 0, bottom = 0, left = 0, right = 0 } = map.getPadding()
+    const width = map.getContainer().clientWidth
+    const height = map.getContainer().clientHeight
+    return latLngs.some((latLng) => {
+        const { x, y } = map.project(toLngLat(latLng))
+        return x >= left && x <= width - right && y >= top && y <= height - bottom
+    })
 }
 
 // Moves the map so that all positions are in view, without zooming in. A short
 // straight slide: the default is a slow flight that zooms out on the way.
 export const moveToShow = (latLngs: LatLng[]): MapLibreMap => map.fitBounds(boundsOf(latLngs), { maxZoom: map.getZoom(), padding: 60, linear: true, duration: 400 })
+
+// Jumps to show all the positions, as close as an OpenStreetMap zoom level at
+// most: two ends of a gap, say, both in sight with room round them.
+export const showAllOnMap = (latLngs: LatLng[], maxOsmZoom: number): MapLibreMap =>
+    map.fitBounds(boundsOf(latLngs), { maxZoom: maxOsmZoom - OSM_ZOOM_OFFSET, padding: 80, animate: false })
 
 // bounds: { minlat, minlon, maxlat, maxlon }. The zoom is a whole number, at
 // which the background tiles are sharp.
@@ -364,6 +376,31 @@ export const fitToBounds = (bounds: Bbox): void => {
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     if (camera) map.jumpTo({ center: camera.center!, zoom: Math.floor(camera.zoom!) })
 }
+
+// The map under the panel (#menu) is out of sight, so the map's middle is
+// taken to be the middle of the rest of it: every jump, slide and fit above
+// centres there, as MapLibre's padding makes them. The panel sits on the left;
+// on a screen too narrow to leave much map beside it, it covers the map
+// whatever is done, and the window's middle is kept.
+const PANEL_GAP = 8 // pixels between the panel and what is shown beside it
+const MIN_MAP_BESIDE = 0.4 // of the map's width, left beside the panel for it to count
+
+const followPanel = (panel: HTMLElement): void => {
+    const update = () => {
+        const container = map.getContainer().getBoundingClientRect()
+        const box = panel.getBoundingClientRect()
+        const covered = box.width > 0 && box.height > 0 ? box.right - container.left + PANEL_GAP : 0
+        const left = covered > 0 && container.width - covered >= MIN_MAP_BESIDE * container.width ? covered : 0
+        if (map.getPadding().left !== left) map.setPadding({ top: 0, bottom: 0, left, right: 0 })
+    }
+    const observer = new ResizeObserver(update)
+    observer.observe(panel)
+    observer.observe(map.getContainer())
+    update()
+}
+
+const panel = document.getElementById("menu")
+if (panel) followPanel(panel)
 
 // --- popups ---
 

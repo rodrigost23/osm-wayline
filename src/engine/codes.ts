@@ -24,7 +24,8 @@ export const WARNING_END_NOT_REACHED = "end_not_reached"
 // that are not reached are not reported, as they may only follow from it. Ways that touch but cannot be
 // driven (a one-way street against the route) are not a gap. High. extra: the
 // ids of the two ways on either side of the gap, the one nearer the start
-// first; ways: the same; at: halfway between their nearest ends, [lat, lng].
+// first; ways: the same; ends: their ends nearest each other, [[lat, lng],
+// [lat, lng]], in the same order; at: halfway between those.
 export const WARNING_ROUTE_GAP = "route_gap"
 export const WARNING_STOPS_FAR_AWAY = "stops_far_away" // extra: the ids of the stops
 export const WARNING_STOPS_NOT_REACHED = "stops_not_reached" // extra: the ids of the stops

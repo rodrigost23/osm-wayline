@@ -1,11 +1,13 @@
-// The line of the calculated route on the map, its start, its end and its
-// turn-round points, and the menu on a way that sets them.
+// The line of the calculated route on the map, its start, its end, its
+// turn-round points and the ends of the ways at its gaps, and the menu on a
+// way that sets them.
 import { endpointEntry, turnEntry } from "./core/history.ts"
 import { menuDivider, menuHtml, menuItem, setMenuHeading } from "./mapMenu.ts"
 import { endpointPositions, nearerEnd, nodeLatLng } from "./core/wayPieces.ts"
+import { WARNING_ROUTE_GAP } from "./engine/codes.ts"
 import { baseWayId } from "./engine/elementId.ts"
 import { openInOpenStreetMap, openPopup } from "./map.ts"
-import { showEndpoints, showRoute, showTurnPoints } from "./mapView.ts"
+import { showEndpoints, showGaps, showRoute, showTurnPoints } from "./mapView.ts"
 import { session } from "./session.ts"
 import type { Route } from "./core/session.ts"
 import type { WayPiece } from "./core/wayPieces.ts"
@@ -23,11 +25,17 @@ const draw = () => {
     showEndpoints(start, stop)
 }
 
+// The ends of the ways on either side of each gap that the route's warnings
+// name (see engine/codes.ts, WARNING_ROUTE_GAP).
+const gapEnds = (route: Route | null): LatLng[] =>
+    (route?.warnings ?? []).filter((warning) => warning["code"] === WARNING_ROUTE_GAP).flatMap((warning): LatLng[] => warning["ends"] ?? [])
+
 session.on("route", ({ route, pending }) => {
     if (route) shownRoute = route
     else if (!pending) shownRoute = null
     else return
     showRoute(shownRoute?.latLngs ?? null)
+    showGaps(gapEnds(shownRoute))
     draw()
 })
 
@@ -43,6 +51,7 @@ session.on("load", ({ endpointsMoved }) => {
 
 session.on("clear", () => {
     clearPopup()
+    showGaps([])
     draw()
     drawTurnPoints()
 })

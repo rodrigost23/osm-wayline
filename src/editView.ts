@@ -31,7 +31,7 @@ import { bestOf, typedId } from "./engine/stops.ts"
 import type { Warning } from "./engine/warnings.ts"
 import { onDraftChangedElsewhere, onDraftSaveFailure, saveCurrentDraft } from "./draftSaver.ts"
 import { loadRelation } from "./loadView.ts"
-import { showOnMap } from "./map.ts"
+import { showAllOnMap, showOnMap } from "./map.ts"
 import { showMessage } from "./messageBox.ts"
 import { refreshMapData, routeQueue } from "./queues.ts"
 import { session } from "./session.ts"
@@ -322,9 +322,10 @@ const processRouteWarnings = (data: RouteWarnings) => {
 
             // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             child.querySelector<HTMLElement>("button.primary")!.onclick = () => {
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                if (warning.at) showOnMap(warning.at, 19)
-                else showWay(warning.extra[0]!, 17)
+                // show me: both ends across the gap, close up but each in sight
+                const ends = warning.ends ?? []
+                if (ends.length > 0) showAllOnMap(ends, 18)
+                else if (warning.at) showOnMap(warning.at, 19)
             }
 
             editWarnings.appendChild(child)
