@@ -1,11 +1,11 @@
 // The submit view: the summary of the route, and uploading it or downloading
 // it as a file.
-import { call, describeErrorHtml } from "./api.js"
+import { call, describeErrorHtml } from "./engineClient.js"
 import { getAccessToken, loginAvailable } from "./auth.js"
 import { removeDraft } from "./core/drafts.js"
 import { showCheckedStops } from "./busStopsLayer.js"
-import { collectionKey, stopKeys } from "./core/stops.js"
-import { escapeHtml, getBusCollectionName, styleStopName } from "./core/text.js"
+import { collectionKey, stopKeys, stopKindOf } from "./core/stops.js"
+import { escapeHtml, stopNameHtml, styleStopName } from "./core/text.js"
 import { pinPlacer } from "./core/visibility.js"
 import { SEVERITY_LOW } from "./engine/codes.js"
 import { loginAndReturn } from "./loginReturn.js"
@@ -16,7 +16,7 @@ import { session } from "./session.js"
 import { createElementFromHTML } from "./utils.js"
 import { currentView, onViewShown, switchView } from "./views.js"
 
-const sumitBackBtn = document.querySelector("#view-submit .btn-back")
+const submitBackBtn = document.querySelector("#view-submit .btn-back")
 const routeSummary = document.getElementById("route-summary")
 const submitUploadBtn = document.querySelector("#view-submit .btn-upload")
 const submitDownloadBtn = document.querySelector("#view-submit .btn-download")
@@ -66,8 +66,7 @@ const forgetChecks = () => {
 
 const processRouteStops = (data) => {
     // the vehicle of the route, as on the map pins
-    const vehicle = session.tags?.[session.tags.type]
-    const stopKind = ["trolleybus", "tram"].includes(vehicle) ? vehicle : "bus"
+    const stopKind = stopKindOf(session.tags)
 
     const keys = placeKeys(data.busStops)
     const signature = `${stopKind}|${keys.join("|")}`
@@ -86,14 +85,14 @@ const processRouteStops = (data) => {
     const scrollTop = summaryScroller.scrollTop
     routeSummary.innerHTML = ""
 
-    for (const [index, collection] of data.busStops.entries()) {
+    for (const collection of data.busStops) {
         const isPlatform = collection.platform != null
         const isStop = collection.stop != null
 
         const item = createElementFromHTML(`
         <div class="route-summary-item">
             <button type="button" class="stop-icon"><span class="ph ph-stop ph-stop-${stopKind}"></span><span class="ph ph-checkmark"></span></button>
-            <div class="stop-name">${styleStopName(getBusCollectionName(collection))}</div>
+            <div class="stop-name">${styleStopName(stopNameHtml(collection))}</div>
             <div class="stop-info">
                 ${
                     isPlatform
@@ -222,7 +221,7 @@ session.on("load", ({ merge }) => {
 })
 session.on("clear", forgetChecks)
 
-sumitBackBtn.onclick = () => switchView("edit")
+submitBackBtn.onclick = () => switchView("edit")
 
 // --- uploading and downloading ---
 

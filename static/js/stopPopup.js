@@ -1,3 +1,7 @@
+// The popup of a stop on the map: whether passengers get on, get off or both
+// there, for a stop on the route, and a button that opens the stop on
+// OpenStreetMap.
+import { typedId } from "./engine/stops.js"
 import { openInOpenStreetMap, openPopup } from "./map.js"
 
 let closePopup = null
@@ -60,8 +64,7 @@ export function showContextMenu(latLng, stop, entryExit = null) {
     const openOsmButton = document.getElementById("bs-open-osm")
 
     openOsmButton.onclick = () => {
-        const id = stop.id.split("_")[0]
-        openInOpenStreetMap(`${stop.type}/${id}`)
+        openInOpenStreetMap(typedId(stop))
         clearBusStopsPopup()
     }
 

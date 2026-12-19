@@ -7,12 +7,12 @@ import { createEngine } from "../static/js/engine/engine.js"
 import { isRoutable } from "../static/js/engine/overpass.js"
 import { makeRequest } from "../static/js/engine/net.js"
 import { Postpass, STOP_AREA_BOXES, STOP_AREA_LIMIT, buildRoadsSql, buildStopAreasSql, buildStopsSql } from "../static/js/engine/postpass.js"
+import { ROUTE_TAGS } from "./support/world.mjs"
 
 const OSM = "https://api.openstreetmap.org/api"
 const POSTPASS = "https://pp.example/api/interpreter"
 const TIMESTAMP = "2026-01-01T00:00:00Z"
 
-const ROUTE_TAGS = { type: "route", route: "bus", "public_transport:version": "2", name: "Bus 1", ref: "1" }
 const RELATIONS = {
     1: { type: "relation", id: 1, members: [{ type: "way", ref: 10, role: "" }], tags: ROUTE_TAGS },
     // stop area: gives its name to an untagged platform node

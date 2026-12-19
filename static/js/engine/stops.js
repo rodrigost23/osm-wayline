@@ -6,7 +6,7 @@
 import { linearSumAssignment } from "./assignment.js"
 import { BUS_COLLECTION_SEARCH_AREA } from "./config.js"
 import { elementId } from "./elementId.js"
-import { extract, tokenRatio } from "./fuzz.js"
+import { extract } from "./fuzz.js"
 import { haversineDistance, radians, radiansPair } from "./geo.js"
 import { extractNumbers, normalizeName } from "./names.js"
 import { HaversineIndex, connectedComponents } from "./spatial.js"
@@ -16,6 +16,8 @@ export const STOP_POSITION = "stop_position"
 
 export const bestOf = (collection) => collection.platform ?? collection.stop
 export const typedId = (stop) => `${stop.type}/${stop.id}`
+// The same for a relation member, which has a ref in place of an id.
+export const memberKey = (member) => `${member.type}/${member.ref}`
 
 // A member that is a stop position or a platform, by its role.
 export const isStopRole = (role) => /^(stop|platform)(_|$)/.test(role)
@@ -172,7 +174,7 @@ export const buildStopCollections = (stops, memberKeys = new Set()) => {
             // best matches as they are.
             // -> [[key, the names it may expand into, their total score]]
             const expandData = keys.map((key) => {
-                const matches = extract(key, keys, { scorer: tokenRatio, scoreCutoff: 89, limit: null })
+                const matches = extract(key, keys, { scoreCutoff: 89, limit: null })
                 const total = matches.slice(0, 5).reduce((sum, t) => sum + t[1], 0)
                 // stable: otherwise as extract orders them
                 matches.sort((a, b) => b[1] - a[1] || reordered(key, a[0]) - reordered(key, b[0]))
@@ -203,7 +205,7 @@ export const buildStopCollections = (stops, memberKeys = new Set()) => {
                 // Where it can expand into a name with its words in its
                 // order, it does not expand into one with its words in
                 // another order. Other matches, such as a name spelt a
-                // little differently, are as before.
+                // little differently, are not affected.
                 const inOrderToo = matches.some(([targetKey]) => canExpandInto(targetKey) && wordsInOrder(expandKey, targetKey))
 
                 for (const [targetKey] of matches) {
@@ -335,8 +337,6 @@ export const assignMembers = (collections, relation) => {
         if (collection.stop) count(stopUse, typedId(collection.stop))
     }
 
-    const memberKey = (member) => `${member.type}/${elementId(member.ref)}`
-
     const memberKeys = new Set(relation.members.map(memberKey))
 
     // 1 pass: assign platform as a member for any platform
@@ -391,7 +391,7 @@ export const assignMembers = (collections, relation) => {
 // pairing is picked for it. The collections it is in otherwise stay as they
 // are, off the route. Returns new collections.
 export const addUnplacedMembers = (collections, relation) => {
-    const memberKeys = new Set(relation.members.map((member) => `${member.type}/${elementId(member.ref)}`))
+    const memberKeys = new Set(relation.members.map(memberKey))
     const elementsOf = (collection) => [collection.platform, collection.stop].filter(Boolean)
 
     const placed = new Set()

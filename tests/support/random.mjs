@@ -12,6 +12,5 @@ export const makeRandom = (seed) => {
         next,
         uniform: (low, high) => low + (high - low) * next(),
         int: (low, high) => low + Math.floor(next() * (high - low + 1)), // inclusive
-        choice: (items) => items[Math.floor(next() * items.length)],
     }
 }

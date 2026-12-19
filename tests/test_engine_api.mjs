@@ -3,7 +3,8 @@
 import assert from "node:assert/strict"
 import { beforeEach, test } from "node:test"
 import { CHANGESET_ID_PLACEHOLDER } from "../static/js/engine/config.js"
-import { createEngine, getRouteType, makeComment } from "../static/js/engine/engine.js"
+import { createEngine, makeComment } from "../static/js/engine/engine.js"
+import { getRouteType } from "../static/js/engine/tags.js"
 
 const OSM = "https://api.openstreetmap.org/api"
 

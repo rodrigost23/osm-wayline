@@ -1,16 +1,17 @@
-// The start, the end and the turn-round points of the route on the map, and
-// the menu on a way that sets them.
+// The line of the calculated route on the map, its start, its end and its
+// turn-round points, and the menu on a way that sets them.
 import { endpointEntry, turnEntry } from "./core/history.js"
 import { endpointPositions, nearerEnd, nodeLatLng } from "./core/wayPieces.js"
+import { baseWayId } from "./engine/elementId.js"
 import { openInOpenStreetMap, openPopup } from "./map.js"
-import { pinSource, showEndpoints, showTurnPoints } from "./mapView.js"
+import { pinSource, showEndpoints, showRoute, showTurnPoints } from "./mapView.js"
 import { session } from "./session.js"
 
 let closePopup = null
 
-// The route the pins go by: like its line on the map, the last one stays
-// while a new one is being calculated, so that the pins do not jump back and
-// forth with every change. A pin whose way was moved since does not go by it.
+// The route the line and the pins go by: the last one stays while a new one
+// is being calculated, so that they do not flicker or jump back and forth
+// with every change. A pin whose way was moved since does not go by it.
 let shownRoute = null
 
 const draw = () => {
@@ -22,6 +23,7 @@ session.on("route", ({ route, pending }) => {
     if (route) shownRoute = route
     else if (!pending) shownRoute = null
     else return
+    showRoute(shownRoute?.latLngs ?? null)
     draw()
 })
 
@@ -131,6 +133,6 @@ export function showContextMenu(latLng, way) {
 
 // Opens the way on OpenStreetMap: the whole way, of which this may be a piece.
 function inspect(way) {
-    openInOpenStreetMap(`way/${way.id.split("_")[0]}`)
+    openInOpenStreetMap(`way/${baseWayId(way.id)}`)
     clearPopup()
 }

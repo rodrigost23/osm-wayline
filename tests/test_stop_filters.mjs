@@ -7,13 +7,8 @@ import { test } from "node:test"
 import { createEngine } from "../static/js/engine/engine.js"
 import { Overpass, buildQuery, isBusElement } from "../static/js/engine/overpass.js"
 import { buildStopCollections, stopFromData } from "../static/js/engine/stops.js"
-import { calcInput } from "./parity/scenarios.mjs"
-import { POSTPASS_URL, ROUTE_TAGS, makeWorld } from "./support/world.mjs"
-
-const LAT = 47.605
-const LON = -122.335
-const STEP = 0.0012 // about 90 m east, 130 m north
-const at = (east, north = 0) => [LAT + north * STEP, LON + east * STEP]
+import { calcInput } from "./support/calcInput.mjs"
+import { LAT, LON, ROUTE_TAGS, SOURCES, at, makeWorld } from "./support/world.mjs"
 
 const PLATFORM = { public_transport: "platform" }
 const POSITION = { public_transport: "stop_position" }
@@ -29,11 +24,6 @@ const street = (nodes, nodeTags, members = []) => ({
         1: { tags: ROUTE_TAGS, members: [["node", 101, "platform_entry_only"], ...members, ["node", 103, "platform_exit_only"], ["way", 10, ""]] },
     },
 })
-
-const SOURCES = [
-    ["Overpass", {}],
-    ["Postpass", { usePostpass: true, postpassUrl: POSTPASS_URL }],
-]
 
 const load = async (definition, settings = {}) => {
     const engine = createEngine({ transport: makeWorld(definition).transport })

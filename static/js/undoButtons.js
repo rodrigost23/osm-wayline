@@ -2,9 +2,8 @@
 // can be undone, are in the session.
 import { isAnyInView, moveToShow } from "./map.js"
 import { session } from "./session.js"
+import { currentView } from "./views.js"
 
-const editView = document.getElementById("view-edit")
-const submitView = document.getElementById("view-submit")
 // the edit view and the summary each have them
 const undoBtns = document.querySelectorAll("#view-edit .btn-undo, #view-submit .btn-undo")
 const redoBtns = document.querySelectorAll("#view-edit .btn-redo, #view-submit .btn-redo")
@@ -47,7 +46,7 @@ document.addEventListener("keydown", (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return
     // the summary takes changes too (stops and ways clicked on the map), so it
     // can undo them
-    if ((editView.classList.contains("d-none") && submitView.classList.contains("d-none")) || document.querySelector(".modal.show")) return
+    if (currentView() === "load" || document.querySelector(".modal.show")) return
     if (e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable]")) return
 
     const key = e.key.toLowerCase()

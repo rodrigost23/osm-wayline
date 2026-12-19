@@ -12,8 +12,7 @@
 // the session takes the warnings only for the route they were asked for.
 //
 // call(method, model, { signal }) -> promise: runs an engine method (see
-// api.js). Aborting the signal makes a running calculation fail.
-import { splitsWays } from "../engine/relationBuilder.js"
+// engineClient.js). Aborting the signal makes a running calculation fail.
 
 export const createRouteQueue = ({ session, call }) => {
     let waiting = null // { revision, input }
@@ -39,7 +38,7 @@ export const createRouteQueue = ({ session, call }) => {
 
         try {
             const route = await call("calc_route", input, { signal: controller.signal })
-            if (session.setRoute(revision, route) && route && splitsWays(route)) checkSplitRelations(revision, input.relationId, route)
+            if (session.setRoute(revision, route) && route?.relationCheck === "pending") checkSplitRelations(revision, input.relationId, route)
         } catch (error) {
             session.setRoute(revision, null, error)
         } finally {

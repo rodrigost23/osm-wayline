@@ -1,5 +1,5 @@
 import { config } from "../../config.js"
-import { call } from "./api.js"
+import { call } from "./engineClient.js"
 import { KEY_PREFIX } from "./core/storageKeys.js"
 
 const STORAGE_KEY = `${KEY_PREFIX}overpassUrls`
@@ -9,18 +9,11 @@ const POSTPASS_STORAGE_KEY = `${KEY_PREFIX}postpassUrl`
 const parseUrls = (text) =>
     text
         .split(/\s+/)
-        .map((url) => url.trim())
         .filter((url) => url.length > 0)
 
-export const getCustomOverpassUrls = () => {
-    try {
-        return parseUrls(localStorage.getItem(STORAGE_KEY) ?? "")
-    } catch {
-        return []
-    }
-}
+const getCustomOverpassUrls = () => parseUrls(localStorage.getItem(STORAGE_KEY) ?? "")
 
-export const getOverpassUrls = () => {
+const getOverpassUrls = () => {
     const custom = getCustomOverpassUrls()
     return custom.length > 0 ? custom : config.defaultOverpassUrls
 }
@@ -54,23 +47,11 @@ const unusualUrls = (urls) =>
 
 // Where map data is downloaded from: "postpass" (the default) or "overpass".
 // The choice is stored either way, so that it stays if the default changes.
-export const getDownloadSource = () => {
-    try {
-        return localStorage.getItem(SOURCE_STORAGE_KEY) === "overpass" ? "overpass" : "postpass"
-    } catch {
-        return "postpass"
-    }
-}
+const getDownloadSource = () => (localStorage.getItem(SOURCE_STORAGE_KEY) === "overpass" ? "overpass" : "postpass")
 
-export const getCustomPostpassUrl = () => {
-    try {
-        return (localStorage.getItem(POSTPASS_STORAGE_KEY) ?? "").trim()
-    } catch {
-        return ""
-    }
-}
+const getCustomPostpassUrl = () => (localStorage.getItem(POSTPASS_STORAGE_KEY) ?? "").trim()
 
-export const getPostpassUrl = () => getCustomPostpassUrl() || config.defaultPostpassUrl
+const getPostpassUrl = () => getCustomPostpassUrl() || config.defaultPostpassUrl
 
 // Sends the current settings to the engine.
 export const applySettings = () =>

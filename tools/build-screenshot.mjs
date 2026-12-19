@@ -7,9 +7,8 @@
 // OpenStreetMap that day, so look at the picture before using it: RELATION and
 // VIEW below say what is shown, for when the route was changed or mended.
 //
-// It uses the development server, and so the Overpass servers that
-// tools/serve.mjs is given: OVERPASS_URL and OVERPASS_SECONDARY_URL, or the
-// files it reads in the repository root, and otherwise the public one in
+// It uses the development server with a new browser profile, so the map data
+// comes from where a first-time visitor's does: the Postpass server in
 // config.js.
 import { spawn } from "node:child_process"
 import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs"

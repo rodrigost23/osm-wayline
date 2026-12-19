@@ -3,9 +3,8 @@
 // Downloading more map adds cuts, so the pieces the user selected can come
 // back with new IDs. Membership is therefore carried over by position: segment
 // by segment (pairs of consecutive nodes), which do not depend on the cuts.
+import { baseWayId } from "../engine/elementId.js"
 import { haversineDistance } from "../engine/geo.js"
-
-export const baseWayId = (id) => id.split("_")[0]
 
 const segmentKey = (base, a, b) => (a < b ? `${base}:${a}-${b}` : `${base}:${b}-${a}`)
 

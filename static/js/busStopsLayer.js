@@ -1,8 +1,8 @@
 // The stops on the map: draws those of the session, and turns clicks on them
 // into changes.
-import { clearBusStopsPopup, entryExitText, markEntryExit, showContextMenu } from "./busStopsContext.js"
+import { clearBusStopsPopup, entryExitText, markEntryExit, showContextMenu } from "./stopPopup.js"
 import { entryExitEntry, stopEntry } from "./core/history.js"
-import { entryExitInEffect, isStopMember, stopElement, stopKeys } from "./core/stops.js"
+import { entryExitInEffect, isStopMember, stopElement, stopKeys, stopKindOf } from "./core/stops.js"
 import { routeRefsHtml, stopLabel } from "./core/text.js"
 import { memberSegmentBoxes, visibleStops } from "./core/visibility.js"
 import { WARNING_STOPS_FAR_AWAY, WARNING_STOPS_NOT_REACHED } from "./engine/codes.js"
@@ -10,7 +10,7 @@ import { typedId } from "./engine/stops.js"
 import { setMapHandlers, showStops } from "./mapView.js"
 import { session } from "./session.js"
 
-// A spatial index of the surroundings of the route (see visibility.js), for
+// A spatial index of the surroundings of the route (see core/visibility.js), for
 // showing the stops near it. It follows the ways on the route.
 let surroundings = null
 
@@ -62,7 +62,7 @@ const draw = () => {
     const shown = session.stops && surroundings ? visibleStops(session.stops, isNearRoute).map(withRings).map(withRouteRefs) : []
 
     // the pins show the vehicle of the route: route=bus, trolleybus or tram
-    showStops(shown, session.tags?.[session.tags.type])
+    showStops(shown, stopKindOf(session.tags))
 }
 
 const redrawAll = () => {

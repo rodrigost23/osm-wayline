@@ -23,6 +23,29 @@ export const haversineDistance = (latLng1, latLng2, unitRadians = false) => {
     return 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * EARTH_RADIUS
 }
 
+// The length of a line, in metres, and the point halfway along it.
+export const lengthAndMidpoint = (latLngs) => {
+    const distances = []
+    let total = 0
+    for (let i = 0; i + 1 < latLngs.length; i++) {
+        distances.push(haversineDistance(latLngs[i], latLngs[i + 1]))
+        total += distances[i]
+    }
+
+    const half = total / 2
+    let accumulated = 0
+    for (const [i, distance] of distances.entries()) {
+        accumulated += distance
+        if (accumulated >= half) {
+            const ratio = distance > 0 ? 1 - (accumulated - half) / distance : 0
+            const [lat1, lon1] = latLngs[i]
+            const [lat2, lon2] = latLngs[i + 1]
+            return [total, [lat1 + (lat2 - lat1) * ratio, lon1 + (lon2 - lon1) * ratio]]
+        }
+    }
+    throw new Error("A way needs at least two nodes")
+}
+
 // floor(a / b) on the exact quotient. Plain division rounds first, which puts
 // values such as 0.07 / 0.01 in the wrong grid cell.
 export const floorDiv = (a, b) => {
@@ -40,8 +63,7 @@ export const floorDiv = (a, b) => {
 
 // --- bounding boxes: { minlat, minlon, maxlat, maxlon } ---
 
-export const bboxString = (bb, digits = 6) =>
-    `${bb.minlat.toFixed(digits)},${bb.minlon.toFixed(digits)},${bb.maxlat.toFixed(digits)},${bb.maxlon.toFixed(digits)}`
+export const bboxString = (bb) => `${bb.minlat.toFixed(6)},${bb.minlon.toFixed(6)},${bb.maxlat.toFixed(6)},${bb.maxlon.toFixed(6)}`
 
 export const extendBboxMeters = (bb, meters) => {
     const latDelta = degrees(meters / EARTH_RADIUS)

@@ -16,7 +16,8 @@
 // (see route.js). Node ids stay what they are when more map cuts the ways
 // into other pieces.
 
-const WAY_ROLES = ["", "forward", "backward", "route"]
+// The roles of a way that the route drives on.
+export const WAY_ROLES = ["", "forward", "backward", "route"]
 
 // The turn-round points that the relation's member list says. A way listed
 // twice in a row is driven out and back: the route turns round at the end it

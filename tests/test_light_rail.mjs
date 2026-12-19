@@ -3,11 +3,12 @@
 // on. Other track is not, and a member on it is kept as it is.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { createEngine, getRouteType } from "../static/js/engine/engine.js"
+import { createEngine } from "../static/js/engine/engine.js"
 import { TRAM_TRACK, buildQuery } from "../static/js/engine/overpass.js"
 import { buildRoadsSql } from "../static/js/engine/postpass.js"
-import { calcInput } from "./parity/scenarios.mjs"
-import { POSTPASS_URL, ROUTE_TAGS, makeWorld } from "./support/world.mjs"
+import { getRouteType } from "../static/js/engine/tags.js"
+import { calcInput } from "./support/calcInput.mjs"
+import { ROUTE_TAGS, SOURCES, at, codes, makeWorld, memberList, wayIds } from "./support/world.mjs"
 
 // A line running east: tram track (way 10), light rail track (11), tram track
 // again (12), with a stop on each; the one on the light rail track is tagged
@@ -17,11 +18,6 @@ import { POSTPASS_URL, ROUTE_TAGS, makeWorld } from "./support/world.mjs"
 //                   7
 //                   |
 //   1 - 8 - 2 - 3 - 4 - 9 - 5 - 6
-const LAT = 47.605
-const LON = -122.335
-const STEP = 0.0012
-const at = (east, north = 0) => [LAT + north * STEP, LON + east * STEP]
-
 const STOP = (name) => ({ public_transport: "stop_position", railway: "tram_stop", name })
 const TRAM_TAGS = { ...ROUTE_TAGS, route: "tram", name: "Tram 1" }
 
@@ -43,11 +39,6 @@ const line = ({ members = [], route = TRAM_TAGS } = {}) => ({
     },
 })
 
-const SOURCES = [
-    ["Overpass", {}],
-    ["Postpass", { usePostpass: true, postpassUrl: POSTPASS_URL }],
-]
-
 const load = async (definition, settings) => {
     const world = makeWorld(definition)
     const engine = createEngine({ transport: world.transport })
@@ -56,9 +47,6 @@ const load = async (definition, settings) => {
     return { world, engine, query }
 }
 
-const wayIds = (route) => route.ways.map((w) => w.way.id)
-const memberList = (route) => route.members.map((m) => `${m.type}/${m.id}:${m.role}`)
-const codes = (route) => route.warnings.map((w) => w.code)
 
 for (const [source, settings] of SOURCES) {
     test(`a tram route drives over light rail track, and is unchanged when it is not edited (${source})`, async () => {

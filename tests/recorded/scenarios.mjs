@@ -1,15 +1,9 @@
-// The end-to-end scenarios: a handful of real routes, run through the engine
-// with recorded network traffic (tests/fixtures, see run.mjs).
-import { createHash } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { dirname, join } from "node:path"
-import { fileURLToPath } from "node:url"
-import { gunzipSync, gzipSync } from "node:zlib"
-
-import { buildCalcInput } from "../../static/js/engine/calcInput.js"
-
-export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..")
-export const FIXTURES = join(ROOT, "tests/fixtures")
+// The recorded routes: a handful of real routes, run through the engine
+// with recorded network traffic (tests/fixtures, see run.mjs), and how their
+// results are compared.
+import { existsSync } from "node:fs"
+import { calcInput } from "../support/calcInput.mjs"
+import { fixturePath } from "../support/recordings.mjs"
 
 // PTv2 routes used as test data: [relation id, description]
 export const RELATIONS = [
@@ -21,86 +15,14 @@ export const RELATIONS = [
     [4566679, "tram, Portland, roundtrip"],
 ]
 
-// --- fixtures: { request key: response text } ---
-
-export const overpassKey = (query) => `overpass:${createHash("sha256").update(query).digest("hex")}`
-
-const osmKey = (method, url) => {
-    const { pathname, searchParams } = new URL(url)
-    const parts = [...searchParams].map(([k, v]) => [k, v.split(",").sort().join(",")]).sort((a, b) => (a[0] < b[0] ? -1 : 1))
-    return `osm:${method} ${pathname.replace(/^\/api/, "")}?${parts.map(([k, v]) => `${k}=${v}`).join("&")}`
-}
-
-export const requestKey = (method, url, body) => {
-    if (body?.startsWith("data=")) return overpassKey(new URLSearchParams(body).get("data"))
-    return osmKey(method, url)
-}
-
-export const fixturePath = (relationId) => join(FIXTURES, `${relationId}.json.gz`)
 export const haveFixtures = () => RELATIONS.every(([relationId]) => existsSync(fixturePath(relationId)))
-export const loadFixture = (relationId) => JSON.parse(gunzipSync(readFileSync(fixturePath(relationId))).toString("utf8"))
-
-export const saveFixture = (relationId, data) => {
-    mkdirSync(FIXTURES, { recursive: true })
-    const sorted = Object.fromEntries(Object.entries(data).sort((a, b) => (a[0] < b[0] ? -1 : 1)))
-    writeFileSync(fixturePath(relationId), gzipSync(JSON.stringify(sorted), { level: 9 }))
-}
-
-export const replayTransport = (fixture) => async (method, url, body) => {
-    const key = requestKey(method, url, body)
-    if (!(key in fixture)) throw new Error(`No recorded response for ${key.slice(0, 80)}`)
-    return { status: 200, text: fixture[key] }
-}
-
-export const recordTransport = (fixture, live) => async (method, url, body, headers, timeout) => {
-    const response = await live(method, url, body, headers, timeout)
-    if (response.status === 200) fixture[requestKey(method, url, body)] = response.text
-    return response
-}
-
-// --- recording ---
-
-const PUBLIC_OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
-
-const readTrimmed = (path) => {
-    try {
-        return readFileSync(path, "utf8").trim() || null
-    } catch {
-        return null
-    }
-}
-
-// The Overpass endpoints to record from: OVERPASS_URL (or OVERPASS_PRIMARY_URL)
-// and OVERPASS_SECONDARY_URL, then .overpass-url and .overpass-secondary-url in
-// the repository root, then public servers. They may be private: never print them.
-export const overpassUrls = () =>
-    [
-        process.env.OVERPASS_URL || process.env.OVERPASS_PRIMARY_URL || readTrimmed(join(ROOT, ".overpass-url")),
-        process.env.OVERPASS_SECONDARY_URL || readTrimmed(join(ROOT, ".overpass-secondary-url")),
-        ...PUBLIC_OVERPASS,
-    ].filter(Boolean)
 
 // --- scenario steps ---
-
-// The route calculation request for a query result, built by the function the
-// page uses. deselect: way ids to take off the route first; stopWay: another
-// last way.
-export const calcInput = (relationId, queryResult, { deselect = new Set(), stopWay = null } = {}) =>
-    buildCalcInput({
-        relationId: relationId,
-        ways: Object.fromEntries(Object.values(queryResult.ways).map((way) => [way.id, deselect.has(way.id) ? { ...way, member: false } : way])),
-        busStops: queryResult.busStops,
-        startWay: queryResult.startWay.id,
-        stopWay: stopWay ?? queryResult.stopWay.id,
-        tags: queryResult.tags,
-        restrictions: queryResult.restrictions,
-        turnNodes: queryResult.turnNodes,
-    })
 
 // Shortens the route so that it ends part-way along an OSM way. Returns
 // [new stop way id, way ids to deselect]. The generated change then has to
 // split that way and update the other relations it belongs to.
-export const pickTruncation = (calcResult) => {
+const pickTruncation = (calcResult) => {
     const path = calcResult.ways.map((w) => w.way.id)
     for (let k = Math.floor((path.length * 2) / 3); k < path.length - 1; k++) {
         const current = path[k]
@@ -113,17 +35,15 @@ export const pickTruncation = (calcResult) => {
     return null
 }
 
-export const pickMergeTargets = (queryResult) => {
+const pickMergeTargets = (queryResult) => {
     const ids = Object.keys(queryResult.downloadTriggers).sort()
     return ids.length > 0 ? queryResult.downloadTriggers[ids[0]] : null
 }
 
-// Runs every step for one relation. -> { results: { step: result }, inputs: { step: request } }
+// Runs every step for one relation. -> { results: { step: result } }
 export const runRelation = async (engine, relationId) => {
     const results = {}
-    const inputs = {}
     const call = async (name, method, model) => {
-        inputs[name] = model
         const envelope = await engine.dispatch(method, model)
         results[name] = envelope.ok ? envelope.result : { error: `${envelope.error.status}: ${envelope.error.detail}` }
         return results[name]
@@ -131,7 +51,7 @@ export const runRelation = async (engine, relationId) => {
     const failed = (result) => typeof result === "object" && "error" in result
 
     const q = await call("query", "query", { relationId })
-    if (failed(q)) return { results, inputs }
+    if (failed(q)) return { results }
 
     const calc = await call("calc", "calc_route", calcInput(relationId, q))
     if (!failed(calc)) await call("osc", "download_osm_change", { relationId, route: calc, tags: q.tags })
@@ -146,7 +66,7 @@ export const runRelation = async (engine, relationId) => {
     const targets = pickMergeTargets(q)
     if (targets) await call("merge", "query", { relationId, downloadHistory: q.downloadHistory, downloadTargets: targets })
 
-    return { results, inputs }
+    return { results }
 }
 
 // --- comparing results ---
@@ -163,10 +83,6 @@ export const normalize = (name, value) => {
     if (name.startsWith("query") || name.startsWith("merge")) {
         return {
             ...value,
-            // not in the original application's response
-            dataSource: undefined,
-            overpassTimestamp: undefined,
-            relationVersion: undefined,
             downloadHistory: { history: value.downloadHistory.history.map((cells) => [...cells].sort(byXY)) },
             busStops: [...value.busStops].sort((a, b) => (stopKey(a) < stopKey(b) ? -1 : stopKey(a) > stopKey(b) ? 1 : 0)),
             ways: Object.fromEntries(Object.entries(value.ways).map(([k, w]) => [k, sortConnected(w)])),

@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs"
 import { WARNING_RELATION_INVALID, WARNING_RELATION_NOT_UPDATED } from "../../static/js/engine/codes.js"
 import { createEngine } from "../../static/js/engine/engine.js"
 import { parseXml } from "../../static/js/engine/xml.js"
-import { calcInput } from "../parity/scenarios.mjs"
+import { calcInput } from "./calcInput.mjs"
 import { makeWorld } from "./world.mjs"
 
 // JOSM's new objects have negative ids, and so do the ways a change creates:

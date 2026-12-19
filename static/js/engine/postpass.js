@@ -16,18 +16,17 @@
 // - Turn restrictions are found by type=restriction. Those with the old
 //   type=restriction:bus and the like are not found.
 import { DEFAULT_POSTPASS_API_INTERPRETER } from "./config.js"
-import { ApiError, HttpStatusError } from "./errors.js"
-import { center } from "./geo.js"
+import { HttpStatusError } from "./errors.js"
+import { bboxContains, center } from "./geo.js"
 import { batches, gatherLimited } from "./openstreetmap.js"
 import { needsAllMemberWays, relationTags } from "./parentRelations.js"
-import { Overpass, ROUTABLE_HIGHWAY, ROUTABLE_HIGHWAY_DESIGNATED, TRAM_TRACK, collectParents, isRoutable, isRoutableMember } from "./overpass.js"
-import { TtlCache } from "./ttlCache.js"
+import { Overpass, ROUTABLE_HIGHWAY, ROUTABLE_HIGHWAY_DESIGNATED, TRAM_TRACK, checkUrl, collectParents, isRoutable, isRoutableMember } from "./overpass.js"
 import { parseXml } from "./xml.js"
 
 // The OSM API's XML: ids, refs and versions as numbers.
 const NUMERIC_ATTRIBUTES = new Set(["id", "ref", "changeset", "uid", "version"])
 
-export const parseParentsXml = (text) =>
+const parseParentsXml = (text) =>
     parseXml(text, {
         forceList: ["relation", "way", "member", "tag", "nd"],
         convertAttribute: (name, value) => (NUMERIC_ATTRIBUTES.has(name) ? Number(value) : value),
@@ -207,7 +206,7 @@ const isStop = (element, routeType) => {
     throw new Error(`Unsupported route type '${routeType}'`)
 }
 
-const contains = (bbs, node) => bbs.some((bb) => bb.minlat <= node.lat && node.lat <= bb.maxlat && bb.minlon <= node.lon && node.lon <= bb.maxlon)
+const contains = (bbs, node) => bbs.some((bb) => bboxContains(bb, [node.lat, node.lon]))
 
 const point = (element, lat, lon) => ({ type: element.type, id: element.id, lat, lon, tags: { ...element.tags } })
 
@@ -220,24 +219,18 @@ export class Postpass extends Overpass {
         super(request, options)
         this.osm = osm
         this.url = DEFAULT_POSTPASS_API_INTERPRETER
-        this.postpassCellsCache = new TtlCache({ maxsize: 1024, ttl: 7200 }) // 2 hours
-    }
-
-    clearCaches() {
-        super.clearCaches()
-        this.postpassCellsCache.clear()
     }
 
     setUrl(url) {
         url = (url ?? "").trim() || DEFAULT_POSTPASS_API_INTERPRETER
-        if (!url.startsWith("https://") && !url.startsWith("http://")) throw new ApiError(400, "The Postpass URL must start with https:// or http://")
+        checkUrl(url, "The Postpass URL must start with https:// or http://")
         this.url = url
     }
 
-    async _sql(sql, timeout = 120) {
+    async _sql(sql) {
         // A form-encoded POST without extra headers is a "simple" cross-origin
         // request. The server does not answer preflight requests, so keep it so.
-        const r = await this.request(SERVICE, "POST", this.url, { form: { data: sql, "options[geojson]": "false" }, timeout })
+        const r = await this.request(SERVICE, "POST", this.url, { form: { data: sql, "options[geojson]": "false" }, timeout: 120 })
         r.raiseForStatus()
         let data
         try {
@@ -275,7 +268,7 @@ export class Postpass extends Overpass {
 
     _downloadCells(session, cellBbs, cellBbsExpanded, routeType, memberWays = new Set()) {
         const key = JSON.stringify([session, cellBbs, cellBbsExpanded, routeType, [...memberWays].sort((a, b) => a - b)])
-        return this.postpassCellsCache.get(key, () => this._downloadCellsNow(cellBbs, cellBbsExpanded, routeType, memberWays))
+        return this.cellsCache.get(key, () => this._downloadCellsNow(cellBbs, cellBbsExpanded, routeType, memberWays))
     }
 
     // Ids of relations found through their members in the boxes.

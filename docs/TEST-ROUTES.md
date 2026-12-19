@@ -98,4 +98,4 @@ Each stop is placed by the driving side where it is, so a route can change sides
 
 ## Already used by the tests
 
-The recorded routes in [tests/parity/scenarios.mjs](../tests/parity/scenarios.mjs): 6752443, 6833791 and 5145486 (bus, Seattle), 1621889 (bus, Kraków), 4748655 (tram, Seattle), 4566679 (tram, Portland, roundtrip).
+The recorded routes in [tests/recorded/scenarios.mjs](../tests/recorded/scenarios.mjs): 6752443, 6833791 and 5145486 (bus, Seattle), 1621889 (bus, Kraków), 4748655 (tram, Seattle), 4566679 (tram, Portland, roundtrip).

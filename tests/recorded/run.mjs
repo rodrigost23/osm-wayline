@@ -1,9 +1,9 @@
-// Runs the scenarios through the engine.
+// Runs the recorded routes (scenarios.mjs) through the engine.
 //
-//   node tests/parity/run.mjs record              query live servers and store fixtures
-//   node tests/parity/run.mjs replay [out.json]   replay the fixtures, write the results
-//   node tests/parity/run.mjs compare a.json b.json
-//   node tests/parity/run.mjs topup [--known results.json]
+//   node tests/recorded/run.mjs record              query live servers and store fixtures
+//   node tests/recorded/run.mjs replay [out.json]   replay the fixtures, write the results
+//   node tests/recorded/run.mjs compare a.json b.json
+//   node tests/recorded/run.mjs topup [--known results.json]
 //                                                 add missing OpenStreetMap reads to the fixtures
 //
 // "topup" replays the fixtures, and fetches only what they lack of these
@@ -16,32 +16,29 @@
 // is added for it; what such a step alone read is not added either. What it adds is OpenStreetMap as it is on the day it runs,
 // not as it was when the rest was recorded.
 //
-// "replay" also takes --inputs file.json, to write the request of every step.
-// When recording, Overpass endpoints are found as scenarios.overpassUrls says.
-// They may be private and are never printed.
+// When recording, the Overpass endpoints are those that overpassUrls in
+// support/recordings.mjs gives. They may be private and are never printed.
 import { readFileSync, writeFileSync } from "node:fs"
 import { createEngine } from "../../static/js/engine/engine.js"
 import { fetchTransport } from "../../static/js/engine/net.js"
-import { RELATIONS, firstDifference, loadFixture, normalize, overpassUrls, recordTransport, replayTransport, requestKey, runRelation, saveFixture } from "./scenarios.mjs"
+import { loadFixture, overpassUrls, recordTransport, replayTransport, requestKey, saveFixture } from "../support/recordings.mjs"
+import { RELATIONS, firstDifference, normalize, runRelation } from "./scenarios.mjs"
 
-export const runAll = async (mode) => {
+const runAll = async (mode) => {
     const results = {}
-    const inputs = {}
     for (const [relationId, description] of RELATIONS) {
         const fixture = mode === "record" ? {} : loadFixture(relationId)
         const engine = createEngine({ transport: mode === "record" ? recordTransport(fixture, fetchTransport) : replayTransport(fixture) })
         if (mode === "record") await engine.call("configure", { overpassUrls: overpassUrls() })
 
-        const run = await runRelation(engine, relationId)
-        results[relationId] = run.results
-        inputs[relationId] = run.inputs
+        results[relationId] = (await runRelation(engine, relationId)).results
 
         if (mode === "record") {
             saveFixture(relationId, fixture)
             console.error(`recorded ${relationId} (${description}): ${Object.keys(fixture).length} responses`)
         }
     }
-    return { results, inputs }
+    return results
 }
 
 // The calls that "topup" may add, by path, on the OpenStreetMap API only.
@@ -51,7 +48,7 @@ const TOPUP_PATHS = [/^\/api\/0\.6\/(nodes|ways|relations)\.json$/, /^\/api\/0\.
 // Replays the fixture; a missing call of the kinds above is fetched with
 // live and added to it, any other is refused. added: { key, steps }, steps
 // being the numbers of the steps (step()) that used it; refused: { key, step }.
-export const topupTransport = (fixture, added, refused, live, step = () => null) => async (method, url, body, headers, timeout) => {
+const topupTransport = (fixture, added, refused, live, step = () => null) => async (method, url, body, headers, timeout) => {
     const key = requestKey(method, url, body)
     if (key in fixture) {
         added.find((entry) => entry.key === key)?.steps.add(step())
@@ -78,7 +75,7 @@ export const topupTransport = (fixture, added, refused, live, step = () => null)
 // Tops up every fixture, and saves them only when nothing was refused and
 // every step succeeds, but for steps that failed in the same way in known
 // (results as replay writes them). -> true when saved
-export const topupAll = async (known = {}) => {
+const topupAll = async (known = {}) => {
     const fixtures = {}
     let ok = true
     for (const [relationId, description] of RELATIONS) {
@@ -114,7 +111,7 @@ export const topupAll = async (known = {}) => {
     return true
 }
 
-export const compare = (first, second, floatTolerance = 1e-9) => {
+const compare = (first, second, floatTolerance = 1e-9) => {
     let failures = 0
     for (const [relationId, description] of RELATIONS) {
         const a = first[relationId] ?? {}
@@ -143,13 +140,10 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replaceAll("\\",
         process.exit((await topupAll(knownAt === -1 ? {} : readJson(rest[knownAt + 1]))) ? 0 : 1)
     }
     else if (mode === "record" || mode === "replay") {
-        const inputsAt = rest.indexOf("--inputs")
-        const inputsPath = inputsAt === -1 ? null : rest.splice(inputsAt, 2)[1]
-        const { results, inputs } = await runAll(mode)
+        const results = await runAll(mode)
         if (rest[0]) writeFileSync(rest[0], JSON.stringify(results))
-        if (inputsPath) writeFileSync(inputsPath, JSON.stringify(inputs))
     } else {
-        console.error("usage: run.mjs record | replay [out.json] [--inputs file.json] | compare a.json b.json | topup [--known results.json]")
+        console.error("usage: run.mjs record | replay [out.json] | compare a.json b.json | topup [--known results.json]")
         process.exit(2)
     }
 }

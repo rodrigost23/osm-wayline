@@ -44,9 +44,9 @@
 const ALL_PIECES_TYPES = new Set(["route", "multipolygon", "boundary", "street", "associatedStreet", "bridge", "tunnel"])
 
 export const KIND_ALL_PIECES = "all_pieces"
-export const KIND_RESTRICTION = "restriction"
-export const KIND_CONNECTIVITY = "connectivity"
-export const KIND_DESTINATION_SIGN = "destination_sign"
+const KIND_RESTRICTION = "restriction"
+const KIND_CONNECTIVITY = "connectivity"
+const KIND_DESTINATION_SIGN = "destination_sign"
 
 export const relationTags = (relation) => Object.fromEntries([relation.tag ?? []].flat().map((t) => [t["@k"], t["@v"]]))
 
@@ -116,7 +116,7 @@ const lineOfWays = (refs, nodesOf) => {
 // -> { problem, invalid } or { junction }, where junction says where each
 // from and to way meets the rest: { node } for a via or intersection node, or
 // { fromEnd, toEnd, line } for via ways.
-export const checkRelation = (kind, tags, members, nodesOf) => {
+const checkRelation = (kind, tags, members, nodesOf) => {
     const byRole = new Map()
     for (const member of members) {
         if (!byRole.has(member.role)) byRole.set(member.role, [])

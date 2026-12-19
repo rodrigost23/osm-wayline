@@ -31,18 +31,18 @@
 //   history: { undo: [...], redo: [...] },  // what can be undone (see history.js); may be absent
 // }
 
-import { KEY_PREFIX as SITE_KEY_PREFIX } from "./storageKeys.js"
+import { KEY_PREFIX } from "./storageKeys.js"
 
-const KEY_PREFIX = `${SITE_KEY_PREFIX}draft.`
+const DRAFT_KEY_PREFIX = `${KEY_PREFIX}draft.`
 const FORMAT = 1
 
-const keyFor = (relationId) => `${KEY_PREFIX}${relationId}`
+const keyFor = (relationId) => `${DRAFT_KEY_PREFIX}${relationId}`
 
 // The relation whose draft is kept under a storage key, or null for a key
 // that is not a draft's (as a storage event names it).
 export const relationIdOfDraftKey = (key) => {
-    if (typeof key !== "string" || !key.startsWith(KEY_PREFIX)) return null
-    const rest = key.slice(KEY_PREFIX.length)
+    if (typeof key !== "string" || !key.startsWith(DRAFT_KEY_PREFIX)) return null
+    const rest = key.slice(DRAFT_KEY_PREFIX.length)
     return /^[1-9]\d*$/.test(rest) ? Number(rest) : null
 }
 
@@ -62,7 +62,7 @@ const allKeys = () => {
     const keys = []
     for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i)
-        if (key?.startsWith(KEY_PREFIX)) keys.push(key)
+        if (key?.startsWith(DRAFT_KEY_PREFIX)) keys.push(key)
     }
     return keys
 }

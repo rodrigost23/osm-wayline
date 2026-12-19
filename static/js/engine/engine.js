@@ -20,28 +20,28 @@ import {
     ERROR_ROUTE_CANCELLED,
 } from "./codes.js"
 import { CREATED_BY } from "./config.js"
-import { splitElementId } from "./elementId.js"
+import { cutForUpload } from "./cutWays.js"
+import { baseWayId, splitElementId } from "./elementId.js"
 import { ApiError, AssertionError, HttpStatusError, NetworkError, assert } from "./errors.js"
+import { lengthAndMidpoint } from "./geo.js"
 import { fetchMemberStops } from "./memberStops.js"
 import { fetchTransport, makeRequest } from "./net.js"
 import { OpenStreetMap } from "./openstreetmap.js"
-import { Overpass, lengthAndMidpoint, makeSession } from "./overpass.js"
+import { Overpass, makeSession } from "./overpass.js"
 import { Postpass } from "./postpass.js"
-import { buildMembers, buildOsmChange, findSplitWays, getRelationMembers, keepHiddenMembers, splitRelationProblems } from "./relationBuilder.js"
+import { buildMembers, buildOsmChange, getRelationMembers, keepHiddenMembers, splitRelationProblems } from "./relationBuilder.js"
 import { finalizeRoute, searchRoute, stopsOnFirstWay } from "./route.js"
 import { checkedBox, summarizeRoutes } from "./routesInBox.js"
 import { addUnplacedMembers, assignMembers, isStopRole, typedId } from "./stops.js"
 import { effectiveTagChanges, getRouteType, nameOrRefOf } from "./tags.js"
 import { TtlCache } from "./ttlCache.js"
-import { relationTurnNodes, withTurnNodes } from "./turnPoints.js"
+import { WAY_ROLES, relationTurnNodes, withTurnNodes } from "./turnPoints.js"
 import { checkForIssues, checkSplitRelations } from "./warnings.js"
-
-export { getRouteType }
 
 // The first and the last way of the relation that were downloaded, as the
 // start and end of the route.
-export const findStartStopWays = (ways, idMap, relation) => {
-    const memberIds = relation.members.filter((m) => m.type === "way" && ["", "forward", "backward", "route"].includes(m.role)).map((m) => m.ref)
+const findStartStopWays = (ways, idMap, relation) => {
+    const memberIds = relation.members.filter((m) => m.type === "way" && WAY_ROLES.includes(m.role)).map((m) => m.ref)
     assert(memberIds.length > 0, "Relation has no way members")
 
     // of the way's pieces: one at an end of the route
@@ -61,7 +61,7 @@ export const findStartStopWays = (ways, idMap, relation) => {
     let stopId = null
     for (const id of [...memberIds].reverse()) if ((stopId = endpointId(id)) !== null) break
 
-    startId ??= stopId ?? ways.keys().next().value
+    startId ??= ways.keys().next().value
     stopId ??= startId
 
     return [ways.get(startId), ways.get(stopId)]
@@ -123,7 +123,7 @@ const describeNetworkError = (e) => {
 // user. Errors that the caller may want to tell apart also have a code (see
 // codes.js); the others have no such property. An error about one object of
 // OpenStreetMap names it in `element`, as { type, id }.
-export const describeError = (error) => {
+const describeError = (error) => {
     const described = (status, detail, code) => (code ? { status, detail, code } : { status, detail })
 
     if (error instanceof ApiError) return { ...described(error.status, error.detail, error.code), ...(error.element && { element: error.element }) }
@@ -147,7 +147,7 @@ const kindOfWay = (tags = {}) => {
 // that runs along one stops there. -> [{ id, kind }], kind as kindOfWay says,
 // or null when the way cannot be read. read: ways read already, by id.
 const waysNotLoaded = async (osm, memberWays, loadedWays, busStops, read) => {
-    const loaded = new Set([...loadedWays.keys()].map((id) => String(id).split("_")[0]))
+    const loaded = new Set([...loadedWays.keys()].map(baseWayId))
     const shownAsStops = new Set(busStops.flatMap((c) => [c.platform, c.stop]).filter((e) => e?.type === "way").map((e) => String(e.id)))
     const missing = [...memberWays].filter((id) => !loaded.has(String(id)) && !shownAsStops.has(String(id)))
     if (missing.length === 0) return []
@@ -316,7 +316,7 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
     // stop, and then comes with a warning. Members of the relation
     // that were not loaded are kept as they are, where they are (see
     // relationBuilder.keepHiddenMembers). Returns the route, with members and warnings. The other
-    // relations of the ways it splits (relationBuilder.findSplitWays) are not
+    // relations of the ways it splits (cutWays.cutForUpload) are not
     // looked at here, which needs the network: check_split_relations does that.
     // signal: aborting it stops the calculation, which then fails with
     // ERROR_ROUTE_CANCELLED.
@@ -330,8 +330,7 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
         const stopWayId = String(model.stopWay)
         log(`Calculating route (${relationId})`)
 
-        // without them (a caller from before they were there): none
-        const turnNodes = new Set(model.turnNodes ?? [])
+        const turnNodes = new Set(model.turnNodes)
 
         const members = new Map()
         const given = [] // every way, in the order given
@@ -367,20 +366,17 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
         const inPairs = new Set(model.busStops.filter((c) => c.platform && c.stop).flatMap((c) => [typedId(c.platform), typedId(c.stop)]))
         const collections = model.busStops.filter((c) => (c.platform && c.stop) || !(c.platform ?? c.stop) || !inPairs.has(typedId(c.platform ?? c.stop)))
 
-        // without them (a caller from before they were there): none
-        const restrictions = model.restrictions ?? []
+        const restrictions = model.restrictions
 
         const relation = await osm.getRelation(relationId)
         const relationMembers = getRelationMembers(relation)
         const tagChanges = effectiveTagChanges(relation.tags ?? {}, model.tagChanges ?? {})
 
         // The members that were not loaded, as a stop or as a way to drive
-        // on: hidden. Loaded and taken off the route is not hidden. Without
-        // `loaded` (a caller from before it), what is given counts as loaded,
-        // which keeps more rather than less.
-        const loadedStops = new Set(model.loaded?.stops ?? collections.flatMap((c) => [c.platform, c.stop]).filter(Boolean).map(typedId))
-        const loadedWays = new Set(model.loaded?.ways ?? entries.map(([id]) => String(id).split("_")[0]))
-        const isHidden = (member) => !loadedStops.has(`${member.type}/${member.id}`) && !(member.type === "way" && loadedWays.has(String(member.id)))
+        // on: hidden. Loaded and taken off the route is not hidden.
+        const loadedStops = new Set(model.loaded.stops)
+        const loadedWays = new Set(model.loaded.ways)
+        const isHidden = (member) => !loadedStops.has(typedId(member)) && !(member.type === "way" && loadedWays.has(String(member.id)))
         const hiddenMembers = relationMembers.filter(isHidden)
         const shownMembers = relationMembers.filter((member) => !isHidden(member))
 
@@ -399,7 +395,7 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
         if (Object.keys(tagChanges).length > 0) route.tagChanges = tagChanges
 
         // The leftover pieces, in the order given: every way that is not
-        // selected, as before; and the selected pieces the path does not
+        // selected; and the selected pieces the path does not
         // drive of a way the path is on. The cut needs every piece of a way it
         // cuts, as it joins the ones the route does not drive into the
         // uploaded pieces (see cutWays.js). Nothing else: no selected whole
@@ -430,7 +426,7 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
     // change asks for the same.
     const check_split_relations = async (model) => {
         const relationId = Number(model.relationId)
-        const wayIds = [...findSplitWays(model.route).splitWays].sort((a, b) => a - b)
+        const wayIds = [...cutForUpload(model.route).splitWays].sort((a, b) => a - b)
         if (wayIds.length === 0) return { warnings: [] }
         const parents = await timed("Querying relations of split ways", () => source().queryParents(wayIds))
         return { warnings: checkSplitRelations(splitRelationProblems(relationId, model.route, parents)) }
@@ -458,7 +454,7 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
         // one changed in the last minute would pass the version check here and
         // only be refused by OpenStreetMap, after a changeset has been opened.
         const freshOsm = new OpenStreetMap(request)
-        const osmChange = await timed("Building OSM change", () => buildOsmChange(relationId, model.route, true, source(), freshOsm, model.relationVersion, true))
+        const osmChange = await timed("Building OSM change", () => buildOsmChange(relationId, model.route, true, source(), freshOsm, model.relationVersion))
 
         const userOsm = new OpenStreetMap(request, { accessToken: model.accessToken })
         let user

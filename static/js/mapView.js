@@ -1,6 +1,7 @@
 // Everything that is drawn on the map, and the clicks on it. The modules that
 // hold the data (waysLayer.js, busStopsLayer.js, waysEndpoint.js) say what to
 // show; nothing here decides anything about the route.
+import { STOP_KINDS } from "./core/stops.js"
 import { addOverlayLayer, isDarkBackground, map, mapReady, onDarkBackgroundChange, openPopup, toLngLat, UNDER_LABELS } from "./map.js"
 
 // The colours that depend on the background: over a dark one, what is drawn
@@ -52,18 +53,16 @@ export const showWays = (ways) => {
     push("ways")
 }
 
-// The vehicles there are stop pins for. Only a stop on the route shows its
+// A pin for each vehicle (STOP_KINDS). Only a stop on the route shows its
 // vehicle: one that is not is a plain dot, the same for every vehicle, which
 // tells it apart by its shape and size as well as by its colour.
-const STOP_KINDS = ["bus", "trolleybus", "tram"]
 const stopImage = (kind, member) => (member ? `stop-${kind}-on` : "stop-off")
 
 // stops: [{ index, latLng, member, name, checked, warned }]; name is HTML,
 // shown on hover; checked: checked off in the summary, warned: named by a
 // warning, each drawn as a ring round the pin.
-// kind: the vehicle on the pins, one of STOP_KINDS (anything else: a bus).
-export const showStops = (stops, kind = "bus") => {
-    if (!STOP_KINDS.includes(kind)) kind = "bus"
+// kind: the vehicle on the pins, one of STOP_KINDS (see stopKindOf).
+export const showStops = (stops, kind) => {
     shownStops = stops
     hideTooltip()
     data.stops = collection(
@@ -334,7 +333,7 @@ const svgImage = (image, size, density) => {
 // same)]: a stop that is not part of the route is drawn smaller
 const PINS = [
     ...STOP_KINDS.map((kind) => [stopImage(kind, true), `static/img/pins/stop_${kind}_on.svg`, 26]),
-    [stopImage(null, false), "static/img/pins/stop_off.svg", 22, "static/img/pins/stop_off_dark.svg"],
+    ["stop-off", "static/img/pins/stop_off.svg", 22, "static/img/pins/stop_off_dark.svg"],
     ["start", "static/img/pins/start.svg", 26],
     ["finish", "static/img/pins/finish.svg", 26],
     ["turn", "static/img/pins/turn.svg", 22],

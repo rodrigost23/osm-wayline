@@ -45,5 +45,3 @@ export const showMessage = (color, title, body, { actions = [] } = {}) => {
 
     messageModal.show()
 }
-
-window.showMessage = showMessage

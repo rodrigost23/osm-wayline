@@ -8,7 +8,7 @@ import { createEngine } from "../static/js/engine/engine.js"
 import { searchRoute } from "../static/js/engine/route.js"
 import { mappedWalk, measureRelation, outcomeOf } from "./benchmark/measure.mjs"
 import { compare, summarize } from "./benchmark/run.mjs"
-import { ROUTE_TAGS, makeWorld } from "./support/world.mjs"
+import { PLATFORM, ROAD, ROUTE_TAGS, at, makeWorld } from "./support/world.mjs"
 
 // A street running east along nodes 1-6, with a side street north from node 4
 // and another one south from node 3, as in test_route.mjs.
@@ -18,10 +18,6 @@ import { ROUTE_TAGS, makeWorld } from "./support/world.mjs"
 //   1 - 2 - 3 - 4 - 5 - 6
 //           |
 //           7
-const at = (east, north = 0) => [47.605 + north * 0.0012, -122.335 + east * 0.0012]
-const ROAD = { highway: "residential" }
-const PLATFORM = (name) => ({ highway: "bus_stop", public_transport: "platform", name })
-
 const street = (wayMembers = [10, 11, 12], ways = {}) => ({
     nodes: { 1: at(0), 2: at(1), 3: at(2), 4: at(3), 5: at(4), 6: at(5), 7: at(2, -1), 8: at(3, 1), 101: at(1, -0.1), 102: at(4, -0.1) },
     nodeTags: { 101: PLATFORM("First"), 102: PLATFORM("Second") },

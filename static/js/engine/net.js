@@ -18,7 +18,7 @@ export const fetchTransport = async (method, url, body, headers, timeout) => {
     return { status: response.status, text: await response.text() }
 }
 
-export class Response {
+class Response {
     constructor(service, statusCode, text) {
         this.service = service
         this.statusCode = statusCode
@@ -38,7 +38,7 @@ export class Response {
     }
 }
 
-export const urlencode = (params) => new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString()
+const urlencode = (params) => new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString()
 
 export const makeRequest =
     (transport) =>

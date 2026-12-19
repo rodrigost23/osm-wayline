@@ -26,8 +26,9 @@
 // nodesOnTheWay), so a selected side street costs nothing. And a path is
 // followed no further once nothing it leads to can be better than the best
 // path found (see cannotBeat): a second lap round a loop ends there. Neither
-// changes which path is found. What is left to choose between multiplies: the search is made for a route with a few ways
-// too many, not for finding a route through a neighbourhood. It gives up after
+// changes which path is found. What is left to choose between multiplies:
+// the search is made for a route with a few ways too many, not for finding a
+// route through a neighbourhood. It gives up after
 // MAX_SEARCH_STEPS paths, with the best one it has by then, and says so
 // (`stopped`). Until then it cannot be interrupted: the page runs it in a
 // worker of its own and stops it by ending that worker (see
@@ -657,8 +658,3 @@ export const searchRoute = (ways, startWayId, endWayId, collections, restriction
     }
     return { path, visitedStops: [...bestPath.visitedStops, ...bestPath.almostVisitedStops], brokenRestrictions, doubledBack: [...doubledBack], stopped: steps.stopped }
 }
-
-// Searches, and makes the route of what was found.
-// -> { ways: [{ way, reversed_latLngs }], latLngs, busStops, tags }
-export const calcRoute = (ways, startWayId, endWayId, collections, tags, restrictions = []) =>
-    finalizeRoute(searchRoute(ways, startWayId, endWayId, collections, restrictions), ways, collections, tags)

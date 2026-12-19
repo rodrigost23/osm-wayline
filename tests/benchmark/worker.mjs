@@ -1,7 +1,7 @@
 // Measures one relation at a time for run.mjs, on a thread of its own: a
 // route search keeps its thread busy until it ends.
 import { parentPort } from "node:worker_threads"
-import { replayTransport } from "../parity/scenarios.mjs"
+import { replayTransport } from "../support/recordings.mjs"
 import { measureRelation } from "./measure.mjs"
 import { loadRecording } from "./recordings.mjs"
 

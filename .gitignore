@@ -1,7 +1,4 @@
 node_modules/
-.venv*/
-__pycache__/
-*.pyc
 
 # test data recorded from live servers, and test output
 tests/fixtures/

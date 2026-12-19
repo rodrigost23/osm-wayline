@@ -2,7 +2,7 @@
 // age of the data, unsaved changes, the warnings about the route), and the
 // buttons to leave it, start over, refresh and finish. Its tags are in
 // tagEditor.js.
-import { describeError } from "./api.js"
+import { describeError } from "./engineClient.js"
 import { removeDraft } from "./core/drafts.js"
 import { endpointEntry, waysEntry } from "./core/history.js"
 import { describeDataAge, escapeHtml, formatSavedAt, hiddenMembersHtml } from "./core/text.js"
@@ -25,16 +25,15 @@ import {
     WARNING_WAYS_NOT_USED,
 } from "./engine/codes.js"
 import { bestOf, typedId } from "./engine/stops.js"
-import { refreshMapData } from "./downloadTriggers.js"
 import { onDraftChangedElsewhere, onDraftSaveFailure, saveCurrentDraft } from "./draftSaver.js"
 import { loadRelation } from "./loadView.js"
 import { showOnMap } from "./map.js"
 import { showMessage } from "./messageBox.js"
 import { downloadOsmChange } from "./oscDownload.js"
+import { refreshMapData, routeQueue } from "./queues.js"
 import { session } from "./session.js"
 import { createElementFromHTML } from "./utils.js"
 import { currentView, switchView, takeSubmitWish } from "./views.js"
-import { routeQueue } from "./waysRoute.js"
 
 const editBackBtn = document.querySelector("#view-edit .btn-back")
 const editStartOverBtn = document.querySelector("#view-edit .btn-start-over")
@@ -141,11 +140,28 @@ const processDataAge = (data) => {
 
 // --- the route ---
 
-// Takes ways off the route, except its first and last way. what: the kind of
-// ways, for the undo button ("unused").
-const removeMembersList = (wayIds, what) => {
+// Takes ways off the route, except its first and last way: the unused ways
+// of a warning.
+const removeUnusedWays = (wayIds) => {
     const pieces = wayIds.filter((wayId) => wayId !== session.startWay.id && wayId !== session.stopWay.id).map((wayId) => session.ways[wayId])
-    session.commit(waysEntry(pieces.length === 1 ? `Deselect ${what} way` : `Deselect ${pieces.length} ${what} ways`, pieces, false))
+    session.commit(waysEntry(pieces.length === 1 ? "Deselect unused way" : `Deselect ${pieces.length} unused ways`, pieces, false))
+}
+
+// The class of a warning by its severity: warning-LOW, warning-HIGH, warning-UNCHANGED.
+const SEVERITY_TEXT = { [SEVERITY_LOW]: "LOW", [SEVERITY_HIGH]: "HIGH", [SEVERITY_UNCHANGED]: "UNCHANGED" }
+
+// A warning in the list: its message, and the buttons beside it, if any (both HTML).
+const warningCard = (severityText, messageHtml, buttonsHtml = "") => {
+    const buttons = buttonsHtml ? `<div class="btn-group-vertical ms-2">${buttonsHtml}</div>` : ""
+    return createElementFromHTML(`<div class="warning warning-${severityText}"><div class="warning-message">${messageHtml}</div>${buttons}</div>`)
+}
+
+const SHOW_ME = '<button class="btn primary btn-primary">Show me</button>'
+
+// Shows a loaded way at an OpenStreetMap zoom level; nothing when it is not loaded.
+const showWay = (wayId, osmZoom) => {
+    const way = session.ways[wayId]
+    if (way) showOnMap(way.midpoint, osmZoom)
 }
 
 const processRouteWarnings = (data) => {
@@ -154,23 +170,17 @@ const processRouteWarnings = (data) => {
 
     for (const warning of data.warnings) {
         const severityLevel = warning.severity
-        const severityText = {
-            [SEVERITY_LOW]: "LOW",
-            [SEVERITY_HIGH]: "HIGH",
-            [SEVERITY_UNCHANGED]: "UNCHANGED",
-        }[severityLevel]
+        const severityText = SEVERITY_TEXT[severityLevel]
+        const message = escapeHtml(warning.message)
 
         highestSeverityLevel = Math.max(highestSeverityLevel, severityLevel)
 
         if (warning.code === WARNING_WAYS_NOT_USED) {
-            const child = createElementFromHTML(`
-            <div class="warning warning-${severityText}">
-                <div class="warning-message">${escapeHtml(warning.message)}</div>
-                <div class="btn-group-vertical ms-2">
-                    <button class="btn primary btn-primary">Show me</button>
-                    <button class="btn secondary btn-outline-danger">${warning.extra.length === 1 ? "Deselect" : "Deselect all"}</button>
-                </div>
-            </div>`)
+            const child = warningCard(
+                severityText,
+                message,
+                `${SHOW_ME}<button class="btn secondary btn-outline-danger">${warning.extra.length === 1 ? "Deselect" : "Deselect all"}</button>`,
+            )
 
             child.querySelector("button.primary").onclick = () => {
                 // show me
@@ -181,7 +191,7 @@ const processRouteWarnings = (data) => {
 
             child.querySelector("button.secondary").onclick = () => {
                 // deselect all
-                removeMembersList(warning.extra, "unused")
+                removeUnusedWays(warning.extra)
             }
 
             editWarnings.appendChild(child)
@@ -189,20 +199,13 @@ const processRouteWarnings = (data) => {
             // the route likely ends (or starts) in the wrong place: extra[0] is
             // where those ways lead, which can be made the end (or the start)
             const atEnd = warning.code === WARNING_WAYS_AFTER_END
-            const child = createElementFromHTML(`
-            <div class="warning warning-${severityText}">
-                <div class="warning-message">${escapeHtml(warning.message)}</div>
-                <div class="btn-group-vertical ms-2">
-                    <button class="btn primary btn-primary">Show me</button>
-                    <button class="btn secondary btn-outline-primary">Set <b>${atEnd ? "END" : "START"}</b> there</button>
-                </div>
-            </div>`)
+            const child = warningCard(
+                severityText,
+                message,
+                `${SHOW_ME}<button class="btn secondary btn-outline-primary">Set <b>${atEnd ? "END" : "START"}</b> there</button>`,
+            )
 
-            child.querySelector("button.primary").onclick = () => {
-                // show me
-                const way = session.ways[warning.extra[0]]
-                if (way) showOnMap(way.midpoint, 17)
-            }
+            child.querySelector("button.primary").onclick = () => showWay(warning.extra[0], 17)
 
             child.querySelector("button.secondary").onclick = () => {
                 const way = session.ways[warning.extra[0]]
@@ -213,29 +216,14 @@ const processRouteWarnings = (data) => {
 
             editWarnings.appendChild(child)
         } else if (warning.code === WARNING_DOUBLED_BACK && warning.extra.length > 0) {
-            const child = createElementFromHTML(`
-            <div class="warning warning-${severityText}">
-                <div class="warning-message">${escapeHtml(warning.message)}</div>
-                <div class="btn-group-vertical ms-2">
-                    <button class="btn primary btn-primary">Show me</button>
-                </div>
-            </div>`)
+            const child = warningCard(severityText, message, SHOW_ME)
 
-            child.querySelector("button.primary").onclick = () => {
-                // show me: the first of the ways
-                const way = session.ways[warning.extra[0]]
-                if (way) showOnMap(way.midpoint, 17)
-            }
+            // show me: the first of the ways
+            child.querySelector("button.primary").onclick = () => showWay(warning.extra[0], 17)
 
             editWarnings.appendChild(child)
         } else if ((warning.code === WARNING_STOPS_FAR_AWAY || warning.code === WARNING_STOPS_NOT_REACHED) && warning.extra.length > 0) {
-            const child = createElementFromHTML(`
-            <div class="warning warning-${severityText}">
-                <div class="warning-message">${escapeHtml(warning.message)}</div>
-                <div class="btn-group-vertical ms-2">
-                    <button class="btn primary btn-primary">Show me</button>
-                </div>
-            </div>`)
+            const child = warningCard(severityText, message, SHOW_ME)
 
             child.querySelector("button.primary").onclick = () => {
                 // show me: the warning names a stop by the element it is
@@ -253,25 +241,16 @@ const processRouteWarnings = (data) => {
             // the relation to fix or edit elsewhere
             const url = `https://www.openstreetmap.org/relation/${warning.extra[0]}`
             editWarnings.appendChild(
-                createElementFromHTML(`
-            <div class="warning warning-${severityText}">
-                <div class="warning-message">${escapeHtml(warning.message)}</div>
-                <div class="btn-group-vertical ms-2">
-                    <a class="btn primary btn-primary" href="${url}" target="_blank" rel="noopener">Open</a>
-                </div>
-            </div>`),
+                warningCard(severityText, message, `<a class="btn primary btn-primary" href="${url}" target="_blank" rel="noopener">Open</a>`),
             )
         } else if ((warning.code === WARNING_TURN_RESTRICTION_BROKEN || warning.code === WARNING_TURN_RESTRICTION_AVOIDED) && Number.isSafeInteger(warning.extra[0])) {
             // where the turn is, and the restriction on OpenStreetMap
             const url = `https://www.openstreetmap.org/relation/${warning.extra[0]}`
-            const child = createElementFromHTML(`
-            <div class="warning warning-${severityText}">
-                <div class="warning-message">${escapeHtml(warning.message)}</div>
-                <div class="btn-group-vertical ms-2">
-                    <button class="btn primary btn-primary">Show me</button>
-                    <a class="btn secondary btn-outline-primary" href="${url}" target="_blank" rel="noopener">Open</a>
-                </div>
-            </div>`)
+            const child = warningCard(
+                severityText,
+                message,
+                `${SHOW_ME}<a class="btn secondary btn-outline-primary" href="${url}" target="_blank" rel="noopener">Open</a>`,
+            )
 
             child.querySelector("button.primary").onclick = () => {
                 // show me: the junction
@@ -281,39 +260,19 @@ const processRouteWarnings = (data) => {
             editWarnings.appendChild(child)
         } else if (warning.code === WARNING_MEMBERS_NOT_LOADED) {
             // the members, each a link to it on OpenStreetMap with its role
-            editWarnings.appendChild(
-                createElementFromHTML(`
-            <div class="warning warning-${severityText}">
-                <div class="warning-message">${escapeHtml(warning.message)}${hiddenMembersHtml(warning.members)}</div>
-            </div>`),
-            )
+            editWarnings.appendChild(warningCard(severityText, message + hiddenMembersHtml(warning.members)))
         } else {
-            editWarnings.appendChild(
-                createElementFromHTML(`
-            <div class="warning warning-${severityText}">
-                <div class="warning-message">${escapeHtml(warning.message)}</div>
-            </div>`),
-            )
+            editWarnings.appendChild(warningCard(severityText, message))
         }
     }
 
     // the other relations of the ways the route splits, checked after it
     if (data.relationCheck === "pending") {
-        editWarnings.appendChild(
-            createElementFromHTML(`
-            <div class="warning warning-LOW">
-                <div class="warning-message">Checking the other relations of the ways the route splits…</div>
-            </div>`),
-        )
+        editWarnings.appendChild(warningCard("LOW", "Checking the other relations of the ways the route splits…"))
     } else if (data.relationCheck === "failed") {
         highestSeverityLevel = Math.max(highestSeverityLevel, SEVERITY_HIGH)
         const message = `Could not check the other relations of the ways the route splits: ${describeError(data.relationCheckError)}. Change the route to try again.`
-        editWarnings.appendChild(
-            createElementFromHTML(`
-            <div class="warning warning-HIGH">
-                <div class="warning-message">${escapeHtml(message)}</div>
-            </div>`),
-        )
+        editWarnings.appendChild(warningCard("HIGH", escapeHtml(message)))
     }
 
     editFinish.classList.toggle("mt-2", editWarnings.childElementCount > 0)

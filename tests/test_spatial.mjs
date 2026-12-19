@@ -3,7 +3,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { linearSumAssignment } from "../static/js/engine/assignment.js"
-import { legacySetOrder } from "../static/js/engine/legacyOrder.js"
 import { HaversineIndex, connectedComponents } from "../static/js/engine/spatial.js"
 import { makeRandom } from "./support/random.mjs"
 
@@ -97,20 +96,6 @@ test("connected components cover every index exactly once", () => {
         // members of a group are in the same component
         const componentOf = new Map(components.flatMap((c, k) => c.map((i) => [i, k])))
         for (const group of groups) assert.equal(new Set(group.map((i) => componentOf.get(i))).size, 1)
-    }
-})
-
-test("the original application's set order", () => {
-    // values from CPython: list(s) after adding one by one, and list(frozenset(s))
-    const cases = [
-        [[5, 1203, 7], [1203, 5, 7], [1203, 5, 7]],
-        [[19843701, 207432950, 8, 16, 24], [8, 16, 19843701, 207432950, 24], [16, 19843701, 207432950, 8, 24]],
-        [[10000000003, 3, 11, 19, 27, 35], [3, 10000000003, 35, 11, 19, 27], [3, 10000000003, 35, 19, 27, 11]],
-        [[40, 37, 34, 31, 28, 25, 22], [34, 37, 40, 22, 25, 28, 31], [34, 37, 22, 40, 25, 28, 31]],
-    ]
-    for (const [ids, added, copied] of cases) {
-        assert.deepEqual(legacySetOrder(ids), added)
-        assert.deepEqual(legacySetOrder(ids, { copied: true }), copied)
     }
 })
 

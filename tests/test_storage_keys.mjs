@@ -2,21 +2,7 @@
 // "relatify." names are moved to "humpty." names (page code).
 import assert from "node:assert/strict"
 import { test } from "node:test"
-
-// a Storage backed by a Map
-const fakeStorage = (entries = {}) => {
-    const map = new Map(Object.entries(entries))
-    return {
-        map,
-        get length() {
-            return map.size
-        },
-        key: (i) => [...map.keys()][i] ?? null,
-        getItem: (key) => (map.has(key) ? map.get(key) : null),
-        setItem: (key, value) => void map.set(key, String(value)),
-        removeItem: (key) => void map.delete(key),
-    }
-}
+import { fakeStorage } from "./support/storage.mjs"
 
 // Loading the module moves what is in the global storages.
 const local = fakeStorage({ "relatify.osmAccessToken": "token", baseLayer: "OpenStreetMap" })

@@ -1,6 +1,6 @@
 // The load view's search: the routes in the part of the map that is shown, to
 // open one without knowing its relation id.
-import { call, describeError } from "./api.js"
+import { call, describeError } from "./engineClient.js"
 import { describeFound, filterGroups, groupRoutes, routeTitle } from "./core/routeList.js"
 import { escapeHtml } from "./core/text.js"
 import { ROUTES_IN_BOX_MAX_SIDE } from "./engine/config.js"

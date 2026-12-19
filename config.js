@@ -18,6 +18,6 @@ export const config = {
     defaultPostpassUrl: "https://postpass.geofabrik.de/api/interpreter",
 
     // Link to the source code of this deployment (the licence, AGPL-3.0, asks
-    // for one) and where to send bug reports. Leave empty to hide the links.
+    // for one). Leave empty to hide the link.
     repositoryUrl: "https://github.com/watmildon/humPTy-osm",
 }

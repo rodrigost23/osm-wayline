@@ -17,22 +17,23 @@ are of these kinds:
 | Kind | Where to start |
 |---|---|
 | The engine's building blocks: spatial search, assignment, name matching, grid arithmetic, XML | `test_spatial.mjs`, `test_text.mjs` |
-| The engine's methods with a fake network: both download sources, Overpass failover, error messages, finding routes in a box, the upload sequence | `test_engine_api.mjs`, `test_postpass.mjs` |
+| The engine's methods with a fake network: both download sources, Overpass failover, error messages, the upload sequence | `test_engine_api.mjs`, `test_postpass.mjs` |
+| Finding routes in a box, from both download sources | `test_routes_in_view.mjs` |
 | A route on a tiny made-up map: loading, routing, members, roles, warnings and the osmChange. Larger subjects have files of their own, such as how ways are cut, the relation's own members, light rail and the driving side | `test_route.mjs` |
 | The other relations of a way the route splits, on the [test maps](#test-maps) | `test_restrictions.mjs` |
 | Turn restrictions and the route: which hold for a bus, reading them from the download, and what the search and the warnings make of them | `test_turn_restrictions.mjs` |
 | Editing the relation's tags, from the change to the change file | `test_tags.mjs` |
-| Real routes with [recorded traffic](#recorded-routes), compared with stored results. Skipped without the recordings | `test_parity.mjs` |
+| Real routes with [recorded traffic](#recorded-routes), compared with stored results. Skipped without the recordings and the stored results | `test_recorded_routes.mjs` |
 | The [routing benchmark](#the-routing-benchmark)'s own parts, on made-up maps | `test_benchmark.mjs` |
 | Page code that needs no page (`static/js/core/`): the editing session, undo, drafts, the two queues, the list of routes found, when the tutorial opens, text made from OpenStreetMap data, the background map made for editing routes | `test_session.mjs`, `test_tutorial.mjs`, `test_route_style.mjs` |
 
 ## The check
 
 `npm run check` covers what the tests cannot reach. The tests only load the modules that run
-under Node, so the check parses every script, makes sure every import names a file and an export
-that exist, and holds the layers apart: `engine/` imports nothing outside itself, `core/` only
-itself and the engine, both must load without a page, and no modules may import each other in a
-circle.
+under Node, so the check parses every script, makes sure every import of the page's scripts
+(`config.js` and `static/js/`) names a file and an export that exist, and holds the layers
+apart: `engine/` imports nothing outside itself, `core/` only itself and the engine, both must
+load without a page, and no modules may import each other in a circle.
 
 ## The browser smoke test
 
@@ -71,22 +72,22 @@ are out of date.
 
 ## Recorded routes
 
-The parity test needs recordings, which are not in the repository (they are OpenStreetMap data,
+The recorded-routes test needs recordings, which are not in the repository (they are OpenStreetMap data,
 and large):
 
 ```sh
-node tests/parity/run.mjs record                           # query live servers, store tests/fixtures/
-node tests/parity/run.mjs replay tests/out/reference.json  # the results to compare with from now on
+node tests/recorded/run.mjs record                           # query live servers, store tests/fixtures/
+node tests/recorded/run.mjs replay tests/out/reference.json  # the results to compare with from now on
 ```
 
 `record` queries real servers for the routes listed in
-[tests/parity/scenarios.mjs](../tests/parity/scenarios.mjs). Each route is loaded, calculated,
+[tests/recorded/scenarios.mjs](../tests/recorded/scenarios.mjs). Each route is loaded, calculated,
 exported, shortened so that a way has to be split, exported again, and extended with a newly
 downloaded area. `replay` runs the same steps on the recordings. Store its results as the
 reference when the engine is in a state you trust; `npm test` then reports any step whose result
 changes.
 
-When the engine starts to read something new from the OpenStreetMap API, `node tests/parity/run.mjs topup`
+When the engine starts to read something new from the OpenStreetMap API, `node tests/recorded/run.mjs topup`
 adds just those reads to the recordings (elements by id and `relation/{id}/full.json`, from
 api.openstreetmap.org, read-only) and changes nothing that is there; anything else missing stops
 it without saving, unless `--known results.json` shows that step failing the same way already, and
@@ -96,11 +97,8 @@ What it adds is OpenStreetMap as it is on the day it runs, not on the day of the
 ## Where the stored results come from
 
 The stored results are this engine's own output at a moment it was trusted, so the test catches
-change, not error. They began as a match with the original: at the time of the rewrite the
-engine matched the original server's Python code on every step of all six routes, up to the last
-digit of floating point numbers. The engine has changed on purpose since then
-(see [How this differs from OSM Relatify](../DEVELOPING.md#how-this-differs-from-osm-relatify)),
-and the results have been stored again whenever its output did.
+change, not error. Store them again whenever the engine's output changes on purpose, after
+reviewing what changed.
 
 ## The routing benchmark
 
@@ -151,4 +149,4 @@ should be explainable relation by relation.
 ## Routes to try by hand
 
 [TEST-ROUTES.md](TEST-ROUTES.md) lists live routes to open in the editor: one of each vehicle,
-several cities, left-hand traffic, and the routes the parity test records.
+several cities, left-hand traffic, and the routes the recorded-routes test uses.

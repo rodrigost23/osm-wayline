@@ -30,8 +30,6 @@ import { bestOf, typedId } from "./stops.js"
 import { sortStopsOnPath } from "./stopsOnPath.js"
 import { DESCRIPTIVE_KEYS } from "./tags.js"
 
-export { SEVERITY_HIGH, SEVERITY_LOW, SEVERITY_UNCHANGED }
-
 const FAR_AWAY_THRESHOLD = 120 // meters
 
 // How far along the route from its end (or start) unused ways may meet it, to
@@ -302,7 +300,7 @@ export const checkForIssues = (route, ways, endWayId, collections, relationMembe
     // Each member once, with its role, which the page shows with it.
     const hidden = new Map()
     for (const member of hiddenMembers) {
-        const key = `${member.type}/${member.id}`
+        const key = typedId(member)
         if (!hidden.has(key)) hidden.set(key, { type: member.type, id: Number(member.id), role: member.role })
     }
     if (hidden.size > 0)

@@ -22,9 +22,9 @@ export const gatherLimited = async (calls) => {
     return results
 }
 
-export const batches = (ids, size = OSM_MULTI_FETCH_SIZE) => {
+export const batches = (ids) => {
     const result = []
-    for (let i = 0; i < ids.length; i += size) result.push(ids.slice(i, i + size))
+    for (let i = 0; i < ids.length; i += OSM_MULTI_FETCH_SIZE) result.push(ids.slice(i, i + OSM_MULTI_FETCH_SIZE))
     return result
 }
 
@@ -69,7 +69,7 @@ export class OpenStreetMap {
         return asList(parseXml(text).osm[elementsType.slice(0, -1)])
     }
 
-    // --- bulk reads, used by the Postpass download mode ---
+    // --- bulk reads ---
 
     async _fetchBatch(elementsType, elementIds) {
         const r = await this._request("GET", `/0.6/${elementsType}.json`, {

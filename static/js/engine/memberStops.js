@@ -9,7 +9,7 @@
 // read here is the same for both download sources.
 import { center } from "./geo.js"
 import { gatherLimited } from "./openstreetmap.js"
-import { PLATFORM, STOP_POSITION, isStopRole } from "./stops.js"
+import { PLATFORM, STOP_POSITION, isStopRole, memberKey, typedId } from "./stops.js"
 
 // Whether a member is a platform or a stop position: by its tags (a bus stop
 // is a platform), and when they do not say, by its role. null: neither.
@@ -37,11 +37,11 @@ export const fetchMemberStops = async (osm, relation, roadIds) => {
     // the role of each member: a stop or platform role if it has one
     const roles = new Map()
     for (const member of relation.members ?? []) {
-        const key = `${member.type}/${member.ref}`
+        const key = memberKey(member)
         const known = roles.get(key)
         if (known === undefined || (!isStopRole(known) && isStopRole(member.role))) roles.set(key, member.role)
     }
-    const roleOf = (element) => roles.get(`${element.type}/${element.id}`) ?? ""
+    const roleOf = (element) => roles.get(typedId(element)) ?? ""
 
     const wanted = { node: [], way: [], relation: [] }
     for (const [key, role] of roles) {

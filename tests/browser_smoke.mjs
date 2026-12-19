@@ -23,10 +23,11 @@
 // SMOKE_SERVER_PORT and SMOKE_DEBUG_PORT change the two local ports it uses.
 
 import { spawn } from "node:child_process"
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { findBrowser } from "../tools/browser.mjs"
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..")
 const args = process.argv.slice(2).filter((arg) => !arg.startsWith("--"))
@@ -36,19 +37,7 @@ const screenshotPath = args[1]
 const serverPort = Number(process.env.SMOKE_SERVER_PORT ?? 8765)
 const debugPort = Number(process.env.SMOKE_DEBUG_PORT ?? 9333)
 
-const browserPath = [
-    process.env.BROWSER_PATH,
-    "C:/Program Files/Google/Chrome/Application/chrome.exe",
-    "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
-    "/usr/bin/google-chrome",
-    "/usr/bin/chromium",
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-].find((path) => path && existsSync(path))
-
-if (!browserPath) {
-    console.error("No Chrome or Edge found; set BROWSER_PATH")
-    process.exit(2)
-}
+const browserPath = findBrowser()
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const profileDir = mkdtempSync(join(tmpdir(), "humpty-smoke-"))
@@ -211,7 +200,6 @@ const focused = await evaluate(`document.activeElement?.name ?? null`)
 if (focused !== "relation-id") await fail(`after the tutorial the focus is on ${focused}, not the relation ID field`)
 
 await send("Page.navigate", { url: `http://127.0.0.1:${serverPort}/` })
-await waitFor("page ready", `document.getElementById("engine-status")?.innerText === ""`, 180000)
 // the tutorial opens before the editor loads, which focuses the relation ID field
 await waitFor("editor loaded", `document.activeElement?.name === "relation-id"`, 30000)
 await sleep(1000)

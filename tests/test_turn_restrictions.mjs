@@ -12,8 +12,8 @@ import { buildQuery } from "../static/js/engine/overpass.js"
 import { Postpass, RESTRICTIONS_LIMIT, buildRestrictionsSql } from "../static/js/engine/postpass.js"
 import { searchRoute, selectBest } from "../static/js/engine/route.js"
 import { buildTurnRestrictions, busRestriction } from "../static/js/engine/turnRestrictions.js"
-import { calcInput } from "./parity/scenarios.mjs"
-import { POSTPASS_URL, ROUTE_TAGS, makeWorld } from "./support/world.mjs"
+import { calcInput } from "./support/calcInput.mjs"
+import { PLATFORM, POSTPASS_URL, ROAD, ROUTE_TAGS, at, makeWorld, wayIds } from "./support/world.mjs"
 
 // ---------- which restrictions hold for a bus ----------
 
@@ -146,13 +146,6 @@ test("a restriction that is not whole and clear is left out", () => {
 //       2 --16
 //       | 10
 //       1
-const LAT = 47.605
-const LON = -122.335
-const STEP = 0.0012
-const at = (east, north = 0) => [LAT + north * STEP, LON + east * STEP]
-const ROAD = { highway: "residential" }
-const PLATFORM = (name) => ({ highway: "bus_stop", public_transport: "platform", name })
-
 const junction = (wayMembers, { restrictionTags = { restriction: "only_straight_on" }, stopOnSideStreet = false } = {}) => ({
     nodes: { 1: at(0, 0), 2: at(0, 1), 3: at(0, 2), 4: at(1, 2), 5: at(2, 2), 6: at(0, 3), 103: at(0.5, 1.9) },
     nodeTags: stopOnSideStreet ? { 103: PLATFORM("Side Street") } : {},
@@ -176,7 +169,6 @@ const load = async (definition, configuration = null) => {
     const query = await engine.call("query", { relationId: 1 })
     return { engine, query }
 }
-const wayIds = (route) => route.ways.map((w) => w.way.id)
 const turnWarnings = (route) => route.warnings.filter((w) => w.code.startsWith("turn_"))
 
 test("the download reads the turn restrictions of the ways", async () => {
@@ -271,14 +263,6 @@ test("a restriction that buses are excepted from changes nothing", async () => {
     assert.deepEqual(query.restrictions, [])
     assert.deepEqual(wayIds(route), ["10", "11", "13", "14"])
     assert.deepEqual(turnWarnings(route), [])
-})
-
-test("a calculation without restrictions, as from before they were read, still works", async () => {
-    const { engine, query } = await load(junction([10, 11, 13, 16, 14]))
-    const input = calcInput(1, query)
-    delete input.restrictions
-    const route = await engine.call("calc_route", input)
-    assert.deepEqual(wayIds(route), ["10", "11", "13", "14"])
 })
 
 test("the calculation is given the restrictions that start on the route", async () => {

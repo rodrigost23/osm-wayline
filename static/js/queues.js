@@ -1,9 +1,14 @@
-// Downloads more map around the ways the user adds to the route, and the same
-// map again on request (see core/downloadQueue.js).
-import { call } from "./api.js"
+// The page's two queues. One calculates the route again whenever the session
+// changes (see core/routeQueue.js). The other downloads more map around the
+// ways the user adds to the route, and the same map again on request (see
+// core/downloadQueue.js).
 import { createDownloadQueue } from "./core/downloadQueue.js"
+import { createRouteQueue } from "./core/routeQueue.js"
+import { call } from "./engineClient.js"
 import { hideDownloadBar, showDownloadBar } from "./map.js"
 import { session } from "./session.js"
+
+export const routeQueue = createRouteQueue({ session, call })
 
 const downloads = createDownloadQueue({
     session,

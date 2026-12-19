@@ -1,12 +1,3 @@
-.homepage a {
-  text-decoration: unset;
-}
-
-.login-btn img {
-  position: relative;
-  top: -0.05em;
-}
-
 .container-full-screen {
   display: flex;
   flex-direction: column;
@@ -78,8 +69,6 @@
 }
 
 .layer-panel .form-check {
-  display: block;
-  margin-bottom: 2px;
   cursor: pointer;
 }
 
@@ -381,7 +370,8 @@
   margin-bottom: .5em;
 }
 
-.warning-message::before {
+.warning-message::before,
+.notice-warning::before {
   content: "";
   margin-right: .3em;
 }
@@ -402,16 +392,6 @@
 
 .warning-UNCHANGED {
   color: #46f;
-}
-
-.warning-none {
-  text-align: center;
-  font-style: italic;
-  color: #444;
-}
-
-.warning-none::before {
-  content: unset;
 }
 
 .warning .btn.primary {
@@ -453,11 +433,6 @@
 .navbar-brand-sub {
   font-size: 0.7em;
   color: #333;
-}
-
-.repo-stars {
-  position: relative;
-  top: -1px;
 }
 
 .route-summary-item {
@@ -633,36 +608,6 @@ body.uploading {
   }
 }
 
-/* OLD: */
-
-#relationNumber,
-#fetchRelation,
-#submitChanges,
-#openOSM {
-  position: absolute;
-  z-index: 1000;
-}
-
-#relationNumber {
-  top: 10px;
-  left: 10px;
-}
-
-#fetchRelation {
-  top: 10px;
-  left: 250px;
-}
-
-#submitChanges {
-  top: 10px;
-  left: 350px;
-}
-
-#openOSM {
-  top: 10px;
-  left: 450px;
-}
-
 /* a dark one-colour image, shown white on a coloured button */
 .icon-on-dark {
   filter: brightness(0) invert(1);
@@ -670,24 +615,15 @@ body.uploading {
   top: -1px;
 }
 
-.icon.bus-stop img {
-  width: 100%;
-}
-
-/* browser edition additions */
-
-#engine-status {
-    line-height: 1.3;
-}
-
-#edit-data-age.alert {
-    line-height: 1.3;
+#engine-status,
+#edit-data-age {
+  line-height: 1.3;
 }
 
 .settings-defaults {
-    font-size: 0.85em;
-    white-space: pre-wrap;
-    word-break: break-all;
+  font-size: 0.85em;
+  white-space: pre-wrap;
+  word-break: break-all;
 }
 
 /* ICONS
@@ -718,12 +654,10 @@ body.uploading {
   a .ph { background-color: LinkText; }
   button .ph { background-color: ButtonText; }
   button:disabled .ph { background-color: GrayText; }
-}
 
-/* Dark pictures rather than masks, which the browser leaves as they are: the
-   dialogs' close button, the OpenStreetMap logo and the layers icon. Dark on a light theme,
-   also where the logo is otherwise light, and light on a dark one. */
-@media (forced-colors: active) {
+  /* Dark pictures rather than masks, which the browser leaves as they are: the
+     dialogs' close button, the OpenStreetMap logo and the layers icon. Dark on a light theme,
+     also where the logo is otherwise light, and light on a dark one. */
   img[src$="/openstreetmap.svg"],
   img[src$="/layers.svg"] { filter: none; }
   .layer-panel { border: 1px solid CanvasText; }
@@ -735,17 +669,14 @@ body.uploading {
   img[src$="/layers.svg"] { filter: invert(1); }
 }
 
-.notice-warning::before {
-  content: "";
-  margin-right: .3em;
-}
-
-.ph-info {
+.ph-info,
+.warning-message::before {
   -webkit-mask-image: url("../img/icons/info_i.svg");
   mask-image: url("../img/icons/info_i.svg");
 }
 
-.ph-warning {
+.ph-warning,
+.notice-warning::before {
   -webkit-mask-image: url("../img/icons/exclamation_point.svg");
   mask-image: url("../img/icons/exclamation_point.svg");
 }
@@ -834,16 +765,6 @@ body.uploading {
 .ph-stop-tram {
   -webkit-mask-image: url("../img/icons/tram_with_destination_display_and_pantograph_on_tram_track.svg");
   mask-image: url("../img/icons/tram_with_destination_display_and_pantograph_on_tram_track.svg");
-}
-
-.warning-message::before {
-  -webkit-mask-image: url("../img/icons/info_i.svg");
-  mask-image: url("../img/icons/info_i.svg");
-}
-
-.notice-warning::before {
-  -webkit-mask-image: url("../img/icons/exclamation_point.svg");
-  mask-image: url("../img/icons/exclamation_point.svg");
 }
 
 /* THE TUTORIAL
@@ -1069,36 +990,36 @@ body.uploading {
 /* the routes found on the map, in the load view */
 
 #find-routes-list {
-    max-height: 45vh;
-    overflow-y: auto;
-    min-width: 280px;
+  max-height: 45vh;
+  overflow-y: auto;
+  min-width: 280px;
 }
 
 #find-routes-list .route-line {
-    padding: 4px 8px;
-    line-height: 1.3;
+  padding: 4px 8px;
+  line-height: 1.3;
 }
 
 #find-routes-list summary.route-line {
-    cursor: pointer;
+  cursor: pointer;
 }
 
 #find-routes-list summary.route-line:hover {
-    background: #f8f9fa;
+  background: #f8f9fa;
 }
 
 #find-routes-list .route-variant {
-    padding: 4px 8px 4px 28px;
-    line-height: 1.3;
+  padding: 4px 8px 4px 28px;
+  line-height: 1.3;
 }
 
 #find-routes-list .route-ref {
-    display: inline-block;
-    min-width: 2.2em;
-    padding: 0 4px;
-    border-radius: 3px;
-    background: #333;
-    color: white;
-    font-weight: bold;
-    text-align: center;
+  display: inline-block;
+  min-width: 2.2em;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #333;
+  color: white;
+  font-weight: bold;
+  text-align: center;
 }

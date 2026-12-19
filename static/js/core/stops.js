@@ -23,12 +23,6 @@ import { ENTRY_EXIT_CHOICES } from "../engine/calcInput.js"
 // The element a collection is known by.
 export const stopElement = (collection) => collection.platform ?? collection.stop ?? null
 
-// "type,id" of that element: what drafts and the undo history keep.
-export const stopKey = (collection) => {
-    const element = stopElement(collection)
-    return element ? `${element.type},${element.id}` : null
-}
-
 // The keys of all elements of a collection: the platform's, the stop position's.
 export const stopKeys = (collection) => [collection.platform, collection.stop].filter(Boolean).map((element) => `${element.type},${element.id}`)
 
@@ -148,4 +142,16 @@ export const entryExitInEffect = (collection, routeMembers) => {
     if (roles.length === 0 || roles.some((match) => !match)) return null
     const choices = new Set(roles.map((match) => (match[2] ? match[2].slice(1) : "entry_and_exit")))
     return choices.size === 1 ? [...choices][0] : null
+}
+
+// --- the vehicle ---
+
+// The vehicles there are stop pins for.
+export const STOP_KINDS = ["bus", "trolleybus", "tram"]
+
+// The vehicle that the stops of a route show, by its tags (route=bus,
+// trolleybus or tram): one of STOP_KINDS, and a bus for any other or none.
+export const stopKindOf = (tags) => {
+    const vehicle = tags?.[tags.type]
+    return STOP_KINDS.includes(vehicle) ? vehicle : "bus"
 }

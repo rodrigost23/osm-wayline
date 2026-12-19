@@ -1,11 +1,9 @@
 # The engine
 
-Everything that is not user interface is in [static/js/engine](../static/js/engine): about 4,000
-lines of JavaScript modules, under 50 kB compressed, and 30 kB more for the outlines of the
-places that drive on the left. The original's scientific dependencies
-(scikit-learn, SciPy, NumPy, networkx, rapidfuzz, rtree) are replaced by small implementations
-of the few operations that were used: nearest-neighbour search, assignment, connected components
-and fuzzy name matching.
+Everything that is not user interface is in [static/js/engine](../static/js/engine): about 6,000
+lines of JavaScript modules, about 85 kB compressed, and 30 kB more for the outlines of the
+places that drive on the left. It has no dependencies: nearest-neighbour search, assignment,
+connected components and fuzzy name matching are small implementations of its own.
 
 The route search runs in a worker of its own ([routeWorker.js](../static/js/routeWorker.js)). The
 page's **Cancel** button stops it by ending that worker. On a selection of ways that is too
@@ -58,11 +56,6 @@ be used on their own too: [route.js](../static/js/engine/route.js) is the path s
 osmChange.
 
 ## Where the rules are written down
-
-The engine follows the structure of the original's Python code (commit `646f9d5`): `overpass.js`,
-`route.js`, `relationBuilder.js`, `warnings.js` and `stops.js` correspond to `overpass.py`,
-`cython_lib/route.py`, `relation_builder.py`, `route_warnings.py` and
-`bus_collection_builder.py`, and `engine.js` to `main.py`.
 
 What the engine does in each case, and why, is described in comments next to the code that does
 it:
@@ -122,7 +115,8 @@ relation works like this
    download. So do the relation's own stops and platforms, as with Overpass
    ([memberStops.js](../static/js/engine/memberStops.js)).
 2. Three SQL queries ask Postpass for ids only: the ways a bus or tram can use, the objects that
-   may be stops or platforms, and the stop areas they belong to.
+   may be stops or platforms, and the stop areas they belong to. For a bus route a fourth asks
+   for the turn restrictions of those ways.
 3. Those ways, nodes and relations are downloaded from the OpenStreetMap API in batches of 500,
    four requests at a time. Deleted objects are dropped, and the same rules as for Overpass are
    applied to the current tags.

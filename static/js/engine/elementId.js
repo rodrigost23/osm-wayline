@@ -9,6 +9,9 @@ export const elementId = (value, extraNum = null, maxNum = null) => {
     return `${value}_${extraNum}_${maxNum}`
 }
 
+// The OSM id of a piece or a whole way, as a string: "123_2_5" -> "123".
+export const baseWayId = (id) => String(id).split("_")[0]
+
 // -> { id, extraNum, maxNum } with numbers, the last two null for a whole object
 export const splitElementId = (id) => {
     const split = String(id).split("_")

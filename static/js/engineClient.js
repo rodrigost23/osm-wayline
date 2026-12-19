@@ -1,9 +1,8 @@
-// Calls into the engine (static/js/engine), which runs in a worker. This
-// replaces the HTTP and WebSocket endpoints of the original server.
+// Calls into the engine (static/js/engine), which runs in a worker (worker.js).
 import { describeEngineError, describeEngineErrorHtml, escapeHtml } from "./core/text.js"
 
 // An error of the engine: { status, detail, code, element } (see describeError in engine.js).
-export class ApiError extends Error {
+class ApiError extends Error {
     constructor(status, detail, code = null, element = null) {
         super(detail)
         this.status = status

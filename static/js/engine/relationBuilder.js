@@ -8,8 +8,9 @@ import { elementId, splitElementId } from "./elementId.js"
 import { ApiError, AssertionError } from "./errors.js"
 import { haversineDistance, latLngKey } from "./geo.js"
 import { KIND_ALL_PIECES, relationKind, relationLabel, relationTags, updateMembers } from "./parentRelations.js"
-import { bestOf, isStopRole } from "./stops.js"
+import { bestOf, isStopRole, typedId } from "./stops.js"
 import { applyTagChanges } from "./tags.js"
+import { WAY_ROLES } from "./turnPoints.js"
 import { buildXml } from "./xml.js"
 
 // members: [{ id, type, role }]
@@ -27,19 +28,17 @@ const drivesFirstWayAgain = (route) => {
     return route.ways.length > 1 && first.way.id === last.way.id && first.reversed_latLngs === last.reversed_latLngs
 }
 
-const typedKey = (element) => `${element.type}/${element.id}`
-
 // The typed keys of the stop position and the platform of a route's stop as
 // they were given to calc_route (collections): the route leaves out a stop
 // position that it does not pass over, but the relation may list it.
 const givenStopKeys = (collections) => (collection) => {
-    const best = typedKey(bestOf(collection))
-    const given = collections.findLast((c) => typedKey(bestOf(c)) === best) ?? collection
-    return new Set([collection.stop, collection.platform, given.stop, given.platform].filter(Boolean).map(typedKey))
+    const best = typedId(bestOf(collection))
+    const given = collections.findLast((c) => typedId(bestOf(c)) === best) ?? collection
+    return new Set([collection.stop, collection.platform, given.stop, given.platform].filter(Boolean).map(typedId))
 }
 
 // The relation's stop positions and platforms, by their roles: typed keys.
-const listedStops = (relationMembers) => relationMembers.filter((m) => isStopRole(m.role)).map(typedKey)
+const listedStops = (relationMembers) => relationMembers.filter((m) => isStopRole(m.role)).map(typedId)
 
 // Which stop of a roundtrip is listed at both ends: "first" (also at the end),
 // "last" (also at the start) or null (every stop once). Only when something
@@ -57,8 +56,8 @@ const repeatedStop = (route, relationMembers, firstWayStopIds, collections) => {
     // are of the same stop (a stop position and a platform of one pair count
     // as one stop), something of that stop is listed twice, there is another
     // stop between, and that stop is still at an end of the route. A relation
-    // that the original application gave its last stop at the start as well
-    // looks the same and keeps it: the member list cannot say which it is.
+    // that was given its last stop at the start as well looks the same and
+    // keeps it: the member list cannot say which it is.
     // A path that drives its first way again does say: it passes the first
     // stop at both ends, so there only the first stop can be listed twice.
     const again = drivesFirstWayAgain(route)
@@ -89,7 +88,7 @@ const repeatedStop = (route, relationMembers, firstWayStopIds, collections) => {
     // the route starts and ends.
     if (again) {
         // by type and id: a node and a way can have the same number
-        const onFirstWay = stops.filter((collection) => firstWayStopIds.has(typedKey(bestOf(collection))))
+        const onFirstWay = stops.filter((collection) => firstWayStopIds.has(typedId(bestOf(collection))))
         if (onFirstWay.length === 1 && onFirstWay[0] === stops[0]) return "first"
     }
     return null
@@ -124,7 +123,7 @@ const CHOICE_SUFFIXES = { entry_and_exit: "", entry_only: "_entry_only", exit_on
 // them), which only roundtrips look at;
 // collections, the stops as they were given to calc_route.
 export const buildMembers = (route, relationMembers, { firstWayStopIds = new Set(), collections = [] } = {}) => {
-    const existing = new Map(relationMembers.map((m) => [typedKey(m), m]))
+    const existing = new Map(relationMembers.map((m) => [typedId(m), m]))
     const roundtrip = isRoundtrip(route)
     const keysOf = givenStopKeys(collections)
 
@@ -137,15 +136,15 @@ export const buildMembers = (route, relationMembers, { firstWayStopIds = new Set
     // same for the last. Where either is is not known: not one stop.
     const positions = new Map()
     for (const collection of collections)
-        for (const element of [collection.stop, collection.platform]) if (element?.latLng) positions.set(typedKey(element), element.latLng)
+        for (const element of [collection.stop, collection.platform]) if (element?.latLng) positions.set(typedId(element), element.latLng)
     const kindOf = (member) => (member.role.startsWith("stop") ? "stop" : "platform")
     const listed = relationMembers.filter((m) => isStopRole(m.role))
     const endOf = (outer, inner, suffix) => {
-        const keys = new Set(outer ? [typedKey(outer)] : [])
+        const keys = new Set(outer ? [typedId(outer)] : [])
         if (!outer || !inner || kindOf(outer) === kindOf(inner)) return keys
         if (outer.role !== kindOf(outer) + suffix || inner.role !== kindOf(inner) + suffix) return keys
-        const [a, b] = [positions.get(typedKey(outer)), positions.get(typedKey(inner))]
-        if (a && b && haversineDistance(a, b) <= BUS_COLLECTION_SEARCH_AREA) keys.add(typedKey(inner))
+        const [a, b] = [positions.get(typedId(outer)), positions.get(typedId(inner))]
+        if (a && b && haversineDistance(a, b) <= BUS_COLLECTION_SEARCH_AREA) keys.add(typedId(inner))
         return keys
     }
     const loadedFirst = endOf(listed[0], listed[1], "_entry_only")
@@ -155,7 +154,7 @@ export const buildMembers = (route, relationMembers, { firstWayStopIds = new Set
     // the roles of every listing of an element as a stop position, or as a
     // platform, in the relation's order
     const listedRoles = new Map()
-    const listingsKey = (kind, element) => `${kind} ${typedKey(element)}`
+    const listingsKey = (kind, element) => `${kind} ${typedId(element)}`
     for (const member of listed) {
         const key = listingsKey(kindOf(member), member)
         listedRoles.set(key, [...(listedRoles.get(key) ?? []), member.role])
@@ -205,7 +204,7 @@ export const buildMembers = (route, relationMembers, { firstWayStopIds = new Set
     // the ways as they are uploaded (see cutWays.js)
     for (const wayId of cutMemberIds(route.ways)) {
         const member = existing.get(`way/${wayId}`)
-        const role = member && !["route", "forward", "backward"].includes(member.role) ? member.role : ""
+        const role = member && !WAY_ROLES.includes(member.role) ? member.role : ""
         members.push({ id: wayId, type: "way", role: role })
     }
 
@@ -237,7 +236,7 @@ export const keepHiddenMembers = (members, relationMembers, isHidden) => {
     let previous = null
     for (const [index, member] of members.entries()) {
         const isPiece = member.type === "way" && splitElementId(member.id).extraNum !== null
-        const key = member.type === "way" ? `way/${splitElementId(member.id).id}` : typedKey(member)
+        const key = member.type === "way" ? `way/${splitElementId(member.id).id}` : typedId(member)
         // the same piece again directly after itself: the route turned round
         if (isPiece && previous?.isPiece && previous.key === key && member.id !== members[index - 1].id) {
             ends.set(previous.occurrence, index)
@@ -254,7 +253,7 @@ export const keepHiddenMembers = (members, relationMembers, isHidden) => {
     const seen = new Map()
     const before = [] // the occurrences of the members before, not hidden
     for (const member of relationMembers) {
-        const key = typedKey(member)
+        const key = typedId(member)
         const n = seen.get(key) ?? 0
         seen.set(key, n + 1)
         if (!isHidden(member)) {
@@ -388,20 +387,13 @@ const updateRelationsAfterSplit = (ignoreRelationId, splitWays, parents, piecesB
 // before meets the way; end with the piece that ends where the member after
 // meets it; start with the piece that has the junction with the member before
 // inside it; end with the piece that has the junction with the member after
-// inside it; else the first piece first. Before the pieces were joined
-// (https://github.com/watmildon/humPTy-osm/issues/14) the rule was the first
-// two steps alone, each tried only without a member before it, then the
-// first piece. This gives the same whenever every junction is a cut (as with
-// the editor's pieces) and the member before, if there is one, ends on the
-// way. Where the member before does not end on the way, the old rule took the
-// first piece; this one goes on to the member after.
+// inside it; else the first piece first.
 // pieceNodes: the node ids of the way's pieces, in order. -> an index into them
 export const ringStart = (pieceNodes, beforeWay, afterWay) => {
-    const touches = (way, nodeId) => hasEndNode(way, nodeId)
-    const inside = (way) => (nodes) => nodes.slice(1, -1).some((nodeId) => touches(way, nodeId))
+    const inside = (way) => (nodes) => nodes.slice(1, -1).some((nodeId) => hasEndNode(way, nodeId))
     const rules = [
-        [beforeWay, (nodes) => touches(beforeWay, nodes[0]), 0],
-        [afterWay, (nodes) => touches(afterWay, nodes.at(-1)), 1],
+        [beforeWay, (nodes) => hasEndNode(beforeWay, nodes[0]), 0],
+        [afterWay, (nodes) => hasEndNode(afterWay, nodes.at(-1)), 1],
         [beforeWay, beforeWay && inside(beforeWay), 0],
         [afterWay, afterWay && inside(afterWay), 1],
     ]
@@ -411,13 +403,6 @@ export const ringStart = (pieceNodes, beforeWay, afterWay) => {
         if (found >= 0) return (found + after) % pieceNodes.length
     }
     return 0
-}
-
-// The OSM ways a route splits, as cutWays.js cuts them. -> { splitWays: Set of
-// OSM way ids, piecesByWay: Map of OSM way id -> Map of piece number -> piece id }
-export const findSplitWays = (route) => {
-    const { splitWays, piecesByWay } = cutForUpload(route)
-    return { splitWays, piecesByWay }
 }
 
 // Does the route split any OSM way? Its member list says: it names the pieces.
@@ -434,8 +419,10 @@ export const splitRelationProblems = (relationId, route, parents) => {
     return updateRelationsAfterSplit(relationId, splitWayIds, structuredClone(parents), piecesByWay, pieces, new Map(), new Map()).problems
 }
 
-// Builds the osmChange document for a route with members (see api.js).
-// source: Overpass or Postpass, for the relations of ways that are split.
+// Builds the osmChange document for a route with members (see
+// download_osm_change and upload_osm in engine.js). forUpload: for uploading,
+// with the changeset placeholder in it; otherwise for exporting, laid out to
+// be read. source: Overpass or Postpass, for the relations of ways that are split.
 // baseVersion: the version of the relation that the route was made from, or
 // null to take the relation as it is now.
 //
@@ -444,13 +431,13 @@ export const splitRelationProblems = (relationId, route, parents) => {
 // so the change is refused: for the relation, and for each way that is split.
 //
 // The other relations of split ways that this editor does not update (see
-// parentRelations.js) are left out of the change; with refuseUnsupported
-// (for uploading) the change is refused instead.
+// parentRelations.js) are left out of the change; for uploading
+// the change is refused instead.
 //
 // The ways are cut as cutWays.js says, worked out again from the route's path:
 // the member list must list the ways of the path exactly as the cut gives
 // them, in order, or nothing is built.
-export const buildOsmChange = async (relationId, route, includeChangesetId, source, osm, baseVersion = null, refuseUnsupported = false) => {
+export const buildOsmChange = async (relationId, route, forUpload, source, osm, baseVersion = null) => {
     const { splitWays, piecesByWay, pieces, pieceOf } = cutForUpload(route)
     // The way members of the ways on the path, and any piece, must be what the
     // cut gives for the path, in that order; the relation's other ways (those
@@ -477,8 +464,8 @@ export const buildOsmChange = async (relationId, route, includeChangesetId, sour
         }
     }
     // the pieces the members name first, then the others in the order of the
-    // editor pieces they hold, then any left: where nothing is joined, the
-    // numbering of the editor pieces as they were uploaded before
+    // editor pieces they hold, then any left: where nothing is joined, that
+    // is the numbering of the editor pieces
     for (const member of route.members) if (member.type === "way" && pieces.has(String(member.id))) give(String(member.id))
     for (const way of route.extraWaysToUpdate ?? []) if (pieceOf.has(String(way.id))) give(pieceOf.get(String(way.id)))
     for (const pieceId of pieces.keys()) give(pieceId)
@@ -505,7 +492,7 @@ export const buildOsmChange = async (relationId, route, includeChangesetId, sour
         // the split ways as they are on OpenStreetMap now
         for (const wayData of ways) {
             const wayId = Number(wayData["@id"])
-            stripMetadata(wayData, includeChangesetId)
+            stripMetadata(wayData, forUpload)
 
             // The pieces are of the way as it was downloaded. They replace
             // its nodes, so it must still have those nodes, in that order.
@@ -533,7 +520,7 @@ export const buildOsmChange = async (relationId, route, includeChangesetId, sour
         // the other relations these ways are members of
         const parents = structuredClone(await parentsPromise)
         const updated = updateRelationsAfterSplit(relationId, splitWayIds, parents, piecesByWay, pieces, uniqueIds, nativeIds)
-        if (refuseUnsupported && updated.problems.length > 0) {
+        if (forUpload && updated.problems.length > 0) {
             const labels = updated.problems.map(({ relation, tags }) => relationLabel(relation, tags))
             throw new ApiError(
                 409,
@@ -543,7 +530,7 @@ export const buildOsmChange = async (relationId, route, includeChangesetId, sour
             )
         }
         for (const parent of updated.relations) {
-            stripMetadata(parent, includeChangesetId)
+            stripMetadata(parent, forUpload)
             change.osmChange.modify.relation.push(parent)
         }
     }
@@ -557,7 +544,7 @@ export const buildOsmChange = async (relationId, route, includeChangesetId, sour
             ERROR_RELATION_CONFLICT,
             { type: "relation", id: Number(relationId) },
         )
-    stripMetadata(relationData, includeChangesetId)
+    stripMetadata(relationData, forUpload)
     relationData.member = route.members.map((member) => ({
         "@type": member.type,
         // a piece of a way gets the id given to it above; other members keep theirs
@@ -571,5 +558,5 @@ export const buildOsmChange = async (relationId, route, includeChangesetId, sour
     relationData.tag = Object.entries(tags).map(([k, v]) => ({ "@k": k, "@v": v }))
     change.osmChange.modify.relation.push(relationData)
 
-    return buildXml(change, { pretty: !includeChangesetId })
+    return buildXml(change, { pretty: !forUpload })
 }

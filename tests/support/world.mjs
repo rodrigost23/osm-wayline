@@ -23,12 +23,36 @@
 // type=restriction with a road among its members. The engine filters what it
 // is given again, as it does with the real server's answers.
 //   await engine.call("configure", { usePostpass: true, postpassUrl: POSTPASS_URL })
+//
+// It also has what the tests build their maps with (at, ROAD, PLATFORM),
+// run them with (SOURCES) and read routes with (wayIds, memberList, codes).
 import { buildXml } from "../../static/js/engine/xml.js"
 
 const OSM = "https://api.openstreetmap.org/api"
 export const POSTPASS_URL = "https://postpass.example/api/interpreter"
 
 export const ROUTE_TAGS = { type: "route", route: "bus", "public_transport:version": "2", name: "Bus 1", ref: "1" }
+
+// A place on a map, so many steps east and north of a corner in Seattle.
+export const LAT = 47.605
+export const LON = -122.335
+export const STEP = 0.0012 // about 90 m east, 130 m north
+export const at = (east, north = 0) => [LAT + north * STEP, LON + east * STEP]
+
+export const ROAD = { highway: "residential" }
+export const PLATFORM = (name) => ({ highway: "bus_stop", public_transport: "platform", name })
+
+// The download sources, to run a test with each: [name, configuration].
+export const SOURCES = [
+    ["Overpass", {}],
+    ["Postpass", { usePostpass: true, postpassUrl: POSTPASS_URL }],
+]
+
+// What a calculated route is made of: its way ids, its members as
+// "type/id:role", and the codes of its warnings.
+export const wayIds = (route) => route.ways.map((w) => w.way.id)
+export const memberList = (route) => route.members.map((m) => `${m.type}/${m.id}:${m.role}`)
+export const codes = (route) => route.warnings.map((w) => w.code)
 
 const inBox = ([lat, lon], [minlat, minlon, maxlat, maxlon]) => minlat <= lat && lat <= maxlat && minlon <= lon && lon <= maxlon
 

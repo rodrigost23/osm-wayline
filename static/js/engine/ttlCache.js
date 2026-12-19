@@ -1,11 +1,15 @@
 // Minimal TTL cache for async functions. Values are cached once they resolve;
 // the key is built by the caller.
 export class TtlCache {
-    constructor({ maxsize, ttl, now = () => performance.now() / 1000 }) {
+    constructor({ maxsize, ttl }) {
         this.maxsize = maxsize
         this.ttl = ttl
-        this.now = now
         this.entries = new Map()
+    }
+
+    // in seconds
+    now() {
+        return performance.now() / 1000
     }
 
     async get(key, compute) {

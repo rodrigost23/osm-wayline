@@ -3,21 +3,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import { KEY_PREFIX } from "../static/js/core/storageKeys.js"
-
-// A Storage backed by a Map.
-const fakeStorage = (entries = {}) => {
-    const map = new Map(Object.entries(entries))
-    return {
-        map,
-        get length() {
-            return map.size
-        },
-        key: (i) => [...map.keys()][i] ?? null,
-        getItem: (key) => (map.has(key) ? map.get(key) : null),
-        setItem: (key, value) => void map.set(key, String(value)),
-        removeItem: (key) => void map.delete(key),
-    }
-}
+import { fakeStorage } from "./support/storage.mjs"
 
 const storage = fakeStorage()
 globalThis.sessionStorage = storage

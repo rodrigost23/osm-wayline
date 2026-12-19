@@ -13,7 +13,7 @@
 // An answer for a relation that has been closed in the meantime is dropped
 // (see "epoch" in session.js).
 //
-// call(method, model) -> promise: runs an engine method (see api.js).
+// call(method, model) -> promise: runs an engine method (see engineClient.js).
 // schedule(fn, milliseconds): as setTimeout.
 // onBusy(busy): called when downloads start, and when none is left.
 // onError(error): called for each failed download, before it is tried again.
@@ -166,8 +166,6 @@ export const createDownloadQueue = ({ session, call, schedule = (fn, ms) => setT
     session.on("clear", followSession)
 
     return {
-        request,
-
         // Downloads the map that is loaded again, keeping the user's changes.
         // Resolves to true when the session has the new data, to false when
         // the relation was closed in the meantime; rejects when it failed.

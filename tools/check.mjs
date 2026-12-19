@@ -4,9 +4,11 @@
 //
 //   node tools/check.mjs
 //
-// 1. Every script parses.
-// 2. Every import names a file that exists and, for named imports, something
-//    that file exports.
+// 1. Every script parses: the page's (config.js and static/js), the tools and
+//    the tests, but not the git-ignored tests/out and tests/fixtures.
+// 2. Every import of the page's scripts names a file that exists and, for
+//    named imports, something that file exports. The imports of the tools and
+//    tests are not checked.
 // 3. The layers hold: the engine imports nothing outside itself, core imports
 //    only core and the engine, and every module of both loads under Node.
 // 4. No import cycles.
@@ -21,11 +23,14 @@ const rel = (path) => relative(ROOT, path).replaceAll("\\", "/")
 // libraries that are copied in as they are
 const VENDORED = (path) => path.includes(".min.") || rel(path).startsWith("static/maplibre/") || rel(path).startsWith("static/rbush/")
 
+// recordings and test output, which are not in the repository (see .gitignore)
+const IGNORED = (path) => rel(path).startsWith("tests/out/") || rel(path).startsWith("tests/fixtures/")
+
 const scripts = (dir, extensions) =>
     readdirSync(join(ROOT, dir), { recursive: true, withFileTypes: true })
         .filter((entry) => entry.isFile() && extensions.some((extension) => entry.name.endsWith(extension)))
         .map((entry) => join(entry.parentPath, entry.name))
-        .filter((path) => !VENDORED(path))
+        .filter((path) => !VENDORED(path) && !IGNORED(path))
         .sort()
 
 const pageModules = [join(ROOT, "config.js"), ...scripts("static/js", [".js"])]

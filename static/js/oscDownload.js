@@ -1,7 +1,7 @@
 // Downloading the change as an osmChange (.osc) file, to open in another
 // editor such as JOSM. The summary has a button for it, and so has the edit
 // view, where it works even when warnings keep the route from being uploaded.
-import { call, describeErrorHtml } from "./api.js"
+import { call, describeErrorHtml } from "./engineClient.js"
 import { showMessage } from "./messageBox.js"
 import { session } from "./session.js"
 

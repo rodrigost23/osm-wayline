@@ -26,7 +26,7 @@ const UNNAMED = { platform: "Unnamed platform", stop_position: "Unnamed stop pos
 
 // The name of a stop collection: the longer of the platform's and the stop
 // position's. Returns HTML.
-export const getBusCollectionName = (collection) => {
+export const stopNameHtml = (collection) => {
     const displayName = (stop) => (stop ? stop.name : "")
     const platformName = displayName(collection.platform)
     const stopName = displayName(collection.stop)
@@ -60,12 +60,15 @@ export const stopLabel = (collection) => {
     return name ? `stop ${name}` : "unnamed stop"
 }
 
+// The types of the objects of OpenStreetMap.
+const ELEMENT_TYPES = ["node", "way", "relation"]
+
 // The members of the relation that the editor did not load (the warning
 // members_not_loaded, see engine/codes.js), as a list of links to them on
 // OpenStreetMap with the role after each. Returns HTML.
 export const hiddenMembersHtml = (members) => {
     const items = (members ?? [])
-        .filter((m) => ["node", "way", "relation"].includes(m.type) && Number.isSafeInteger(m.id))
+        .filter((m) => ELEMENT_TYPES.includes(m.type) && Number.isSafeInteger(m.id))
         .map((m) => {
             const name = `${m.type}/${m.id}`
             const role = m.role ? escapeHtml(m.role) : "no role"
@@ -94,7 +97,7 @@ export const styleStopName = (name) =>
     name.replace(/^(?:\d+)|(?:\d+)$/, (match) =>
         match
             .split("")
-            .map((d) => `<span class="digit digit-${d}">${d}</span>`)
+            .map((d) => `<span class="digit">${d}</span>`)
             .join(""),
     )
 
@@ -110,9 +113,9 @@ const ERROR_ADVICE = {
     [ERROR_POSTPASS_UNAVAILABLE]: POSTPASS_ADVICE,
     [ERROR_POSTPASS_UNREACHABLE]: POSTPASS_ADVICE,
     [ERROR_AREA_TOO_LARGE]: "Zoom in and search again.",
-    [ERROR_WAY_CONFLICT]: 'Go back and click "Refresh map data", then check the route there.',
+    [ERROR_WAY_CONFLICT]: 'Go back and click "Refresh the map data", then check the route there.',
     [ERROR_RELATION_CONFLICT]:
-        'Uploading would replace what was changed there. Look at the relation on OpenStreetMap first. To go on with your route, go back and click "Refresh map data", then check the route there.',
+        'Uploading would replace what was changed there. Look at the relation on OpenStreetMap first. To go on with your route, go back and click "Refresh the map data", then check the route there.',
 }
 
 // An error of the engine ({ status, detail, code }) as text for the user.
@@ -124,7 +127,6 @@ export const describeEngineError = ({ status, detail, code }) => {
 // The same as HTML. An error about one object of OpenStreetMap (element:
 // { type, id }) gets a link to that object's history there, to see who
 // changed it and what.
-const ELEMENT_TYPES = ["node", "way", "relation"]
 export const describeEngineErrorHtml = (error) => {
     const text = escapeHtml(describeEngineError(error))
     const { type, id } = error.element ?? {}
@@ -138,7 +140,7 @@ export const describeEngineErrorHtml = (error) => {
 export const formatSavedAt = (savedAt) => new Date(savedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
 
 // Data older than this many minutes gets a warning.
-export const STALE_DATA_MINUTES = 30
+const STALE_DATA_MINUTES = 30
 
 // How old the downloaded data is, for the banner in the editor: { text, stale },
 // or null when the age is not known. data: a result of the engine's query;

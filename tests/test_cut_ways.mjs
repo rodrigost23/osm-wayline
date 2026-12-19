@@ -8,8 +8,8 @@ import { cutForUpload, cutMemberIds } from "../static/js/engine/cutWays.js"
 import { createEngine } from "../static/js/engine/engine.js"
 import { ringStart } from "../static/js/engine/relationBuilder.js"
 import { parseXml } from "../static/js/engine/xml.js"
-import { calcInput } from "./parity/scenarios.mjs"
-import { ROUTE_TAGS, makeWorld } from "./support/world.mjs"
+import { calcInput } from "./support/calcInput.mjs"
+import { PLATFORM, ROAD, ROUTE_TAGS, at, makeWorld, memberList, wayIds } from "./support/world.mjs"
 
 // ---------- the rule, on piece numbers ----------
 
@@ -169,13 +169,6 @@ test("another route entering a roundabout between two cuts and leaving at one en
 // A main street, way 20, east along nodes 1-7, about 90 m apart; a side street
 // north from each of nodes 2-6 (ways 32-36, to nodes 42-46) cuts it into six
 // pieces in the editor. Platforms on the south side.
-const LAT = 47.605
-const LON = -122.335
-const STEP = 0.0012
-const at = (east, north = 0) => [LAT + north * STEP, LON + east * STEP]
-const ROAD = { highway: "residential" }
-const PLATFORM = (name) => ({ highway: "bus_stop", public_transport: "platform", name })
-
 const mainStreet = ({ members, ways = {}, nodes = {}, nodeTags = {}, relations = {} }) => {
     const definition = {
         nodes: { ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((n) => [n, at(n - 1)])), ...Object.fromEntries([2, 3, 4, 5, 6].map((n) => [40 + n, at(n - 1, 1)])), 101: at(0.5, -0.1), 102: at(1.5, -0.1), ...nodes },
@@ -197,8 +190,6 @@ const load = async (definition) => {
     return { world, engine, query }
 }
 
-const wayIds = (route) => route.ways.map((w) => w.way.id)
-const memberList = (route) => route.members.map((m) => `${m.type}/${m.id}:${m.role}`)
 const changeOf = async (engine, route, query) => {
     const osc = await engine.call("download_osm_change", { relationId: 1, route, tags: query.tags })
     return { osc, change: parseXml(osc, { forceList: ["way", "relation", "member", "nd", "tag"] }).osmChange }

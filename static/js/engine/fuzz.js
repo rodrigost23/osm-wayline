@@ -4,7 +4,7 @@
 // strings are compared by character, not by UTF-16 unit
 const chars = (s) => Array.from(s)
 const tokens = (s) => s.split(/\s+/).filter(Boolean)
-const sortedJoin = (words) => [...words].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).join(" ")
+const sortedJoin = (words) => [...words].sort().join(" ")
 
 const lcsLength = (s1, s2) => {
     if (s1.length < s2.length) [s1, s2] = [s2, s1]
@@ -27,9 +27,9 @@ export const ratio = (s1, s2) => {
     return normDistance(indelDistance(a, b), a.length + b.length)
 }
 
-export const tokenSortRatio = (s1, s2) => ratio(sortedJoin(tokens(s1)), sortedJoin(tokens(s2)))
+const tokenSortRatio = (s1, s2) => ratio(sortedJoin(tokens(s1)), sortedJoin(tokens(s2)))
 
-export const tokenSetRatio = (s1, s2) => {
+const tokenSetRatio = (s1, s2) => {
     const tokensA = new Set(tokens(s1))
     const tokensB = new Set(tokens(s2))
     if (tokensA.size === 0 || tokensB.size === 0) return 0

@@ -7,21 +7,7 @@ import { test } from "node:test"
 
 import { readStartParams } from "../static/js/core/startParams.js"
 import { clampStep, markSeen, opensOnLoad, readSeen, TUTORIAL_SEEN_KEY } from "../static/js/core/tutorial.js"
-
-// a Storage backed by a Map
-const fakeStorage = (entries = {}) => {
-    const map = new Map(Object.entries(entries))
-    return {
-        map,
-        get length() {
-            return map.size
-        },
-        key: (i) => [...map.keys()][i] ?? null,
-        getItem: (key) => (map.has(key) ? map.get(key) : null),
-        setItem: (key, value) => void map.set(key, String(value)),
-        removeItem: (key) => void map.delete(key),
-    }
-}
+import { fakeStorage } from "./support/storage.mjs"
 
 // a Storage whose every method throws, as when the browser turns storage off
 const brokenStorage = () => {

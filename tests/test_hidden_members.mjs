@@ -9,8 +9,8 @@ import { memberStopKind } from "../static/js/engine/memberStops.js"
 import { buildMembers, keepHiddenMembers } from "../static/js/engine/relationBuilder.js"
 import { buildStopCollections, stopFromData } from "../static/js/engine/stops.js"
 import { parseXml } from "../static/js/engine/xml.js"
-import { calcInput } from "./parity/scenarios.mjs"
-import { POSTPASS_URL, ROUTE_TAGS, makeWorld } from "./support/world.mjs"
+import { calcInput } from "./support/calcInput.mjs"
+import { PLATFORM, ROAD, ROUTE_TAGS, SOURCES, at, codes, makeWorld, memberList } from "./support/world.mjs"
 
 // A street running east along nodes 1-6, with a side street north from node
 // 5, and two footpaths that are members of the relation but no roads.
@@ -19,11 +19,6 @@ import { POSTPASS_URL, ROUTE_TAGS, makeWorld } from "./support/world.mjs"
 //                                  9
 //                                  |
 //   1 - 2 - 3 - 4 - 5 - 6
-const LAT = 47.605
-const LON = -122.335
-const STEP = 0.0012
-const at = (east, north = 0) => [LAT + north * STEP, LON + east * STEP]
-
 const NODES = {
     1: at(0),
     2: at(1),
@@ -43,9 +38,7 @@ const NODES = {
     103: at(5, -0.1),
     401: at(40, -0.1), // far beyond the downloaded area
 }
-const PLATFORM = (name) => ({ highway: "bus_stop", public_transport: "platform", name })
 const NODE_TAGS = { 101: PLATFORM("First"), 201: { highway: "bus_stop" }, 102: PLATFORM("Second"), 103: PLATFORM("Third"), 401: PLATFORM("Far") }
-const ROAD = { highway: "residential" }
 const FOOTWAY = { highway: "footway" }
 
 const MEMBERS = [
@@ -74,11 +67,6 @@ const street = ({ members = MEMBERS, ways = {} } = {}) => ({
     relations: { 1: { tags: ROUTE_TAGS, members } },
 })
 
-const SOURCES = [
-    ["Overpass", {}],
-    ["Postpass", { usePostpass: true, postpassUrl: POSTPASS_URL }],
-]
-
 const load = async (definition, settings = {}, transport = null) => {
     const world = makeWorld(definition)
     const engine = createEngine({ transport: transport ?? world.transport })
@@ -88,8 +76,6 @@ const load = async (definition, settings = {}, transport = null) => {
 }
 
 const keyOf = (element) => `${element.type}/${element.id}`
-const memberList = (route) => route.members.map((m) => `${m.type}/${m.id}:${m.role}`)
-const codes = (route) => route.warnings.map((w) => w.code)
 const collectionWith = (query, key) => query.busStops.find((c) => [c.platform, c.stop].some((e) => e && keyOf(e) === key))
 
 // the query result with the stops of the given keys taken off the route
@@ -235,25 +221,6 @@ test("a stop of the relation outside the downloaded area is shown, is said to be
     const fixed = await engine.call("calc_route", calcInput(1, without(query, "node/401")))
     assert.ok(!memberList(fixed).some((m) => m.startsWith("node/401:")))
     assert.ok(!codes(fixed).includes("stops_far_away"))
-})
-
-test("without what was loaded, what is given counts as loaded, and the rest is kept", async () => {
-    const { engine, query } = await load(street())
-    const input = calcInput(1, without(query, "node/102"))
-
-    const withLoaded = await engine.call("calc_route", input)
-    assert.ok(!memberList(withLoaded).includes("node/102:platform"))
-
-    delete input.loaded
-    const route = await engine.call("calc_route", input)
-    // 102 was not given: it is kept as it is, where it is
-    assert.deepEqual(memberList(route).slice(0, 5), [
-        "node/101:platform_entry_only",
-        "node/201:platform",
-        "node/301:",
-        "node/102:platform",
-        "node/103:platform_exit_only",
-    ])
 })
 
 test("a failed read of the relation's stops fails the load", async () => {

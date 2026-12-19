@@ -1,6 +1,6 @@
 // Which of the loaded ways and stops are shown on the map. No DOM.
 import { stopElement, stopKeys } from "./stops.js"
-import { getBusCollectionName } from "./text.js"
+import { stopNameHtml } from "./text.js"
 
 // A stop that is not on the route is shown when it is this close to a way
 // that is.
@@ -87,7 +87,7 @@ export const visibleStops = (stops, isNearRoute) => {
         const latLng = placeOf(collection)
         if (!stop.member && !isNearRoute(latLng)) continue
 
-        shown.push({ index, latLng, member: stop.member, name: getBusCollectionName(collection) })
+        shown.push({ index, latLng, member: stop.member, name: stopNameHtml(collection) })
     }
 
     return shown

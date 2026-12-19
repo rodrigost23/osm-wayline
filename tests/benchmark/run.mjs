@@ -12,15 +12,15 @@
 // words of the summary mean, is in measure.mjs. To judge a change to the
 // search: "run" before and after it, then "compare" the two.
 //
-// When recording, Overpass endpoints are found as parity/scenarios.overpassUrls
-// says. They may be private and are never printed.
+// When recording, the Overpass endpoints are those that overpassUrls in
+// support/recordings.mjs gives. They may be private and are never printed.
 import { readFileSync, writeFileSync } from "node:fs"
 import { availableParallelism } from "node:os"
 import { pathToFileURL } from "node:url"
 import { Worker } from "node:worker_threads"
 import { createEngine } from "../../static/js/engine/engine.js"
 import { fetchTransport } from "../../static/js/engine/net.js"
-import { overpassUrls, recordTransport } from "../parity/scenarios.mjs"
+import { overpassUrls, recordTransport } from "../support/recordings.mjs"
 import { EXTRA_STEP_LIMIT, STEP_LIMIT } from "./measure.mjs"
 import { haveRecording, saveRecording } from "./recordings.mjs"
 import { RELATIONS } from "./relations.mjs"

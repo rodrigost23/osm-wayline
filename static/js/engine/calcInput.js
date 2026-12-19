@@ -1,5 +1,7 @@
 // Builds the input of calc_route from what query returned and what the user
 // chose since. The page, the tests and scripts all use this one function.
+import { baseWayId } from "./elementId.js"
+import { typedId } from "./stops.js"
 
 // What the user can choose for a stop, which overrides every other rule for
 // its role (relationBuilder.js, buildMembers): served both ways (the plain
@@ -9,10 +11,7 @@ export const ENTRY_EXIT_CHOICES = ["entry_and_exit", "entry_only", "exit_only"]
 
 // The base way of a piece id ("123_2_5" -> "123"), or null for a way that was
 // not cut into pieces.
-const pieceBase = (id) => {
-    const index = id.indexOf("_")
-    return index > 0 ? id.substring(0, index) : null
-}
+const pieceBase = (id) => (id.indexOf("_") > 0 ? baseWayId(id) : null)
 
 // ways: every loaded way, { id: way }, with `member` set for those on the route.
 // busStops: every loaded stop collection, with `member` set likewise, and
@@ -71,7 +70,7 @@ export const buildCalcInput = ({ relationId, ways, busStops, startWay, stopWay, 
         tags: tags,
         loaded: {
             ways: [...new Set(Object.keys(ways).map((id) => pieceBase(id) ?? id))],
-            stops: [...new Set(busStops.flatMap((c) => [c.platform, c.stop]).filter(Boolean).map((element) => `${element.type}/${element.id}`))],
+            stops: [...new Set(busStops.flatMap((c) => [c.platform, c.stop]).filter(Boolean).map(typedId))],
         },
         restrictions: restrictions.filter((restriction) => ways[restriction.from[0]]?.member || restriction.from[0] === startWay || restriction.from[0] === stopWay),
         turnNodes: [...turnNodes],

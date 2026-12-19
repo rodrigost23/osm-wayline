@@ -13,15 +13,6 @@ const backButton = modalElement.querySelector(".tutorial-back")
 const nextButton = modalElement.querySelector(".tutorial-next")
 const nextIcon = nextButton.querySelector(".ph")
 
-// Some browsers throw on the mere mention of localStorage when storage is blocked.
-const storage = () => {
-    try {
-        return window.localStorage
-    } catch {
-        return null
-    }
-}
-
 let current = 0
 let openedOnLoad = false
 
@@ -83,7 +74,7 @@ modalElement.addEventListener("keydown", (e) => {
 // that, the tutorial opens again on the next visit.
 modalElement.addEventListener("show.bs.modal", () => {
     showStep(0)
-    markSeen(storage())
+    markSeen(localStorage)
 })
 
 // Closed after it opened by itself: the focus goes back to the relation ID
@@ -97,12 +88,10 @@ modalElement.addEventListener("hidden.bs.modal", () => {
     if (!loadView.classList.contains("d-none") && !relationIdInput.disabled) relationIdInput.focus()
 })
 
-export const showTutorial = () => modal.show()
-
 // Opens the tutorial as the page loads, unless it should not (see opensOnLoad).
 // start: from readStartParams. loginReturn: from isLoginReturn in auth.js.
 export const showTutorialOnLoad = ({ start, loginReturn }) => {
-    if (!opensOnLoad({ seen: readSeen(storage()), start, loginReturn })) return
+    if (!opensOnLoad({ seen: readSeen(localStorage), start, loginReturn })) return
     openedOnLoad = true
     modal.show()
 }

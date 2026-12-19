@@ -9,8 +9,8 @@ import { angleBetweenWays, buildGraph, cannotBeat, searchRoute, selectBest, sele
 import { sortStopsOnPath } from "../static/js/engine/stopsOnPath.js"
 import { relationTurnNodes, withTurnNodes } from "../static/js/engine/turnPoints.js"
 import { parseXml } from "../static/js/engine/xml.js"
-import { calcInput } from "./parity/scenarios.mjs"
-import { ROUTE_TAGS, makeWorld } from "./support/world.mjs"
+import { calcInput } from "./support/calcInput.mjs"
+import { LAT, LON, PLATFORM, ROAD, ROUTE_TAGS, STEP, at, makeWorld, memberList, wayIds } from "./support/world.mjs"
 
 // A street running east along nodes 1-6, 100 m or so apart, with a side street
 // north from node 4 and another one south from node 3.
@@ -20,11 +20,6 @@ import { ROUTE_TAGS, makeWorld } from "./support/world.mjs"
 //   1 - 2 - 3 - 4 - 5 - 6
 //           |
 //           7
-const LAT = 47.605
-const LON = -122.335
-const STEP = 0.0012
-const at = (east, north = 0) => [LAT + north * STEP, LON + east * STEP]
-
 const NODES = {
     1: at(0),
     2: at(1),
@@ -39,9 +34,7 @@ const NODES = {
     102: at(4, -0.1),
     103: at(5, -0.1),
 }
-const PLATFORM = (name) => ({ highway: "bus_stop", public_transport: "platform", name })
 const STOPS = { 101: PLATFORM("First"), 102: PLATFORM("Second"), 103: PLATFORM("Third") }
-const ROAD = { highway: "residential" }
 
 const street = (overrides = {}) => ({
     nodes: NODES,
@@ -76,8 +69,6 @@ const load = async (definition) => {
     return { world, engine, query }
 }
 
-const wayIds = (route) => route.ways.map((w) => w.way.id)
-const memberList = (route) => route.members.map((m) => `${m.type}/${m.id}:${m.role}`)
 const messages = (route) => route.warnings.map((w) => w.message)
 
 test("loading cuts ways at intersections and finds the members", async () => {
@@ -952,7 +943,7 @@ test("a relation that changed on OpenStreetMap since it was loaded is a conflict
         assert.equal(error.status, 409)
         assert.deepEqual(error.element, { type: "relation", id: 1 })
         assert.ok(error.detail.includes("Relation 1 was modified") && error.detail.includes("version 3, now 4"), error.detail)
-        assert.ok(!error.detail.includes("Refresh map data"), error.detail)
+        assert.ok(!error.detail.includes("Refresh the map data"), error.detail)
     }
 
     // without a version to compare with, the relation is taken as it is now
@@ -1040,8 +1031,8 @@ const SOUTH_AT_BOTH_ENDS = [
 const EACH_ONCE = SOUTH_AT_BOTH_ENDS.slice(0, 4)
 
 test("a roundtrip relation that already lists a stop at both ends keeps it, right or wrong", async () => {
-    // North at both ends. That is also what the original application made of
-    // a route that starts at South (see upstream relation 2857), and the
+    // North at both ends, though the ways start at South. Relations like this
+    // exist in OpenStreetMap, some on purpose and some by mistake, and the
     // member list cannot tell the two apart: such a relation stays as it is,
     // and the editor no longer makes one.
     const { engine, query } = await load(square([["node", 103, "platform"], ...EACH_ONCE]))
@@ -1800,10 +1791,6 @@ test("without a turn-round point the route does not double back", async () => {
     assert.deepEqual(wayIds(route), ["10", "11", "12"])
     assert.deepEqual(route.warnings.find((w) => w.code === "ways_not_used").extra, ["13"])
     assert.deepEqual(route.warnings.find((w) => w.code === "stops_not_reached").extra, ["node/104"])
-
-    // nor for a caller that knows nothing of them
-    const { turnNodes, ...older } = calcInput(1, query)
-    assert.deepEqual(wayIds(await engine.call("calc_route", older)), ["10", "11", "12"])
 })
 
 test("a turn-round point the user marks lets the route double back", async () => {
@@ -2076,12 +2063,14 @@ test("choosing between two paths", () => {
     const path = (overrides) => ({ path: [1], visitedStops: new Map(), stopsCount: 0, almostStopsCount: 0, length: 100, completeLength: 100, angleSum: 0, ...overrides })
     const base = path({})
 
-    // covering more of the ways wins, whatever else
+    // covering more of the ways wins over a shorter, straighter path
     const moreComplete = path({ completeLength: 150, length: 400, angleSum: 300 })
     assert.equal(selectBest(base, moreComplete), moreComplete)
     assert.equal(selectBest(moreComplete, base), moreComplete)
 
-    // then more stops on the side of travel, then more stops at all
+    // more stops passed comes first, before the ways covered, and a stop on
+    // either side of the road counts the same there; of as many, more on the
+    // kerb side wins later, as worth a detour (below)
     const moreStops = path({ stopsCount: 1 })
     assert.equal(selectBest(base, moreStops), moreStops)
     const almost = path({ almostStopsCount: 1 })
@@ -2190,5 +2179,5 @@ test("a conflict says which error it is, and does not name the page's buttons", 
 
     assert.equal(error.code, "way_conflict")
     assert.equal(error.status, 409)
-    assert.ok(!error.detail.includes("Refresh map data"), error.detail)
+    assert.ok(!error.detail.includes("Refresh the map data"), error.detail)
 })

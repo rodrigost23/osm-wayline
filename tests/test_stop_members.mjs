@@ -13,7 +13,6 @@ import {
     setEntryExitChoices,
     setStopMembers,
     stopElement,
-    stopKey,
     stopKeys,
     stopMemberKeys,
 } from "../static/js/core/stops.js"
@@ -31,7 +30,6 @@ test("a collection is known by its platform, or by its stop position when there 
     assert.equal(stopElement(lonePosition), lonePosition.stop)
     assert.equal(stopElement(empty), null)
 
-    assert.deepEqual([pair, lonePlatform, lonePosition, empty].map(stopKey), ["way,1", "node,3", "node,4", null])
     assert.deepEqual([pair, lonePlatform, lonePosition, empty].map(isStopMember), [true, false, true, false])
 })
 
@@ -98,7 +96,7 @@ test("a stop position on the route stays on it when a download finds its platfor
     setStopMembers(again, keys)
 
     assert.equal(isStopMember(again[0]), true)
-    assert.equal(stopKey(again[0]), "way,9", "though it is now known by the platform")
+    assert.equal(stopElement(again[0]), again[0].platform, "though it is now known by the platform")
 })
 
 test("a pair on the route is followed by its platform when the stop position goes to another", () => {

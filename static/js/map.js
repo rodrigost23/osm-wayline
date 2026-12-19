@@ -23,18 +23,10 @@ const MAX_TILE_ZOOM = 19
 // "map=zoom/lat/lon" of where the map was last, so that it opens there again
 const VIEW_STORAGE_KEY = `${KEY_PREFIX}mapView`
 
-const readSavedView = () => {
-    try {
-        return localStorage.getItem(VIEW_STORAGE_KEY)
-    } catch {
-        return null
-    }
-}
-
 // the first visit, without a view in the address: Washington State
 const DEFAULT_VIEW = [47.3, -120.5, 7]
 
-const [defaultLat, defaultLng, defaultZoom] = initialMapView(window.location.hash, readSavedView(), DEFAULT_VIEW)
+const [defaultLat, defaultLng, defaultZoom] = initialMapView(window.location.hash, localStorage.getItem(VIEW_STORAGE_KEY), DEFAULT_VIEW)
 
 // --- base layers ---
 
@@ -76,13 +68,7 @@ const baseLayers = {
 }
 const DEFAULT_BASE_LAYER = "Route editing"
 
-const savedBaseLayer = (() => {
-    try {
-        return localStorage.getItem("baseLayer")
-    } catch {
-        return null
-    }
-})()
+const savedBaseLayer = localStorage.getItem("baseLayer")
 let selectedBaseLayer = savedBaseLayer in baseLayers ? savedBaseLayer : DEFAULT_BASE_LAYER
 
 // The sources and layers of the background carry this in front of their ids,
@@ -225,7 +211,7 @@ export const map = createMap({
             '<a href="https://pinhead.ink/" target="_blank" rel="noopener">Pinhead</a>',
         ],
     },
-    // a flat map with north up, as before
+    // a flat map with north up
     dragRotate: false,
     pitchWithRotate: false,
     touchPitch: false,
@@ -255,7 +241,7 @@ export const mapReady = new Promise((resolve) => map.once("load", resolve))
 
 const getOsmZoom = () => Math.round(map.getZoom() + OSM_ZOOM_OFFSET)
 
-export function getLocationHash() {
+function getLocationHash() {
     const center = map.getCenter()
     return `map=${getOsmZoom()}/${center.lat.toFixed(6)}/${center.lng.toFixed(6)}`
 }
@@ -463,7 +449,7 @@ map.addControl(control(osmButton), "top-right")
 
 // data download progress
 const downloadBar = createElementFromHTML(`
-    <div id="download-bar" class="maplibregl-ctrl maplibregl-ctrl-group download-bar d-none">
+    <div class="maplibregl-ctrl maplibregl-ctrl-group download-bar d-none">
         <p class="mb-0">Downloading map data...</p>
         <div class="progress" style="height:8px">
             <div class="progress-bar progress-bar-striped progress-bar-animated" style="width:100%"></div>

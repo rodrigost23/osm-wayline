@@ -1,4 +1,5 @@
-// Chrome or Edge on this computer, for the tools that make pictures.
+// Chrome or Edge on this computer, for the tools that make pictures and the
+// browser smoke test.
 // BROWSER_PATH names another one.
 import { existsSync } from "node:fs"
 

@@ -10,9 +10,9 @@ import { editRows, summaryRows, tagRows } from "../static/js/core/tagRows.js"
 import { createEngine } from "../static/js/engine/engine.js"
 import { applyTagChanges, effectiveTagChanges, isNeededTag, newKeyProblem, tagChangeProblem, tagValue } from "../static/js/engine/tags.js"
 import { parseXml } from "../static/js/engine/xml.js"
-import { calcInput } from "./parity/scenarios.mjs"
+import { calcInput } from "./support/calcInput.mjs"
 import { result } from "./support/session_data.mjs"
-import { ROUTE_TAGS, makeWorld } from "./support/world.mjs"
+import { PLATFORM, ROAD, ROUTE_TAGS, codes, makeWorld } from "./support/world.mjs"
 
 const TAGS = { ...ROUTE_TAGS, from: "A", to: "B" }
 
@@ -248,8 +248,6 @@ test("the route's number is shown without editing the tags, as the title has the
 
 // --- the change file ---
 
-const ROAD = { highway: "residential" }
-const PLATFORM = (name) => ({ highway: "bus_stop", public_transport: "platform", name })
 const load = async () => {
     const definition = {
         nodes: { 1: [47.605, -122.335], 2: [47.605, -122.334], 3: [47.605, -122.333], 101: [47.6049, -122.3349], 102: [47.6049, -122.3331] },
@@ -273,7 +271,6 @@ const load = async () => {
     session.load(await engine.call("query", { relationId: 1 }))
     return { relations: definition.relations, engine, session }
 }
-const codes = (route) => route.warnings.map((w) => w.code)
 const uploadedRelation = async (engine, route) => {
     const osc = parseXml(await engine.call("download_osm_change", { relationId: 1, route, relationVersion: 3 }), { forceList: ["tag", "member"] })
     const { relation } = osc.osmChange.modify

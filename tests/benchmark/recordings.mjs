@@ -1,11 +1,11 @@
 // The recordings of the routing benchmark: for each relation, what the engine
 // downloads to load it, as { request key: response text } (see
-// parity/scenarios.mjs). They are in tests/fixtures/benchmark, which is not in
+// support/recordings.mjs). They are in tests/fixtures/benchmark, which is not in
 // the repository: they are OpenStreetMap data, and large.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { gunzipSync, gzipSync } from "node:zlib"
-import { FIXTURES } from "../parity/scenarios.mjs"
+import { FIXTURES } from "../support/recordings.mjs"
 
 export const RECORDINGS = join(FIXTURES, "benchmark")
 

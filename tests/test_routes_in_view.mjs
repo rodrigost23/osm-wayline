@@ -7,11 +7,10 @@ import { createEngine } from "../static/js/engine/engine.js"
 import { buildRoutesInBoxQuery } from "../static/js/engine/overpass.js"
 import { ROUTES_LIMIT, buildRouteMastersSql, buildRoutesInBoxSql } from "../static/js/engine/postpass.js"
 import { checkedBox, summarizeRoutes } from "../static/js/engine/routesInBox.js"
-import { ROUTE_TAGS, makeWorld } from "./support/world.mjs"
+import { ROAD, ROUTE_TAGS, makeWorld } from "./support/world.mjs"
 
 // Two streets a long way apart: Bus 1 runs both ways on the western one, the
 // tram and an old-style bus route on the eastern one.
-const ROAD = { highway: "residential" }
 const PTV2 = { type: "route", "public_transport:version": "2" }
 const town = () => ({
     nodes: { 1: [47.6, -122.34], 2: [47.6, -122.33], 3: [47.6, -122.2], 4: [47.6, -122.19] },

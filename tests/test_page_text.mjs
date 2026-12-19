@@ -9,7 +9,7 @@ import {
     describeEngineError,
     describeEngineErrorHtml,
     escapeHtml,
-    getBusCollectionName,
+    stopNameHtml,
     hiddenMembersHtml,
     routeRefsHtml,
     stopLabel,
@@ -32,16 +32,16 @@ const named = (platformName, stopName) => ({
 })
 
 test("a stop is named after the longer of its two names, the platform's on a tie", () => {
-    assert.equal(getBusCollectionName(named("Main St", "Main Street")), "Main Street")
-    assert.equal(getBusCollectionName(named("Main Street", "Main St")), "Main Street")
-    assert.equal(getBusCollectionName(named("Bay A", "Bay B")), "Bay A")
-    assert.equal(getBusCollectionName(named(null, "Only a stop")), "Only a stop")
-    assert.equal(getBusCollectionName(named("Only a platform", null)), "Only a platform")
+    assert.equal(stopNameHtml(named("Main St", "Main Street")), "Main Street")
+    assert.equal(stopNameHtml(named("Main Street", "Main St")), "Main Street")
+    assert.equal(stopNameHtml(named("Bay A", "Bay B")), "Bay A")
+    assert.equal(stopNameHtml(named(null, "Only a stop")), "Only a stop")
+    assert.equal(stopNameHtml(named("Only a platform", null)), "Only a platform")
 })
 
 test("a stop without a name says so, in markup of the page's own", () => {
-    assert.equal(getBusCollectionName(named("", "")), "<i>Unnamed</i>")
-    assert.equal(getBusCollectionName(named(null, null)), "<i>Unnamed</i>")
+    assert.equal(stopNameHtml(named("", "")), "<i>Unnamed</i>")
+    assert.equal(stopNameHtml(named(null, null)), "<i>Unnamed</i>")
 })
 
 test("an unnamed stop says what it is, by the element it is known by", () => {
@@ -49,10 +49,10 @@ test("an unnamed stop says what it is, by the element it is known by", () => {
         platform: platform && { name: "", public_transport: platform },
         stop: stop && { name: "", public_transport: stop },
     })
-    assert.equal(getBusCollectionName(kind("platform", null)), "<i>Unnamed platform</i>")
-    assert.equal(getBusCollectionName(kind(null, "stop_position")), "<i>Unnamed stop position</i>")
-    assert.equal(getBusCollectionName(kind("platform", "stop_position")), "<i>Unnamed platform</i>")
-    assert.equal(getBusCollectionName(kind("<b>x</b>", null)), "<i>Unnamed</i>", "an unknown kind is not shown")
+    assert.equal(stopNameHtml(kind("platform", null)), "<i>Unnamed platform</i>")
+    assert.equal(stopNameHtml(kind(null, "stop_position")), "<i>Unnamed stop position</i>")
+    assert.equal(stopNameHtml(kind("platform", "stop_position")), "<i>Unnamed platform</i>")
+    assert.equal(stopNameHtml(kind("<b>x</b>", null)), "<i>Unnamed</i>", "an unknown kind is not shown")
 })
 
 test("a stop in the label of a change: by its name, or as an unnamed stop", () => {
@@ -138,16 +138,16 @@ test("a hostile route_ref comes out as text", () => {
 })
 
 test("a hostile stop name comes out as text", () => {
-    const html = getBusCollectionName(named(`<script>alert("x")</script>`, null))
+    const html = stopNameHtml(named(`<script>alert("x")</script>`, null))
     assert.equal(html, "&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;")
     assert.ok(!html.includes("<"))
 
     // a name that is the page's own placeholder is escaped like any other
-    assert.equal(getBusCollectionName(named("<i>Unnamed</i>", null)), "&lt;i&gt;Unnamed&lt;/i&gt;")
+    assert.equal(stopNameHtml(named("<i>Unnamed</i>", null)), "&lt;i&gt;Unnamed&lt;/i&gt;")
 })
 
 test("a stop number at the start or the end of a name is set in boxed digits", () => {
-    const digit = (d) => `<span class="digit digit-${d}">${d}</span>`
+    const digit = (d) => `<span class="digit">${d}</span>`
 
     assert.equal(styleStopName("12 Main St"), `${digit(1)}${digit(2)} Main St`)
     assert.equal(styleStopName("Main St 07"), `Main St ${digit(0)}${digit(7)}`)
@@ -159,8 +159,8 @@ test("a stop number at the start or the end of a name is set in boxed digits", (
 
 test("boxed digits do not undo the escaping of a name", () => {
     // "&#39;" ends in a digit-free ";" and "7&lt;8" starts with a digit
-    assert.equal(styleStopName(getBusCollectionName(named("7<8", null))), `<span class="digit digit-7">7</span>&lt;8`)
-    assert.equal(styleStopName(getBusCollectionName(named("Joe's", null))), "Joe&#39;s")
+    assert.equal(styleStopName(stopNameHtml(named("7<8", null))), `<span class="digit">7</span>&lt;8`)
+    assert.equal(styleStopName(stopNameHtml(named("Joe's", null))), "Joe&#39;s")
 })
 
 const NOW = Date.parse("2026-12-04T12:00:00Z")
@@ -210,17 +210,17 @@ test("an error of the engine is shown with what to do about it in this page", ()
 
     assert.equal(
         describeEngineError({ status: 409, detail: "Conflict: Relation 1 was modified.", code: "relation_conflict" }),
-        'Conflict: Relation 1 was modified. Uploading would replace what was changed there. Look at the relation on OpenStreetMap first. To go on with your route, go back and click "Refresh map data", then check the route there. (409)',
+        'Conflict: Relation 1 was modified. Uploading would replace what was changed there. Look at the relation on OpenStreetMap first. To go on with your route, go back and click "Refresh the map data", then check the route there. (409)',
     )
     assert.equal(
         describeEngineError({ status: 409, detail: "Conflict: Way 20 was modified on OpenStreetMap after it was downloaded.", code: "way_conflict" }),
-        'Conflict: Way 20 was modified on OpenStreetMap after it was downloaded. Go back and click "Refresh map data", then check the route there. (409)',
+        'Conflict: Way 20 was modified on OpenStreetMap after it was downloaded. Go back and click "Refresh the map data", then check the route there. (409)',
     )
 })
 
 test("an error about an object of OpenStreetMap links to that object's history", () => {
     const way = describeEngineErrorHtml({ status: 409, detail: "Conflict: Way 20 was modified.", code: "way_conflict", element: { type: "way", id: 20 } })
-    assert.ok(way.startsWith("Conflict: Way 20 was modified. Go back and click &quot;Refresh map data&quot;"), way)
+    assert.ok(way.startsWith("Conflict: Way 20 was modified. Go back and click &quot;Refresh the map data&quot;"), way)
     assert.ok(way.includes('<a href="https://www.openstreetmap.org/way/20/history" target="_blank" rel="noopener">See the history of way 20 on OpenStreetMap</a>'), way)
 
     const relation = describeEngineErrorHtml({ status: 409, detail: "Conflict: Relation 1 was modified.", code: "relation_conflict", element: { type: "relation", id: 1 } })
