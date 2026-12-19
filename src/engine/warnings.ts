@@ -6,7 +6,10 @@ import {
     SEVERITY_UNCHANGED,
     WARNING_DOUBLED_BACK,
     WARNING_END_NOT_REACHED,
+    WARNING_MEMBER_NOT_FOUND,
+    WARNING_MEMBER_WRONG_ROLE,
     WARNING_MEMBERS_NOT_LOADED,
+    WARNING_MEMBERS_REMOVED,
     WARNING_NOT_ROUNDTRIP,
     WARNING_RELATION_INVALID,
     WARNING_RELATION_NOT_UPDATED,
@@ -48,7 +51,14 @@ export type Warning = {
     at?: LatLng | null
     ends?: LatLng[]
     members?: { type: string; id: number; role: string }[]
+    after?: string | null
 }
+
+// The members that the route cannot use as they are (see codes.ts,
+// WARNING_MEMBER_NOT_FOUND), and those the user removed or replaced.
+// after: as in the warning.
+export type MemberProblem = { type: string; id: number; role: string; after: string | null }
+export type MemberProblems = { notFound?: MemberProblem[]; wrongRole?: MemberProblem[]; removed?: string[] }
 
 // What the search found besides the path (see checkForIssues).
 export type SearchResult = {
@@ -394,6 +404,7 @@ export const checkForIssues = (
     relationMembers: RelationMember[],
     hiddenMembers: RelationMember[] = [],
     search: SearchResult = {},
+    memberProblems: MemberProblems = {},
 ): Warning[] => {
     const warnings: Warning[] = []
     if (search.stopped)
@@ -478,11 +489,47 @@ export const checkForIssues = (
     const removed = DESCRIPTIVE_KEYS.filter((key) => route.tagChanges?.[key] === null)
     if (removed.length > 0) warnings.push(warning(SEVERITY_LOW, WARNING_TAGS_REMOVED, `You removed tags that a route should have: ${removed.join(", ")}`, removed))
 
-    // Each member once, with its role, which the page shows with it.
+    // Each member the route cannot use as it is, in its place among the stops.
+    const kindWord = (role: string): string => (/^stop(_|$)/.test(role) ? "stop position" : "platform")
+    const notFound = memberProblems.notFound ?? []
+    for (const member of notFound) {
+        const key = typedId(member)
+        warnings.push({
+            ...warning(SEVERITY_HIGH, WARNING_MEMBER_NOT_FOUND, `Missing ${key} (${kindWord(member.role)})`, [key]),
+            members: [{ type: member.type, id: member.id, role: member.role }],
+            after: member.after,
+        })
+    }
+    for (const member of memberProblems.wrongRole ?? []) {
+        const key = typedId(member)
+        const wanted = kindWord(member.role)
+        const is = wanted === "platform" ? "stop position" : "platform"
+        warnings.push({
+            ...warning(SEVERITY_HIGH, WARNING_MEMBER_WRONG_ROLE, `${key} is a ${is}, not a ${wanted}`, [key]),
+            members: [{ type: member.type, id: member.id, role: member.role }],
+            after: member.after,
+        })
+    }
+    const removedMembers = memberProblems.removed ?? []
+    if (removedMembers.length > 0)
+        warnings.push(
+            warning(
+                SEVERITY_LOW,
+                WARNING_MEMBERS_REMOVED,
+                removedMembers.length === 1
+                    ? `A member will be removed from the relation: ${removedMembers.join(", ")}`
+                    : `${removedMembers.length} members will be removed from the relation: ${removedMembers.join(", ")}`,
+                removedMembers,
+            ),
+        )
+
+    // Each member once, with its role, which the page shows with it; those
+    // reported above as missing are not repeated here.
+    const missing = new Set(notFound.map(typedId))
     const hidden = new Map<string, { type: string; id: number; role: string }>()
     for (const member of hiddenMembers) {
         const key = typedId(member)
-        if (!hidden.has(key)) hidden.set(key, { type: member.type, id: Number(member.id), role: member.role })
+        if (!hidden.has(key) && !missing.has(key)) hidden.set(key, { type: member.type, id: Number(member.id), role: member.role })
     }
     if (hidden.size > 0)
         warnings.push({

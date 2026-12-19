@@ -56,6 +56,7 @@ export const buildCalcInput = <Way extends InputWay, C extends InputCollection>(
     restrictions = [],
     turnNodes = [],
     tagChanges = {},
+    memberFixes = {},
 }: {
     relationId: number | null
     ways: Record<string, Way>
@@ -66,6 +67,7 @@ export const buildCalcInput = <Way extends InputWay, C extends InputCollection>(
     restrictions?: TurnRestriction[] | undefined
     turnNodes?: number[] | undefined
     tagChanges?: TagChanges | undefined
+    memberFixes?: Record<string, string | null> | undefined
 }) => {
     const selected: Record<string, Way> = {}
     const memberBases = new Set<string>()
@@ -101,9 +103,12 @@ export const buildCalcInput = <Way extends InputWay, C extends InputCollection>(
             ways: [...new Set(Object.keys(ways).map((id) => pieceBase(id) ?? id))],
             // TODO(ts-migration): cast to InputElement[], not checked
             stops: [...new Set((busStops.flatMap((c) => [c.platform, c.stop]).filter(Boolean) as InputElement[]).map(typedId))],
+            // which of them are platforms, to check the roles the relation gives them
+            platforms: [...new Set(busStops.flatMap((c) => (c.platform ? [typedId(c.platform)] : [])))],
         },
         restrictions: restrictions.filter((restriction) => ways[restriction.from[0]]?.member || restriction.from[0] === startWay || restriction.from[0] === stopWay),
         turnNodes: [...turnNodes],
         ...(Object.keys(tagChanges).length > 0 ? { tagChanges } : {}),
+        ...(Object.keys(memberFixes).length > 0 ? { memberFixes } : {}),
     }
 }

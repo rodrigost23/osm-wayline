@@ -804,3 +804,79 @@ test("a relation whose ways are all roads has none that cannot be loaded", async
     const { query } = await load(street({ members: MEMBERS.filter(([type, id]) => !(type === "way" && id === 20)) }))
     assert.deepEqual(query.unsupportedWays, [])
 })
+
+// ---------- members the route cannot use as they are (stops.findUnmatchedMembers) ----------
+
+// A stop position on the street, at node 3, listed as a platform.
+const withMisnamedStop = (): WorldMap => {
+    const members: Member[] = [["node", 101, "platform_entry_only"], ["node", 3, "platform"], ["node", 102, "platform"], ["node", 103, "platform_exit_only"], ...MEMBERS.slice(5)]
+    const definition = street({ members })
+    definition.nodeTags = { ...NODE_TAGS, 3: { public_transport: "stop_position", bus: "yes", name: "Middle" } }
+    return definition
+}
+
+test("a stop position listed as a platform is reported, off the route, and blocks finishing", async () => {
+    const { engine, query } = await load(withMisnamedStop())
+    assert.deepEqual(
+        query.unmatchedMembers.map((m) => [m.key, m.reason, m.kind, m.description, m.name]),
+        [["node/3", "wrong_role", "platform", "stop position", "Middle"]],
+    )
+    assert.equal(collectionWith(query, "node/3")?.stop?.member, null, "not put on the route as a stop")
+
+    const route = await engine.call("calc_route", calcInput(1, query))
+    const warning = route.warnings.find((w) => w.code === "member_wrong_role")
+    assert.deepEqual(warning && [warning.severity, warning.message, warning.extra, warning.after], [1, "node/3 is a stop position, not a platform", ["node/3"], "node/101"])
+})
+
+test("a member the user removes leaves the relation, with a low warning", async () => {
+    const { engine, query } = await load(withMisnamedStop())
+    const route = await engine.call("calc_route", { ...calcInput(1, query), memberFixes: { "node/3": null } })
+
+    assert.ok(!memberList(route).some((m) => m.startsWith("node/3:")))
+    assert.ok(!codes(route).includes("member_wrong_role"))
+    const warning = route.warnings.find((w) => w.code === "members_removed")
+    assert.deepEqual(warning && [warning.severity, warning.message], [0, "A member will be removed from the relation: node/3"])
+})
+
+test("a member replaced with a stop on the route leaves the relation and nothing blocks", async () => {
+    const { engine, query } = await load(withMisnamedStop())
+    const route = await engine.call("calc_route", { ...calcInput(1, query), memberFixes: { "node/3": "node/102" } })
+
+    assert.deepEqual(memberList(route).slice(0, 3), ["node/101:platform_entry_only", "node/102:platform", "node/103:platform_exit_only"])
+    assert.ok(route.warnings.every((w) => w.severity !== 1))
+})
+
+test("a stop position listed as a platform that the user puts on the route gets the role of a stop", async () => {
+    const { engine, query } = await load(withMisnamedStop())
+    const onRoute = {
+        ...query,
+        busStops: query.busStops.map((c) => (c.stop && keyOf(c.stop) === "node/3" && !c.platform ? { ...c, stop: { ...c.stop, member: true } } : c)),
+    }
+    const route = await engine.call("calc_route", calcInput(1, onRoute))
+
+    assert.ok(memberList(route).includes("node/3:stop"))
+    assert.ok(!codes(route).includes("member_wrong_role"))
+})
+
+test("a stop member that cannot be read is reported missing and kept where it is", async () => {
+    // node 999 is not on the map at all
+    const members: Member[] = [["node", 101, "platform_entry_only"], ["node", 999, "platform"], ["node", 102, "platform"], ["node", 103, "platform_exit_only"], ...MEMBERS.slice(5)]
+    const { engine, query } = await load(street({ members }))
+    assert.deepEqual(
+        query.unmatchedMembers.map((m) => [m.key, m.reason, m.latLng]),
+        [["node/999", "not_found", null]],
+    )
+
+    const route = await engine.call("calc_route", calcInput(1, query))
+    assert.deepEqual(memberList(route).slice(0, 4), ["node/101:platform_entry_only", "node/999:platform", "node/102:platform", "node/103:platform_exit_only"])
+    const warning = route.warnings.find((w) => w.code === "member_not_found")
+    assert.deepEqual(warning && [warning.severity, warning.message, warning.after], [1, "Missing node/999 (platform)", "node/101"])
+    assert.deepEqual(route.warnings.find((w) => w.code === "members_not_loaded")?.extra, ["way/20"])
+})
+
+test("matching roles give no member warnings", async () => {
+    const { engine, query } = await load(street())
+    assert.deepEqual(query.unmatchedMembers, [])
+    const route = await engine.call("calc_route", calcInput(1, query))
+    assert.ok(!codes(route).some((code) => code.startsWith("member_")))
+})

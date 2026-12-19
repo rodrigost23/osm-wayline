@@ -26,6 +26,7 @@ import { ApiError, AssertionError, HttpStatusError, NetworkError, assert } from 
 import { lengthAndMidpoint } from "./geo.ts"
 import type { Cell, LatLng } from "./geo.ts"
 import { fetchMemberStops } from "./memberStops.ts"
+import type { MemberStop } from "./memberStops.ts"
 import { fetchTransport, makeRequest } from "./net.ts"
 import type { Transport } from "./net.ts"
 import { OpenStreetMap } from "./openstreetmap.ts"
@@ -38,15 +39,15 @@ import type { BuiltRoute, RelationMember, RouteStop } from "./relationBuilder.ts
 import { finalizeRoute, searchRoute, stopsOnFirstWay } from "./route.ts"
 import type { FoundRoute, RouteWay } from "./route.ts"
 import { checkedBox, summarizeRoutes } from "./routesInBox.ts"
-import { addUnplacedMembers, assignMembers, isStopRole, typedId } from "./stops.ts"
-import type { Collection } from "./stops.ts"
+import { PLATFORM, STOP_POSITION, addUnplacedMembers, assignMembers, describeElement, findUnmatchedMembers, isStopRole, roleDisagrees, roleKind, typedId } from "./stops.ts"
+import type { Collection, UnmatchedMember } from "./stops.ts"
 import { effectiveTagChanges, getRouteType, nameOrRefOf } from "./tags.ts"
 import type { TagChanges, Tags } from "./tags.ts"
 import { TtlCache } from "./ttlCache.ts"
 import { WAY_ROLES, relationTurnNodes, withTurnNodes } from "./turnPoints.ts"
 import type { TurnRestriction } from "./turnRestrictions.ts"
 import { checkForIssues, checkSplitRelations } from "./warnings.ts"
-import type { Warning } from "./warnings.ts"
+import type { MemberProblem, Warning } from "./warnings.ts"
 
 // An error as dispatch gives it (see describeError).
 export type ErrorDescription = { status: number; detail: string; code?: string; element?: { type: string; id: number } }
@@ -75,10 +76,25 @@ export type CalcModel = {
     ways: Map<string, GivenWay> | [string, GivenWay][] | Record<string, GivenWay>
     busStops: RouteStop[]
     tags: Tags | null
-    loaded: { stops: string[]; ways: string[] }
+    loaded: { stops: string[]; ways: string[]; platforms?: string[] | undefined }
     restrictions: TurnRestriction[]
     turnNodes: number[]
     tagChanges?: TagChanges | undefined
+    // the user's answers to the members the route cannot use as they are
+    // (see stops.UnmatchedMember): typed id -> null to remove it, or the
+    // typed id of the stop or platform that takes its place
+    memberFixes?: Record<string, string | null> | undefined
+}
+
+// The members that findUnmatchedMembers could not place, with a place and a
+// name from what was read of the relation's stops, where it was read.
+const locateUnmatched = (members: UnmatchedMember[], read: MemberStop[]): UnmatchedMember[] => {
+    const byKey = new Map(read.map((stop) => [typedId(stop), stop]))
+    return members.map((member) => {
+        const stop = member.reason === "not_found" ? byKey.get(member.key) : undefined
+        if (!stop) return member
+        return { ...member, latLng: [stop.lat, stop.lon], name: stop.tags["name"] ?? "", description: describeElement(stop.tags) }
+    })
 }
 
 // An engine method, and the options of call().
@@ -231,6 +247,51 @@ const waysNotLoaded = async (
     return missing.map((id) => ({ id, kind: found.has(id) ? kindOfWay(found.get(id).tags) : null }))
 }
 
+// The members with a stop or platform role that the route cannot use as they
+// are (see stops.findUnmatchedMembers), as calc_route has them: not loaded at
+// all, or loaded as the other kind and not on the route; and those the user
+// removed or replaced (fixes). The user puts one right by putting it on the
+// route, by replacing it, or by removing it. platforms: the typed ids of the
+// loaded platforms; without them no role is checked.
+const memberProblems = (
+    route: BuiltRoute,
+    collections: Collection[],
+    relationMembers: RelationMember[],
+    keptMembers: RelationMember[],
+    isHidden: (member: RelationMember) => boolean,
+    fixes: Map<string, string | null>,
+    platforms: string[] | undefined,
+) => {
+    const onRoute = new Set(collections.flatMap((c) => [c.platform, c.stop]).flatMap((element) => (element ? [typedId(element)] : [])))
+    const loadedPlatforms = platforms === undefined ? null : new Set(platforms)
+
+    // the stop or platform on the route that the relation lists last before each member
+    const reached = new Set(route.busStops.flatMap((c) => [c.platform, c.stop]).flatMap((element) => (element ? [typedId(element)] : [])))
+    const after = new Map<string, string | null>()
+    let last: string | null = null
+    for (const member of relationMembers) {
+        const key = typedId(member)
+        if (!after.has(key)) after.set(key, last)
+        if (isStopRole(member.role) && reached.has(key)) last = key
+    }
+
+    const notFound: MemberProblem[] = []
+    const wrongRole: MemberProblem[] = []
+    const seen = new Set<string>()
+    for (const member of keptMembers) {
+        const key = typedId(member)
+        const kind = roleKind(member.role)
+        if (kind === null || seen.has(key)) continue
+        seen.add(key)
+        const problem = { type: member.type, id: Number(member.id), role: member.role, after: after.get(key) ?? null }
+        if (isHidden(member)) notFound.push(problem)
+        else if (loadedPlatforms && !onRoute.has(key) && roleDisagrees(member.role, loadedPlatforms.has(key) ? PLATFORM : STOP_POSITION)) wrongRole.push(problem)
+    }
+
+    const removed = [...new Set(relationMembers.map(typedId).filter((key) => fixes.has(key)))]
+    return { notFound, wrongRole, removed }
+}
+
 // The search for the route, right here. It cannot be stopped while it runs.
 const searchHere = ({ ways, startWayId, stopWayId, collections, restrictions }: RouteSearchInput): FoundRoute => searchRoute(ways, startWayId, stopWayId, collections, restrictions)
 
@@ -346,7 +407,12 @@ export const createEngine = ({
                 },
             },
         })
-        const memberStops = (roadIds: Set<number>) => timed("Reading the relation's stops", () => fetchMemberStops(keepingOsm, relation, roadIds))
+        // what was read is kept too, to place the members that are not loaded
+        let readStops: MemberStop[] = []
+        const memberStops = async (roadIds: Set<number>) => {
+            readStops = await timed("Reading the relation's stops", () => fetchMemberStops(keepingOsm, relation, roadIds))
+            return readStops
+        }
         // its route ways, loaded whatever their tags
         const memberWays = new Set<number>((relation.members ?? []).filter((m: OsmMember) => m.type === "way" && !isStopRole(m.role ?? "")).map((m: OsmMember) => m.ref))
         const data = await timed("Querying relation data", () =>
@@ -367,6 +433,8 @@ export const createEngine = ({
             stopWay: stopWay,
             ways: Object.fromEntries(data.ways),
             busStops,
+            // the stop and platform members the route cannot use as they are
+            unmatchedMembers: locateUnmatched(findUnmatchedMembers(busStops, relation), readStops),
             // the route's ways that could not be loaded (see waysNotLoaded)
             unsupportedWays: await waysNotLoaded(osm, memberWays, data.ways, busStops, readWays),
             // the turn restrictions that hold for the route's vehicles, on the
@@ -462,8 +530,12 @@ export const createEngine = ({
         const loadedStops = new Set(model.loaded.stops)
         const loadedWays = new Set(model.loaded.ways)
         const isHidden = (member: RelationMember): boolean => !loadedStops.has(typedId(member)) && !(member.type === "way" && loadedWays.has(String(member.id)))
-        const hiddenMembers = relationMembers.filter(isHidden)
-        const shownMembers = relationMembers.filter((member) => !isHidden(member))
+        // The members the user removed or replaced leave the relation; the
+        // rest go by what was loaded.
+        const fixes = new Map(Object.entries(model.memberFixes ?? {}))
+        const keptMembers = relationMembers.filter((member) => !fixes.has(typedId(member)))
+        const hiddenMembers = keptMembers.filter(isHidden)
+        const shownMembers = keptMembers.filter((member) => !isHidden(member))
 
         stopIfCancelled()
 
@@ -497,13 +569,22 @@ export const createEngine = ({
             return parts.extraNum !== null && pathWays.has(parts.id)
         })
         // the hidden members take no part in the rules for the others
-        route.members = keepHiddenMembers(buildMembers(route, shownMembers, { firstWayStopIds: stopsOnFirstWay(found), collections }), relationMembers, isHidden)
-        route.warnings = checkForIssues(route, members, stopWayId, collections, relationMembers, hiddenMembers, {
-            restrictions,
-            broken: found.brokenRestrictions ?? [],
-            doubledBack: found.doubledBack ?? [],
-            stopped: found.stopped === true,
-        })
+        route.members = keepHiddenMembers(buildMembers(route, shownMembers, { firstWayStopIds: stopsOnFirstWay(found), collections }), keptMembers, isHidden)
+        route.warnings = checkForIssues(
+            route,
+            members,
+            stopWayId,
+            collections,
+            relationMembers,
+            hiddenMembers,
+            {
+                restrictions,
+                broken: found.brokenRestrictions ?? [],
+                doubledBack: found.doubledBack ?? [],
+                stopped: found.stopped === true,
+            },
+            memberProblems(route, collections, relationMembers, keptMembers, isHidden, fixes, model.loaded.platforms),
+        )
         return route
     }
 

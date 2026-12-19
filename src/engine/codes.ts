@@ -44,6 +44,19 @@ export const WARNING_UNCHANGED = "unchanged"
 // Low. extra: them, as "type/id" ("node/9"), each once; members: the same as
 // [{ type, id, role }], with id a number, for showing their roles.
 export const WARNING_MEMBERS_NOT_LOADED = "members_not_loaded"
+// A member with a stop or platform role that nothing loaded stands for, or
+// whose role names the other kind than its tags (a stop position listed as a
+// platform), and that the user has neither put on the route, replaced nor
+// removed (see stops.findUnmatchedMembers). It is kept where it is until then,
+// but the route cannot be finished. High. One warning for each member; extra:
+// [its typed id]; members: [{ type, id, role }]; after: the typed id of the
+// stop or platform on the route that the relation lists last before it, or
+// null, so that the page can show it in its place among the stops.
+export const WARNING_MEMBER_NOT_FOUND = "member_not_found"
+export const WARNING_MEMBER_WRONG_ROLE = "member_wrong_role"
+// Members the user chose to remove, or replaced with another stop: they leave
+// the relation. Low. extra: their typed ids, in member order.
+export const WARNING_MEMBERS_REMOVED = "members_removed"
 // The route splits a way of another relation that this editor does not
 // update, so it would be left as it is (see parentRelations.ts). One warning
 // for each relation; extra: [the relation's id].

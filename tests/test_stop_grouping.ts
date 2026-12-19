@@ -3,7 +3,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { addUnplacedMembers, assignMembers } from "../src/engine/stops.ts"
+import { addUnplacedMembers, assignMembers, findUnmatchedMembers } from "../src/engine/stops.ts"
 import type { Collection, Stop } from "../src/engine/stops.ts"
 
 // an element has only what these functions read
@@ -133,4 +133,35 @@ test("nothing is added when every listed element is on the route already", () =>
     const relation = relationWith(["node", 12, "stop"], ["way", 10, "platform"], ["node", 20, "platform"])
     const marked = assignMembers(island(), relation)
     assert.deepEqual(addUnplacedMembers(marked, relation), marked)
+})
+
+// ---------- a role that names the other kind ----------
+
+// a stop position, as the stop grouping gives one
+// TODO(ts-migration): cast to Stop, not checked
+const stopPosition = (id: number) => ({ ...element("node", id), public_transport: "stop_position", tags: { public_transport: "stop_position" } }) as Stop
+
+test("a stop position listed as a platform is not put on the route, and is reported", () => {
+    const collections: Collection[] = [{ platform: null, stop: stopPosition(5) }]
+    const relation = relationWith(["node", 5, "platform"])
+    assert.deepEqual(onRoute(addUnplacedMembers(assignMembers(collections, relation), relation)), [false])
+    assert.deepEqual(
+        findUnmatchedMembers(collections, relation).map((m) => [m.key, m.reason, m.kind, m.description]),
+        [["node/5", "wrong_role", "platform", "stop position"]],
+    )
+})
+
+test("a member listed with both roles is put on the route by the right one, and not reported", () => {
+    const collections: Collection[] = [{ platform: null, stop: stopPosition(5) }]
+    const relation = relationWith(["node", 5, "platform"], ["node", 5, "stop"])
+    assert.deepEqual(onRoute(assignMembers(collections, relation)), [true])
+    assert.deepEqual(findUnmatchedMembers(collections, relation), [])
+})
+
+test("a stop member that no collection holds is reported as not found, once", () => {
+    const relation = relationWith(["node", 9, "stop"], ["way", 3, ""], ["node", 9, "stop"])
+    assert.deepEqual(
+        findUnmatchedMembers([], relation).map((m) => [m.key, m.reason, m.kind]),
+        [["node/9", "not_found", "stop_position"]],
+    )
 })

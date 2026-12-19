@@ -30,6 +30,22 @@ export type Collection = { platform: Stop | null; stop: Stop | null }
 export const PLATFORM = "platform"
 export const STOP_POSITION = "stop_position"
 
+// A member of the relation with a stop or platform role that the route cannot
+// use as it is: nothing loaded stands for it ("not_found"), or its role
+// disagrees with its tags ("wrong_role"). key: its typed id ("node/9"); kind:
+// what its role asks for.
+export type UnmatchedMember = {
+    key: string
+    type: string
+    id: number
+    role: string
+    reason: "not_found" | "wrong_role"
+    kind: typeof PLATFORM | typeof STOP_POSITION
+    latLng: LatLng | null
+    name: string
+    description: string
+}
+
 export const bestOf = (collection: Collection): Stop | null => collection.platform ?? collection.stop
 export const typedId = (stop: { type: string; id: string | number }): string => `${stop.type}/${stop.id}`
 // The same for a relation member, which has a ref in place of an id.
@@ -37,6 +53,21 @@ export const memberKey = (member: { type: string; ref: string | number }): strin
 
 // A member that is a stop position or a platform, by its role.
 export const isStopRole = (role: string): boolean => /^(stop|platform)(_|$)/.test(role)
+
+// What a member's role says it is: a platform, a stop position, or neither
+// (null), by the same patterns as isStopRole.
+export const roleKind = (role: string): typeof PLATFORM | typeof STOP_POSITION | null => {
+    if (/^platform(_|$)/.test(role)) return PLATFORM
+    if (/^stop(_|$)/.test(role)) return STOP_POSITION
+    return null
+}
+
+// Whether a member's role names the other kind than the element is: a stop
+// position listed as a platform, or a platform listed as a stop.
+export const roleDisagrees = (role: string, kind: string): boolean => {
+    const wanted = roleKind(role)
+    return wanted !== null && wanted !== kind
+}
 
 const compareStrings = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
@@ -490,8 +521,10 @@ export const assignMembers = (collections: Collection[], relation: { members: Os
 
     const memberKeys = new Set(relation.members.map(memberKey))
 
-    // 1 pass: assign platform as a member for any platform
+    // 1 pass: assign platform as a member for any platform. A listing that
+    // calls it a stop is not taken for it: findUnmatchedMembers reports it.
     for (const member of relation.members) {
+        if (roleDisagrees(member.role, PLATFORM)) continue
         const key = memberKey(member)
         const uses = platformUse.get(key) ?? 0
         if (uses === 0) continue
@@ -524,6 +557,7 @@ export const assignMembers = (collections: Collection[], relation: { members: Os
     // 2 pass: assign stop as a member for stop w/o platform
     // reason: platform and stop may be miss-matched and belong to different collections
     for (const member of relation.members) {
+        if (roleDisagrees(member.role, STOP_POSITION)) continue
         const key = memberKey(member)
 
         // collections may share the same stop; it's safe to use the stop as a
@@ -547,7 +581,9 @@ export const assignMembers = (collections: Collection[], relation: { members: Os
 // pairing is picked for it. The collections it is in otherwise stay as they
 // are, off the route. Returns new collections.
 export const addUnplacedMembers = (collections: Collection[], relation: { members: OsmMember[] }): Collection[] => {
-    const memberKeys = new Set(relation.members.map(memberKey))
+    // the elements the relation lists as what they are, by their kind; one
+    // listed as the other kind is left to findUnmatchedMembers
+    const listedAs = (element: Stop): boolean => relation.members.some((m) => memberKey(m) === typedId(element) && !roleDisagrees(m.role, element.public_transport))
     // TODO(ts-migration): cast to Stop[], not checked
     const elementsOf = (collection: Collection) => [collection.platform, collection.stop].filter(Boolean) as Stop[]
 
@@ -559,10 +595,40 @@ export const addUnplacedMembers = (collections: Collection[], relation: { member
     for (const collection of collections)
         for (const element of elementsOf(collection)) {
             const key = typedId(element)
-            if (!memberKeys.has(key) || placed.has(key)) continue
+            if (placed.has(key) || !listedAs(element)) continue
             placed.add(key)
             const own = { ...element, member: true }
             result.push(element.public_transport === PLATFORM ? { platform: own, stop: null } : { platform: null, stop: own })
         }
+    return result
+}
+
+// What an element is, as its tags say, in words: "stop position", "bus stop".
+export const describeElement = (tags: Tags): string => (tags["public_transport"] ?? tags["highway"] ?? tags["amenity"] ?? tags["railway"] ?? "").replaceAll("_", " ")
+
+// The members with a stop or platform role that the route cannot use as they
+// are (see UnmatchedMember), each once, at its first listing, in member order:
+// "not_found" when no collection holds it, "wrong_role" when one does but as
+// the other kind, and no listing names its kind. Members with any other role are not looked at here.
+// collections: as assignMembers and addUnplacedMembers left them. A member
+// that is not found has no place or name here (see locateUnmatched).
+export const findUnmatchedMembers = (collections: Collection[], relation: { members: OsmMember[] }): UnmatchedMember[] => {
+    const loaded = new Map<string, Stop>()
+    for (const collection of collections) for (const element of [collection.platform, collection.stop]) if (element) loaded.set(typedId(element), element)
+
+    const result: UnmatchedMember[] = []
+    const seen = new Set<string>()
+    for (const member of relation.members) {
+        const kind = roleKind(member.role)
+        const key = memberKey(member)
+        if (kind === null || seen.has(key)) continue
+        seen.add(key)
+
+        const base = { key, type: member.type, id: Number(member.ref), role: member.role, kind }
+        const element = loaded.get(key)
+        if (!element) result.push({ ...base, reason: "not_found", latLng: null, name: "", description: "" })
+        else if (element.public_transport !== kind && !relation.members.some((m) => memberKey(m) === key && roleKind(m.role) === element.public_transport))
+            result.push({ ...base, reason: "wrong_role", latLng: element.latLng, name: element.name, description: describeElement(element.tags) })
+    }
     return result
 }
