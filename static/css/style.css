@@ -612,6 +612,37 @@
   opacity: .4;
 }
 
+/* the review's two buttons are the same height, 36px, as the design has them: the upload and the
+   grey download. The download is not a small button here, so it takes the same type size too. */
+#view-submit .btn-upload,
+#view-submit .btn-download {
+  min-height: 36px;
+  height: 36px;
+  font-size: .8125rem;
+  line-height: 18px;
+  font-weight: 600;
+}
+
+/* the two actions share a row at the foot of the review: the grey download, then the upload, as
+   the design has them, each 36px tall */
+#view-submit .body > div {
+  display: flex;
+  gap: var(--wl-gutter-sm);
+}
+
+#view-submit .body > div > * {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0 !important;
+}
+
+#view-submit .btn-back {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+}
+
 .edit-toolbar .btn-back {
   color: var(--wl-primary);
 }
