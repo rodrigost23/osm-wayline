@@ -1,5 +1,7 @@
+import { Modal } from "bootstrap"
+
 const messageModalSelector = document.getElementById("message-modal")
-const messageModal = new bootstrap.Modal(messageModalSelector, {})
+const messageModal = new Modal(messageModalSelector, {})
 const messageModalHeader = messageModalSelector.querySelector(".modal-header")
 const messageModalTitle = messageModalSelector.querySelector(".modal-title")
 const messageModalBody = messageModalSelector.querySelector(".modal-body")

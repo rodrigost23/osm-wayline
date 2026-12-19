@@ -2,10 +2,11 @@
 // opens by itself once, for a visitor who has not been shown it (when exactly
 // is in core/tutorial.js), and the help item in the account chip's menu brings it back
 // at any time. The steps are static in index.html.
+import { Modal } from "bootstrap"
 import { clampStep, markSeen, opensOnLoad, readSeen } from "./core/tutorial.js"
 
 const modalElement = document.getElementById("tutorial-modal")
-const modal = bootstrap.Modal.getOrCreateInstance(modalElement)
+const modal = Modal.getOrCreateInstance(modalElement)
 const steps = [...modalElement.querySelectorAll(".tutorial-step")]
 const dotsElement = modalElement.querySelector(".tutorial-dots")
 const indicator = modalElement.querySelector(".tutorial-indicator")

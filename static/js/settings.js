@@ -1,3 +1,4 @@
+import { Modal } from "bootstrap"
 import { config } from "../../config.js"
 import { call } from "./engineClient.js"
 import { KEY_PREFIX } from "./core/storageKeys.js"
@@ -125,7 +126,7 @@ form.addEventListener("submit", async (e) => {
 
     try {
         await applySettings()
-        bootstrap.Modal.getInstance(modalElement).hide()
+        Modal.getInstance(modalElement).hide()
     } catch (error) {
         errorElement.innerText = error.detail ?? String(error)
         errorElement.classList.remove("d-none")

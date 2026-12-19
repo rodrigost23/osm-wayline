@@ -9,8 +9,19 @@
     "node": ">=24"
   },
   "scripts": {
-    "serve": "node tools/serve.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
     "test": "node --test --test-timeout=60000 \"tests/test_*.mjs\"",
     "check": "node tools/check.mjs"
+  },
+  "dependencies": {
+    "@popperjs/core": "2.11.8",
+    "bootstrap": "5.3.0-alpha3",
+    "maplibre-gl": "6.21.0",
+    "rbush": "4.0.1"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
   }
 }

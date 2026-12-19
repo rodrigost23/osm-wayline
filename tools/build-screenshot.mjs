@@ -36,7 +36,7 @@ const DEBUG_PORT = 9334
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const work = mkdtempSync(join(tmpdir(), "humpty-screenshot-"))
 const browserPath = findBrowser()
-const server = spawn(process.execPath, [join(ROOT, "tools/serve.mjs"), String(SERVER_PORT)], { stdio: "ignore" })
+const server = spawn(process.execPath, [join(ROOT, "node_modules/vite/bin/vite.js"), "--port", String(SERVER_PORT), "--strictPort"], { cwd: ROOT, stdio: "ignore" })
 const browser = spawn(
     browserPath,
     ["--headless=new", `--remote-debugging-port=${DEBUG_PORT}`, `--user-data-dir=${work}`, "--no-first-run", "about:blank"],

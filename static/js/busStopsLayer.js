@@ -1,5 +1,6 @@
 // The stops on the map: draws those of the session, and turns clicks on them
 // into changes.
+import RBush from "rbush"
 import { clearBusStopsPopup, entryExitText, markEntryExit, showContextMenu } from "./stopPopup.js"
 import { entryExitEntry, stopEntry } from "./core/history.js"
 import { entryExitInEffect, isStopMember, stopElement, stopKeys, stopKindOf } from "./core/stops.js"
@@ -20,7 +21,7 @@ const indexSurroundings = () => {
         return
     }
 
-    surroundings = rbush()
+    surroundings = new RBush()
     surroundings.load(memberSegmentBoxes(session.ways))
 }
 

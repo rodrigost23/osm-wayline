@@ -42,7 +42,8 @@ tutorial a first-time visitor sees. It talks to real
 servers, so it is run by hand: the OpenStreetMap API, and for the map data the Postpass server
 in `config.js`, which has been the steadier choice. With
 `--overpass` it uses Overpass instead: the servers the development server is given (see
-[Run locally](../DEVELOPING.md#run-locally)), and otherwise the public one in `config.js`.
+[Run locally](../DEVELOPING.md#run-locally)), and otherwise the public one in `config.js`. It
+starts `vite` itself, so it needs `npm install` first.
 
 ## Test maps
 

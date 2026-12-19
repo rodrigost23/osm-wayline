@@ -17,7 +17,7 @@
 // With --overpass it first sets "Download from" to Overpass in Settings, the
 // way a visitor does, and uses the configured
 // Overpass servers: those the development server is given (OVERPASS_URL,
-// OVERPASS_SECONDARY_URL, or the files it reads in the repository root), and
+// OVERPASS_SECONDARY_URL, or the files vite.config.js reads in the repository root), and
 // otherwise the public one in config.js.
 //
 // SMOKE_SERVER_PORT and SMOKE_DEBUG_PORT change the two local ports it uses.
@@ -42,7 +42,7 @@ const browserPath = findBrowser()
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const profileDir = mkdtempSync(join(tmpdir(), "humpty-smoke-"))
 
-const server = spawn(process.execPath, [join(root, "tools/serve.mjs"), String(serverPort)], { stdio: "ignore" })
+const server = spawn(process.execPath, [join(root, "node_modules/vite/bin/vite.js"), "--port", String(serverPort), "--strictPort"], { cwd: root, stdio: "ignore" })
 const browser = spawn(
     browserPath,
     [

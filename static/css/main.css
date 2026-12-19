@@ -1,0 +1,6 @@
+/* The order matters: theme.css overrides Bootstrap, MapLibre's rules come before ours, and
+   style.css is last. Vite follows these imports, so the page links one file. */
+@import "bootstrap/dist/css/bootstrap.min.css";
+@import "./theme.css";
+@import "maplibre-gl/dist/maplibre-gl.css";
+@import "./style.css";

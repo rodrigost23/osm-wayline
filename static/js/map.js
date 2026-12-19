@@ -2,7 +2,9 @@
 // helpers for moving the view and opening popups. What is drawn on the map is
 // in mapView.js. Elsewhere in the page, positions are [lat, lon], as in the
 // data from the engine; MapLibre wants [lon, lat].
-import * as maplibregl from "../maplibre/maplibre-gl.mjs"
+import * as maplibregl from "maplibre-gl"
+// MapLibre looks for its worker next to its own script, which a bundle moves; this says where it is.
+import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url"
 import { initialMapView, readMapHash } from "./core/mapHash.js"
 import { routeStyle } from "./core/routeStyle.js"
 import { KEY_PREFIX } from "./core/storageKeys.js"
@@ -10,6 +12,8 @@ import { escapeHtml } from "./core/text.js"
 import { showMessage } from "./messageBox.js"
 import { showStartupProblems } from "./preflight.js"
 import { createElementFromHTML } from "./utils.js"
+
+maplibregl.setWorkerUrl(maplibreWorkerUrl)
 
 export const toLngLat = (latLng) => [latLng[1], latLng[0]]
 

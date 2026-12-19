@@ -20,9 +20,6 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
 const rel = (path) => relative(ROOT, path).replaceAll("\\", "/")
 
-// libraries that are copied in as they are
-const VENDORED = (path) => path.includes(".min.") || rel(path).startsWith("static/maplibre/") || rel(path).startsWith("static/rbush/")
-
 // recordings and test output, which are not in the repository (see .gitignore)
 const IGNORED = (path) => rel(path).startsWith("tests/out/") || rel(path).startsWith("tests/fixtures/")
 
@@ -30,11 +27,11 @@ const scripts = (dir, extensions) =>
     readdirSync(join(ROOT, dir), { recursive: true, withFileTypes: true })
         .filter((entry) => entry.isFile() && extensions.some((extension) => entry.name.endsWith(extension)))
         .map((entry) => join(entry.parentPath, entry.name))
-        .filter((path) => !VENDORED(path) && !IGNORED(path))
+        .filter((path) => !IGNORED(path))
         .sort()
 
 const pageModules = [join(ROOT, "config.js"), ...scripts("static/js", [".js"])]
-const otherScripts = [...scripts("tools", [".mjs"]), ...scripts("tests", [".mjs"])]
+const otherScripts = [join(ROOT, "vite.config.js"), ...scripts("tools", [".mjs"]), ...scripts("tests", [".mjs"])]
 
 const layerOf = (path) => {
     const name = rel(path)
@@ -95,7 +92,7 @@ for (const path of pageModules) {
             continue
         }
 
-        if (names && !VENDORED(target)) {
+        if (names) {
             const exported = exportsOf(readFileSync(target, "utf8"))
             for (const name of names) if (!exported.has(name)) problem(path, `imports ${name} from ${spec}, which does not export it`)
         }

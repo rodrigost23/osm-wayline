@@ -1,8 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
 
-# Third-party code, kept out of GitHub's language statistics and code search
-static/maplibre/** linguist-vendored
-static/rbush/** linguist-vendored
-static/css/bootstrap.min.css linguist-vendored
-static/js/bootstrap.bundle.min.js linguist-vendored
+# Generated, kept out of GitHub's language statistics and diffs
+package-lock.json linguist-generated

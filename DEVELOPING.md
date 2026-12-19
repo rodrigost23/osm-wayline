@@ -1,8 +1,9 @@
 # Developing HumPTy-osm
 
-HumPTy-osm is a static site with no build step and no dependencies: plain HTML, CSS and ES
-modules. The engine that works out a route runs in the visitor's browser, in a worker. Overpass, Postpass and the OpenStreetMap API are
-called directly from the browser, so there is no server to operate.
+HumPTy-osm is a static site: plain HTML, CSS and ES modules, built with [Vite](https://vite.dev)
+into a folder of files for any static host. The engine that works out a route runs in the visitor's browser, in a worker. Overpass, Postpass and the OpenStreetMap API are
+called directly from the browser, so there is no server to operate. The engine and the tests have no dependencies; the page's
+libraries (MapLibre GL JS, Bootstrap, RBush) and Vite come from npm.
 
 More is in [docs/](docs/):
 
@@ -15,13 +16,12 @@ More is in [docs/](docs/):
 ## Run locally
 
 ```sh
-npm run serve   # http://127.0.0.1:8000/
+npm install     # once, and after the dependencies change
+npm run dev     # http://127.0.0.1:8000/
 ```
 
-There is nothing to install: the site and the tests have no dependencies, only Node 24 or later.
-
-Any static file server works. `npm run serve` additionally puts private Overpass endpoints, if
-configured, in front of the defaults (see the comment in [tools/serve.mjs](tools/serve.mjs)).
+Node 24 or later. The development server also puts private Overpass endpoints, if configured,
+in front of the defaults (see the comment in [vite.config.js](vite.config.js)).
 
 ## Tests
 
@@ -32,18 +32,19 @@ node tests/browser_smoke.mjs              # the whole page in headless Chrome or
 node tests/browser_smoke.mjs --overpass   # the same, downloading with Overpass
 ```
 
-`npm test` and `npm run check` run on GitHub for every push and pull request, on Node 24. The
+`npm test`, `npm run check` and `npm run build` run on GitHub for every push and pull request, on Node 24. The
 browser smoke test talks to real servers, so it is run by hand.
 [docs/TESTING.md](docs/TESTING.md) says what each of them covers, and how to make the recordings
 that one of the tests needs.
 
 ## Deploying
 
-Publish these to any static host: `index.html`, `config.js`, `LICENSE`, `static/`. The host must
-serve `.mjs` files as JavaScript (MapLibre GL JS is in `static/maplibre/` as modules); the common
-ones do.
+First edit [config.js](config.js), as below, then `npm run build` and publish the `dist/` folder to
+any static host. The addresses in it are relative, so it works from any folder. The host must serve
+`.mjs` files as JavaScript (MapLibre's worker is one); the common ones do. `npm run preview`
+serves `dist/` locally. `config.js` is part of the build, so a change to it needs a new build.
 
-Then edit [config.js](config.js):
+In `config.js`:
 
 1. **`osmClientId`**: register an application at
    <https://www.openstreetmap.org/oauth2/applications>.
@@ -116,14 +117,15 @@ What the engine does in each case is described in the code, next to the code tha
 | `static/js/engine/` | The engine. `engine.js` is the entry point |
 | `tests/` | Tests |
 | `docs/` | More for developers: testing, the engine, routes to try. Also the README's picture of the editor |
-| `tools/serve.mjs` | A static file server for development |
+| `vite.config.js` | The build and the development server. `static/img/` is copied into `dist/` as it is, because the page names those files in strings; everything else is found from the imports |
+| `static/css/main.css` | The one stylesheet the page links: Bootstrap, `theme.css`, MapLibre's, then `style.css` |
 | `tools/check.mjs` | Checks of the source that the tests cannot make (see [docs/TESTING.md](docs/TESTING.md#the-check)) |
 | `tools/build-after-maps.mjs` | Writes the `*-after.osm` files of the test maps (see [docs/TESTING.md](docs/TESTING.md#test-maps)) |
 | `tools/build-left-hand-traffic.mjs` | Makes the outlines of the places that drive on the left; its comment says how |
 | `tools/build-hero.mjs` | Draws the picture at the top of the README and in link previews, `static/img/hero.png`; its comment says how to change it, such as adding a route type. With `--sticker` it draws only the egg, for printing |
 | `tools/build-screenshot.mjs` | Takes the README's picture of the editor, `docs/editor.webp`. Run it again when the page looks different |
 | `tools/browser.mjs` | Finds Chrome or Edge for the two above and for `tests/browser_smoke.mjs` |
-| `.github/workflows/ci.yml` | Runs the tests and the checks on GitHub for every push |
+| `.github/workflows/ci.yml` | Runs the tests, the checks and the build on GitHub for every push |
 
 ## Third-party code
 

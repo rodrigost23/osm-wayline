@@ -1,4 +1,5 @@
 node_modules/
+dist/
 
 # test data recorded from live servers, and test output
 tests/fixtures/
