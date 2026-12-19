@@ -4,7 +4,7 @@
 // same from both download sources.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { createEngine } from "../src/engine/engine.js"
+import { createEngine } from "../src/engine/engine.ts"
 import { Overpass, buildQuery, isBusElement } from "../src/engine/overpass.ts"
 import { buildStopCollections, stopFromData } from "../src/engine/stops.ts"
 import { calcInput } from "./support/calcInput.ts"

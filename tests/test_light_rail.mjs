@@ -3,7 +3,7 @@
 // on. Other track is not, and a member on it is kept as it is.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { createEngine } from "../src/engine/engine.js"
+import { createEngine } from "../src/engine/engine.ts"
 import { TRAM_TRACK, buildQuery } from "../src/engine/overpass.ts"
 import { buildRoadsSql } from "../src/engine/postpass.ts"
 import { getRouteType } from "../src/engine/tags.ts"

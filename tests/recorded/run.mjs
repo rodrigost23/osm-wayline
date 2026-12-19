@@ -19,7 +19,7 @@
 // When recording, the Overpass endpoints are those that overpassUrls in
 // support/recordings.mjs gives. They may be private and are never printed.
 import { readFileSync, writeFileSync } from "node:fs"
-import { createEngine } from "../../src/engine/engine.js"
+import { createEngine } from "../../src/engine/engine.ts"
 import { fetchTransport } from "../../src/engine/net.ts"
 import { loadFixture, overpassUrls, recordTransport, replayTransport, requestKey, saveFixture } from "../support/recordings.mjs"
 import { RELATIONS, firstDifference, normalize, runRelation } from "./scenarios.mjs"

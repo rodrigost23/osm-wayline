@@ -4,7 +4,7 @@
 // itself needs recordings of real routes and is run by hand.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { createEngine } from "../src/engine/engine.js"
+import { createEngine } from "../src/engine/engine.ts"
 import { searchRoute } from "../src/engine/route.ts"
 import { mappedWalk, measureRelation, outcomeOf } from "./benchmark/measure.mjs"
 import { compare, summarize } from "./benchmark/run.mjs"

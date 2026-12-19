@@ -9,7 +9,7 @@
 // route does not use, which splits the ways it uses only part of.
 import { readFileSync } from "node:fs"
 import { WARNING_RELATION_INVALID, WARNING_RELATION_NOT_UPDATED } from "../../src/engine/codes.ts"
-import { createEngine } from "../../src/engine/engine.js"
+import { createEngine } from "../../src/engine/engine.ts"
 import { parseXml } from "../../src/engine/xml.ts"
 import { calcInput } from "./calcInput.ts"
 import { makeWorld } from "./world.mjs"

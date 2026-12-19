@@ -5,7 +5,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { cutForUpload, cutMemberIds } from "../src/engine/cutWays.ts"
-import { createEngine } from "../src/engine/engine.js"
+import { createEngine } from "../src/engine/engine.ts"
 import { ringStart } from "../src/engine/relationBuilder.ts"
 import { parseXml } from "../src/engine/xml.ts"
 import { calcInput } from "./support/calcInput.ts"

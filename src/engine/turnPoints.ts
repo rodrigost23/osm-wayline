@@ -62,7 +62,7 @@ export const relationTurnNodes = (relation: OsmRelation, ways: Map<string, { nod
 // can be turned on there. turnNodes: Set of node ids. A copy when that
 // changes the piece.
 // A way has two nodes at least.
-export const withTurnNodes = <Way extends { nodes?: number[]; turn_in_place_start?: boolean; turn_in_place_end?: boolean }>(way: Way, turnNodes: Set<number>): Way => {
+export const withTurnNodes = <Way extends { nodes?: number[]; turn_in_place_start?: boolean | undefined; turn_in_place_end?: boolean | undefined }>(way: Way, turnNodes: Set<number>): Way => {
     if (turnNodes.size === 0 || !way.nodes) return way
     const start = turnNodes.has(way.nodes[0]!)
     const end = turnNodes.has(way.nodes.at(-1)!)

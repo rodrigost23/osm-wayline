@@ -1,7 +1,7 @@
 // Calls into the engine (src/engine), which runs in a worker (worker.js).
 import { describeEngineError, describeEngineErrorHtml, escapeHtml } from "./core/text.ts"
 
-// An error of the engine: { status, detail, code, element } (see describeError in engine.js).
+// An error of the engine: { status, detail, code, element } (see describeError in engine.ts).
 class ApiError extends Error {
     constructor(status, detail, code = null, element = null) {
         super(detail)

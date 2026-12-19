@@ -2,7 +2,7 @@
 // map (see support/world.mjs): from loading the relation to the change file.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { createEngine } from "../src/engine/engine.js"
+import { createEngine } from "../src/engine/engine.ts"
 import { onewayOf } from "../src/engine/overpass.ts"
 import { buildMembers } from "../src/engine/relationBuilder.ts"
 import { angleBetweenWays, buildGraph, cannotBeat, searchRoute, selectBest, selectNeighbors } from "../src/engine/route.ts"

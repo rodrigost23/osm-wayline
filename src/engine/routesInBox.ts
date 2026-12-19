@@ -57,7 +57,7 @@ export type MasterSummary = { id: number; ref: string; name: string; colour: str
 
 export const summarizeRoutes = (
     routes: { id: number; tags: Tags }[],
-    masters: { id: number; tags?: Tags | null; routeIds: number[] }[],
+    masters: { id: number; tags?: Tags | null | undefined; routeIds: number[] }[],
 ): { routes: RouteSummary[]; masters: MasterSummary[] } => {
     const found = new Set(routes.map((route) => route.id))
     const byId = (a: { id: number }, b: { id: number }) => a.id - b.id

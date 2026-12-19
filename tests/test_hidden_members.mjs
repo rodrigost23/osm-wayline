@@ -4,7 +4,7 @@
 // kept as it is, where it is.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { createEngine } from "../src/engine/engine.js"
+import { createEngine } from "../src/engine/engine.ts"
 import { memberStopKind } from "../src/engine/memberStops.ts"
 import { buildMembers, keepHiddenMembers } from "../src/engine/relationBuilder.ts"
 import { buildStopCollections, stopFromData } from "../src/engine/stops.ts"

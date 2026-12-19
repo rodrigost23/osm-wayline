@@ -24,52 +24,104 @@ import { cutForUpload } from "./cutWays.ts"
 import { baseWayId, splitElementId } from "./elementId.ts"
 import { ApiError, AssertionError, HttpStatusError, NetworkError, assert } from "./errors.ts"
 import { lengthAndMidpoint } from "./geo.ts"
+import type { Bbox, Cell, LatLng } from "./geo.ts"
 import { fetchMemberStops } from "./memberStops.ts"
 import { fetchTransport, makeRequest } from "./net.ts"
+import type { Transport } from "./net.ts"
 import { OpenStreetMap } from "./openstreetmap.ts"
+import type { OsmMember } from "./osm.ts"
 import { Overpass, makeSession } from "./overpass.ts"
+import type { DownloadHistory, DownloadedWay } from "./overpass.ts"
 import { Postpass } from "./postpass.ts"
 import { buildMembers, buildOsmChange, getRelationMembers, keepHiddenMembers, splitRelationProblems } from "./relationBuilder.ts"
+import type { BuiltRoute, RelationMember, RouteStop } from "./relationBuilder.ts"
 import { finalizeRoute, searchRoute, stopsOnFirstWay } from "./route.ts"
+import type { FoundRoute, RouteWay } from "./route.ts"
 import { checkedBox, summarizeRoutes } from "./routesInBox.ts"
 import { addUnplacedMembers, assignMembers, isStopRole, typedId } from "./stops.ts"
+import type { Collection } from "./stops.ts"
 import { effectiveTagChanges, getRouteType, nameOrRefOf } from "./tags.ts"
+import type { TagChanges, Tags } from "./tags.ts"
 import { TtlCache } from "./ttlCache.ts"
 import { WAY_ROLES, relationTurnNodes, withTurnNodes } from "./turnPoints.ts"
+import type { TurnRestriction } from "./turnRestrictions.ts"
 import { checkForIssues, checkSplitRelations } from "./warnings.ts"
+import type { Warning } from "./warnings.ts"
+
+// An error as dispatch gives it (see describeError).
+export type ErrorDescription = { status: number; detail: string; code?: string; element?: { type: string; id: number } }
+
+// What the route search is given (see createEngine).
+export type RouteSearchInput = {
+    ways: Map<string, RouteWay>
+    startWayId: string
+    stopWayId: string
+    collections: RouteStop[]
+    restrictions: TurnRestriction[]
+}
+
+// A way as the page gives it to calc_route: as query gave it, where the
+// length and midpoint may be missing.
+type GivenWay = Omit<DownloadedWay, "length" | "midpoint"> & { length?: number | null; midpoint?: LatLng | null }
+
+// A route as calc_route gives it.
+export type CalcRoute = BuiltRoute & { members: RelationMember[]; warnings: Warning[] }
+
+// What calc_route takes (see calcInput.ts).
+export type CalcModel = {
+    relationId: number | string
+    startWay: string
+    stopWay: string
+    ways: Map<string, GivenWay> | [string, GivenWay][] | Record<string, GivenWay>
+    busStops: RouteStop[]
+    tags: Tags
+    loaded: { stops: string[]; ways: string[] }
+    restrictions: TurnRestriction[]
+    turnNodes: number[]
+    tagChanges?: TagChanges
+}
+
+// An engine method, and the options of call().
+type CallOptions = { signal?: AbortSignal | null }
+type Method = (model: any, options?: CallOptions) => Promise<unknown>
 
 // The first and the last way of the relation that were downloaded, as the
 // start and end of the route.
-const findStartStopWays = (ways, idMap, relation) => {
+const findStartStopWays = (
+    ways: Map<string, DownloadedWay>,
+    idMap: Map<number, string[]>,
+    relation: { members: OsmMember[] },
+): [DownloadedWay, DownloadedWay] => {
     const memberIds = relation.members.filter((m) => m.type === "way" && WAY_ROLES.includes(m.role)).map((m) => m.ref)
     assert(memberIds.length > 0, "Relation has no way members")
 
     // of the way's pieces: one at an end of the route
-    const endpointId = (wayId) => {
+    const endpointId = (wayId: number): string | null => {
         const pieceIds = idMap.get(wayId) ?? []
         if (pieceIds.length === 0) return null
-        if (pieceIds.length === 1) return pieceIds[0]
+        if (pieceIds.length === 1) return pieceIds[0]!
 
-        for (const pieceId of [pieceIds[0], pieceIds.at(-1)])
-            if (ways.get(pieceId).connectedTo.filter((id) => ways.get(id).member).length <= 1) return pieceId
+        for (const pieceId of [pieceIds[0]!, pieceIds.at(-1)!])
+            if (ways.get(pieceId)!.connectedTo.filter((id) => ways.get(id)!.member).length <= 1) return pieceId
 
-        return pieceIds[pieceIds.length >> 1]
+        return pieceIds[pieceIds.length >> 1]!
     }
 
-    let startId = null
+    let startId: string | null = null
     for (const id of memberIds) if ((startId = endpointId(id)) !== null) break
-    let stopId = null
+    let stopId: string | null = null
     for (const id of [...memberIds].reverse()) if ((stopId = endpointId(id)) !== null) break
 
-    startId ??= ways.keys().next().value
+    // there are ways
+    startId ??= ways.keys().next().value!
     stopId ??= startId
 
-    return [ways.get(startId), ways.get(stopId)]
+    return [ways.get(startId)!, ways.get(stopId)!]
 }
 
-export const makeComment = (relationId, tags) => {
-    const name = tags.name ?? ""
-    let ref = tags.ref ?? ""
+export const makeComment = (relationId: number | string, tags: Tags): string => {
+    const name = tags["name"] ?? ""
+    let ref = tags["ref"] ?? ""
 
     // only include ref if it's not already in the name
     if (ref && name.includes(ref)) ref = ""
@@ -82,7 +134,7 @@ export const makeComment = (relationId, tags) => {
 // -> [detail, code]: what went wrong, in words that can be shown to the user,
 // and which error it is (see codes.ts). What to do about it in the page is
 // for the page to say.
-const describeHttpError = (e) => {
+const describeHttpError = (e: HttpStatusError): [detail: string, code: string | null] => {
     if (e.service === "Overpass") {
         if (e.statusCode === 429) return ["The Overpass server is rate limiting requests (429). Wait a minute and try again.", ERROR_OVERPASS_RATE_LIMITED]
         if (e.statusCode >= 500 || e.statusCode === 408)
@@ -107,7 +159,7 @@ const describeHttpError = (e) => {
     return [`${e.service} responded with status ${e.statusCode}.${detail ? ` ${detail}` : ""}`, null]
 }
 
-const describeNetworkError = (e) => {
+const describeNetworkError = (e: NetworkError): [message: string, code: string | null] => {
     let message = `Could not reach ${e.service} (${e.reason}). Check your connection.`
     if (e.service === "Overpass")
         message +=
@@ -115,7 +167,7 @@ const describeNetworkError = (e) => {
             " and that it is served over https when this page is."
     if (e.service === "Postpass") message += " If you set a custom Postpass endpoint, check the URL and that it allows cross-origin requests."
 
-    const code = { Overpass: ERROR_OVERPASS_UNREACHABLE, Postpass: ERROR_POSTPASS_UNREACHABLE }[e.service] ?? null
+    const code = ({ Overpass: ERROR_OVERPASS_UNREACHABLE, Postpass: ERROR_POSTPASS_UNREACHABLE } as Record<string, string>)[e.service] ?? null
     return [message, code]
 }
 
@@ -123,18 +175,18 @@ const describeNetworkError = (e) => {
 // user. Errors that the caller may want to tell apart also have a code (see
 // codes.ts); the others have no such property. An error about one object of
 // OpenStreetMap names it in `element`, as { type, id }.
-const describeError = (error) => {
-    const described = (status, detail, code) => (code ? { status, detail, code } : { status, detail })
+const describeError = (error: unknown): ErrorDescription => {
+    const described = (status: number, detail: string, code?: string | null): ErrorDescription => (code ? { status, detail, code } : { status, detail })
 
     if (error instanceof ApiError) return { ...described(error.status, error.detail, error.code), ...(error.element && { element: error.element }) }
     if (error instanceof HttpStatusError) return described(error.statusCode, ...describeHttpError(error))
     if (error instanceof NetworkError) return described(0, ...describeNetworkError(error))
     if (error instanceof AssertionError) return described(400, error.message)
-    return described(500, `${error?.name ?? "Error"}: ${error?.message ?? error}`)
+    return described(500, `${(error as Error | null)?.name ?? "Error"}: ${(error as Error | null)?.message ?? error}`)
 }
 
 // What a way is, by its main tag: "highway=footway". null for a way without tags.
-const kindOfWay = (tags = {}) => {
+const kindOfWay = (tags: Tags = {}): string | null => {
     const key = ["highway", "railway", "public_transport"].find((k) => k in tags) ?? Object.keys(tags)[0]
     return key === undefined ? null : `${key}=${tags[key]}`
 }
@@ -146,9 +198,15 @@ const kindOfWay = (tags = {}) => {
 // are in the member list (see relationBuilder.keepHiddenMembers), but a route
 // that runs along one stops there. -> [{ id, kind }], kind as kindOfWay says,
 // or null when the way cannot be read. read: ways read already, by id.
-const waysNotLoaded = async (osm, memberWays, loadedWays, busStops, read) => {
+const waysNotLoaded = async (
+    osm: OpenStreetMap,
+    memberWays: Set<number>,
+    loadedWays: Map<string, unknown>,
+    busStops: Collection[],
+    read: Map<number, any>,
+): Promise<{ id: number; kind: string | null }[]> => {
     const loaded = new Set([...loadedWays.keys()].map(baseWayId))
-    const shownAsStops = new Set(busStops.flatMap((c) => [c.platform, c.stop]).filter((e) => e?.type === "way").map((e) => String(e.id)))
+    const shownAsStops = new Set(busStops.flatMap((c) => [c.platform, c.stop]).filter((e) => e?.type === "way").map((e) => String(e!.id)))
     const missing = [...memberWays].filter((id) => !loaded.has(String(id)) && !shownAsStops.has(String(id)))
     if (missing.length === 0) return []
 
@@ -158,21 +216,29 @@ const waysNotLoaded = async (osm, memberWays, loadedWays, busStops, read) => {
         if (unread.length > 0) for (const [id, way] of await osm.fetchElements("ways", unread)) found.set(id, way)
     } catch (error) {
         // only what they are is missing then: they are still listed
-        console.warn(`Could not read the ways the route cannot use: ${error?.name ?? error}`)
+        console.warn(`Could not read the ways the route cannot use: ${(error as Error | null)?.name ?? error}`)
     }
     return missing.map((id) => ({ id, kind: found.has(id) ? kindOfWay(found.get(id).tags) : null }))
 }
 
 // The search for the route, right here. It cannot be stopped while it runs.
-const searchHere = ({ ways, startWayId, stopWayId, collections, restrictions }) => searchRoute(ways, startWayId, stopWayId, collections, restrictions)
+const searchHere = ({ ways, startWayId, stopWayId, collections, restrictions }: RouteSearchInput): FoundRoute => searchRoute(ways, startWayId, stopWayId, collections, restrictions)
 
 // transport: see net.ts (default: fetch). log: receives progress messages.
 // routeSearch: ({ ways, startWayId, stopWayId, collections, restrictions }, signal) -> what
 // searchRoute returns (see route.ts), or a promise of it. For running the
 // search somewhere it can be stopped; it should reject once the signal aborts.
-export const createEngine = ({ transport = fetchTransport, log = () => {}, routeSearch = searchHere } = {}) => {
+export const createEngine = ({
+    transport = fetchTransport,
+    log = () => {},
+    routeSearch = searchHere,
+}: {
+    transport?: Transport
+    log?: (message: string) => void
+    routeSearch?: (input: RouteSearchInput, signal: AbortSignal | null) => FoundRoute | Promise<FoundRoute>
+} = {}) => {
     const request = makeRequest(transport)
-    const elementCache = new TtlCache({ maxsize: 1024, ttl: 60 })
+    const elementCache = new TtlCache<string, string>({ maxsize: 1024, ttl: 60 })
     const osm = new OpenStreetMap(request, { cache: elementCache })
     const overpass = new Overpass(request, { log })
     const postpass = new Postpass(request, osm, { log })
@@ -187,7 +253,7 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
         postpass.clearCaches()
     }
 
-    const timed = async (message, work) => {
+    const timed = async <T>(message: string, work: () => T | Promise<T>): Promise<T> => {
         const started = performance.now()
         try {
             return await work()
@@ -197,7 +263,7 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
     }
 
     // { overpassUrls?, usePostpass?, postpassUrl?, website? }
-    const configure = async (model) => {
+    const configure = async (model: { overpassUrls?: string[] | null; usePostpass?: boolean; postpassUrl?: string | null; website?: string | null }) => {
         const previousUrls = overpass.urls.join("\n")
         overpass.setUrls(model.overpassUrls)
         const previousPostpassUrl = postpass.url
@@ -215,7 +281,7 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
     // { bounds: { minlat, minlon, maxlat, maxlon } }, no larger than
     // ROUTES_IN_BOX_MAX_SIDE either way.
     // -> { routes, masters, truncated, dataSource } (see summarizeRoutes)
-    const routes_in_view = async (model) => {
+    const routes_in_view = async (model: { bounds: Bbox }) => {
         const bb = checkedBox(model.bounds)
         log("Searching for routes")
         const found = await timed("Searching for routes", () => source().queryRoutesInBox(bb))
@@ -226,13 +292,18 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
     // Loads a relation and the map around it: { relationId }. To download more
     // map cells for a loaded relation: { relationId, downloadHistory, downloadTargets },
     // and reload: true to download everything in the history again.
-    const query = async (model) => {
+    const query = async (model: {
+        relationId: number | string
+        reload?: boolean
+        downloadHistory?: DownloadHistory | null
+        downloadTargets?: Cell[] | null
+    }) => {
         const relationId = Number(model.relationId)
         const reload = Boolean(model.reload)
         log(`Querying relation (${relationId})`)
 
-        let downloadHistory = null
-        let downloadTargets = null
+        let downloadHistory: DownloadHistory | null = null
+        let downloadTargets: Cell[] | null = null
         if (model.downloadHistory != null) {
             assert(model.downloadTargets != null)
             downloadHistory = model.downloadHistory
@@ -258,16 +329,16 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
         const readWays = new Map()
         const keepingOsm = Object.create(osm, {
             fetchElements: {
-                value: async (type, ids) => {
+                value: async (type: string, ids: Iterable<number>) => {
                     const found = await osm.fetchElements(type, ids)
                     if (type === "ways") for (const [id, way] of found) readWays.set(id, way)
                     return found
                 },
             },
         })
-        const memberStops = (roadIds) => timed("Reading the relation's stops", () => fetchMemberStops(keepingOsm, relation, roadIds))
+        const memberStops = (roadIds: Set<number>) => timed("Reading the relation's stops", () => fetchMemberStops(keepingOsm, relation, roadIds))
         // its route ways, loaded whatever their tags
-        const memberWays = new Set((relation.members ?? []).filter((m) => m.type === "way" && !isStopRole(m.role ?? "")).map((m) => m.ref))
+        const memberWays = new Set<number>((relation.members ?? []).filter((m: OsmMember) => m.type === "way" && !isStopRole(m.role ?? "")).map((m: OsmMember) => m.ref))
         const data = await timed("Querying relation data", () =>
             source().queryRelation(relationId, downloadHistory, downloadTargets, routeType, { version: relation.version ?? null, memberStops, memberWays }),
         )
@@ -320,7 +391,7 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
     // looked at here, which needs the network: check_split_relations does that.
     // signal: aborting it stops the calculation, which then fails with
     // ERROR_ROUTE_CANCELLED.
-    const calc_route = async (model, { signal = null } = {}) => {
+    const calc_route = async (model: CalcModel, { signal = null }: CallOptions = {}) => {
         const stopIfCancelled = () => {
             if (signal?.aborted) throw new ApiError(499, "Route calculation was cancelled", ERROR_ROUTE_CANCELLED)
         }
@@ -332,8 +403,8 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
 
         const turnNodes = new Set(model.turnNodes)
 
-        const members = new Map()
-        const given = [] // every way, in the order given
+        const members = new Map<string, RouteWay>()
+        const given: GivenWay[] = [] // every way, in the order given
         // ways may also be a Map or a list of entries, which keep their order
         const entries = model.ways instanceof Map || Array.isArray(model.ways) ? [...model.ways] : Object.entries(model.ways)
         for (let [id, way] of entries) {
@@ -343,7 +414,8 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
                 way = { ...way, length, midpoint }
             }
             way = withTurnNodes(way, turnNodes)
-            if (way.member) members.set(way.id, way)
+            // with its length and midpoint
+            if (way.member) members.set(way.id, way as RouteWay)
             given.push(way)
         }
         assert(entries.some(([id]) => String(id) === startWayId), "Start way not in ways")
@@ -363,8 +435,8 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
         // for it, so that it is listed once, with the other half the user
         // chose. Left out here, before everything else, so that the search,
         // the route, its warnings and its members all go by the same stops.
-        const inPairs = new Set(model.busStops.filter((c) => c.platform && c.stop).flatMap((c) => [typedId(c.platform), typedId(c.stop)]))
-        const collections = model.busStops.filter((c) => (c.platform && c.stop) || !(c.platform ?? c.stop) || !inPairs.has(typedId(c.platform ?? c.stop)))
+        const inPairs = new Set(model.busStops.filter((c) => c.platform && c.stop).flatMap((c) => [typedId(c.platform!), typedId(c.stop!)]))
+        const collections = model.busStops.filter((c) => (c.platform && c.stop) || !(c.platform ?? c.stop) || !inPairs.has(typedId((c.platform ?? c.stop)!)))
 
         const restrictions = model.restrictions
 
@@ -376,13 +448,13 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
         // on: hidden. Loaded and taken off the route is not hidden.
         const loadedStops = new Set(model.loaded.stops)
         const loadedWays = new Set(model.loaded.ways)
-        const isHidden = (member) => !loadedStops.has(typedId(member)) && !(member.type === "way" && loadedWays.has(String(member.id)))
+        const isHidden = (member: RelationMember): boolean => !loadedStops.has(typedId(member)) && !(member.type === "way" && loadedWays.has(String(member.id)))
         const hiddenMembers = relationMembers.filter(isHidden)
         const shownMembers = relationMembers.filter((member) => !isHidden(member))
 
         stopIfCancelled()
 
-        let found
+        let found: FoundRoute
         try {
             found = await timed("Searching for the route", async () => routeSearch({ ways: members, startWayId, stopWayId, collections, restrictions }, signal))
         } catch (error) {
@@ -391,7 +463,8 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
         }
         stopIfCancelled()
 
-        const route = finalizeRoute(found, members, collections, model.tags)
+        // the tag changes, members and warnings are added below
+        const route = finalizeRoute(found, members, collections, model.tags) as CalcRoute
         if (Object.keys(tagChanges).length > 0) route.tagChanges = tagChanges
 
         // The leftover pieces, in the order given: every way that is not
@@ -424,7 +497,7 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
     // { relationId, route } -> { warnings }, none when it splits no way. These
     // relations are downloaded, one way at a time, and kept for a minute; the
     // change asks for the same.
-    const check_split_relations = async (model) => {
+    const check_split_relations = async (model: { relationId: number | string; route: CalcRoute }) => {
         const relationId = Number(model.relationId)
         const wayIds = [...cutForUpload(model.route).splitWays].sort((a, b) => a - b)
         if (wayIds.length === 0) return { warnings: [] }
@@ -436,7 +509,7 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
     // The relation gets the route's members and its tagChanges, and keeps its other tags.
     // relationVersion: the version that query gave when the relation was
     // loaded. The change is refused when the relation has another one by now.
-    const download_osm_change = async (model) => {
+    const download_osm_change = async (model: { relationId: number | string; route: CalcRoute; relationVersion?: number | string | null }) => {
         const relationId = Number(model.relationId)
         log(`Downloading OSM change (${relationId})`)
         return timed("Building OSM change", () => buildOsmChange(relationId, model.route, false, source(), osm, model.relationVersion))
@@ -445,7 +518,13 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
     // Uploads the change to OpenStreetMap: { relationId, route, tags, accessToken, relationVersion? }
     // -> { ok, error_code, error_message, changeset_id, changeset_left_open?, uncertain? }
     // (see OpenStreetMap.uploadOsmChange). The caches are emptied afterwards.
-    const upload_osm = async (model) => {
+    const upload_osm = async (model: {
+        relationId: number | string
+        route: CalcRoute
+        tags: Tags
+        accessToken?: string | null
+        relationVersion?: number | string | null
+    }) => {
         const relationId = Number(model.relationId)
         if (!model.accessToken) throw new ApiError(401, "You need to sign in with OpenStreetMap to upload")
         log(`Uploading OSM change (${relationId})`)
@@ -487,16 +566,22 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
     }
 
     const methods = { configure, routes_in_view, query, calc_route, check_split_relations, download_osm_change, upload_osm }
+    type Methods = typeof methods
 
     // options: { signal } for calc_route
-    const call = (method, model, options) => {
+    const call = <M extends keyof Methods>(method: M, model: Parameters<Methods[M]>[0], options?: CallOptions): ReturnType<Methods[M]> => {
         if (!Object.hasOwn(methods, method)) throw new Error(`Unknown method: ${method}`)
-        return methods[method](model, options)
+        // each method with its own model
+        return (methods[method] as Method)(model, options) as ReturnType<Methods[M]>
     }
 
     // Like call(), but never throws:
     // -> { ok: true, result } or { ok: false, error: { status, detail, code? } }
-    const dispatch = async (method, model, options) => {
+    const dispatch = async <M extends keyof Methods>(
+        method: M,
+        model: Parameters<Methods[M]>[0],
+        options?: CallOptions,
+    ): Promise<{ ok: true; result: Awaited<ReturnType<Methods[M]>> } | { ok: false; error: ErrorDescription }> => {
         try {
             return { ok: true, result: await call(method, model, options) }
         } catch (error) {

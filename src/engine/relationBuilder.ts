@@ -480,7 +480,7 @@ export const splitRelationProblems = (relationId: number | string, route: BuiltR
 }
 
 // Builds the osmChange document for a route with members (see
-// download_osm_change and upload_osm in engine.js). forUpload: for uploading,
+// download_osm_change and upload_osm in engine.ts). forUpload: for uploading,
 // with the changeset placeholder in it; otherwise for exporting, laid out to
 // be read. source: Overpass or Postpass, for the relations of ways that are split.
 // baseVersion: the version of the relation that the route was made from, or

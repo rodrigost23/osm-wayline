@@ -17,7 +17,7 @@ later (and Deno or Bun), for scripts, checks or a service of your own:
 
 ```js
 import { buildCalcInput } from "./src/engine/calcInput.ts"
-import { createEngine } from "./src/engine/engine.js"
+import { createEngine } from "./src/engine/engine.ts"
 
 const engine = createEngine()
 await engine.call("configure", { overpassUrls: ["https://overpass-api.de/api/interpreter"] })
@@ -45,7 +45,7 @@ const osmChange = await engine.call("download_osm_change", { relationId: 4748655
 
 The methods are `configure`, `routes_in_view`, `query`, `calc_route`, `check_split_relations`,
 `download_osm_change` and `upload_osm`;
-[engine.js](../src/engine/engine.js) describes each. They take and return plain JSON data.
+[engine.ts](../src/engine/engine.ts) describes each. They take and return plain JSON data.
 Every warning on a calculated route has a `code` that says which warning it is, and so have the
 errors a caller may want to tell apart; [codes.ts](../src/engine/codes.ts) lists them. The
 texts are English and for people: tell cases apart by the code. `createEngine({ transport })`

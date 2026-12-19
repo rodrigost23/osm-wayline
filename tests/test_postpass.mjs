@@ -3,7 +3,7 @@
 // their current tags.
 import assert from "node:assert/strict"
 import { beforeEach, test } from "node:test"
-import { createEngine } from "../src/engine/engine.js"
+import { createEngine } from "../src/engine/engine.ts"
 import { isRoutable } from "../src/engine/overpass.ts"
 import { makeRequest } from "../src/engine/net.ts"
 import { Postpass, STOP_AREA_BOXES, STOP_AREA_LIMIT, buildRoadsSql, buildStopAreasSql, buildStopsSql } from "../src/engine/postpass.ts"

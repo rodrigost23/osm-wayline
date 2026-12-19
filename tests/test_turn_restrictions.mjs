@@ -6,7 +6,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createSession } from "../src/core/session.ts"
-import { createEngine } from "../src/engine/engine.js"
+import { createEngine } from "../src/engine/engine.ts"
 import { makeRequest } from "../src/engine/net.ts"
 import { buildQuery } from "../src/engine/overpass.ts"
 import { Postpass, RESTRICTIONS_LIMIT, buildRestrictionsSql } from "../src/engine/postpass.ts"

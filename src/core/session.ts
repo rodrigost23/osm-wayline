@@ -49,7 +49,7 @@ import { carryOverMembership, findPiece, piecesForDraft, piecesFromDraft } from 
 // A warning about a route (see engine/issues.js).
 export type Warning = { severity: number; [part: string]: any }
 
-// A route as calc_route gives it (see engine/engine.js). Its line, ways,
+// A route as calc_route gives it (see engine/engine.ts). Its line, ways,
 // stops and members are named, but not typed until the engine is.
 export type Route = {
     warnings: Warning[]
@@ -70,7 +70,7 @@ export type Cell = unknown
 // the map server's (see engine/overpass.ts).
 export type DownloadHistory = { session: string; history: Cell[][] }
 
-// A result of the engine's query (see engine/engine.js).
+// A result of the engine's query (see engine/engine.ts).
 export type QueryResult = {
     relationVersion?: number | null
     fetchMerge?: boolean

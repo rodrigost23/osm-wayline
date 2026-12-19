@@ -4,7 +4,7 @@
 //
 // Messages in: { id, method, model } to call the engine, and
 // { type: "cancel", id } to stop that call (see the engine's signal).
-import { createEngine } from "./engine/engine.js"
+import { createEngine } from "./engine/engine.ts"
 import { createRouteSearcher } from "./routeSearcher.js"
 
 const routeSearch = createRouteSearcher()

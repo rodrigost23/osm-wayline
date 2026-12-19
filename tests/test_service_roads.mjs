@@ -4,7 +4,7 @@
 // kind are roads, and a way of the route is loaded whatever its access tags.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { createEngine } from "../src/engine/engine.js"
+import { createEngine } from "../src/engine/engine.ts"
 import { isRoutable, isRoutableMember } from "../src/engine/overpass.ts"
 import { calcInput } from "./support/calcInput.ts"
 import { PLATFORM, ROAD, ROUTE_TAGS, SOURCES, at, codes, makeWorld } from "./support/world.mjs"

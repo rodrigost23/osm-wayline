@@ -4,7 +4,7 @@
 // That list is the reference: the route search is given the relation's ways
 // and its first and last way, and should find the same path.
 import { buildCalcInput } from "../../src/engine/calcInput.ts"
-import { createEngine } from "../../src/engine/engine.js"
+import { createEngine } from "../../src/engine/engine.ts"
 import { makeRequest } from "../../src/engine/net.ts"
 import { OpenStreetMap } from "../../src/engine/openstreetmap.ts"
 import { MAX_SEARCH_STEPS, searchRoute } from "../../src/engine/route.ts"
