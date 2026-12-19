@@ -59,7 +59,7 @@ export const collectionKey = (collection: StopCollection): string | null => stop
 
 // The element by which a collection with the given key is looked for when it
 // is no longer there as it was.
-const looseElement = (key: string): string => key.split("+")[0] ?? ""
+export const looseElement = (key: string): string => key.split("+")[0] ?? ""
 
 // The index of the collection that a remembered key stands for, or -1.
 export const findCollection = (stops: StopCollection[], key: string): number => {
@@ -73,9 +73,19 @@ export const isStopMember = (collection: StopCollection): boolean => stopElement
 // TODO(ts-migration): cast to string[], not checked
 export const stopMemberKeys = (stops: StopCollection[] | null | undefined): string[] => (stops ?? []).filter(isStopMember).map(collectionKey) as string[]
 
+// The keys by which a collection takes on what is remembered of a collection
+// that is no longer there as it was. A platform that the user paired by hand
+// (see pinned in applyPairs) decides alone: its stop position may have been
+// on the route by itself before, and the pair is not on the route for that.
+const looseKeys = (collection: StopCollection, pinned: ReadonlySet<string>): string[] => {
+    const keys = stopKeys(collection)
+    return collection.platform && pinned.has(keys[0] ?? "") ? keys.slice(0, 1) : keys
+}
+
 // Makes exactly the collections that the given keys stand for members,
-// platform and stop position alike.
-export const setStopMembers = (stops: StopCollection[], memberKeys: Iterable<string | null>): void => {
+// platform and stop position alike. pinned: the platforms the user paired by
+// hand (see pinnedPlatforms).
+export const setStopMembers = (stops: StopCollection[], memberKeys: Iterable<string | null>, pinned: ReadonlySet<string> = new Set()): void => {
     const remembered = new Set(memberKeys)
     const present = new Set(stops.map(collectionKey))
 
@@ -85,7 +95,7 @@ export const setStopMembers = (stops: StopCollection[], memberKeys: Iterable<str
     for (const collection of stops) {
         if (!stopElement(collection)) continue
 
-        const member = remembered.has(collectionKey(collection)) || stopKeys(collection).some((key) => loose.has(key))
+        const member = remembered.has(collectionKey(collection)) || looseKeys(collection, pinned).some((key) => loose.has(key))
         if (collection.platform) collection.platform.member = member
         if (collection.stop) collection.stop.member = member
     }
@@ -118,8 +128,13 @@ export const entryExitChoices = (stops: StopCollection[] | null | undefined): Re
 
 // Gives the collections their remembered choices (as above). memberKeys: the
 // keys of the collections that were on the route, as setStopMembers takes
-// them. Unreadable choices are left out.
-export const setEntryExitChoices = (stops: StopCollection[], choices: Record<string, unknown> | null | undefined, memberKeys: (string | null)[] = []): void => {
+// them; pinned: as there. Unreadable choices are left out.
+export const setEntryExitChoices = (
+    stops: StopCollection[],
+    choices: Record<string, unknown> | null | undefined,
+    memberKeys: (string | null)[] = [],
+    pinned: ReadonlySet<string> = new Set(),
+): void => {
     const remembered = Object.entries(choices ?? {}).filter((entry): entry is [string, EntryExitChoice] => isEntryExitChoice(entry[1]))
     const present = new Set(stops.map(collectionKey))
     const known = new Set([...remembered.map(([key]) => key), ...memberKeys])
@@ -135,7 +150,7 @@ export const setEntryExitChoices = (stops: StopCollection[], choices: Record<str
         if (present.has(key) || !members.has(key)) continue
         const loose = looseElement(key)
         for (const collection of stops) {
-            if (collection.entryExit || known.has(collectionKey(collection)) || !stopKeys(collection).includes(loose)) continue
+            if (collection.entryExit || known.has(collectionKey(collection)) || !looseKeys(collection, pinned).includes(loose)) continue
             collection.entryExit = choice
         }
     }
@@ -176,6 +191,132 @@ export const entryExitInEffect = (collection: StopCollection, routeMembers: Rout
     // TODO(ts-migration): cast to RegExpExecArray, not checked
     const choices = new Set(roles.map((match) => ((match as RegExpExecArray)[2] ? (match as RegExpExecArray)[2]?.slice(1) : "entry_and_exit") as EntryExitChoice))
     return choices.size === 1 ? ([...choices][0] ?? null) : null
+}
+
+// --- pairs made by hand ---
+
+// The engine pairs platforms with stop positions anew on every download, and
+// sometimes puts a platform with the wrong one. The user can then pair them by
+// hand: a pair, kept by the platform's key, says which stop position the
+// platform goes with ("node,456"), or null for none, the platform standing
+// alone. A platform without one keeps the engine's pairing.
+//
+// A pair is laid over the engine's collections (see applyPairs) after every
+// download, so it holds whatever the engine makes of the map. One whose
+// platform or stop position is not loaded waits for a download that brings
+// it.
+export type Pairs = Record<string, string | null>
+
+const keyOf = (element: StopElement): string => `${element.type},${element.id}`
+
+const copyCollection = (collection: StopCollection): StopCollection => ({
+    ...collection,
+    platform: collection.platform ? { ...collection.platform } : collection.platform,
+    stop: collection.stop ? { ...collection.stop } : collection.stop,
+})
+
+// Lays one pair over the collections, in place.
+const applyPair = (stops: StopCollection[], platformKey: string, stopKey: string | null): void => {
+    const own = stops.filter((collection) => collection.platform && keyOf(collection.platform) === platformKey)
+    if (own.length === 0) return
+
+    const stop = stopKey === null ? null : stops.find((collection) => collection.stop && keyOf(collection.stop) === stopKey)?.stop
+    if (stop === undefined) return
+
+    // The platform ends up in one collection: the one that already has the
+    // stop position, so that what stays as it was stays where it was, or else
+    // the first. A platform between two tracks loses the other.
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+    const kept = own.find((collection) => (collection.stop ? keyOf(collection.stop) : null) === stopKey) ?? own[0]!
+    const before = own.map((collection) => collection.stop).filter((element): element is StopElement => Boolean(element))
+
+    for (let index = stops.length - 1; index >= 0; index--) {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+        const collection = stops[index]!
+        if (collection === kept) continue
+        if (own.includes(collection)) {
+            stops.splice(index, 1)
+            continue
+        }
+        // Whatever else had the stop position loses it: a platform stays on
+        // its own, a stop position on its own goes, as it is in the pair now.
+        if (stop && collection.stop && keyOf(collection.stop) === stopKey) {
+            if (collection.platform) collection.stop = null
+            else stops.splice(index, 1)
+        }
+    }
+
+    // The stop position goes on the route or off it with its platform: the
+    // two are one stop.
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+    kept.stop = stop ? { ...stop, member: kept.platform!.member ?? null } : null
+
+    // The platform's stop positions that are now in no collection stand alone,
+    // off the route until the user puts them there.
+    for (const element of before) {
+        const key = keyOf(element)
+        if (key === stopKey || stops.some((collection) => collection.stop && keyOf(collection.stop) === key)) continue
+        stops.push({ platform: null, stop: { ...element, member: false } })
+    }
+}
+
+// The engine's collections with the user's pairs laid over them: each paired
+// platform in exactly one collection, with the stop position it was paired
+// with, or alone. Collections keep their order; stop positions left on their
+// own come last. Every collection and element is a copy, as each collection
+// is on the route or not by itself; the engine's collections are left as they
+// were. Pairs are laid in the order of their platforms' keys, so the result
+// is the same however they were made.
+export const applyPairs = (collections: StopCollection[], pairs: Pairs | null | undefined): StopCollection[] => {
+    const stops = collections.map(copyCollection)
+    for (const [platformKey, stopKey] of Object.entries(pairs ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) applyPair(stops, platformKey, stopKey)
+    return stops
+}
+
+// The platforms whose pair is laid over the collections as it says: the
+// pairs that wait for a download do not count.
+export const pinnedPlatforms = (stops: StopCollection[], pairs: Pairs | null | undefined): Set<string> => {
+    const pinned = new Set<string>()
+    for (const [platformKey, stopKey] of Object.entries(pairs ?? {})) {
+        const own = stops.filter((collection) => collection.platform && keyOf(collection.platform) === platformKey)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+        if (own.length === 1 && (own[0]!.stop ? keyOf(own[0]!.stop) : null) === stopKey) pinned.add(platformKey)
+    }
+    return pinned
+}
+
+// The pairs of a draft, or none where they cannot be read.
+export const pairsOf = (saved: unknown): Pairs =>
+    typeof saved === "object" && saved !== null && !Array.isArray(saved)
+        ? Object.fromEntries(Object.entries(saved).filter((entry): entry is [string, string | null] => entry[1] === null || typeof entry[1] === "string"))
+        : {}
+
+// Carries what the user chose of each collection, membership and entry and
+// exit, from one list of collections to another, by the collection's key
+// alone: a collection that the pairs made anew is off the route and has no
+// choice, for the caller to give it what it should have. The collections of
+// `to` are changed in place.
+export const carryStopChoices = (from: StopCollection[], to: StopCollection[]): StopCollection[] => {
+    const byKey = new Map(from.map((collection) => [collectionKey(collection), collection]))
+    // as the element had it, also where it had none
+    const carry = (element: StopElement, old: StopElement | null | undefined) => {
+        if (old?.member === undefined) delete element.member
+        else element.member = old.member
+    }
+    for (const collection of to) {
+        const old = byKey.get(collectionKey(collection))
+        if (collection.platform) {
+            if (old) carry(collection.platform, old.platform)
+            else collection.platform.member = false
+        }
+        if (collection.stop) {
+            if (old) carry(collection.stop, old.stop)
+            else collection.stop.member = false
+        }
+        if (old && isEntryExitChoice(old.entryExit)) collection.entryExit = old.entryExit
+        else delete collection.entryExit
+    }
+    return to
 }
 
 // --- the vehicle ---

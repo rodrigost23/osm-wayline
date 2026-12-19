@@ -13,7 +13,9 @@
 //              from a draft; endpointsMoved: the start or the end changed
 //   clear    the relation was closed
 //   edit     a change by the user was applied, undone or redone
-//            { changes }   as returned by resolveEntry (history.ts)
+//            { changes }   as returned by resolveEntry (history.ts); when
+//              changes.pairs is not empty, the stops were made anew, and
+//              what was known of them by index no longer holds
 //   route    the calculated route changed
 //            { route, error, pending }   route is null when there is none;
 //            error is set when the calculation failed; pending says that the
@@ -38,8 +40,8 @@ import type { TurnRestriction } from "../engine/turnRestrictions.ts"
 import type { NewDraft } from "./drafts.ts"
 import type { Direction, HistoryEntry, ResolvedEntry, SavedHistory } from "./history.ts"
 import { createHistory, isEmptyEntry, resolveEntry } from "./history.ts"
-import type { StopCollection } from "./stops.ts"
-import { entryExitChoices, setEntryExitChoices, setStopMembers, stopMemberKeys } from "./stops.ts"
+import type { Pairs, StopCollection } from "./stops.ts"
+import { applyPairs, entryExitChoices, pairsOf, pinnedPlatforms, setEntryExitChoices, setStopMembers, stopMemberKeys } from "./stops.ts"
 import type { WayPiece, Ways } from "./wayPieces.ts"
 import { carryOverMembership, findPiece, piecesForDraft, piecesFromDraft } from "./wayPieces.ts"
 
@@ -143,6 +145,11 @@ export const createSession = () => {
     // the map data, with the user's choices: `member` on ways and stops
     let ways: Ways | null = null // { id: way }
     let stops: StopCollection[] | null = null // [collection], see stops.ts
+    // The stops as the engine paired them, by the last result, and the
+    // user's pairs (see stops.ts): `stops` is the first with the second laid
+    // over it.
+    let baseStops: StopCollection[] | null = null
+    let pairs = new Map<string, string | null>()
     let startWay: WayPiece | null = null
     let stopWay: WayPiece | null = null
     // the turn restrictions on the loaded ways (see engine/turnRestrictions.ts)
@@ -189,10 +196,26 @@ export const createSession = () => {
     const apply = (entry: HistoryEntry, direction: Direction): ResolvedEntry | null => {
         if (!ways || !stops) return null
 
-        const changes = resolveEntry(entry, direction, { ways, stops, startWay, stopWay, turnNodes: [...turnNodes], tagChanges: Object.fromEntries(tagChanges) })
+        const changes = resolveEntry(entry, direction, {
+            ways,
+            stops,
+            startWay,
+            stopWay,
+            turnNodes: [...turnNodes],
+            tagChanges: Object.fromEntries(tagChanges),
+            pairs: Object.fromEntries(pairs),
+            baseStops,
+        })
 
         if (changes.start) startWay = changes.start
         if (changes.stop) stopWay = changes.stop
+
+        // the pairs, and the stops made anew for them, which the changes below index
+        for (const [platform, change] of changes.pairs ?? []) {
+            if (change) pairs.set(platform, change.stop)
+            else pairs.delete(platform)
+        }
+        if (changes.rebuiltStops) stops = changes.rebuiltStops
 
         for (const [index, member] of changes.stops) {
             // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
@@ -268,6 +291,15 @@ export const createSession = () => {
         },
         get stops() {
             return stops
+        },
+        // the stops as the engine paired them, without the user's pairs
+        get baseStops() {
+            return baseStops
+        },
+        // the user's pairs: { platform key: stop position key, or null for a
+        // platform alone } (see stops.ts)
+        get pairs(): Pairs {
+            return Object.fromEntries(pairs)
         },
         get startWay() {
             return startWay
@@ -369,17 +401,20 @@ export const createSession = () => {
             // The stops. In the result, platforms that are served from the
             // same stop position share the one object for it. Here every
             // collection gets elements of its own, as each is on the route or
-            // not by itself: `member` is set on its elements.
+            // not by itself: `member` is set on its elements. The user's pairs
+            // are laid over the engine's: a relation loaded as it is on
+            // OpenStreetMap has none. A platform paired by hand decides alone
+            // whether its pair is on the route (see setStopMembers).
             const members = draft ? draft.stops : merge ? stopMemberKeys(stops) : null
             // the user's entry and exit choices, kept in the same way
             const choices = draft ? draft.entryExit : merge ? entryExitChoices(stops) : null
-            stops = data.busStops.map((collection) => ({
-                ...collection,
-                platform: collection.platform ? { ...collection.platform } : collection.platform,
-                stop: collection.stop ? { ...collection.stop } : collection.stop,
-            }))
-            if (members) setStopMembers(stops, members)
-            if (choices) setEntryExitChoices(stops, choices, members ?? [])
+            if (draft) pairs = new Map(Object.entries(pairsOf(draft.pairs)))
+            else if (!merge) pairs = new Map()
+            baseStops = data.busStops
+            stops = applyPairs(baseStops, Object.fromEntries(pairs))
+            const pinned = pinnedPlatforms(stops, Object.fromEntries(pairs))
+            if (members) setStopMembers(stops, members, pinned)
+            if (choices) setEntryExitChoices(stops, choices, members ?? [], pinned)
 
             // map data, as the ways are: every result has all of them
             restrictions = data.restrictions ?? []
@@ -410,6 +445,8 @@ export const createSession = () => {
             edited = false
             ways = null
             stops = null
+            baseStops = null
+            pairs = new Map()
             startWay = null
             stopWay = null
             restrictions = []
@@ -520,6 +557,8 @@ export const createSession = () => {
                     ...entryExitDraft(stops),
                     ...(unchanged ? {} : { turnNodes: [...turnNodes] }),
                     ...(Object.keys(changes).length > 0 ? { tagChanges: changes } : {}),
+                    // likewise the pairs
+                    ...(pairs.size > 0 ? { pairs: Object.fromEntries(pairs) } : {}),
                     startWay: startWay?.id ?? null,
                     stopWay: stopWay?.id ?? null,
                 },

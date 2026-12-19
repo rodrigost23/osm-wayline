@@ -15,13 +15,16 @@
 //   tags: [{ key: "to", before: null, after: { value: "Harbour" } }],   // the user's change to a tag of the relation:
 //                                                      // null for none (the tag is as on OpenStreetMap), and
 //                                                      // { value: null } for a tag that is taken off
+//   pairs: [{ platform: "way,123", before: null, after: { stop: "node,456" } }],   // a platform paired by hand
+//                                                      // (see stops.ts): null for no pair (the engine's
+//                                                      // pairing), and { stop: null } for a platform alone
 // }
 //
 // Ways are kept with their nodes, as the pieces of a way can be cut differently
 // by the time the entry is undone (see wayPieces.ts).
 import { tagValue } from "../engine/tags.ts"
-import type { EntryExitChoice, StopCollection } from "./stops.ts"
-import { collectionKey, findCollection, findEntryExitCollections, isEntryExitChoice, isStopMember as isMember } from "./stops.ts"
+import type { EntryExitChoice, Pairs, StopCollection } from "./stops.ts"
+import { applyPairs, carryStopChoices, collectionKey, findCollection, findEntryExitCollections, isEntryExitChoice, isStopMember as isMember, looseElement, stopKeys } from "./stops.ts"
 import type { LatLng, WayPiece, Ways } from "./wayPieces.ts"
 import { findPiece, findPieces, nodeLatLng } from "./wayPieces.ts"
 
@@ -34,6 +37,10 @@ type Change<T> = { before: T; after: T }
 // off), or null for no change (the tag is as on OpenStreetMap).
 export type TagChange = { value: string | null } | null
 
+// A change to a platform's pair: { stop } for the stop position it is paired
+// with (null to stand alone), or null for no pair (the engine's pairing).
+export type PairChange = { stop: string | null } | null
+
 export type HistoryEntry = {
     label: string
     ways?: (PieceRef & Change<boolean>)[]
@@ -43,6 +50,7 @@ export type HistoryEntry = {
     stop?: Change<PieceRef | null>
     turnNodes?: ({ node: number } & Change<boolean>)[]
     tags?: ({ key: string } & Change<TagChange>)[]
+    pairs?: ({ platform: string } & Change<PairChange>)[]
 }
 
 // The stacks as a draft keeps them.
@@ -58,6 +66,10 @@ export type HistoryState = {
     stopWay?: WayPiece | null | undefined
     turnNodes?: number[] | null | undefined
     tagChanges?: Record<string, string | null> | null | undefined
+    // the user's pairs, and the engine's collections they are laid over
+    // (see stops.ts); without these, stops are taken as the engine's
+    pairs?: Pairs | null | undefined
+    baseStops?: StopCollection[] | null | undefined
 }
 
 // What an entry means for the loaded data (see resolveEntry).
@@ -67,6 +79,11 @@ export type ResolvedEntry = {
     entryExit?: [index: number, choice: EntryExitChoice | null][]
     turnNodes?: [node: number, turn: boolean][]
     tags?: [key: string, change: TagChange][]
+    // The pairs that change. When there are any, the stops are made anew:
+    // rebuiltStops is the new list, which `stops` and `entryExit` index, and
+    // what the page knows of the stops by index no longer holds.
+    pairs?: [platform: string, change: PairChange][]
+    rebuiltStops?: StopCollection[]
     start?: WayPiece
     stop?: WayPiece
     points: LatLng[]
@@ -130,8 +147,104 @@ export const tagEntry = (
     return { label, tags: sameTagChange(before, after) ? [] : [{ key, before, after }] }
 }
 
+// --- pairs ---
+
+// TODO(ts-migration): cast to string, not checked
+const pairChange = (pairs: Pairs, platform: string): PairChange => (Object.hasOwn(pairs, platform) ? { stop: pairs[platform] as string | null } : null)
+
+const samePairChange = (a: PairChange, b: PairChange): boolean => a === b || (a !== null && b !== null && a.stop === b.stop)
+
+// The pairs with the given changes made.
+const withPairChanges = (pairs: Pairs, changes: [platform: string, change: PairChange][]): Pairs => {
+    const next = { ...pairs }
+    for (const [platform, change] of changes) {
+        if (change) next[platform] = change.stop
+        else delete next[platform]
+    }
+    return next
+}
+
+const platformKeyOf = (collection: StopCollection): string | null => (collection.platform ? (stopKeys(collection)[0] ?? null) : null)
+
+// The platform with the given key is paired with the stop position with the
+// given key, or stands alone (null), whatever either was paired with before.
+// state: the user's pairs so far, the engine's collections, and the stops as
+// they are now (see session.ts).
+//
+// What else changes with it is in the entry too, so that undoing it gives
+// back the stops exactly as they were. Another platform that was paired with
+// the stop position by hand stands alone now. Which collections are on the
+// route: the platform decides for its stop, so the new pair is on the route
+// when the platform was; a stop position left on its own is off it; any
+// other collection that the pairing makes anew is as its platform was. A
+// platform's entry and exit choice goes with the platform in the same way.
+// The stops are made anew when the entry is applied, and take on what was
+// chosen of each collection whose key they still have (see
+// carryStopChoices); the entry holds the rest, by key.
+export const pairEntry = (
+    label: string,
+    platformKey: string,
+    stopKey: string | null,
+    { pairs, baseStops, stops }: { pairs: Pairs; baseStops: StopCollection[] | null; stops: StopCollection[] | null },
+): HistoryEntry => {
+    const before = stops ?? []
+    if (!before.some((collection) => platformKeyOf(collection) === platformKey)) return { label }
+    if (stopKey !== null && !before.some((collection) => collection.stop && collectionKey({ stop: collection.stop }) === stopKey)) return { label }
+
+    const changes: [string, PairChange][] = [[platformKey, { stop: stopKey }]]
+    if (stopKey !== null)
+        for (const [platform, stop] of Object.entries(pairs)) if (platform !== platformKey && stop === stopKey) changes.push([platform, { stop: null }])
+
+    const items = changes
+        .map(([platform, after]) => ({ platform, before: pairChange(pairs, platform), after }))
+        .filter((item) => !samePairChange(item.before, item.after))
+    if (items.length === 0) return { label }
+
+    const after = applyPairs(baseStops ?? before, withPairChanges(pairs, changes))
+
+    const beforeByKey = new Map(before.map((collection) => [collectionKey(collection), collection]))
+    const ofPlatform = (key: string | null) => before.filter((collection) => platformKeyOf(collection) === key)
+
+    // what each collection after the pairing should have
+    const wanted = (collection: StopCollection): { member: boolean; choice: EntryExitChoice | null } => {
+        const key = collectionKey(collection)
+        const platform = platformKeyOf(collection)
+        const same = beforeByKey.get(key)
+        if (same && platform !== platformKey) return { member: isMember(same), choice: same.entryExit ?? null }
+        if (!platform) return { member: false, choice: null }
+        const own = ofPlatform(platform)
+        const choice = same?.entryExit ?? own.find((c) => isEntryExitChoice(c.entryExit))?.entryExit ?? null
+        return { member: own.some(isMember), choice }
+    }
+
+    // TODO(ts-migration): cast to string, not checked
+    const membersBefore = new Map(before.map((collection) => [collectionKey(collection) as string, isMember(collection)]))
+    const choicesBefore = new Map(before.map((collection) => [collectionKey(collection) as string, collection.entryExit ?? null]))
+    const membersAfter = new Map<string, boolean>()
+    const choicesAfter = new Map<string, EntryExitChoice | null>()
+    for (const collection of after) {
+        const key = collectionKey(collection)
+        if (key === null) continue
+        const { member, choice } = wanted(collection)
+        membersAfter.set(key, member)
+        choicesAfter.set(key, choice)
+    }
+
+    const keys = [...new Set([...membersBefore.keys(), ...membersAfter.keys()])]
+    return {
+        label,
+        pairs: items,
+        stops: keys
+            .filter((key) => (membersBefore.get(key) ?? false) !== (membersAfter.get(key) ?? false))
+            .map((key) => ({ key, before: membersBefore.get(key) ?? false, after: membersAfter.get(key) ?? false })),
+        entryExit: keys
+            .filter((key) => (choicesBefore.get(key) ?? null) !== (choicesAfter.get(key) ?? null))
+            .map((key) => ({ key, before: choicesBefore.get(key) ?? null, after: choicesAfter.get(key) ?? null })),
+    }
+}
+
 export const isEmptyEntry = (entry: HistoryEntry): boolean =>
-    !(entry.ways?.length || entry.stops?.length || entry.entryExit?.length || entry.turnNodes?.length || entry.tags?.length || entry.start || entry.stop)
+    !(entry.ways?.length || entry.stops?.length || entry.entryExit?.length || entry.turnNodes?.length || entry.tags?.length || entry.pairs?.length || entry.start || entry.stop)
 
 // --- what an entry means for the loaded data ---
 
@@ -178,15 +291,52 @@ export const resolveEntry = (entry: HistoryEntry, direction: Direction, state: H
         result.points.push(...piece.latLngs)
     }
 
+    // Pairs made by hand: the stops are made anew from the engine's
+    // collections, and take on what was chosen of those that keep their key.
+    // The entry says the rest, by the keys of the collections before and
+    // after the pairing. A key that is not there is most often of a
+    // collection that the pairing did away with, and looking for it by one
+    // element would find the new pair, which the entry names itself. So it is
+    // looked for only among the collections made anew that the entry does
+    // not name: those are there when a download has paired the stops
+    // differently since.
+    let stops = state.stops
+    const pairing = Boolean(entry.pairs?.length)
+    let fresh: (collection: StopCollection) => boolean = () => false
+    if (pairing) {
+        const pairs = state.pairs ?? {}
+        result.pairs = (entry.pairs ?? []).filter((item) => !samePairChange(pairChange(pairs, item.platform), item[side])).map((item) => [item.platform, item[side]])
+        if (result.pairs.length > 0) {
+            stops = carryStopChoices(state.stops, applyPairs(state.baseStops ?? state.stops, withPairChanges(pairs, result.pairs)))
+            result.rebuiltStops = stops
+
+            // where the collections changed
+            const keysBefore = new Set(state.stops.map(collectionKey))
+            const keysAfter = new Set(stops.map(collectionKey))
+            const changed = [...state.stops.filter((c) => !keysAfter.has(collectionKey(c))), ...stops.filter((c) => !keysBefore.has(collectionKey(c)))]
+            for (const collection of changed) for (const element of [collection.platform, collection.stop]) if (element?.latLng) result.points.push(element.latLng)
+
+            const named = new Set([...(entry.stops ?? []).map((item) => item.key), ...(entry.entryExit ?? []).map((item) => item.key)])
+            // TODO(ts-migration): cast to string, not checked
+            fresh = (collection) => !keysBefore.has(collectionKey(collection)) && !named.has(collectionKey(collection) as string)
+        }
+    }
+    const findPaired = (key: string): number[] => {
+        const exact = stops.findIndex((collection) => collectionKey(collection) === key)
+        if (exact !== -1) return [exact]
+        const loose = looseElement(key)
+        return [...stops.entries()].filter(([, collection]) => fresh(collection) && stopKeys(collection).includes(loose)).map(([index]) => index)
+    }
+
     // the one collection the key stands for: it may be grouped differently
     // by now (see stops.ts)
     for (const item of entry.stops ?? []) {
-        const index = findCollection(state.stops, item.key)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (index === -1 || isMember(state.stops[index]!) === item[side]) continue
-        result.stops.push([index, item[side]])
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        result.points.push(placeOf(state.stops[index]!))
+        for (const index of pairing ? findPaired(item.key) : [findCollection(stops, item.key)]) {
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+            if (index === -1 || isMember(stops[index]!) === item[side]) continue
+            result.stops.push([index, item[side]])
+            result.points.push(placeOf(stops[index]!))
+        }
     }
 
     // the collections the key stands for, with care (see stops.ts): a choice
@@ -194,13 +344,12 @@ export const resolveEntry = (entry: HistoryEntry, direction: Direction, state: H
     if (entry.entryExit?.length) result.entryExit = []
     const otherSide = direction === "undo" ? "after" : "before"
     for (const item of entry.entryExit ?? []) {
-        for (const index of findEntryExitCollections(state.stops, item.key, item[otherSide])) {
+        const indexes = pairing ? findPaired(item.key) : findEntryExitCollections(stops, item.key, item[otherSide])
+        for (const index of indexes) {
             // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            if ((state.stops[index]!.entryExit ?? null) === item[side]) continue
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+            if ((stops[index]!.entryExit ?? null) === item[side]) continue
             result.entryExit!.push([index, item[side]])
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            result.points.push(placeOf(state.stops[index]!))
+            result.points.push(placeOf(stops[index]!))
         }
     }
 
@@ -233,6 +382,8 @@ const isChoice = (choice: any): boolean => choice === null || isEntryExitChoice(
 
 const isTagChange = (change: any): boolean => change === null || (typeof change === "object" && (change.value === null || typeof change.value === "string"))
 
+const isPairChange = (change: any): boolean => change === null || (typeof change === "object" && (change.stop === null || typeof change.stop === "string"))
+
 const isEntry = (entry: any): boolean =>
     typeof entry?.label === "string" &&
     (entry.ways ?? []).every?.((w: any) => isRef(w) && w !== null && typeof w.before === "boolean" && typeof w.after === "boolean") &&
@@ -240,6 +391,7 @@ const isEntry = (entry: any): boolean =>
     (entry.entryExit ?? []).every?.((s: any) => typeof s?.key === "string" && isChoice(s.before) && isChoice(s.after)) &&
     (entry.turnNodes ?? []).every?.((t: any) => Number.isSafeInteger(t?.node) && typeof t.before === "boolean" && typeof t.after === "boolean") &&
     (entry.tags ?? []).every?.((t: any) => typeof t?.key === "string" && isTagChange(t.before) && isTagChange(t.after)) &&
+    (entry.pairs ?? []).every?.((p: any) => typeof p?.platform === "string" && isPairChange(p.before) && isPairChange(p.after)) &&
     isChange(entry.start) &&
     isChange(entry.stop)
 

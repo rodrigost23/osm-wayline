@@ -27,6 +27,10 @@
 //   tagChanges: { "to": "Harbour", "note": null },  // the user's changes to the relation's tags
 //                                    // (see engine/tags.ts); absent when there are none, and in
 //                                    // drafts saved before it was added
+//   pairs: { "way,123": "node,456", "way,124": null },  // platforms paired by hand with a stop
+//                                    // position, or standing alone (null), by key (see stops.ts);
+//                                    // absent when there are none, and in drafts saved before it
+//                                    // was added
 //   startWay: "123", stopWay: "789",
 //   history: { undo: [...], redo: [...] },  // what can be undone (see history.ts); may be absent
 // }
@@ -49,6 +53,7 @@ export type Draft = {
     entryExit?: Record<string, string>
     turnNodes?: number[]
     tagChanges?: Record<string, string | null>
+    pairs?: Record<string, string | null>
     startWay?: string | null
     stopWay?: string | null
     history?: SavedHistory
