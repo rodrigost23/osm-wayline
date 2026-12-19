@@ -2,7 +2,7 @@
 // edit (the editor's notices and warnings) and submit (the summary and the
 // upload). Which one is shown is kept here; what is in them is in loadView.js,
 // editView.js and submitView.js.
-import { colourBadge } from "./core/lineColour.js"
+import { colourBadge } from "./core/lineColour.ts"
 import { session } from "./session.js"
 
 const routeTitles = document.querySelectorAll(".view .title-route")
@@ -58,7 +58,7 @@ const showRouteName = () => {
         // a long name is cut off
         title.querySelector(".route-title").title = text
 
-        const badge = title.querySelector(".line-badge")
+        const badge = /** @type {HTMLElement} */ (title.querySelector(".line-badge"))
         badge.classList.toggle("d-none", !ref)
         badge.innerText = ref
         colourBadge(badge, tags.colour)

@@ -19,5 +19,5 @@
     "useUnknownInCatchVariables": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["src/main.ts", "src/core/startParams.ts", "tests/test_start_params.ts", "src/core/mapHash.ts", "tests/test_map_hash.ts"]
+  "include": ["src/main.ts", "src/core/startParams.ts", "tests/test_start_params.ts", "src/core/mapHash.ts", "tests/test_map_hash.ts", "src/core/lineColour.ts"]
 }

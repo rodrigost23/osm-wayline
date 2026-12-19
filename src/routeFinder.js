@@ -2,7 +2,7 @@
 // open one without knowing its relation id.
 import { call, describeError } from "./engineClient.js"
 import { describeFound, filterGroups, groupRoutes, routeTitle } from "./core/routeList.js"
-import { colourBadge } from "./core/lineColour.js"
+import { colourBadge } from "./core/lineColour.ts"
 import { escapeHtml } from "./core/text.js"
 import { ROUTES_IN_BOX_MAX_SIDE } from "./engine/config.js"
 import { loadRelation } from "./loadView.js"
