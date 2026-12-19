@@ -63,11 +63,11 @@ export type Route = {
     [part: string]: any
 }
 
-// A map cell, as the engine gives and takes them (see engine/overpass.js).
+// A map cell, as the engine gives and takes them (see engine/overpass.ts).
 export type Cell = unknown
 
 // Which map cells were downloaded: the cells of each query, in one session of
-// the map server's (see engine/overpass.js).
+// the map server's (see engine/overpass.ts).
 export type DownloadHistory = { session: string; history: Cell[][] }
 
 // A result of the engine's query (see engine/engine.js).

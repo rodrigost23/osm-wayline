@@ -62,7 +62,7 @@ it:
 
 | Subject | File |
 |---|---|
-| What is downloaded for a route, the track a tram route runs on, how `oneway` tags are read, merging download cells | [overpass.js](../src/engine/overpass.js), [postpass.js](../src/engine/postpass.js) |
+| What is downloaded for a route, the track a tram route runs on, how `oneway` tags are read, merging download cells | [overpass.ts](../src/engine/overpass.ts), [postpass.js](../src/engine/postpass.js) |
 | The relation's own stops and platforms, whatever the download found | [memberStops.ts](../src/engine/memberStops.ts) |
 | Pairing stop positions with platforms, and which of them are on the route | [stops.ts](../src/engine/stops.ts) |
 | The path search: which paths it looks at, what makes one better than another, turning round, and the order of stops along the path | [route.ts](../src/engine/route.ts), [stopsOnPath.ts](../src/engine/stopsOnPath.ts) |

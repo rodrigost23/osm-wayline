@@ -4,7 +4,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createEngine } from "../src/engine/engine.js"
-import { TRAM_TRACK, buildQuery } from "../src/engine/overpass.js"
+import { TRAM_TRACK, buildQuery } from "../src/engine/overpass.ts"
 import { buildRoadsSql } from "../src/engine/postpass.js"
 import { getRouteType } from "../src/engine/tags.ts"
 import { calcInput } from "./support/calcInput.ts"

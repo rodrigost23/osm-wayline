@@ -4,7 +4,7 @@
 //
 // The map gives some of them: a node tagged highway=turning_circle, for which
 // the download sets turn_in_place_start or turn_in_place_end on the pieces
-// that end there (see overpass.js). But a bus also turns round at a junction,
+// that end there (see overpass.ts). But a bus also turns round at a junction,
 // in a yard, or at the end of a road with nothing mapped on it, and only
 // someone who knows the route can say where. So the others are chosen: by the
 // user, and before that by the relation, which lists a way twice in a row

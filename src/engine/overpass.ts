@@ -4,14 +4,78 @@ import { DEFAULT_OVERPASS_API_INTERPRETER, DOWNLOAD_RELATION_GRID_CELL_EXPAND, D
 import { baseWayId, elementId } from "./elementId.ts"
 import { ApiError, HttpStatusError, NetworkError, assert } from "./errors.ts"
 import { bboxContains, bboxFromGridCells, bboxString, cellKey, extendBboxDegrees, extendBboxMeters, gridCells, lengthAndMidpoint } from "./geo.ts"
+import type { Bbox, Cell, LatLng } from "./geo.ts"
+import type { MemberStop } from "./memberStops.ts"
+import type { Request } from "./net.ts"
+import type { OsmMember } from "./osm.ts"
+import type { XmlRelation } from "./parentRelations.ts"
+import type { Parents, XmlMember, XmlParent, XmlWay } from "./relationBuilder.ts"
+import type { RouteWay } from "./route.ts"
 import { bestOf, buildStopCollections, memberKey, stopFromData, typedId } from "./stops.ts"
+import type { Collection, Stop } from "./stops.ts"
+import type { Tags } from "./tags.ts"
 import { TtlCache } from "./ttlCache.ts"
 import { buildTurnRestrictions } from "./turnRestrictions.ts"
+import type { TurnRestriction } from "./turnRestrictions.ts"
+
+// Elements as Overpass's JSON gives them, with the fields the queries ask
+// for. A way or relation output with its center has it under "center", which
+// preprocessElements copies into lat and lon.
+type Tagged = { type: string; id: number; tags: Tags }
+export type WayElement = Tagged & { nodes: number[] }
+export type NodeElement = { type: string; id: number; lat: number; lon: number }
+export type StopElement = MemberStop & { center?: { lat: number; lon: number } }
+export type RelationElement = Tagged & { members: OsmMember[] }
+
+// A piece of a way, cut where it meets others (see organizeWays).
+type WayPiece = Omit<WayElement, "id"> & { id: string; turnInPlaceStart: boolean; turnInPlaceEnd: boolean }
+
+// The grid cells downloaded so far, a set for each download, and the
+// editing session they were downloaded in.
+export type DownloadHistory = { session: string; history: Cell[][] }
+
+// A downloaded way: a route way, whether it is a member, and its midpoint.
+export type DownloadedWay = RouteWay & { member: boolean; midpoint: LatLng }
+
+// What queryRelation gives.
+export type RelationData = {
+    bounds: Bbox
+    downloadHistory: DownloadHistory
+    downloadTriggers: Record<string, Cell[]>
+    ways: Map<string, DownloadedWay>
+    idMap: Map<number, string[]>
+    stopCollections: Collection[]
+    restrictions: TurnRestriction[]
+}
+
+// A relation as the OSM API's XML would give it, before collectParents
+// gives it a member list.
+type XmlRelationIn = XmlRelation & { "@id": number; member?: XmlMember[]; [key: string]: unknown }
+
+// The parents of one way, as the cache keeps them.
+type ParentsEntry = { relations: XmlParent[]; ways: Parents["ways"] }
+
+// An element as Overpass's JSON gives it, with its metadata.
+type JsonElement = {
+    type: string
+    id: number
+    nodes?: number[]
+    version?: number
+    timestamp?: string
+    changeset?: number
+    uid?: number
+    user?: string
+    members?: OsmMember[]
+    tags?: Tags
+}
+
+// [x, y, xMax, yMax] of a box of grid cells
+type CellBounds = [x: number, y: number, xMax: number, yMax: number]
 
 // Splits a list of elements at the "count" elements that end each part.
-const splitByCount = (elements) => {
-    const result = []
-    let current = []
+const splitByCount = <E extends { type: string }>(elements: E[]): E[][] => {
+    const result: E[][] = []
+    let current: E[] = []
     for (const e of elements) {
         if (e.type === "count") {
             result.push(current)
@@ -22,7 +86,7 @@ const splitByCount = (elements) => {
     return result
 }
 
-const buildBbQuery = (relationId, timeout) => `[out:json][timeout:${timeout}];rel(${relationId});way(r);out ids bb qt;`
+const buildBbQuery = (relationId: number | string, timeout: number): string => `[out:json][timeout:${timeout}];rel(${relationId});way(r);out ids bb qt;`
 
 const STOP_AREA_QUERY =
     ".r out body qt;" +
@@ -56,11 +120,11 @@ export const TRAM_TRACK = ["tram", "light_rail"]
 // bus route there is an eighth: the turn restrictions of the ways (see
 // turnRestrictions.ts), which are picked up while the ways are at hand, and
 // written last.
-export const buildQuery = (cellBbs, cellBbsExpanded, timeout, routeType) => {
-    const each = (bbs, statement) => bbs.map((bb) => statement(bboxString(bb))).join("")
+export const buildQuery = (cellBbs: Bbox[], cellBbsExpanded: Bbox[], timeout: number, routeType: string): string => {
+    const each = (bbs: Bbox[], statement: (bb: string) => string): string => bbs.map((bb) => statement(bboxString(bb))).join("")
 
-    let waysFilter
-    let stopsFilter
+    let waysFilter: (bb: string) => string
+    let stopsFilter: (bb: string) => string
     let restrictions = false
     if (routeType === "bus") {
         restrictions = true
@@ -109,7 +173,7 @@ export const buildQuery = (cellBbs, cellBbsExpanded, timeout, routeType) => {
 // The PTv2 route relations with a member in the box, with their tags, and
 // then the route masters those are members of, with tags and members. Which of
 // the routes can be edited is decided on the tags, in the engine.
-export const buildRoutesInBoxQuery = (bb, timeout) =>
+export const buildRoutesInBoxQuery = (bb: Bbox, timeout: number): string =>
     `[out:json][timeout:${timeout}];` +
     `rel["public_transport:version"="2"][type~"^(disused:|was:)?route$"](${bboxString(bb)})->.r;` +
     ".r out tags qt;" +
@@ -117,7 +181,7 @@ export const buildRoutesInBoxQuery = (bb, timeout) =>
     "out body qt;"
 
 // The relations the given ways are members of, and the ways of those relations.
-const buildParentsQuery = (wayIds, timeout) =>
+const buildParentsQuery = (wayIds: number[], timeout: number): string =>
     `[out:json][timeout:${timeout}];` +
     "._->.r;" +
     wayIds.map((wayId) => `way(${wayId});(rel(bw);.r;)->.r;`).join("") +
@@ -154,23 +218,24 @@ export const ROUTABLE_HIGHWAY_DESIGNATED = new Set(["pedestrian"])
 
 const NO_ACCESS = new Set(["private", "customers", "no"])
 
-export const isRoutable = (tags, routeType) => {
+export const isRoutable = (tags: Tags, routeType: string): boolean => {
     if (routeType === "tram") return true // everything the query returns is routable
     if (routeType !== "bus") throw new Error(`Unsupported route type '${routeType}'`)
 
-    const highwayValid = ROUTABLE_HIGHWAY.has(tags.highway)
-    const highwayDesignatedValid = ROUTABLE_HIGHWAY_DESIGNATED.has(tags.highway)
+    // has() is false for a way with no highway tag
+    const highwayValid = ROUTABLE_HIGHWAY.has(tags["highway"]!)
+    const highwayDesignatedValid = ROUTABLE_HIGHWAY_DESIGNATED.has(tags["highway"]!)
 
     let accessDesignated = false
     let accessValid = true
 
     if ("bus:conditional" in tags) accessDesignated = accessValid = true
-    else if ("bus" in tags) accessDesignated = accessValid = tags.bus !== "no"
-    else if ("psv" in tags) accessDesignated = accessValid = tags.psv !== "no"
-    else if ("motor_vehicle" in tags) accessValid = !NO_ACCESS.has(tags.motor_vehicle)
-    else if ("access" in tags) accessValid = !NO_ACCESS.has(tags.access)
+    else if ("bus" in tags) accessDesignated = accessValid = tags["bus"] !== "no"
+    else if ("psv" in tags) accessDesignated = accessValid = tags["psv"] !== "no"
+    else if ("motor_vehicle" in tags) accessValid = !NO_ACCESS.has(tags["motor_vehicle"]!)
+    else if ("access" in tags) accessValid = !NO_ACCESS.has(tags["access"]!)
 
-    const noAreaValid = (tags.area ?? "no") === "no"
+    const noAreaValid = (tags["area"] ?? "no") === "no"
 
     return (highwayValid || (highwayDesignatedValid && accessDesignated)) && accessValid && noAreaValid
 }
@@ -179,10 +244,11 @@ export const isRoutable = (tags, routeType) => {
 // access tags say: the mapper put it on the route, and a way the editor cannot
 // show would stop the route there. Footways, paths and the like stay out, kept
 // in the member list where they are (see relationBuilder.keepHiddenMembers).
-export const isRoutableMember = (tags, routeType) => {
+export const isRoutableMember = (tags: Tags, routeType: string): boolean => {
     if (routeType === "tram") return true
     if (routeType !== "bus") throw new Error(`Unsupported route type '${routeType}'`)
-    return (ROUTABLE_HIGHWAY.has(tags.highway) || ROUTABLE_HIGHWAY_DESIGNATED.has(tags.highway)) && (tags.area ?? "no") === "no"
+    // has() is false for a way with no highway tag
+    return (ROUTABLE_HIGHWAY.has(tags["highway"]!) || ROUTABLE_HIGHWAY_DESIGNATED.has(tags["highway"]!)) && (tags["area"] ?? "no") === "no"
 }
 
 // Which way a route's vehicles may go along a way: 1 in the direction it is
@@ -195,33 +261,33 @@ export const isRoutableMember = (tags, routeType) => {
 // Of oneway values, yes is 1 and -1 is -1. no, alternating and reversible (the
 // direction changes during the day), and any other value, are both ways. A
 // roundabout is one-way unless tagged otherwise.
-const ONEWAY_KEYS = { bus: ["oneway:bus", "oneway:psv", "oneway"], tram: ["oneway:tram", "oneway"] }
-const ONEWAY_VALUES = { yes: 1, "-1": -1 }
-const PREFERRED_DIRECTIONS = { forward: 1, backward: -1 }
-export const onewayOf = (tags, routeType = "bus") => {
+const ONEWAY_KEYS: Record<string, string[]> = { bus: ["oneway:bus", "oneway:psv", "oneway"], tram: ["oneway:tram", "oneway"] }
+const ONEWAY_VALUES: Record<string, number> = { yes: 1, "-1": -1 }
+const PREFERRED_DIRECTIONS: Record<string, number> = { forward: 1, backward: -1 }
+export const onewayOf = (tags: Tags, routeType = "bus"): number => {
     const keys = ONEWAY_KEYS[routeType]
     if (!keys) throw new Error(`Unsupported route type '${routeType}'`)
-    for (const key of keys) if (key in tags) return ONEWAY_VALUES[tags[key]] ?? 0
-    if (routeType === "tram" && "railway:preferred_direction" in tags) return PREFERRED_DIRECTIONS[tags["railway:preferred_direction"]] ?? 0
-    return tags.junction === "roundabout" ? 1 : 0
+    for (const key of keys) if (key in tags) return ONEWAY_VALUES[tags[key]!] ?? 0
+    if (routeType === "tram" && "railway:preferred_direction" in tags) return PREFERRED_DIRECTIONS[tags["railway:preferred_direction"]!] ?? 0
+    return tags["junction"] === "roundabout" ? 1 : 0
 }
 
-const isRoundabout = (tags) => tags.junction === "roundabout"
+const isRoundabout = (tags: Tags): boolean => tags["junction"] === "roundabout"
 
-const isBusExplicit = (tags) => tags.bus === "yes" || tags.trolleybus === "yes"
+const isBusExplicit = (tags: Tags): boolean => tags["bus"] === "yes" || tags["trolleybus"] === "yes"
 
 // The other kinds of transport a stop can be tagged for.
 const OTHER_MODES = ["tram", "train", "subway", "light_rail", "monorail", "funicular", "ferry", "aerialway"]
 
 // A stop or platform that a bus route can use: tagged for buses, or not
 // tagged for anything else.
-export const isBusElement = (tags) => isBusExplicit(tags) || !("railway" in tags || tags.bus === "no" || OTHER_MODES.some((mode) => tags[mode] === "yes"))
+export const isBusElement = (tags: Tags): boolean => isBusExplicit(tags) || !("railway" in tags || tags["bus"] === "no" || OTHER_MODES.some((mode) => tags[mode] === "yes"))
 
-const isTramElement = (tags) => tags.tram === "yes" || ("railway" in tags && tags.train !== "yes" && tags.subway !== "yes")
+const isTramElement = (tags: Tags): boolean => tags["tram"] === "yes" || ("railway" in tags && tags["train"] !== "yes" && tags["subway"] !== "yes")
 
 // Gives the stop areas' tags (such as the name) to their members with the
 // given role. Changes the elements.
-const mergeRelationsTags = (relations, elements, role, publicTransport) => {
+const mergeRelationsTags = (relations: RelationElement[], elements: Tagged[], role: string, publicTransport: string): void => {
     const elementMap = new Map(elements.map((e) => [typedId(e), e]))
 
     for (const relation of [...relations].sort((a, b) => a.id - b.id)) {
@@ -234,12 +300,13 @@ const mergeRelationsTags = (relations, elements, role, publicTransport) => {
     }
 }
 
-const splitWayOnIntersection = (way, nodeCounts) => {
-    const segments = []
-    let current = []
+const splitWayOnIntersection = (way: WayElement, nodeCounts: Map<number, number>): number[][] => {
+    const segments: number[][] = []
+    let current: number[] = []
     for (const node of way.nodes) {
         current.push(node)
-        if (nodeCounts.get(node) > 1 && current.length > 1) {
+        // every node of the ways is counted
+        if (nodeCounts.get(node)! > 1 && current.length > 1) {
             segments.push(current)
             current = [node]
         }
@@ -252,18 +319,21 @@ const splitWayOnIntersection = (way, nodeCounts) => {
 //   pieces: the ways' pieces, with "id" and "nodes" replaced, and turnInPlaceStart/End
 //   connectedTo: Map of piece id -> Set of the piece ids it shares a node with
 //   idMap: Map of OSM way id -> piece ids, in order
-const organizeWays = (ways, turnInPlaceNodes) => {
-    const nodeCounts = new Map()
+const organizeWays = (
+    ways: WayElement[],
+    turnInPlaceNodes: Set<number>,
+): { pieces: WayPiece[]; connectedTo: Map<string, Set<string>>; idMap: Map<number, string[]> } => {
+    const nodeCounts = new Map<number, number>()
     for (const way of ways) for (const node of way.nodes) nodeCounts.set(node, (nodeCounts.get(node) ?? 0) + 1)
 
-    const nodeToPieces = new Map()
-    const pieces = []
-    const connectedTo = new Map()
-    const idMap = new Map()
+    const nodeToPieces = new Map<number, Set<string>>()
+    const pieces: WayPiece[] = []
+    const connectedTo = new Map<string, Set<string>>()
+    const idMap = new Map<number, string[]>()
 
     for (const way of ways) {
         const segments = splitWayOnIntersection(way, nodeCounts)
-        const pieceIds = []
+        const pieceIds: string[] = []
         idMap.set(way.id, pieceIds)
 
         for (const [i, segment] of segments.entries()) {
@@ -272,8 +342,8 @@ const organizeWays = (ways, turnInPlaceNodes) => {
                 ...way,
                 id: id,
                 nodes: segment,
-                turnInPlaceStart: turnInPlaceNodes.has(segment[0]),
-                turnInPlaceEnd: turnInPlaceNodes.has(segment[segment.length - 1]),
+                turnInPlaceStart: turnInPlaceNodes.has(segment[0]!),
+                turnInPlaceEnd: turnInPlaceNodes.has(segment[segment.length - 1]!),
             })
             pieceIds.push(id)
             connectedTo.set(id, new Set())
@@ -282,12 +352,12 @@ const organizeWays = (ways, turnInPlaceNodes) => {
 
     for (const piece of pieces) {
         for (const node of piece.nodes) {
-            if (nodeCounts.get(node) <= 1) continue
+            if (nodeCounts.get(node)! <= 1) continue
             let others = nodeToPieces.get(node)
-            if (!others) nodeToPieces.set(node, (others = new Set()))
+            if (!others) nodeToPieces.set(node, (others = new Set<string>()))
             for (const other of others) {
-                connectedTo.get(piece.id).add(other)
-                connectedTo.get(other).add(piece.id)
+                connectedTo.get(piece.id)!.add(other)
+                connectedTo.get(other)!.add(piece.id)
             }
             others.add(piece.id)
         }
@@ -298,8 +368,8 @@ const organizeWays = (ways, turnInPlaceNodes) => {
 
 // Removes duplicates (the last one wins) and puts the center of ways and
 // relations in lat and lon. Returns new elements.
-const preprocessElements = (elements) => {
-    const byKey = new Map()
+const preprocessElements = <E extends { type: string; id: number; center?: { lat: number; lon: number } }>(elements: E[]): E[] => {
+    const byKey = new Map<string, E>()
     for (const e of elements) byKey.set(typedId(e), e)
     return [...byKey.values()].map((e) => (e.center ? { ...e, ...e.center } : { ...e }))
 }
@@ -307,10 +377,10 @@ const preprocessElements = (elements) => {
 // Merges neighbouring grid cells into larger boxes, to keep the query short:
 // along rows and then columns, or the other way round, whichever gives fewer
 // boxes. -> [boxes, the same boxes slightly enlarged]
-export const optimizeCellsAndGetBbs = (cells) => {
-    const merge = (sorted) => {
-        const result = []
-        let current = sorted[0]
+export const optimizeCellsAndGetBbs = (cells: Cell[]): [Bbox[], Bbox[]] => {
+    const merge = (sorted: CellBounds[]): CellBounds[] => {
+        const result: CellBounds[] = []
+        let current = sorted[0]!
         for (const next of sorted.slice(1)) {
             if (current[2] + 1 === next[0] && current[1] === next[1] && current[3] === next[3]) {
                 current = [current[0], current[1], next[2], current[3]] // merge horizontally
@@ -325,10 +395,10 @@ export const optimizeCellsAndGetBbs = (cells) => {
         return result
     }
 
-    const byRow = (a, b) => a[1] - b[1] || a[0] - b[0]
-    const byColumn = (a, b) => a[0] - b[0] || a[1] - b[1]
+    const byRow = (a: CellBounds, b: CellBounds): number => a[1] - b[1] || a[0] - b[0]
+    const byColumn = (a: CellBounds, b: CellBounds): number => a[0] - b[0] || a[1] - b[1]
 
-    const mergeBoth = (first, second) => merge(merge(cells.map((c) => [c.x, c.y, c.x, c.y]).sort(first)).sort(second))
+    const mergeBoth = (first: typeof byRow, second: typeof byRow): CellBounds[] => merge(merge(cells.map((c): CellBounds => [c.x, c.y, c.x, c.y]).sort(first)).sort(second))
     const rowsFirst = mergeBoth(byRow, byColumn)
     const columnsFirst = mergeBoth(byColumn, byRow)
     const bounds = columnsFirst.length < rowsFirst.length ? columnsFirst : rowsFirst
@@ -339,12 +409,12 @@ export const optimizeCellsAndGetBbs = (cells) => {
 
 // For each way that leaves the downloaded area: the grid cells to download
 // when the user adds that way to the route.
-const getDownloadTriggers = (bbs, cells, ways) => {
+const getDownloadTriggers = (bbs: Bbox[], cells: Cell[], ways: Map<string, { id: string; latLngs: LatLng[] }>): Record<string, Cell[]> => {
     const known = new Set(cells.map(cellKey))
-    const result = {}
+    const result: Record<string, Cell[]> = {}
 
     for (const way of ways.values()) {
-        const newCells = new Map()
+        const newCells = new Map<string, Cell>()
         for (const latLng of way.latLngs) {
             if (bbs.some((bb) => bboxContains(bb, latLng))) continue
             const point = { minlat: latLng[0], minlon: latLng[1], maxlat: latLng[0], maxlon: latLng[1] }
@@ -359,17 +429,25 @@ const getDownloadTriggers = (bbs, cells, ways) => {
 const SERVICE = "Overpass"
 const RETRYABLE_STATUS = new Set([408, 429, 500, 502, 503, 504])
 
-export const makeSession = () => randomHex(16)
+export const makeSession = (): string => randomHex(16)
 
 // Fails with the message for a URL that is not http or https.
-export const checkUrl = (url, message) => {
+export const checkUrl = (url: string, message: string): void => {
     if (!url.startsWith("https://") && !url.startsWith("http://")) throw new ApiError(400, message)
 }
 
 export class Overpass {
     name = "Overpass"
+    declare request: Request
+    declare log: (message: string) => void
+    declare urls: string[]
+    declare lastTimestamp: string | null
+    // the element lists of each download, and the data of each relation
+    declare cellsCache: TtlCache<any[][], string>
+    declare relationCache: TtlCache<RelationData, string>
+    declare parentsCache: TtlCache<ParentsEntry, number>
 
-    constructor(request, { log = () => {} } = {}) {
+    constructor(request: Request, { log = () => {} }: { log?: (message: string) => void } = {}) {
         this.request = request
         this.log = log
         this.urls = [DEFAULT_OVERPASS_API_INTERPRETER]
@@ -386,7 +464,7 @@ export class Overpass {
         this.parentsCache.clear()
     }
 
-    setUrls(urls) {
+    setUrls(urls: string[] | null | undefined): void {
         urls = (urls ?? []).map((u) => (u ?? "").trim()).filter(Boolean)
         for (const url of urls) checkUrl(url, "Overpass URLs must start with https:// or http://")
         this.urls = urls.length > 0 ? urls : [DEFAULT_OVERPASS_API_INTERPRETER]
@@ -397,8 +475,9 @@ export class Overpass {
     // way of reading answers. Overpass reports some failures (timeouts, out of
     // memory) with status 200 and a "remark", so those are treated like server
     // errors: read as they are, they would look like an answer with nothing in it.
-    async _post(query, timeout) {
-        let lastError = null
+    // the JSON is the server's
+    async _post(query: string, timeout: number): Promise<any> {
+        let lastError: Error | null = null
         for (const [i, url] of this.urls.entries()) {
             const label = `[OVERPASS] Endpoint ${i + 1}/${this.urls.length}`
             let r
@@ -441,7 +520,7 @@ export class Overpass {
     // The two methods below are the data source: postpass.js overrides them.
 
     // The relation's member ways, as objects with "id" and "bounds".
-    async _queryRelationWayBounds(relationId) {
+    async _queryRelationWayBounds(relationId: number | string): Promise<{ id: number; bounds: Bbox }[]> {
         const timeout = 60
         const data = await this._post(buildBbQuery(relationId, timeout), timeout * 2)
         return data.elements
@@ -451,7 +530,9 @@ export class Overpass {
     // The session only keeps the cache of one editing session apart from the next.
     // It is also given the relation's route ways (see queryRelation), which
     // this query does not need: it gets every road, whatever its tags.
-    _downloadCells(session, cellBbs, cellBbsExpanded, routeType) {
+    // postpass.js also takes the relation's route ways
+    _downloadCells(session: string, cellBbs: Bbox[], cellBbsExpanded: Bbox[], routeType: string, memberWays?: Set<number>): Promise<any[][]>
+    _downloadCells(session: string, cellBbs: Bbox[], cellBbsExpanded: Bbox[], routeType: string): Promise<any[][]> {
         const timeout = 180
         const query = buildQuery(cellBbs, cellBbsExpanded, timeout, routeType)
         return this.cellsCache.get(`${session}\n${query}`, async () => splitByCount((await this._post(query, timeout * 2)).elements))
@@ -459,12 +540,12 @@ export class Overpass {
 
     // Downloads every set of cells in the history (the cache holds all but the
     // newest) and joins the results. -> [the element lists, the downloaded boxes]
-    async _queryRelationHistory(relationId, downloadHistory, routeType, memberWays) {
+    async _queryRelationHistory(relationId: number | string, downloadHistory: DownloadHistory, routeType: string, memberWays: Set<number>): Promise<[any[][], Bbox[]]> {
         if (downloadHistory.history.length === 0 || downloadHistory.history.some((cells) => cells.length === 0))
             throw new Error("No grid cells to download")
 
-        let allElements = null
-        const allBbs = []
+        let allElements: any[][] | null = null
+        const allBbs: Bbox[] = []
 
         for (const cells of downloadHistory.history) {
             const [cellBbs, cellBbsExpanded] = optimizeCellsAndGetBbs(cells)
@@ -475,10 +556,11 @@ export class Overpass {
             const elements = await this._downloadCells(downloadHistory.session, cellBbs, cellBbsExpanded, routeType, memberWays)
             // copies: the downloaded lists stay in the cache
             if (allElements === null) allElements = elements.map((list) => [...list])
-            else for (const [i, list] of elements.entries()) allElements[i].push(...list)
+            else for (const [i, list] of elements.entries()) allElements[i]!.push(...list)
         }
 
-        return [allElements, allBbs]
+        // the history is not empty
+        return [allElements!, allBbs]
     }
 
     // Downloads the area of the relation (downloadTargets null), or the given
@@ -493,21 +575,38 @@ export class Overpass {
     // isRoutableMember; https://github.com/watmildon/humPTy-osm/issues/67).
     // -> { bounds, downloadHistory, downloadTriggers, ways (Map), idMap (Map), stopCollections, restrictions }
     // restrictions: the turn restrictions that hold for the route's vehicles (see turnRestrictions.ts)
-    queryRelation(relationId, downloadHistory, downloadTargets, routeType, { version = null, memberStops = async () => [], memberWays = new Set() } = {}) {
+    queryRelation(
+        relationId: number | string,
+        downloadHistory: DownloadHistory | null,
+        downloadTargets: Cell[] | null,
+        routeType: string,
+        {
+            version = null,
+            memberStops = async () => [],
+            memberWays = new Set(),
+        }: { version?: number | string | null; memberStops?: (roadIds: Set<number>) => Promise<StopElement[]>; memberWays?: Set<number> } = {},
+    ): Promise<RelationData> {
         const key = JSON.stringify([relationId, version, downloadHistory, downloadTargets, routeType])
         return this.relationCache.get(key, () => this._queryRelation(relationId, downloadHistory, downloadTargets, routeType, memberStops, memberWays))
     }
 
-    async _queryRelation(relationId, downloadHistory, downloadTargets, routeType, memberStops, memberWays) {
-        let relationWayMembers
-        let cells
+    async _queryRelation(
+        relationId: number | string,
+        downloadHistory: DownloadHistory | null,
+        downloadTargets: Cell[] | null,
+        routeType: string,
+        memberStops: (roadIds: Set<number>) => Promise<StopElement[]>,
+        memberWays: Set<number>,
+    ): Promise<RelationData> {
+        let relationWayMembers: Set<number>
+        let cells: Cell[]
 
         if (downloadTargets === null) {
             const elements = await this._queryRelationWayBounds(relationId)
             if (elements.length === 0) throw new ApiError(400, "Relation is empty, which is not supported")
 
             relationWayMembers = new Set(elements.map((e) => e.id))
-            const union = new Map()
+            const union = new Map<string, Cell>()
             for (const way of elements)
                 for (const cell of gridCells(extendBboxMeters(way.bounds, DOWNLOAD_RELATION_WAY_BB_EXPAND))) union.set(cellKey(cell), cell)
             cells = [...union.values()]
@@ -522,14 +621,15 @@ export class Overpass {
 
         const [elementsSplit, bbs] = await this._queryRelationHistory(relationId, downloadHistory, routeType, memberWays)
 
-        const maybeRoadElements = preprocessElements(elementsSplit[0])
-        const nodeElements = preprocessElements(elementsSplit[1])
-        const turnInPlaceElements = preprocessElements(elementsSplit[2])
-        const stopElements = elementsSplit[3]
-        const stopAreaRelations = elementsSplit[4]
+        // the lists of buildQuery, which are there
+        const maybeRoadElements: WayElement[] = preprocessElements(elementsSplit[0]!)
+        const nodeElements: NodeElement[] = preprocessElements(elementsSplit[1]!)
+        const turnInPlaceElements: NodeElement[] = preprocessElements(elementsSplit[2]!)
+        const stopElements: StopElement[] = elementsSplit[3]!
+        const stopAreaRelations: RelationElement[] = elementsSplit[4]!
         // copies: their tags are changed below
-        const stopAreaPlatformElements = elementsSplit[5].map((e) => ({ ...e }))
-        const stopAreaStopPositionElements = elementsSplit[6].map((e) => ({ ...e }))
+        const stopAreaPlatformElements: StopElement[] = elementsSplit[5]!.map((e) => ({ ...e }))
+        const stopAreaStopPositionElements: StopElement[] = elementsSplit[6]!.map((e) => ({ ...e }))
 
         mergeRelationsTags(stopAreaRelations, stopAreaPlatformElements, "platform", "platform")
         mergeRelationsTags(stopAreaRelations, stopAreaStopPositionElements, "stop", "stop_position")
@@ -542,10 +642,11 @@ export class Overpass {
 
         const { pieces, connectedTo, idMap } = organizeWays(roadElements, turnInPlaceNodes)
 
-        const ways = new Map()
+        const ways = new Map<string, DownloadedWay>()
         for (const piece of pieces) {
-            const latLngs = piece.nodes.map((nodeId) => {
-                const node = nodesMap.get(nodeId)
+            const latLngs = piece.nodes.map((nodeId): LatLng => {
+                // the nodes of the ways are downloaded
+                const node = nodesMap.get(nodeId)!
                 return [node.lat, node.lon]
             })
             const [length, midpoint] = lengthAndMidpoint(latLngs)
@@ -556,7 +657,7 @@ export class Overpass {
                 roundabout: isRoundabout(piece.tags),
                 nodes: piece.nodes,
                 latLngs: latLngs,
-                connectedTo: [...connectedTo.get(piece.id)],
+                connectedTo: [...connectedTo.get(piece.id)!],
                 turn_in_place_start: piece.turnInPlaceStart,
                 turn_in_place_end: piece.turnInPlaceEnd,
                 length: length,
@@ -586,9 +687,9 @@ export class Overpass {
             if (!shown.has(key)) elementsEx.push(downloadedByKey.get(key) ?? member)
         }
 
-        const isMember = (element) => element !== null && memberKeys.has(typedId(element))
+        const isMember = (element: Stop | null): boolean => element !== null && memberKeys.has(typedId(element))
         const stopCollections = buildStopCollections(elementsEx.map(stopFromData), memberKeys).filter(
-            (c) => bbs.some((bb) => bboxContains(bb, bestOf(c).latLng)) || isMember(c.platform) || isMember(c.stop),
+            (c) => bbs.some((bb) => bboxContains(bb, bestOf(c)!.latLng)) || isMember(c.platform) || isMember(c.stop),
         )
 
         const bounds = {
@@ -608,10 +709,14 @@ export class Overpass {
     // The route relations in a box (see routesInBox.ts), for picking one to open.
     // -> { routes: [{ id, tags }], masters: [{ id, tags, routeIds }], truncated }
     // truncated: there are more routes in the box than were returned.
-    async queryRoutesInBox(bb) {
+    async queryRoutesInBox(bb: Bbox): Promise<{
+        routes: { id: number; tags: Tags }[]
+        masters: { id: number; tags?: Tags | undefined; routeIds: number[] }[]
+        truncated: boolean
+    }> {
         const timeout = 60
-        const { elements } = await this._post(buildRoutesInBoxQuery(bb, timeout), timeout * 2)
-        const isMaster = (e) => e.tags?.type === "route_master"
+        const { elements }: { elements: JsonElement[] } = await this._post(buildRoutesInBoxQuery(bb, timeout), timeout * 2)
+        const isMaster = (e: { tags?: Tags }): boolean => e.tags?.["type"] === "route_master"
         return {
             routes: elements.filter((e) => !isMaster(e)).map((e) => ({ id: e.id, tags: e.tags ?? {} })),
             masters: elements
@@ -628,8 +733,8 @@ export class Overpass {
     //         that are needed (see parentRelations.ts)
     // Kept for each way: as a route is edited, only the ways it newly splits
     // are downloaded. The result is shared with the cache: do not change it.
-    async queryParents(wayIds) {
-        const entries = new Map()
+    async queryParents(wayIds: number[]): Promise<Parents> {
+        const entries = new Map<number, ParentsEntry>()
         for (const wayId of wayIds) {
             const entry = this.parentsCache.peek(wayId)
             if (entry !== undefined) entries.set(wayId, entry)
@@ -644,33 +749,33 @@ export class Overpass {
             }
         }
 
-        const relations = new Map()
-        const ways = new Map()
+        const relations = new Map<number, XmlParent[]>()
+        const ways: Parents["ways"] = new Map()
         for (const wayId of wayIds) {
-            const entry = entries.get(wayId)
+            const entry = entries.get(wayId)!
             if (entry.relations.length > 0) relations.set(wayId, entry.relations)
             for (const [id, way] of entry.ways) ways.set(id, way)
         }
         return { relations, ways }
     }
 
-    async _queryParents(wayIds) {
+    async _queryParents(wayIds: number[]): Promise<Parents> {
         const timeout = 60
-        const { elements } = await this._post(buildParentsQuery(wayIds, timeout), timeout * 2)
+        const { elements }: { elements: JsonElement[] } = await this._post(buildParentsQuery(wayIds, timeout), timeout * 2)
         const relations = elements.filter((element) => element.type === "relation").map(relationAsXml)
         const ways = elements.filter((element) => element.type === "way").map(wayAsXml)
         return collectParents(relations, ways, new Set(wayIds))
     }
 }
 
-const withoutUndefined = (object) => Object.fromEntries(Object.entries(object).filter(([, value]) => value !== undefined))
+const withoutUndefined = (object: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(object).filter(([, value]) => value !== undefined))
 
 // The relations and ways of a split way, from Overpass's JSON, in the shape
 // that parseParentsXml (postpass.js) gives the OSM API's XML, which the change
 // is built from: attributes as "@name", ids, refs and versions as numbers,
 // attributes in the order Overpass writes them in XML, and no list where there
 // is nothing to list. (A tag key that is a number, rare, comes first in JSON.)
-const relationAsXml = (element) => {
+const relationAsXml = (element: JsonElement): XmlRelationIn => {
     const members = (element.members ?? []).map((m) => ({ "@type": m.type, "@ref": m.ref, "@role": m.role }))
     const tags = Object.entries(element.tags ?? {}).map(([k, v]) => ({ "@k": k, "@v": v }))
     return withoutUndefined({
@@ -682,25 +787,28 @@ const relationAsXml = (element) => {
         "@user": element.user,
         member: members.length > 0 ? members : undefined,
         tag: tags.length > 0 ? tags : undefined,
-    })
+    }) as XmlRelationIn
 }
 
-const wayAsXml = (element) => withoutUndefined({ "@id": element.id, nd: element.nodes?.length ? element.nodes.map((ref) => ({ "@ref": ref })) : undefined })
+const wayAsXml = (element: JsonElement): XmlWay =>
+    withoutUndefined({ "@id": element.id, nd: element.nodes?.length ? element.nodes.map((ref) => ({ "@ref": ref })) : undefined }) as XmlWay
 
 // The relations of the given ways, by way, and the ways they have. A relation
 // whose only member is the way counts too: split, it would be left with only
 // the first piece.
-export const collectParents = (relations, ways, wayIds) => {
-    const byWay = new Map()
+export const collectParents = (relations: XmlRelationIn[], ways: XmlWay[], wayIds: Set<number | string>): Parents => {
+    const byWay = new Map<number, Map<number, XmlParent>>()
 
     for (const relation of relations) {
         relation.member ??= []
 
         for (const member of relation.member) {
             if (member["@type"] !== "way" || !wayIds.has(member["@ref"])) continue
-            let found = byWay.get(member["@ref"])
-            if (!found) byWay.set(member["@ref"], (found = new Map()))
-            found.set(relation["@id"], relation) // unique relations
+            // the refs of Overpass's JSON are numbers
+            let found = byWay.get(member["@ref"] as number)
+            if (!found) byWay.set(member["@ref"] as number, (found = new Map<number, XmlParent>()))
+            // it has a member list now
+            found.set(relation["@id"], relation as XmlParent) // unique relations
         }
     }
 

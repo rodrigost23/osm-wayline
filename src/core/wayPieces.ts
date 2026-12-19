@@ -10,7 +10,7 @@ import { haversineDistance } from "../engine/geo.ts"
 // a position is the engine's [lat, lon]
 export type { LatLng }
 
-// A loaded piece of a way, as the engine gives it (see overpass.js).
+// A loaded piece of a way, as the engine gives it (see overpass.ts).
 export type WayPiece = {
     id: string
     member: boolean

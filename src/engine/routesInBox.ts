@@ -1,6 +1,6 @@
 // Finding routes on the map, to open one without knowing its id: the box that
 // is searched, and what is said about each route that was found. The search
-// itself is the data source's (queryRoutesInBox in overpass.js and postpass.js).
+// itself is the data source's (queryRoutesInBox in overpass.ts and postpass.js).
 import { ERROR_AREA_TOO_LARGE } from "./codes.ts"
 import { ROUTES_IN_BOX_MAX_SIDE } from "./config.ts"
 import { ApiError, assert } from "./errors.ts"

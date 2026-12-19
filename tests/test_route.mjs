@@ -3,7 +3,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createEngine } from "../src/engine/engine.js"
-import { onewayOf } from "../src/engine/overpass.js"
+import { onewayOf } from "../src/engine/overpass.ts"
 import { buildMembers } from "../src/engine/relationBuilder.ts"
 import { angleBetweenWays, buildGraph, cannotBeat, searchRoute, selectBest, selectNeighbors } from "../src/engine/route.ts"
 import { sortStopsOnPath } from "../src/engine/stopsOnPath.ts"

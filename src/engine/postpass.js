@@ -5,7 +5,7 @@
 // object versions, so it is only asked *which* objects are of interest. The
 // objects themselves are then downloaded from the OpenStreetMap API, and filtered
 // again on their current tags. What comes out has the same shape as the Overpass
-// result, so everything after the download is shared with overpass.js.
+// result, so everything after the download is shared with overpass.ts.
 //
 // Known differences from the Overpass download:
 // - Objects created after the Postpass timestamp are missing until it catches up.
@@ -20,7 +20,7 @@ import { HttpStatusError } from "./errors.ts"
 import { bboxContains, center } from "./geo.ts"
 import { batches, gatherLimited } from "./openstreetmap.ts"
 import { needsAllMemberWays, relationTags } from "./parentRelations.ts"
-import { Overpass, ROUTABLE_HIGHWAY, ROUTABLE_HIGHWAY_DESIGNATED, TRAM_TRACK, checkUrl, collectParents, isRoutable, isRoutableMember } from "./overpass.js"
+import { Overpass, ROUTABLE_HIGHWAY, ROUTABLE_HIGHWAY_DESIGNATED, TRAM_TRACK, checkUrl, collectParents, isRoutable, isRoutableMember } from "./overpass.ts"
 import { parseXml } from "./xml.ts"
 
 // The OSM API's XML: ids, refs and versions as numbers.

@@ -5,7 +5,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createEngine } from "../src/engine/engine.js"
-import { Overpass, buildQuery, isBusElement } from "../src/engine/overpass.js"
+import { Overpass, buildQuery, isBusElement } from "../src/engine/overpass.ts"
 import { buildStopCollections, stopFromData } from "../src/engine/stops.ts"
 import { calcInput } from "./support/calcInput.ts"
 import { LAT, LON, ROUTE_TAGS, SOURCES, at, makeWorld } from "./support/world.mjs"

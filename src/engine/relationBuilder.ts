@@ -40,10 +40,10 @@ export type BuiltRoute = Omit<Route, "busStops"> & {
 
 // Elements as XML gives them (see xml.ts): attributes under "@" keys.
 type XmlNd = { "@ref": number | string }
-type XmlWay = { "@id": number | string; nd?: XmlNd[]; [key: string]: unknown }
+export type XmlWay = { "@id": number | string; nd?: XmlNd[]; [key: string]: unknown }
 type WayWithNodes = XmlWay & { nd: XmlNd[] }
-type XmlMember = { "@type": string; "@ref": number | string; "@role": string }
-type XmlParent = XmlRelation & { "@id": number; member: XmlMember[]; [key: string]: unknown }
+export type XmlMember = { "@type": string; "@ref": number | string; "@role": string }
+export type XmlParent = XmlRelation & { "@id": number; member: XmlMember[]; [key: string]: unknown }
 
 // The relations of split ways and their member ways, as source.queryParents
 // gives them: way id -> its relations, and way id -> way.
