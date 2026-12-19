@@ -69,7 +69,9 @@ const LIGHT = {
     busStop: "#2f6db5",
     tramStop: "#8a3fa0",
     stopEdge: "#ffffff",
-    stopLabel: "#2a4f7a",
+    // stop names as dark as the streets' (contrast about 11:1 on white), still blue
+    stopLabel: "#1b3a60",
+    tramStopLabel: "#6a2580",
     stationLabel: "#7a4f9a",
 }
 
@@ -118,7 +120,8 @@ const DARK = {
     busStop: "#5b9be6",
     tramStop: "#c27ad8",
     stopEdge: "#1f2124",
-    stopLabel: "#8fb8e6",
+    stopLabel: "#bcd7f5",
+    tramStopLabel: "#dcaaec",
     stationLabel: "#c99be2",
 }
 
@@ -604,16 +607,18 @@ const labelLayers = (c) => [
         layout: {
             "text-field": ["get", "name"],
             "text-font": REGULAR,
-            "text-size": 11,
+            "text-size": 12,
             "text-anchor": "left",
-            "text-offset": [0.7, 0],
+            // clear of the pin drawn over the stop, 13 pixels from its middle
+            // to its edge (mapView.js): 1.3 ems of 12 pixels
+            "text-offset": [1.3, 0],
             "text-max-width": 8,
             "text-optional": true,
         },
         paint: {
-            "text-color": ["case", kindIn("tram_stop"), c.tramStop, c.stopLabel],
+            "text-color": ["case", kindIn("tram_stop"), c.tramStopLabel, c.stopLabel],
             "text-halo-color": c.labelHalo,
-            "text-halo-width": 1.5,
+            "text-halo-width": 1.8,
         },
     },
     // in a colour of their own, so that "50th Street" the station is not

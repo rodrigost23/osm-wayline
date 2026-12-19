@@ -52,9 +52,11 @@ export const showWays = (ways) => {
     push("ways")
 }
 
-// The vehicles there are stop pins for.
+// The vehicles there are stop pins for. Only a stop on the route shows its
+// vehicle: one that is not is a plain dot, the same for every vehicle, which
+// tells it apart by its shape and size as well as by its colour.
 const STOP_KINDS = ["bus", "trolleybus", "tram"]
-const stopImage = (kind, member) => `stop-${kind}-${member ? "on" : "off"}`
+const stopImage = (kind, member) => (member ? `stop-${kind}-on` : "stop-off")
 
 // stops: [{ index, latLng, member, name, checked, warned }]; name is HTML,
 // shown on hover; checked: checked off in the summary, warned: named by a
@@ -328,12 +330,11 @@ const svgImage = (image, size, density) => {
     return [context.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: scale }]
 }
 
-// [image name, file, width in pixels]: a stop that is not part of the route is drawn smaller
+// [image name, file, width in pixels, file over a dark background (if not the
+// same)]: a stop that is not part of the route is drawn smaller
 const PINS = [
-    ...STOP_KINDS.flatMap((kind) => [
-        [stopImage(kind, true), `static/img/pins/stop_${kind}_on.svg`, 26],
-        [stopImage(kind, false), `static/img/pins/stop_${kind}_off.svg`, 22],
-    ]),
+    ...STOP_KINDS.map((kind) => [stopImage(kind, true), `static/img/pins/stop_${kind}_on.svg`, 26]),
+    [stopImage(null, false), "static/img/pins/stop_off.svg", 22, "static/img/pins/stop_off_dark.svg"],
     ["start", "static/img/pins/start.svg", 26],
     ["finish", "static/img/pins/finish.svg", 26],
     ["turn", "static/img/pins/turn.svg", 22],
@@ -345,7 +346,8 @@ const arrows = () => [
     ["arrow-other", palette().otherArrow],
 ]
 
-// [image name, loaded SVG, width in pixels], of the pins that could be loaded
+// [image name, loaded SVG, width in pixels, loaded SVG over a dark background
+// (if not the same)], of the pins that could be loaded
 let loadedPins = []
 
 // Where a pin can be shown from on the page, such as "start": the data: URL it
@@ -358,7 +360,7 @@ const drawImages = () => {
     const density = window.devicePixelRatio || 1
     const images = [
         ...arrows().map(([name, color]) => [name, ...arrowImage(color, density)]),
-        ...loadedPins.map(([name, image, size]) => [name, ...svgImage(image, size, density)]),
+        ...loadedPins.map(([name, image, size, dark]) => [name, ...svgImage((isDarkBackground() && dark) || image, size, density)]),
     ]
     for (const [name, data, options] of images) {
         if (map.hasImage(name)) map.removeImage(name)
@@ -384,9 +386,9 @@ const isMember = ["boolean", ["get", "member"], false]
 mapReady.then(async () => {
     // a pin that cannot be loaded is missing from the map; the rest still works
     const pins = await Promise.all(
-        PINS.map(([name, url, size]) =>
-            loadSvg(url).then(
-                (image) => [name, image, size],
+        PINS.map(([name, url, size, darkUrl]) =>
+            Promise.all([loadSvg(url), darkUrl && loadSvg(darkUrl)]).then(
+                ([image, dark]) => [name, image, size, dark],
                 (error) => console.error(error),
             ),
         ),
@@ -491,7 +493,6 @@ const addOverlay = () => {
         source: "stops",
         filter: ["!", isMember],
         layout: { ...icon, "icon-image": ["get", "icon"] },
-        paint: { "icon-opacity": 0.8 },
     })
     addOverlayLayer({ id: "stops-on", type: "symbol", source: "stops", filter: isMember, layout: { ...icon, "icon-image": ["get", "icon"] } })
     addOverlayLayer({ id: "endpoints", type: "symbol", source: "endpoints", layout: { ...icon, "icon-image": ["get", "icon"] } })
