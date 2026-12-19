@@ -528,11 +528,37 @@
   background: var(--wl-error-container);
 }
 
-.review-lines {
+.review-diff {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: var(--wl-gutter-sm);
+  gap: var(--wl-gutter-md);
+}
+
+.review-diff:empty {
+  display: none;
+}
+
+.review-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.review-section-title {
+  margin: 0;
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: .05em;
+  line-height: 16px;
+  text-transform: uppercase;
+  color: var(--wl-on-surface-variant);
+}
+
+.review-list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
   border: 1px solid color-mix(in srgb, var(--wl-outline) 30%, transparent);
   border-radius: var(--bs-border-radius);
   background: var(--wl-surface-low);
@@ -541,40 +567,85 @@
   line-height: 16px;
 }
 
-.review-diff {
-  display: flex;
-  flex-direction: column;
+.review-list > li + li {
+  border-top: 1px solid color-mix(in srgb, var(--wl-outline-variant) 70%, transparent);
+}
+
+.review-row {
+  display: grid;
+  grid-template-columns: 116px 1fr;
+  align-items: center;
   gap: var(--wl-gutter-sm);
+  padding: 6px var(--wl-gutter-md);
+  color: var(--wl-on-surface);
 }
 
-.review-diff:empty {
-  display: none;
+/* a row with a tag (a role): the tag in a column of its own, and the values beside it, wrapping
+   under their first line */
+.review-row-tagged {
+  grid-template-columns: 116px auto minmax(0, 1fr);
+  align-items: start;
 }
 
-.review-line {
-  display: flex;
-  gap: 6px;
-  padding: 2px var(--wl-gutter-sm);
-  border-radius: 3px;
-  overflow-wrap: anywhere;
-}
-
-.review-line-mark {
-  flex: none;
-  width: 1ch;
-}
-
-.review-line-add {
+.review-row-add {
   background: var(--wl-success-container);
   color: var(--wl-on-success-container);
 }
 
-.review-line-del {
+.review-row-del {
   background: var(--wl-error-container);
   color: var(--wl-on-error-container);
 }
 
-.review-line-note {
+.review-row-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.review-row-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.review-chip {
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.review-chip-old {
+  background: var(--wl-error-container);
+  color: var(--wl-on-error-container);
+  text-decoration: line-through;
+}
+
+.review-chip-new {
+  background: var(--wl-success-container);
+  color: var(--wl-on-success-container);
+}
+
+.review-chip-role {
+  font-family: var(--wl-font-body);
+  font-weight: 600;
+  background: var(--wl-warning-container);
+  color: var(--wl-on-warning-container);
+}
+
+.review-change {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.review-arrow {
+  font-size: 14px;
   color: var(--wl-on-surface-variant);
 }
 

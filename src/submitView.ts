@@ -367,66 +367,107 @@ submitBackBtn.onclick = () => switchView("edit")
 
 // --- the review ---
 
-// A line of what changes: a tag put in (add), a tag taken off or changed from (del), or an edit
-// that was made, as its label says (note).
-type ReviewLine = { kind: "add" | "del" | "note"; text: string }
-
 // What the change does to the relation, worked out by the engine as the upload would build it
 // (null while it is, or when it cannot be: see renderReview). It says more than the user's own
 // edits: the route also puts the members in order, and can change the tags.
 type Summary = MethodResult<"review_osm_change">
 
-// A member as the design writes it: "node 4091283 (role: stop)". A way that is made by cutting
-// another has an id that is not yet its own (a negative one): "new way".
-const memberText = ({ type, ref, role }: { type: string; ref: string; role: string }): string =>
-    `${type === "way" && ref.startsWith("-") ? "new way" : `${type} ${ref}`}${role ? ` (role: ${role})` : ""}`
+// The change as the design has it: a section for the members and one for the tags, each a list of
+// rows. A row is added (green), taken off (red) or changed (the old value struck through, then the
+// new one), with the label of the member or tag in a column of its own.
+type RowTone = "add" | "del" | "plain"
 
-// The rows of the change, in the order a reader looks for them: the tags, the members (a role that
-// changes is the row it was and the row it is), the ways that are cut, the other relations; and
-// how many changes they are (a role that changes is one change, two rows).
-const summaryLines = (summary: Summary): { lines: ReviewLine[]; count: number } => {
-    const { added, removed, roleChanged, reordered } = summary.members
-    const cut = summary.ways.modified
-    const lines: ReviewLine[] = [
-        ...summary.tags.flatMap(({ key, before, after }): ReviewLine[] => [
-            ...(before !== null ? [{ kind: "del" as const, text: `${key}=${before}` }] : []),
-            ...(after !== null ? [{ kind: "add" as const, text: `${key}=${after}` }] : []),
-        ]),
-        ...removed.map((member): ReviewLine => ({ kind: "del", text: memberText(member) })),
-        ...roleChanged.flatMap(({ type, ref, before, after }): ReviewLine[] => [
-            { kind: "del", text: memberText({ type, ref, role: before }) },
-            { kind: "add", text: memberText({ type, ref, role: after }) },
-        ]),
-        ...added.map((member): ReviewLine => ({ kind: "add", text: memberText(member) })),
-        ...(reordered ? [{ kind: "note" as const, text: "members put in the route's order" }] : []),
-        ...cut.map((id): ReviewLine => ({ kind: "add", text: `split way ${id}` })),
-        ...(summary.relationsUpdated > 0 ? [{ kind: "note" as const, text: `${summary.relationsUpdated} other ${summary.relationsUpdated === 1 ? "relation" : "relations"} updated for the split ways` }] : []),
-    ]
-    const count = summary.tags.length + removed.length + roleChanged.length + added.length + (reordered ? 1 : 0) + cut.length
-    return { lines, count }
+// A member's label as the design writes it: "node 4091283". A way made by cutting another has an id
+// that is not yet its own (a negative one): "new way".
+const memberLabel = ({ type, ref }: { type: string; ref: string }): string =>
+    type === "way" && ref.startsWith("-") ? "new way" : `${type} ${ref}`
+
+// tag: a chip in a column of its own between the label and the values (the role of a member)
+const reviewRow = (tone: RowTone, label: string, values: (HTMLElement | string)[], tag?: HTMLElement): HTMLElement => {
+    const row = document.createElement("li")
+    row.className = `review-row review-row-${tone}${tag ? " review-row-tagged" : ""}`
+    const name = document.createElement("span")
+    name.className = "review-row-label"
+    name.textContent = tone === "add" ? `+ ${label}` : tone === "del" ? `− ${label}` : label
+    const value = document.createElement("span")
+    value.className = "review-row-value"
+    value.append(...values)
+    row.append(name)
+    if (tag) row.append(tag)
+    row.append(value)
+    return row
 }
 
-const reviewBlock = (lines: ReviewLine[], className: string, label: string): HTMLElement | null => {
-    if (lines.length === 0) return null
-    const block = document.createElement("div")
-    block.className = `review-lines ${className}`
-    block.setAttribute("role", "list")
-    block.setAttribute("aria-label", label)
-    for (const { kind, text } of lines) {
-        const line = document.createElement("div")
-        line.className = `review-line review-line-${kind}`
-        line.setAttribute("role", "listitem")
-        const mark = document.createElement("span")
-        mark.className = "review-line-mark"
-        mark.setAttribute("aria-hidden", "true")
-        mark.textContent = kind === "add" ? "+" : kind === "del" ? "−" : "·"
-        const content = document.createElement("span")
-        content.className = "review-line-text"
-        content.textContent = text
-        line.append(mark, content)
-        block.append(line)
-    }
-    return block
+const reviewChip = (text: string, tone: "old" | "new" | "role"): HTMLElement => {
+    const chip = document.createElement("span")
+    chip.className = `review-chip review-chip-${tone}`
+    chip.textContent = text
+    return chip
+}
+
+// an old value and the new one it became, on a line of their own under what they change
+const reviewChange = (before: string, after: string): HTMLElement => {
+    const change = document.createElement("span")
+    change.className = "review-change"
+    change.append(reviewChip(before, "old"), reviewArrow(), reviewChip(after, "new"))
+    return change
+}
+
+const reviewArrow = (): HTMLElement => {
+    const arrow = document.createElement("span")
+    arrow.className = "icon review-arrow"
+    arrow.setAttribute("aria-hidden", "true")
+    arrow.textContent = "arrow_forward"
+    return arrow
+}
+
+const reviewSection = (title: string, count: number | null, rows: HTMLElement[]): HTMLElement => {
+    const section = document.createElement("div")
+    section.className = "review-section"
+    const heading = document.createElement("h2")
+    heading.className = "review-section-title"
+    heading.textContent = count === null ? title : `${title} (${count})`
+    const list = document.createElement("ul")
+    list.className = "review-list"
+    list.setAttribute("aria-label", title)
+    list.append(...rows)
+    section.append(heading, list)
+    return section
+}
+
+// The members: a role that changes is one row (its old and new role); the stops taken off or put in
+// are red or green; the ways that are cut, and the notes on the order and the other relations
+const memberRows = (summary: Summary): { rows: HTMLElement[]; count: number } => {
+    const { added, removed, roleChanged, reordered } = summary.members
+    const cut = summary.ways.modified
+    const rows: HTMLElement[] = [
+        ...roleChanged.map(({ type, ref, before, after }) =>
+            reviewRow("plain", memberLabel({ type, ref }), [
+                reviewChange(before || "(none)", after || "(none)"),
+            ], reviewChip("role", "role"))),
+        ...removed.map((member) => reviewRow("del", memberLabel(member), member.role ? [`role: ${member.role}`] : [])),
+        ...added.map((member) => reviewRow("add", memberLabel(member), member.role ? [`role: ${member.role}`] : [])),
+        ...cut.map((id) => reviewRow("add", `way ${id}`, ["split at junction"])),
+        ...(reordered ? [reviewRow("plain", "order", ["members put in the route's order"])] : []),
+        ...(summary.relationsUpdated > 0
+            ? [reviewRow("plain", "relations", [`${summary.relationsUpdated} other ${summary.relationsUpdated === 1 ? "relation" : "relations"} updated for the split ways`])]
+            : []),
+    ]
+    return { rows, count: roleChanged.length + removed.length + added.length + cut.length }
+}
+
+// The tags: a tag changed is its old and new value; a tag put in or taken off is one row of its colour
+const tagRows = (summary: Summary): HTMLElement[] =>
+    summary.tags.map(({ key, before, after }) => {
+        if (before !== null && after !== null) return reviewRow("plain", key, [reviewChip(before, "old"), reviewArrow(), reviewChip(after, "new")])
+        if (after !== null) return reviewRow("add", key, [after])
+        return reviewRow("del", key, [before ?? ""])
+    })
+
+// The change's headline: how many changes it is (a role that changes is one change, two rows)
+const changeCount = (summary: Summary): number => {
+    const { added, removed, roleChanged, reordered } = summary.members
+    return summary.tags.length + removed.length + roleChanged.length + added.length + (reordered ? 1 : 0) + summary.ways.modified.length
 }
 
 // The comment is the one the engine would make, until the user writes their own (it follows the
@@ -502,19 +543,27 @@ const renderReview = (ask = true): void => {
     if (!loaded || relationId === null) return
     if (ask) askSummary()
 
-    const edits = session.changeLabels.map((label): ReviewLine => ({ kind: "note", text: label }))
-    const worked = summary !== null ? summaryLines(summary) : null
     const waiting = summary === null && summaryProblem === null && session.route !== null
     // the engine's account of the change; the edits made stand in for it while it is worked out
     // and when it cannot be
-    const count = worked ? worked.count : edits.length
-    const lines = worked ? worked.lines : edits
+    const edits = session.changeLabels
+    const count = summary !== null ? changeCount(summary) : edits.length
     reviewName.textContent = waiting ? "Working out the changes…" : count === 0 ? "No changes" : count === 1 ? "1 change" : `${count} changes`
     reviewNone.classList.toggle("d-none", waiting || count !== 0 || summaryProblem !== null)
 
-    const problem: ReviewLine[] = summaryProblem === null ? [] : [{ kind: "note", text: `The change could not be worked out: ${summaryProblem}` }]
-    const box = reviewBlock([...problem, ...lines], "review-changes", "Changes")
-    reviewDiff.replaceChildren(...(box ? [box] : []))
+    const sections: HTMLElement[] = []
+    if (summary !== null) {
+        const members = memberRows(summary)
+        if (members.rows.length > 0) sections.push(reviewSection("Members", members.count, members.rows))
+        const tags = tagRows(summary)
+        if (tags.length > 0) sections.push(reviewSection("Tags", tags.length, tags))
+    } else if (edits.length > 0) {
+        sections.push(reviewSection("Changes", edits.length, edits.map((label) => reviewRow("plain", label, []))))
+    }
+    if (summaryProblem !== null) {
+        sections.push(reviewSection("Changes", null, [reviewRow("plain", `The change could not be worked out: ${summaryProblem}`, [])]))
+    }
+    reviewDiff.replaceChildren(...sections)
 
     const errors = session.route?.warnings.filter((warning) => warning.severity === SEVERITY_HIGH).length ?? 0
     reviewErrors.classList.toggle("d-none", errors === 0)
@@ -523,6 +572,11 @@ const renderReview = (ask = true): void => {
     reviewErrors.setAttribute("aria-label", errors === 1 ? "1 error" : `${errors} errors`)
     reviewErrors.title = errors === 1 ? "1 error" : `${errors} errors`
     reviewBlocked.classList.toggle("d-none", errors === 0)
+
+    // Revert gives back what the user changed. What the app does by itself when it uploads (roles
+    // of stops, the order of members, cut ways) is not theirs to revert: it comes from the route.
+    reviewRevertBtn.disabled = !session.edited
+    reviewRevertBtn.title = session.edited ? "Discard your changes" : "Nothing you changed to revert: these changes are made by the app from the route"
 
     if (!commentWritten) commentInput.value = makeComment(relationId, loaded.tags)
 }
