@@ -204,18 +204,22 @@ export const describeDataAge = (data: { overpassTimestamp?: string | null; dataS
 // design's stop list: a red "!" on the spine, its name (or its typed id), a
 // line on what is wrong, a button to zoom to where it was when that is known,
 // and Replace and Remove. reason: "not_found" or "wrong_role". Returns HTML.
-export const memberRowHtml = (member: { key: string; role: string; reason: string; name?: string; description?: string; latLng?: unknown }): string => {
+export const memberRowHtml = (member: { key: string; role: string; reason: string; name?: string; description?: string; latLng?: [number, number] | null }): string => {
     const kind = /^stop(_|$)/.test(member.role) ? "stop position" : "platform"
     const problem = member.reason === "wrong_role" ? `is ${member.description ? `a ${member.description}` : "the other kind"}` : "not in map data"
     const zoom = member.latLng
         ? '<button type="button" class="btn member-row-zoom" aria-label="Zoom to last known position" title="Zoom to last known position"><span class="icon" aria-hidden="true">my_location</span></button>'
         : ""
+    // what it is, its name when it has one, and where it is when that is known
+    const where = member.latLng ? ` · ${member.latLng[0].toFixed(5)}, ${member.latLng[1].toFixed(5)}` : ""
+    // (a wrong role's problem already says what it is)
+    const what = [kind, member.reason === "not_found" ? member.description : "", member.key, problem].filter(Boolean).join(" · ")
     return (
         `<div class="member-row" data-member="${escapeHtml(member.key)}">` +
         '<span class="member-row-mark" title="Member the route cannot use">!</span>' +
         '<div class="member-row-body"><div class="member-row-head"><div class="member-row-text">' +
-        `<span class="member-row-name">${escapeHtml(member.name || member.key)}</span>` +
-        `<span class="member-row-detail">${escapeHtml(`${kind} · ${member.key} ${problem}`)}</span>` +
+        `<span class="member-row-name">${escapeHtml(member.name || `Unnamed ${kind}`)}</span>` +
+        `<span class="member-row-detail">${escapeHtml(`${what}${where}`)}</span>` +
         `</div>${zoom}</div>` +
         '<div class="member-row-actions"><button type="button" class="btn btn-sm btn-outline-secondary member-row-replace">Replace</button>' +
         '<button type="button" class="btn btn-sm btn-danger member-row-remove">Remove</button></div>' +

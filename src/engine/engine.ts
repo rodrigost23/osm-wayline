@@ -26,8 +26,8 @@ import { baseWayId, splitElementId } from "./elementId.ts"
 import { ApiError, AssertionError, HttpStatusError, NetworkError, assert } from "./errors.ts"
 import { lengthAndMidpoint } from "./geo.ts"
 import type { Cell, LatLng } from "./geo.ts"
-import { fetchMemberStops } from "./memberStops.ts"
-import type { MemberStop } from "./memberStops.ts"
+import { fetchMemberPlaces, fetchMemberStops } from "./memberStops.ts"
+import type { MemberPlace, MemberStop } from "./memberStops.ts"
 import { fetchTransport, makeRequest } from "./net.ts"
 import type { Transport } from "./net.ts"
 import { OpenStreetMap } from "./openstreetmap.ts"
@@ -96,12 +96,17 @@ export type CalcModel = {
 
 // The members that findUnmatchedMembers could not place, with a place and a
 // name from what was read of the relation's stops, where it was read.
-const locateUnmatched = (members: UnmatchedMember[], read: MemberStop[]): UnmatchedMember[] => {
+// A member that is not found takes its place and what it is from what was read
+// of the relation's stops, or else from the API (see fetchMemberPlaces).
+const locateUnmatched = (members: UnmatchedMember[], read: MemberStop[], places: Map<string, MemberPlace>): UnmatchedMember[] => {
     const byKey = new Map(read.map((stop) => [typedId(stop), stop]))
     return members.map((member) => {
-        const stop = member.reason === "not_found" ? byKey.get(member.key) : undefined
-        if (!stop) return member
-        return { ...member, latLng: [stop.lat, stop.lon], name: stop.tags["name"] ?? "", description: describeElement(stop.tags) }
+        if (member.reason !== "not_found") return member
+        const stop = byKey.get(member.key)
+        if (stop) return { ...member, latLng: [stop.lat, stop.lon], name: stop.tags["name"] ?? "", description: describeElement(stop.tags) }
+        const place = places.get(member.key)
+        if (place) return { ...member, latLng: place.latLng, name: place.name, description: describeElement(place.tags) }
+        return member
     })
 }
 
@@ -426,6 +431,12 @@ export const createEngine = ({
 
         const [startWay, stopWay] = findStartStopWays(data.ways, data.idMap, relation)
         const busStops = addUnplacedMembers(assignMembers(data.stopCollections, relation), relation)
+        const unmatchedMembers = findUnmatchedMembers(busStops, relation)
+        // where the members not found are, when the stops read do not say (see locateUnmatched)
+        const readKeys = new Set(readStops.map(typedId))
+        const places = await timed("Reading where the relation's missing members are", () =>
+            fetchMemberPlaces(osm, unmatchedMembers.filter((member) => member.reason === "not_found" && !readKeys.has(member.key)).map((member) => member.key)),
+        )
 
         return {
             fetchMerge: data.downloadHistory.history.length > 1 || reload,
@@ -439,7 +450,7 @@ export const createEngine = ({
             ways: Object.fromEntries(data.ways),
             busStops,
             // the stop and platform members the route cannot use as they are
-            unmatchedMembers: locateUnmatched(findUnmatchedMembers(busStops, relation), readStops),
+            unmatchedMembers: locateUnmatched(unmatchedMembers, readStops, places),
             // the route's ways that could not be loaded (see waysNotLoaded)
             unsupportedWays: await waysNotLoaded(osm, memberWays, data.ways, busStops, readWays),
             // the turn restrictions that hold for the route's vehicles, on the

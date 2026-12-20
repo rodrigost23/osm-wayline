@@ -104,3 +104,28 @@ export const fetchMemberStops = async (osm: OpenStreetMap, relation: Pick<OsmRel
     }
     return result
 }
+
+// Where a member the route cannot use is, and its name and tags, as the API
+// has them, whatever its kind: a node's point, a way's centre. A member that is
+// gone, or a relation, has no place and is left out. Keys: typed ids ("node/9").
+export type MemberPlace = { latLng: LatLng; name: string; tags: Tags }
+
+export const fetchMemberPlaces = async (osm: OpenStreetMap, keys: string[]): Promise<Map<string, MemberPlace>> => {
+    const idsOf = (type: string): number[] => keys.filter((key) => key.startsWith(`${type}/`)).map((key) => Number(key.slice(type.length + 1)))
+    const nodeIds = idsOf("node")
+    const wayIds = idsOf("way")
+    const nodes: Map<number, ApiNode> = nodeIds.length > 0 ? await osm.fetchElements("nodes", nodeIds) : new Map()
+    const ways: Map<number, ApiElement> = wayIds.length > 0 ? await osm.fetchElements("ways", wayIds) : new Map()
+    const wayNodeIds = [...ways.values()].flatMap((way) => way.nodes ?? [])
+    const wayNodes: Map<number, ApiNode> = wayNodeIds.length > 0 ? await osm.fetchElements("nodes", wayNodeIds) : new Map()
+
+    const result = new Map<string, MemberPlace>()
+    for (const [id, node] of nodes) result.set(`node/${id}`, { latLng: [node.lat, node.lon], name: node.tags?.["name"] ?? "", tags: node.tags ?? {} })
+    for (const [id, way] of ways) {
+        // TODO(ts-migration): cast to ApiNode[], not checked
+        const outline = (way.nodes ?? []).map((n) => wayNodes.get(n)).filter(Boolean) as ApiNode[]
+        const latLng = center(outline)
+        if (latLng) result.set(`way/${id}`, { latLng, name: way.tags?.["name"] ?? "", tags: way.tags ?? {} })
+    }
+    return result
+}
