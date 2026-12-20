@@ -1,5 +1,6 @@
 import { Modal } from "bootstrap"
 import { byId } from "./elements.ts"
+import { iconSvg } from "./icons.ts"
 
 const messageModalSelector = byId("message-modal", HTMLElement)
 const messageModal = new Modal(messageModalSelector, {})
@@ -13,7 +14,7 @@ const messageModalBody = messageModalSelector.querySelector<HTMLElement>(".modal
 const messageModalFooter = messageModalSelector.querySelector<HTMLElement>(".modal-footer")!
 
 // The symbol in front of the title, by state (the same marks as the cards on the route).
-const ICONS: Record<string, string | undefined> = { danger: "error_outline", success: "check_circle", warning: "warning" }
+const ICONS: Record<string, string | undefined> = { danger: "error", success: "check_circle", warning: "warning" }
 
 // color: the state of the message, one of the names in ICONS or "info" (see the header's
 // data-state in theme.css). title and body are HTML.
@@ -25,7 +26,7 @@ export type MessageAction = { label: string; className: string; onClick: () => v
 
 export const showMessage = (color: MessageColor, title: string, body: string, { actions = [] }: { actions?: MessageAction[] } = {}): void => {
     messageModalHeader.dataset["state"] = color
-    const icon = ICONS[color] ? `<span class="icon modal-state" aria-hidden="true">${ICONS[color]}</span>` : ""
+    const icon = ICONS[color] ? `<span class="icon modal-state" aria-hidden="true">${iconSvg(ICONS[color] ?? "")}</span>` : ""
     messageModalTitle.innerHTML = icon + `<span class="modal-title-text">${title}</span>`
     messageModalBody.innerHTML = body
 

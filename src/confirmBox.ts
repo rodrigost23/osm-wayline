@@ -1,5 +1,6 @@
 import { Modal } from "bootstrap"
 import { byId } from "./elements.ts"
+import { iconSvg } from "./icons.ts"
 
 // A question the user has to answer before anything else: the page behind it is blocked, and it
 // does not close on a click outside it nor on Escape. It replaces the browser's confirm().
@@ -11,7 +12,7 @@ const cancelButton = byId("confirm-modal-cancel", HTMLElement)
 const confirmButton = byId("confirm-modal-confirm", HTMLElement)
 
 // the red mark of the design's destructive questions
-const ICON = '<span class="icon modal-state" aria-hidden="true">error</span>'
+const ICON = `<span class="icon modal-state" aria-hidden="true">${iconSvg("error")}</span>`
 
 // title and body are HTML. confirmLabel: what the button that goes ahead says (the action, not
 // "OK"). className: its Bootstrap button class. -> whether the user went ahead.

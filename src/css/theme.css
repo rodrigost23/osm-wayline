@@ -209,18 +209,6 @@ h6, .h6 { font-size: .875rem; line-height: 20px; font-weight: 600; } /* title-md
 small, .small { font-size: .75rem; line-height: 16px; } /* body-sm */
 .form-label { font-weight: 600; }
 
-.material-symbols-outlined {
-  display: inline-block;
-  width: 1em;
-  height: 1em;
-  line-height: 1;
-  overflow: hidden;
-  white-space: nowrap;
-  direction: ltr;
-  vertical-align: middle;
-  font-size: 20px;
-}
-
 /* ---- Components: Bootstrap reads these variables ---- */
 .btn {
   --bs-btn-font-size: .8125rem;
@@ -661,16 +649,16 @@ a:focus-visible,
   justify-content: center;
 }
 
-.btn-icon .material-symbols-outlined { font-size: 16px; }
+.btn-icon .icon { font-size: 16px; }
 
-.btn-icon.is-loading .material-symbols-outlined {
+.btn-icon.is-loading .icon {
   animation: wl-spin 1s linear infinite;
 }
 
 @keyframes wl-spin { to { transform: rotate(360deg); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .btn-icon.is-loading .material-symbols-outlined { animation: none; }
+  .btn-icon.is-loading .icon { animation: none; }
 }
 
 .table {

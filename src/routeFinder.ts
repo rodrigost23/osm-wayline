@@ -4,6 +4,7 @@ import { call, describeError } from "./engineClient.ts"
 import { describeFound, describeSection, filterGroups, filterModes, groupRoutes, OTHER_MODE, ROUTE_MODES, routeTitle, sectionGroups, showsSections } from "./core/routeList.ts"
 import type { FoundRoute, RouteGroup, RouteSection } from "./core/routeList.ts"
 import { colourBadge } from "./core/lineColour.ts"
+import { iconSvg } from "./icons.ts"
 import { escapeHtml } from "./core/text.ts"
 import { ROUTES_IN_BOX_MAX_SIDE } from "./engine/config.ts"
 import { loadRelation } from "./loadView.ts"
@@ -128,7 +129,7 @@ const sectionElement = (section: RouteSection, open: boolean): HTMLElement => {
     const icon = document.createElement("span")
     icon.className = "icon"
     icon.setAttribute("aria-hidden", "true")
-    icon.textContent = section.icon
+    icon.innerHTML = iconSvg(section.icon)
     const label = document.createElement("span")
     label.textContent = describeSection(section)
     head.append(icon, label)
@@ -183,7 +184,7 @@ for (const mode of ROUTE_MODES) {
     const icon = document.createElement("span")
     icon.className = "icon"
     icon.setAttribute("aria-hidden", "true")
-    icon.textContent = mode.icon
+    icon.innerHTML = iconSvg(mode.icon)
     const label = document.createElement("span")
     label.textContent = mode.label
     chip.append(icon, label)

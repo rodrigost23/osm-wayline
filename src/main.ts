@@ -9,6 +9,10 @@ import { showTutorialOnLoad } from "./tutorial.ts"
 import { readStartParams } from "./core/startParams.ts"
 import { escapeHtml } from "./core/text.ts"
 import { byId } from "./elements.ts"
+import { hydrateIcons, iconSvg } from "./icons.ts"
+
+// the icons written into the HTML, as their SVGs
+hydrateIcons()
 
 // The account as OpenStreetMap gives it: the picture is optional.
 type User = {
@@ -49,10 +53,18 @@ type MenuRow = { text: string; icon?: string; href?: string; onClick?: () => voi
 const menuItem = (menu: HTMLElement, { text, icon, href, onClick, modal }: MenuRow): void => {
     const li = document.createElement("li")
     const row = element(href ? "a" : "button", "dropdown-item")
-    if (icon) row.appendChild(element("span", `icon menu-item-icon${icon === "help" ? " icon-primary" : ""}`, icon))
+    if (icon) {
+        const mark = element("span", `icon menu-item-icon${icon === "help" ? " icon-primary" : ""}`)
+        mark.innerHTML = iconSvg(icon)
+        row.appendChild(mark)
+    }
     row.appendChild(element("span", "menu-item-text", text))
     // a link that leaves this page says so
-    if (href) row.appendChild(element("span", "icon menu-item-external", "open_in_new"))
+    if (href) {
+        const mark = element("span", "icon menu-item-external")
+        mark.innerHTML = iconSvg("open_in_new")
+        row.appendChild(mark)
+    }
     if (href && row instanceof HTMLAnchorElement) {
         row.href = href
         row.target = "_blank"
@@ -71,7 +83,11 @@ const menuItem = (menu: HTMLElement, { text, icon, href, onClick, modal }: MenuR
 
 // the picture, or a symbol when there is none or it does not load
 const chipPicture = (user: User | null): HTMLElement => {
-    const symbol = (): HTMLElement => element("span", "icon account-chip-dot", "person")
+    const symbol = (): HTMLElement => {
+        const mark = element("span", "icon account-chip-dot")
+        mark.innerHTML = iconSvg("person")
+        return mark
+    }
     if (!user?.img?.href) return symbol()
     const img = element("img", "account-chip-avatar")
     img.src = user.img.href
@@ -102,7 +118,9 @@ const renderChip = ({ user = null, checking = false }: { user?: User | null; che
 
         const login = element("button", "account-chip-toggle")
         login.type = "button"
-        login.append(element("span", "icon account-chip-login-icon", "login"), "Log in")
+        const loginMark = element("span", "icon account-chip-login-icon")
+        loginMark.innerHTML = iconSvg("login")
+        login.append(loginMark, "Log in")
         login.title = "Signing in is only needed to upload"
         // imported here, not at the top: it needs the editor, which loads below
         login.onclick = async () => (await import("./loginReturn.ts")).loginAndReturn()
@@ -142,7 +160,9 @@ const helpBox = byId("help-box", HTMLElement)
 
 const renderHelp = (): void => {
     const toggle = element("button", "help-button")
-    toggle.appendChild(element("span", "icon", "more_horiz"))
+    const more = element("span", "icon")
+    more.innerHTML = iconSvg("more_horiz")
+    toggle.appendChild(more)
     toggle.type = "button"
     toggle.dataset["bsToggle"] = "dropdown"
     toggle.setAttribute("aria-expanded", "false")

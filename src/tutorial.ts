@@ -4,6 +4,7 @@
 // at any time. The steps are static in index.html.
 import { Modal } from "bootstrap"
 import { clampStep, markSeen, opensOnLoad, readSeen } from "./core/tutorial.ts"
+import { iconSvg } from "./icons.ts"
 import type { StartParams } from "./core/startParams.ts"
 import { byId } from "./elements.ts"
 
@@ -56,7 +57,7 @@ const showStep = (index: number): void => {
 
     // after the last step the forward button is a tick, which closes the dialog
     const last = current === steps.length - 1
-    nextIcon.textContent = last ? "check" : "arrow_forward"
+    nextIcon.innerHTML = iconSvg(last ? "check" : "arrow_forward")
     nextButton.title = last ? "Done" : "Next"
     nextButton.setAttribute("aria-label", last ? "Done" : "Next step")
 }

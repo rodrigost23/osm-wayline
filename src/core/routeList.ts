@@ -81,10 +81,10 @@ export const groupRoutes = ({ routes, masters }: Found): RouteGroup[] => {
 export type RouteMode = { key: string; label: string; icon: string }
 
 // The kinds of vehicle that routes_in_view finds, in the order the list shows them. The icon is
-// the name of a Material Symbol (see .icon in style.css).
+// the name of an icon (see src/icons.ts).
 export const ROUTE_MODES: readonly RouteMode[] = [
     { key: "bus", label: "Bus", icon: "directions_bus" },
-    { key: "trolleybus", label: "Trolleybus", icon: "directions_transit" },
+    { key: "trolleybus", label: "Trolleybus", icon: "trolleybus" },
     { key: "tram", label: "Tram", icon: "tram" },
     { key: "subway", label: "Subway", icon: "directions_subway" },
 ]

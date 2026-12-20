@@ -4,6 +4,7 @@
 import { call, describeErrorHtml } from "./engineClient.ts"
 import { getAccessToken, loginAvailable } from "./auth.ts"
 import { removeDraft } from "./core/drafts.ts"
+import { hydrateIcons, iconSvg } from "./icons.ts"
 import { entryExitChoiceOf, showCheckedStops, startReplacingMember, stopMenuFor } from "./busStopsLayer.ts"
 import { entryExitText } from "./stopPopup.ts"
 import type { StopMenu } from "./stopPopup.ts"
@@ -154,6 +155,7 @@ const showMemberRows = (problems: MemberProblemRow[], busStops: StopCollection[]
         else routeSummary.prepend(row)
         lastAfter.set(index, row)
 
+        hydrateIcons(row)
         row.querySelector<HTMLElement>(".member-row-zoom")?.addEventListener("click", () => {
             if (member.latLng) showOnMap(member.latLng, 19)
         })
@@ -205,8 +207,8 @@ document.addEventListener("keydown", (e) => {
 // The mark after the name of a stop where passengers only get on or only get off, as the design has
 // it: a login or logout icon (none when they both get on and off).
 const entryExitMarkHtml = (choice: EntryExitChoice | null): string => {
-    if (choice === "entry_only") return `<span class="stop-role" title="${entryExitText(choice)}"><span class="icon" aria-hidden="true">login</span></span>`
-    if (choice === "exit_only") return `<span class="stop-role" title="${entryExitText(choice)}"><span class="icon" aria-hidden="true">logout</span></span>`
+    if (choice === "entry_only") return `<span class="stop-role" title="${entryExitText(choice)}"><span class="icon" aria-hidden="true">${iconSvg("login")}</span></span>`
+    if (choice === "exit_only") return `<span class="stop-role" title="${entryExitText(choice)}"><span class="icon" aria-hidden="true">${iconSvg("logout")}</span></span>`
     return ""
 }
 
@@ -270,7 +272,7 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
         // the spine of the route runs through the numbers: not above the first, nor under the last
         const item = createElementFromHTML(`
         <div class="route-summary-item${index === 0 ? " route-summary-item-first" : ""}${index === listed.length - 1 ? " route-summary-item-last" : ""}${index >= reachedCount ? " route-summary-item-unreached" : ""}" ${index >= reachedCount ? 'title="Not reached by the route"' : ""}>
-            <button type="button" class="stop-icon"><span class="stop-number">${index + 1}</span><span class="icon">check</span></button>
+            <button type="button" class="stop-icon"><span class="stop-number">${index + 1}</span><span class="icon">${iconSvg("check")}</span></button>
             <div class="stop-name">${styleStopName(stopNameHtml(collection))}${entryExitMarkHtml(entryExitChoiceOf(collection))}</div>
             <div class="stop-info">${badge(collection.stop, "S", "stop-info-stop", "This stop has a stopping position", "No stopping position")}${badge(collection.platform, "P", "stop-info-platform", "This stop has a platform", "No platform")}${badge(stopArea(collection), "A", "stop-info-area", "This stop is in a stop area", "No stop area")}</div>
         </div>`)
@@ -499,7 +501,7 @@ const reviewRow = (tone: RowTone, label: string | HTMLElement, values: (HTMLElem
         button.className = "review-show-member"
         button.setAttribute("aria-label", "Show me")
         button.title = "Show me"
-        button.innerHTML = '<span class="icon" aria-hidden="true">my_location</span>'
+        button.innerHTML = `<span class="icon" aria-hidden="true">${iconSvg("my_location")}</span>`
         button.addEventListener("click", () => showOnMap(latLng, show.zoom))
         row.append(button)
     }
@@ -525,7 +527,7 @@ const reviewArrow = (): HTMLElement => {
     const arrow = document.createElement("span")
     arrow.className = "icon review-arrow"
     arrow.setAttribute("aria-hidden", "true")
-    arrow.textContent = "arrow_forward"
+    arrow.innerHTML = iconSvg("arrow_forward")
     return arrow
 }
 

@@ -208,7 +208,7 @@ export const memberRowHtml = (member: { key: string; role: string; reason: strin
     const kind = /^stop(_|$)/.test(member.role) ? "stop position" : "platform"
     const problem = member.reason === "wrong_role" ? `is ${member.description ? `a ${member.description}` : "the other kind"}` : "not in map data"
     const zoom = member.latLng
-        ? '<button type="button" class="btn member-row-zoom" aria-label="Zoom to last known position" title="Zoom to last known position"><span class="icon" aria-hidden="true">my_location</span></button>'
+        ? '<button type="button" class="btn member-row-zoom" aria-label="Zoom to last known position" title="Zoom to last known position"><span class="icon" data-icon="my_location" aria-hidden="true"></span></button>'
         : ""
     // what it is, its name when it has one, and where it is when that is known
     const where = member.latLng ? ` · ${member.latLng[0].toFixed(5)}, ${member.latLng[1].toFixed(5)}` : ""

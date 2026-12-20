@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-  <!-- The start of the route: a rounded square with a white rim, in the design's green, with the "start" arrow. -->
+  <!-- The start of the route: a rounded square with a white rim, in the design's green, with the filled Material Symbol "resume" in white (from @material-symbols/svg-500). -->
   <rect x="1" y="1" width="22" height="22" rx="5.5" fill="#17693f" stroke="#fff" stroke-width="2"/>
-  <path fill="#fff" d="M6 6.5h1.8v11H6zM10 7l-1.3 1.3 3.7 3.7-3.7 3.7L10 17l5-5z"/>
+  <svg x="4.5" y="4.5" width="15" height="15" viewBox="0 -960 960 960" fill="#fff"><path d="M228.76-228.76v-502.48h68.13v502.48h-68.13Zm182.13 0L818.37-480 410.89-731.24v502.48Z"/></svg>
 </svg>

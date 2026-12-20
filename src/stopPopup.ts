@@ -3,6 +3,7 @@
 // OpenStreetMap.
 import { typedId } from "./engine/stops.ts"
 import { menuDivider, menuHtml, menuItem, menuNote, setMenuHeading } from "./mapMenu.ts"
+import { iconSvg } from "./icons.ts"
 import { openInOpenStreetMap, openPopup } from "./map.ts"
 import type { EntryExitChoice, StopElement } from "./core/stops.ts"
 import type { LatLng } from "./engine/geo.ts"
@@ -17,7 +18,7 @@ let entryExitShown: EntryExitMenu | null = null // the entryExit of the popup th
 const CHOICE_TEXT: Record<EntryExitChoice, string> = { entry_and_exit: "Board & exit", entry_only: "Board only (entry_only)", exit_only: "Exit only (exit_only)" }
 
 // the mark after the choice in effect
-const CHECK_HTML = '<span class="material-symbols-outlined map-menu-check" aria-hidden="true">check</span>'
+const CHECK_HTML = `<span class="map-menu-check" aria-hidden="true">${iconSvg("check")}</span>`
 
 export function clearBusStopsPopup(): void {
     closePopup?.()

@@ -1,6 +1,7 @@
 // The look of the map's right-click menus, after the design's "Way actions" and "Stop and
 // platform actions": a heading in the code font, then rows of an icon and a label. Labels
 // passed in are written by us; anything from OSM is set through setMenuHeading instead.
+import { iconSvg } from "./icons.ts"
 
 // The parts of a menu row; label, icon and trailing are HTML.
 export type MenuItemOptions = { id?: string; icon?: string; label: string; trailing?: string; className?: string; attrs?: string; role?: string }
@@ -8,7 +9,7 @@ export type MenuItemOptions = { id?: string; icon?: string; label: string; trail
 export function menuItem({ id = "", icon = "", label, trailing = "", className = "", attrs = "", role = "menuitem" }: MenuItemOptions): string {
     return `<button type="button" role="${role}" class="map-menu-item ${className}"${id ? ` id="${id}"` : ""} ${attrs}>
         <span class="map-menu-label">
-            ${!icon ? "" : icon.startsWith("<") ? icon : `<span class="material-symbols-outlined" aria-hidden="true">${icon}</span>`}
+            ${!icon ? "" : icon.startsWith("<") ? icon : `<span class="map-menu-icon" aria-hidden="true">${iconSvg(icon)}</span>`}
             <span>${label}</span>
         </span>
         ${trailing}

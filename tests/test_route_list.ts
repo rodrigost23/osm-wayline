@@ -146,7 +146,7 @@ test("the kinds of vehicle are bus, trolleybus, tram and subway, in that order",
         ROUTE_MODES.map((mode) => [mode.key, mode.label, mode.icon]),
         [
             ["bus", "Bus", "directions_bus"],
-            ["trolleybus", "Trolleybus", "directions_transit"],
+            ["trolleybus", "Trolleybus", "trolleybus"],
             ["tram", "Tram", "tram"],
             ["subway", "Subway", "directions_subway"],
         ],
@@ -178,7 +178,7 @@ test("the lines are in a section for each kind of vehicle, bus first and subway 
         sections.map((section) => [section.mode, section.label, section.icon, refsOf(section.groups)]),
         [
             ["bus", "Bus", "directions_bus", ["3", "10"]],
-            ["trolleybus", "Trolleybus", "directions_transit", ["40"]],
+            ["trolleybus", "Trolleybus", "trolleybus", ["40"]],
             ["tram", "Tram", "tram", ["T1"]],
             ["subway", "Subway", "directions_subway", ["1", "2"]],
             ["other", "Other", "commute", ["M"]],

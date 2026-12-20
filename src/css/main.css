@@ -4,7 +4,6 @@
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/schibsted-grotesk";
 @import "@fontsource-variable/spline-sans-mono";
-@import "material-symbols/outlined.css";
 @import "bootstrap/dist/css/bootstrap.min.css";
 @import "./theme.css";
 @import "maplibre-gl/dist/maplibre-gl.css";

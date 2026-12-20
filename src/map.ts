@@ -10,6 +10,7 @@ import { KEY_PREFIX } from "./core/storageKeys.ts"
 import { escapeHtml } from "./core/text.ts"
 import { versatilesStyle } from "./core/versatilesStyle.ts"
 import { showMessage } from "./messageBox.ts"
+import { iconSvg } from "./icons.ts"
 import { showStartupProblems } from "./preflight.ts"
 import { createElementFromHTML } from "./utils.ts"
 import type { AddLayerObject, IControl, Map as MapLibreMap, MapOptions, PopupOptions, PositionAnchor } from "maplibre-gl"
@@ -263,7 +264,6 @@ export const map = createMap({
         compact: true,
         customAttribution: [
             '<a href="https://maplibre.org/" target="_blank" rel="noopener">MapLibre</a>',
-            '<a href="https://pinhead.ink/" target="_blank" rel="noopener">Pinhead</a>',
             '<a href="https://fonts.google.com/icons" target="_blank" rel="noopener">Material Symbols</a>',
         ],
     },
@@ -440,7 +440,7 @@ const control = (element: HTMLElement): IControl => ({
 const layerControl = createElementFromHTML(`
     <div class="maplibregl-ctrl maplibregl-ctrl-group layer-control">
         <button type="button" title="Map layers" aria-label="Map layers" aria-expanded="false" aria-controls="layer-panel">
-            <span class="icon" aria-hidden="true">layers</span>
+            <span class="icon" aria-hidden="true">${iconSvg("layers")}</span>
         </button>
         <div id="layer-panel" class="layer-panel d-none">
             <fieldset>
@@ -564,6 +564,19 @@ map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAc
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right")
 map.addControl(control(layerControl), "bottom-right")
 map.addControl(new maplibregl.ScaleControl(), "bottom-left")
+
+// MapLibre's own zoom and locate buttons get the page's icons: the locate button has its location mark,
+// and the disabled one for when there is no location (see style.css)
+const setControlIcon = (selector: string, html: string): void => {
+    const element = document.querySelector<HTMLElement>(selector)
+    if (element) element.innerHTML = html
+}
+setControlIcon(".maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon", iconSvg("add"))
+setControlIcon(".maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon", iconSvg("remove"))
+setControlIcon(
+    ".maplibregl-ctrl-geolocate .maplibregl-ctrl-icon",
+    `<span class="locate-on">${iconSvg("my_location")}</span><span class="locate-off">${iconSvg("location_disabled")}</span>`,
+)
 
 export const showDownloadBar = (): void => downloadBar.classList.remove("d-none")
 
