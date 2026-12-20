@@ -6,6 +6,8 @@ import type { FeatureCollection, Feature } from "geojson"
 import { STOP_KINDS } from "./core/stops.ts"
 import type { StopKind } from "./core/stops.ts"
 import { lengthAndMidpoint, sameLatLng } from "./engine/geo.ts"
+import { hatchLines, offsetRing } from "./core/area.ts"
+import { pillRing } from "./core/pill.ts"
 import type { LatLng } from "./engine/geo.ts"
 import { addOverlayLayer, isDarkBackground, map, mapReady, onDarkBackgroundChange, openPopup, toLngLat, UNDER_LABELS } from "./map.ts"
 import { darken, MAP, platformColour, readableOnColour, routeColour, setRouteColourTag } from "./mapStyle.ts"
@@ -63,9 +65,15 @@ const PALETTES = {
 }
 const palette = () => (isDarkBackground() ? PALETTES.dark : PALETTES.light)
 
-const MEMBER_WIDTH = 8
+// the route's ways: 6.5px on the route, 5px off it; under the pointer the route's line is 7.5px inside
+// a 15px halo at 24%, and a way off the route is 5px inside a 13px halo at 22%
+const MEMBER_WIDTH = 6.5
+const MEMBER_HOVER_WIDTH = 7.5
+const MEMBER_HALO_WIDTH = 15
 const OTHER_WIDTH = 5
-const HOVER_EXTRA_WIDTH = 2
+const OTHER_HALO_WIDTH = 13
+// a platform mapped as a way: the width of its outline
+const PLATFORM_WAY_EDGE = 2
 
 // How far from a way a click still counts, beyond the line itself (pixels). A
 // way within NEAR wins over any way that is only within FAR, and among those
@@ -76,7 +84,7 @@ const FAR = 9
 const collection = (features: Feature[] = []): FeatureCollection => ({ type: "FeatureCollection", features })
 
 // What the sources hold; set before the map has loaded, it is drawn once it has.
-const data = { ways: collection(), stops: collection(), platformWays: collection(), platformAreas: collection(), pairLines: collection(), pairStops: collection(), endpoints: collection(), turns: collection(), gaps: collection() }
+const data = { ways: collection(), stops: collection(), platformPills: collection(), platformRings: collection(), platformHalos: collection(), platformHatch: collection(), platformAreas: collection(), pairLines: collection(), pairStops: collection(), endpoints: collection(), turns: collection(), gaps: collection() }
 let ready = false
 
 // (A source is missing for a moment while a new background is put in; it is
@@ -143,12 +151,9 @@ export const showStops = (stops: MapStop[], kind: StopKind): void => {
             geometry: { type: "Point", coordinates: toLngLat(pinAt(stop)) },
         })),
     )
-    // each platform mapped as a way, as its line; one mapped as an area as its footprint
-    data.platformWays = collection(
-        stops.flatMap((stop, position): Feature[] =>
-            stop.outline && !isClosed(stop.outline) ? [{ type: "Feature", properties: { position, member: stop.member }, geometry: { type: "LineString", coordinates: stop.outline.map(toLngLat) } }] : [],
-        ),
-    )
+    // a platform mapped as a line is a pill (see rebuildPills); one mapped as an area is its footprint
+    rebuildPills()
+    buildHatch()
     data.platformAreas = collection(
         stops.flatMap((stop, position): Feature[] =>
             stop.outline && isClosed(stop.outline) ? [{ type: "Feature", properties: { position, member: stop.member }, geometry: { type: "Polygon", coordinates: [stop.outline.map(toLngLat)] } }] : [],
@@ -167,10 +172,62 @@ export const showStops = (stops: MapStop[], kind: StopKind): void => {
     )
     setHoveredPair(null)
     push("stops")
-    push("platformWays")
     push("platformAreas")
     push("pairLines")
     push("pairStops")
+}
+
+// The shapes of the platforms, built once for each set of stops, in lat/lon so that they scale with the
+// map like the streets. A platform mapped as a line is a pill, 2m across, with its outline on its edge;
+// one mapped as an area gets the hatch that follows its shape. Both get a halo outside their edge.
+const PILL_HALF_WIDTH_M = 1
+// the hover halo: a band this far beyond the pill's or area's edge
+const PILL_HALO_M = 0.5
+// the stripes of an area's hatch, metres apart across them: the design's pill is 14px across and this
+// pill is 2m, so its 8px tile at 45 degrees (8 / √2 px apart) is about 0.8m
+const AREA_HATCH_M = 0.8
+const rebuildPills = (): void => {
+    const fills: Feature[] = []
+    const edges: Feature[] = []
+    const halos: Feature[] = []
+    shownStops.forEach((stop, position) => {
+        const outline = stop.outline
+        if (!outline || outline.length < 2) return
+        const properties = { position, member: stop.member }
+        if (isClosed(outline)) {
+            // an area: the halo is the band outside its outline (its hatch is built by buildAreaHatch)
+            halos.push({ type: "Feature", properties, geometry: { type: "Polygon", coordinates: [offsetRing(outline, PILL_HALO_M).map(toLngLat), outline.map(toLngLat)] } })
+            return
+        }
+        const edge = pillRing(outline, PILL_HALF_WIDTH_M).map(toLngLat)
+        fills.push({ type: "Feature", properties, geometry: { type: "Polygon", coordinates: [edge] } })
+        edges.push({ type: "Feature", properties, geometry: { type: "LineString", coordinates: edge } })
+        // the band between the pill's edge and the halo's: the pill is a hole in the halo's outer ring
+        const outer = pillRing(outline, PILL_HALF_WIDTH_M + PILL_HALO_M).map(toLngLat)
+        halos.push({ type: "Feature", properties, geometry: { type: "Polygon", coordinates: [outer, edge] } })
+    })
+    data.platformPills = collection(fills)
+    data.platformRings = collection(edges)
+    data.platformHalos = collection(halos)
+    push("platformPills")
+    push("platformRings")
+    push("platformHalos")
+}
+
+// The hatch of each platform: stripes at 45 degrees to the longest edge of its shape (its area, or the
+// pill's fill), in lat/lon like the rest of the platform shapes, so they scale with the map.
+const buildHatch = (): void => {
+    const hatch: Feature[] = []
+    shownStops.forEach((stop, position) => {
+        const outline = stop.outline
+        if (!outline || outline.length < 2) return
+        const closed = isClosed(outline)
+        const shape = closed ? outline : pillRing(outline, PILL_HALF_WIDTH_M)
+        const stripes = hatchLines(shape, AREA_HATCH_M)
+        if (stripes.length > 0) hatch.push({ type: "Feature", properties: { position, member: stop.member, shape: closed ? "area" : "pill" }, geometry: { type: "MultiLineString", coordinates: stripes.map((run) => run.map(toLngLat)) } })
+    })
+    data.platformHatch = collection(hatch)
+    push("platformHatch")
 }
 
 // The first and the last way of the route: positions, or null.
@@ -264,8 +321,8 @@ const pick = (point: Point): Target => {
     const [pairStop] = pairStops
     if (pairStop) return { stop: shownStops[pairStop.properties["position"]], part: "stop" }
 
-    // a platform mapped as a way, or as an area, is the platform by its line (for an area, its edge)
-    const [platformLine] = map.queryRenderedFeatures(point, { layers: ["platform-ways-tint-on", "platform-ways-tint-off", "platform-areas-on", "platform-areas-off"] })
+    // a platform mapped as a way, or as an area, is the platform by its line, or by its area
+    const [platformLine] = map.queryRenderedFeatures(point, { layers: ["platform-pills-on", "platform-pills-off", "platform-areas-on", "platform-areas-off", "platform-areas-fill-on", "platform-areas-fill-off"] })
     if (platformLine) return { stop: shownStops[platformLine.properties["position"]], part: "pin" }
 
     const reach = MEMBER_WIDTH / 2 + FAR
@@ -301,7 +358,7 @@ const setHoveredWay = (id: string | null): void => {
 // The pair under the pointer: its pin gets a ring, and its line and circle are drawn in the
 // same colour, so that it can be seen which stop position goes with which platform.
 let hoveredPair: number | null = null
-const PAIR_PARTS = ["stops", "platformWays", "pairLines", "pairStops"] as const
+const PAIR_PARTS = ["stops", "platformPills", "platformRings", "platformHalos", "pairLines", "pairStops"] as const
 const setHoveredPair = (position: number | null): void => {
     if (position === hoveredPair) return
     if (ready && hoveredPair !== null) for (const source of PAIR_PARTS) map.removeFeatureState({ source, id: hoveredPair })
@@ -339,7 +396,7 @@ const latLngOf = (e: MapMouseEvent): LatLng => [e.lngLat.lat, e.lngLat.lng]
 map.on("mousemove", (e) => {
     const target = pick(e.point)
     setHoveredWay(target?.way ? target.way.id : null)
-    setHoveredPair(target?.stop && (target.stop.line || target.stop.stopAt) ? shownStops.indexOf(target.stop) : null)
+    setHoveredPair(target?.stop ? shownStops.indexOf(target.stop) : null)
     setHoveredPin(target?.stop ? shownStops.indexOf(target.stop) : null)
     if (target?.stop) showTooltip(target.stop)
     else hideTooltip()
@@ -563,34 +620,10 @@ export const pinSource = (name: string): string => {
 }
 
 // Draws every image for the screen's pixel density now, replacing what there was.
-// The hatch over a platform mapped as an area: 45-degree stripes 8px apart, 1.5px wide, at 34%.
-const HATCH_ON = "platform-hatch-on"
-const HATCH_OFF = "platform-hatch-off"
-const hatchImage = (color: string, density: number): [ImageData, { pixelRatio: number }] => {
-    const size = 8
-    const [canvas, scale] = imageCanvas(size, density)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const context = canvas.getContext("2d")!
-    context.scale(scale, scale)
-    context.strokeStyle = color
-    context.globalAlpha = 0.34
-    context.lineWidth = 1.5
-    // the stripes that cross the tile, so that the pattern repeats without a seam
-    for (const x of [-size, 0, size]) {
-        context.beginPath()
-        context.moveTo(x, 0)
-        context.lineTo(x + size, size)
-        context.stroke()
-    }
-    return [context.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: scale }]
-}
-
 const drawImages = () => {
     const density = window.devicePixelRatio || 1
     const images: MapImage[] = [
         ...arrows().map(([name, color]): MapImage => [name, ...arrowImage(color, density)]),
-        [HATCH_ON, ...hatchImage(platformColour(), density)],
-        [HATCH_OFF, ...hatchImage(palette().neutral, density)],
         ...loadedPins.map(([name, image, size, dark]): MapImage => [name, ...svgImage((isDarkBackground() && dark) || image, size, density)]),
     ]
     for (const [name, data, options] of images) {
@@ -660,7 +693,10 @@ const addOverlay = () => {
     // by position, the stop's place in the list given to showStops, which the pair's line and
     // circle share with its pin (see setHoveredPair)
     map.addSource("stops", { type: "geojson", data: data.stops, promoteId: "position" })
-    map.addSource("platformWays", { type: "geojson", data: data.platformWays, promoteId: "position" })
+    map.addSource("platformPills", { type: "geojson", data: data.platformPills, promoteId: "position" })
+    map.addSource("platformRings", { type: "geojson", data: data.platformRings, promoteId: "position" })
+    map.addSource("platformHalos", { type: "geojson", data: data.platformHalos, promoteId: "position" })
+    map.addSource("platformHatch", { type: "geojson", data: data.platformHatch, promoteId: "position" })
     map.addSource("platformAreas", { type: "geojson", data: data.platformAreas, promoteId: "position" })
     map.addSource("pairLines", { type: "geojson", data: data.pairLines, promoteId: "position" })
     map.addSource("pairStops", { type: "geojson", data: data.pairStops, promoteId: "position" })
@@ -673,6 +709,16 @@ const addOverlay = () => {
     // the ways and the route go under the background's labels (see UNDER_LABELS)
     const underLabels = { metadata: { [UNDER_LABELS]: true } }
 
+    // the halo under the pointer is 0 wide otherwise, so it is drawn only for the way hovered
+    addOverlayLayer({
+        id: "ways-other-halo",
+        type: "line",
+        ...underLabels,
+        source: "ways",
+        filter: ["!", isMember],
+        layout: line,
+        paint: { "line-color": otherColor(), "line-width": ["case", hover, OTHER_HALO_WIDTH, 0], "line-opacity": 0.22 },
+    })
     addOverlayLayer({
         id: "ways-other",
         type: "line",
@@ -680,11 +726,16 @@ const addOverlay = () => {
         source: "ways",
         filter: ["!", isMember],
         layout: line,
-        paint: {
-            "line-color": otherColor(),
-            "line-width": ["case", hover, OTHER_WIDTH + HOVER_EXTRA_WIDTH, OTHER_WIDTH],
-            "line-opacity": 0.55,
-        },
+        paint: { "line-color": otherColor(), "line-width": OTHER_WIDTH, "line-opacity": 0.55 },
+    })
+    addOverlayLayer({
+        id: "ways-member-halo",
+        type: "line",
+        ...underLabels,
+        source: "ways",
+        filter: isMember,
+        layout: line,
+        paint: { "line-color": memberColor(), "line-width": ["case", hover, MEMBER_HALO_WIDTH, 0], "line-opacity": 0.24 },
     })
     addOverlayLayer({
         id: "ways-member",
@@ -693,10 +744,7 @@ const addOverlay = () => {
         source: "ways",
         filter: isMember,
         layout: line,
-        paint: {
-            "line-color": memberColor(),
-            "line-width": ["case", hover, MEMBER_WIDTH + HOVER_EXTRA_WIDTH, MEMBER_WIDTH],
-        },
+        paint: { "line-color": memberColor(), "line-width": ["case", hover, MEMBER_HOVER_WIDTH, MEMBER_WIDTH] },
     })
     addOverlayLayer({
         id: "ways-arrows",
@@ -718,7 +766,7 @@ const addOverlay = () => {
     addFlowLayer()
     // under the stops: a stop at the same place stays in sight, and is what a click there is for
     addOverlayLayer({ id: "turns", type: "symbol", source: "turns", layout: { ...icon, "icon-image": "turn" } })
-    // each end of a way at a gap, as the design marks it: a pale red halo, and in it a white dot
+    // each end of a way at a gap: a pale red halo, and in it a white dot
     // ringed in red; over the route, under the stops
     addOverlayLayer({
         id: "gaps-halo",
@@ -735,7 +783,7 @@ const addOverlay = () => {
     // The stops, off the route under those on it, so that a stop on the route is never covered
     // by one that is not. Each side has, from the bottom: the tether from a platform to the stop
     // position it is paired with, a platform mapped as a way as its line (over the tether, which
-    // starts on it, as in the design), the circle on that stop position, the circle of a stop
+    // starts on it), the circle on that stop position, the circle of a stop
     // position on its own, and the platform pins. Those off the route show from
     // UNSELECTED_STOPS_MIN_ZOOM on.
     const isPlatform: ExpressionSpecification = ["boolean", ["get", "platform"], true]
@@ -752,7 +800,7 @@ const addOverlay = () => {
             // dashes are in units of the line's width: equal dashes and gaps, so that the gaps show
             paint: { "line-color": pairColor(), "line-width": 2.5, "line-dasharray": [1.25, 1.25] },
         })
-        // a platform mapped as an area, as the design has it: a white halo round the outline, the
+        // a platform mapped as an area: a white halo round the outline, the
         // tint, the diagonal hatch over it, and a solid edge
         addOverlayLayer({
             id: `platform-areas-halo-${side}`,
@@ -773,11 +821,12 @@ const addOverlay = () => {
         })
         addOverlayLayer({
             id: `platform-areas-hatch-${side}`,
-            type: "fill",
-            source: "platformAreas",
-            filter: onSide,
+            type: "line",
+            source: "platformHatch",
+            filter: ["all", onSide, ["==", ["get", "shape"], "area"]],
             ...zoom,
-            paint: { "fill-pattern": side === "on" ? HATCH_ON : HATCH_OFF },
+            layout: line,
+            paint: { "line-color": side === "on" ? platformColour() : palette().neutral, "line-width": 1.5, "line-opacity": 0.34 },
         })
         addOverlayLayer({
             id: `platform-areas-${side}`,
@@ -788,34 +837,63 @@ const addOverlay = () => {
             layout: line,
             paint: { "line-color": platformWayColor(), "line-width": 2.2 },
         })
-        // a platform mapped as a way, as the design has it: a tint 14px wide, a white casing 6px
-        // wide, and the core 2.5px wide in the platform's colour, on the line of the way
+        // a platform mapped as a way: a pill (12% fill with the diagonal hatch) and a 2px outline in the
+        // platform's colour. Off the route the outline is dashed, and under
+        // the pointer a solid one in the route's colour is drawn over the dashes (see rebuildPills).
+        // under the pointer, a route-coloured band round the pill, outside its edge
         addOverlayLayer({
-            id: `platform-ways-tint-${side}`,
-            type: "line",
-            source: "platformWays",
+            id: `platform-halo-${side}`,
+            type: "fill",
+            source: "platformHalos",
             filter: onSide,
             ...zoom,
-            layout: line,
-            paint: { "line-color": platformWayColor(), "line-width": 14, "line-opacity": 0.24 },
+            paint: { "fill-color": routeColour(), "fill-opacity": ["case", hover, side === "on" ? 0.24 : 0.22, 0] },
         })
         addOverlayLayer({
-            id: `platform-ways-casing-${side}`,
-            type: "line",
-            source: "platformWays",
+            id: `platform-pills-${side}`,
+            type: "fill",
+            source: "platformPills",
             filter: onSide,
             ...zoom,
-            layout: line,
-            paint: { "line-color": "#FFFFFF", "line-width": 6 },
+            paint: { "fill-color": platformWayColor(), "fill-opacity": 0.12 },
         })
         addOverlayLayer({
-            id: `platform-ways-${side}`,
+            id: `platform-pills-hatch-${side}`,
             type: "line",
-            source: "platformWays",
-            filter: onSide,
+            source: "platformHatch",
+            filter: ["all", onSide, ["==", ["get", "shape"], "pill"]],
             ...zoom,
             layout: line,
-            paint: { "line-color": platformWayColor(), "line-width": 2.5 },
+            paint: { "line-color": side === "on" ? platformColour() : palette().neutral, "line-width": 1.5, "line-opacity": 0.34 },
+        })
+        addOverlayLayer({
+            id: `platform-rings-${side}`,
+            type: "line",
+            source: "platformRings",
+            filter: onSide,
+            ...zoom,
+            // dashes need square ends: a round cap grows each dash into a dot and closes the gaps
+            layout: side === "off" ? { "line-cap": "butt", "line-join": "round" } : line,
+            paint: { "line-color": platformWayColor(), "line-width": PLATFORM_WAY_EDGE, ...(side === "off" && { "line-dasharray": [1.5, 1] }) },
+        })
+        if (side === "off")
+            addOverlayLayer({
+                id: "platform-rings-solid-off",
+                type: "line",
+                source: "platformRings",
+                filter: onSide,
+                ...zoom,
+                layout: line,
+                paint: { "line-color": routeColour(), "line-width": PLATFORM_WAY_EDGE, "line-opacity": ["case", hover, 1, 0] },
+            })
+        // under the pointer, a route-coloured halo under a stop position, under its node
+        addOverlayLayer({
+            id: `pair-stops-halo-${side}`,
+            type: "circle",
+            source: "pairStops",
+            filter: onSide,
+            ...zoom,
+            paint: { "circle-radius": side === "on" ? 11.5 : 11, "circle-color": routeColour(), "circle-opacity": ["case", hover, side === "on" ? 0.24 : 0.22, 0] },
         })
         addOverlayLayer({
             id: `pair-stops-${side}`,
@@ -826,17 +904,24 @@ const addOverlay = () => {
             paint: { "circle-radius": side === "on" ? 6.5 : 5, "circle-stroke-width": side === "on" ? 3 : 2, "circle-color": "#fff", "circle-stroke-color": pairColor() },
         })
         addOverlayLayer({
+            id: `stop-positions-halo-${side}`,
+            type: "circle",
+            source: "stops",
+            filter: ["all", onSide, ["!", isPlatform]],
+            ...zoom,
+            paint: { "circle-radius": side === "on" ? 11.5 : 11, "circle-color": routeColour(), "circle-opacity": ["case", hover, side === "on" ? 0.24 : 0.22, 0] },
+        })
+        addOverlayLayer({
             id: `stop-positions-${side}`,
             type: "circle",
             source: "stops",
             filter: ["all", onSide, ["!", isPlatform]],
             ...zoom,
             paint: {
-                "circle-radius": side === "on" ? 6 : 6.5,
-                "circle-stroke-width": side === "on" ? 2.5 : 2,
+                "circle-radius": side === "on" ? 6.5 : 6,
+                "circle-stroke-width": side === "on" ? 3 : 2.2,
                 "circle-color": side === "on" ? "#fff" : palette().stopFill,
-                "circle-opacity": side === "on" ? 1 : 0.85,
-                "circle-stroke-color": stopPositionColor(),
+                "circle-stroke-color": pairColor(),
             },
         })
         // behind a platform not on the route: its pin's background, which is see-through, turns
@@ -850,7 +935,26 @@ const addOverlay = () => {
                 ...zoom,
                 paint: { "circle-radius": 11, "circle-color": palette().stopFill, "circle-opacity": ["case", pinHovered, 1, 0] },
             })
+        // under the pointer, a 22% route-colour halo behind a platform's badge
+        addOverlayLayer({
+            id: `stops-halo-${side}`,
+            type: "circle",
+            source: "stops",
+            filter: ["all", onSide, isPlatform],
+            ...zoom,
+            paint: { "circle-radius": 14.5, "circle-color": routeColour(), "circle-opacity": ["case", hover, 0.22, 0] },
+        })
         addOverlayLayer({ id: `stops-${side}`, type: "symbol", source: "stops", filter: ["all", onSide, isPlatform], ...zoom, layout: { ...icon, "icon-image": ["get", "icon"] } })
+        // off the route, under the pointer, a solid route-coloured outline round a platform's badge, over its dashed one
+        if (side === "off")
+            addOverlayLayer({
+                id: "stops-hover-ring-off",
+                type: "circle",
+                source: "stops",
+                filter: ["all", onSide, isPlatform],
+                ...zoom,
+                paint: { "circle-color": "rgba(0, 0, 0, 0)", "circle-radius": 10.5, "circle-stroke-width": 1.8, "circle-stroke-color": routeColour(), "circle-stroke-opacity": ["case", hover, 1, 0] },
+            })
     }
     addOverlayLayer({ id: "endpoints", type: "symbol", source: "endpoints", layout: { ...icon, "icon-image": ["get", "icon"] } })
     // over all the pins, rings round the stops: dark round one checked off in
@@ -866,13 +970,6 @@ const addOverlay = () => {
     addOverlayLayer({ id: "stops-warned-edge", type: "circle", source: "stops", filter: isWarned, paint: { ...ring("#1b1b1b", 5), "circle-radius": warnedRadius } })
     addOverlayLayer({ id: "stops-warned", type: "circle", source: "stops", filter: isWarned, paint: { ...ring("#ffb000", 3), "circle-radius": warnedRadius } })
     addOverlayLayer({ id: "stops-checked", type: "circle", source: "stops", filter: isChecked, paint: { ...ring(palette().checkedRing, 3), "circle-radius": 14.5 } })
-    // round the pin of the pair under the pointer, in the colour of its tether
-    addOverlayLayer({
-        id: "stops-pair-hover",
-        type: "circle",
-        source: "stops",
-        paint: { ...ring(PAIR_HOVER, 3), "circle-radius": ["case", isPlatform, 14, 10.5], "circle-stroke-opacity": ["case", hover, 1, 0] },
-    })
 }
 
 // a way the route does not use goes black under the pointer (white over a dark background); one
@@ -880,13 +977,10 @@ const addOverlay = () => {
 const otherColor = (): ExpressionSpecification => ["case", hover, palette().otherHover, palette().other]
 const memberColor = (): ExpressionSpecification => ["case", hover, darken(routeColour(), 0.75), routeColour()]
 // The tether and circle of a pair: the route's colour when the route calls there, grey when not,
-// and amber under the pointer, as the ring round its pin.
-const PAIR_HOVER = "#ffc107"
-const pairColor = (): ExpressionSpecification => ["case", hover, PAIR_HOVER, isMember, routeColour(), palette().neutral]
+// and the route's colour under the pointer.
+const pairColor = (): ExpressionSpecification => ["case", hover, routeColour(), isMember, routeColour(), palette().neutral]
 // a platform mapped as a way: in the colour of the platform pins when the route stops there
-const platformWayColor = (): ExpressionSpecification => ["case", hover, PAIR_HOVER, isMember, platformColour(), palette().neutral]
-// the ring of a stop position on its own: the route's colour when the route stops there
-const stopPositionColor = (): ExpressionSpecification => ["case", hover, PAIR_HOVER, isMember, routeColour(), palette().neutral]
+const platformWayColor = (): ExpressionSpecification => ["case", hover, routeColour(), isMember, platformColour(), palette().neutral]
 
 // Gives the overlay the colours for the background and the route. (While MapLibre builds a
 // new style its layers are missing, and "style.load" calls this once they are back.)
@@ -895,15 +989,25 @@ const applyPalette = () => {
     drawImages()
     map.setPaintProperty("ways-other", "line-color", otherColor())
     map.setPaintProperty("ways-member", "line-color", memberColor())
+    map.setPaintProperty("ways-other-halo", "line-color", otherColor())
+    map.setPaintProperty("ways-member-halo", "line-color", memberColor())
     map.setPaintProperty("stops-checked", "circle-stroke-color", palette().checkedRing)
     for (const side of ["off", "on"]) {
         map.setPaintProperty(`pair-lines-${side}`, "line-color", pairColor())
-        map.setPaintProperty(`platform-ways-${side}`, "line-color", platformWayColor())
-        map.setPaintProperty(`platform-ways-tint-${side}`, "line-color", platformWayColor())
+        map.setPaintProperty(`platform-rings-${side}`, "line-color", platformWayColor())
+        map.setPaintProperty(`platform-pills-${side}`, "fill-color", platformWayColor())
+        map.setPaintProperty(`platform-halo-${side}`, "fill-color", routeColour())
+        map.setPaintProperty(`stops-halo-${side}`, "circle-color", routeColour())
+        map.setPaintProperty(`stop-positions-halo-${side}`, "circle-color", routeColour())
+        map.setPaintProperty(`pair-stops-halo-${side}`, "circle-color", routeColour())
+        if (side === "off") map.setPaintProperty("stops-hover-ring-off", "circle-stroke-color", routeColour())
+        if (side === "off") map.setPaintProperty("platform-rings-solid-off", "line-color", routeColour())
         map.setPaintProperty(`platform-areas-fill-${side}`, "fill-color", platformWayColor())
+        map.setPaintProperty(`platform-areas-hatch-${side}`, "line-color", side === "on" ? platformColour() : palette().neutral)
+        map.setPaintProperty(`platform-pills-hatch-${side}`, "line-color", side === "on" ? platformColour() : palette().neutral)
         map.setPaintProperty(`platform-areas-${side}`, "line-color", platformWayColor())
         map.setPaintProperty(`pair-stops-${side}`, "circle-stroke-color", pairColor())
-        map.setPaintProperty(`stop-positions-${side}`, "circle-stroke-color", stopPositionColor())
+        map.setPaintProperty(`stop-positions-${side}`, "circle-stroke-color", pairColor())
     }
     map.setPaintProperty("stop-positions-off", "circle-color", palette().stopFill)
 }
