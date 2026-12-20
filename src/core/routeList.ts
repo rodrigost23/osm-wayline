@@ -77,6 +77,57 @@ export const groupRoutes = ({ routes, masters }: Found): RouteGroup[] => {
         .sort((a, b) => compareRefs(a.ref, b.ref) || collator.compare(a.name, b.name) || (a.routes[0] as FoundRoute).id - (b.routes[0] as FoundRoute).id)
 }
 
+// A kind of vehicle the list knows: the value of the route tag, and how the list shows it.
+export type RouteMode = { key: string; label: string; icon: string }
+
+// The kinds of vehicle that routes_in_view finds, in the order the list shows them. The icon is
+// the name of a Material Symbol (see .icon in style.css).
+export const ROUTE_MODES: readonly RouteMode[] = [
+    { key: "bus", label: "Bus", icon: "directions_bus" },
+    { key: "trolleybus", label: "Trolleybus", icon: "directions_transit" },
+    { key: "tram", label: "Tram", icon: "tram" },
+    { key: "subway", label: "Subway", icon: "directions_subway" },
+]
+
+// Where a line whose vehicle is none of ROUTE_MODES goes, after all of them.
+export const OTHER_MODE: RouteMode = { key: "other", label: "Other", icon: "commute" }
+
+const knownModes = new Set(ROUTE_MODES.map((mode) => mode.key))
+
+// The lines of the kinds of vehicle that are switched on. A line of a kind the list does not know
+// has no switch, so it is always kept. When nothing is left out, the same list comes back, so
+// that it still reads as the whole of what was found.
+export const filterModes = (groups: RouteGroup[], enabled: ReadonlySet<string>): RouteGroup[] => {
+    const kept = groups.filter((group) => enabled.has(group.vehicle) || !knownModes.has(group.vehicle))
+    return kept.length === groups.length ? groups : kept
+}
+
+// The lines of one kind of vehicle, under a heading of their own.
+export type RouteSection = { mode: string; label: string; icon: string; groups: RouteGroup[] }
+
+// The lines by kind of vehicle: a section for each of ROUTE_MODES in that order, then one for the
+// rest, and none for a kind without lines. Within a section the lines keep their order.
+export const sectionGroups = (groups: RouteGroup[]): RouteSection[] => {
+    const byMode = new Map<string, RouteGroup[]>()
+    for (const group of groups) {
+        const key = knownModes.has(group.vehicle) ? group.vehicle : OTHER_MODE.key
+        const list = byMode.get(key)
+        if (list) list.push(group)
+        else byMode.set(key, [group])
+    }
+
+    const sections: RouteSection[] = []
+    for (const mode of [...ROUTE_MODES, OTHER_MODE]) {
+        const list = byMode.get(mode.key)
+        if (list) sections.push({ mode: mode.key, label: mode.label, icon: mode.icon, groups: list })
+    }
+    return sections
+}
+
+// Whether the list is split into sections: only while more than one kind of vehicle is switched
+// on. With one, every line is of that kind, and a heading would only repeat the pressed switch.
+export const showsSections = (enabled: ReadonlySet<string>): boolean => enabled.size > 1
+
 const words = (text: string): string[] => text.toLowerCase().split(/\s+/).filter(Boolean)
 
 // The lines with the routes that have every typed word somewhere in their
@@ -101,13 +152,19 @@ export const filterGroups = (groups: RouteGroup[], typed: string): RouteGroup[] 
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
 // One line of text about what was found and what of it is shown.
-// groups: all of them; shown: after filtering; truncated: as from the engine.
+// groups: all of them; shown: after the kinds of vehicle and the typed words have
+// narrowed them down; truncated: as from the engine.
 export const describeFound = (groups: RouteGroup[], shown: RouteGroup[], truncated: boolean): string => {
     const routesIn = (list: RouteGroup[]) => list.reduce((sum, group) => sum + group.routes.length, 0)
     const total = routesIn(groups)
-    if (total === 0) return "No bus, trolleybus or tram routes (PTv2) here."
+    if (total === 0) return "No bus, trolleybus, tram or subway routes (PTv2) here."
 
     const all = `${count(total, "route", "routes")} on ${count(groups.length, "line", "lines")}`
     const more = truncated ? " There are more: zoom in to see them all." : ""
-    return (shown === groups ? `${all}.` : `${routesIn(shown)} of ${all}.`) + more
+    // shown is part of groups, so as many routes is all of them
+    const shownRoutes = routesIn(shown)
+    return (shownRoutes === total ? `${all}.` : `${shownRoutes} of ${all}.`) + more
 }
+
+// The heading of a section: its kind of vehicle and how many lines it has.
+export const describeSection = (section: RouteSection): string => `${section.label} · ${count(section.groups.length, "line", "lines")}`

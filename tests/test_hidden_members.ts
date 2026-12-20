@@ -330,7 +330,8 @@ test("a member is a platform or a stop position by its tags, and when they do no
     assert.equal(memberStopKind({ railway: "tram_stop" }, ""), "stop_position")
     assert.equal(memberStopKind({}, "platform_exit_only"), "platform")
     assert.equal(memberStopKind({}, "stop_entry_only"), "stop_position")
-    assert.equal(memberStopKind({ public_transport: "station" }, "stop"), "stop_position")
+    // a station is neither, whatever its role says: it stays in the relation as it is
+    assert.equal(memberStopKind({ public_transport: "station" }, "stop"), null)
     assert.equal(memberStopKind({ amenity: "bench" }, ""), null)
     assert.equal(memberStopKind({}, "stopover"), null)
 })

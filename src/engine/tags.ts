@@ -9,9 +9,21 @@ export type Tags = Record<string, string>
 // a value, or null for a tag that is taken off
 export type TagChanges = Record<string, string | null>
 
-export type RouteType = "bus" | "tram"
+export type RouteType = "bus" | "tram" | "subway"
 
-// "bus" or "tram" for a PTv2 route relation that can be edited, otherwise null.
+// The kinds of route that run on rails: their ways are railway tracks, and they
+// share how their direction and their stops are read.
+export type RailRouteType = Exclude<RouteType, "bus">
+
+// A station: the place a stop area is named after, which is neither a platform
+// nor a stop position, whatever role a relation gives it. A relation that lists
+// one with a stop or platform role keeps it as it is.
+// (https://wiki.openstreetmap.org/wiki/Tag:public_transport=station)
+export const isStation = (tags: Tags): boolean => tags["public_transport"] === "station" || (!("public_transport" in tags) && tags["railway"] === "station")
+
+export const isRailRouteType = (routeType: RouteType): routeType is RailRouteType => routeType !== "bus"
+
+// "bus", "tram" or "subway" for a PTv2 route relation that can be edited, otherwise null.
 export const getRouteType = (tags: Tags): RouteType | null => {
     if (tags["public_transport:version"] !== "2") return null
     const type = tags["type"]
@@ -21,7 +33,7 @@ export const getRouteType = (tags: Tags): RouteType | null => {
     // TODO(ts-migration): cast to string, not checked
     const specifier = tags[type as string]
     if (specifier === "trolleybus") return "bus"
-    return specifier === "bus" || specifier === "tram" ? specifier : null
+    return specifier === "bus" || specifier === "tram" || specifier === "subway" ? specifier : null
 }
 
 // The tags that say which route it is: taking one off gets a warning.

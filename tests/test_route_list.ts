@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { lineColour, textOn } from "../src/core/lineColour.ts"
-import { compareRefs, describeFound, filterGroups, groupRoutes, routeTitle } from "../src/core/routeList.ts"
+import { compareRefs, describeFound, describeSection, filterGroups, filterModes, groupRoutes, ROUTE_MODES, routeTitle, sectionGroups, showsSections } from "../src/core/routeList.ts"
 import type { FoundRoute } from "../src/core/routeList.ts"
 
 const route = (id: number, fields: Partial<FoundRoute> = {}): FoundRoute => ({ id, ref: "", name: "", from: "", to: "", colour: "", vehicle: "bus", network: "", operator: "", masterId: null, ...fields })
@@ -118,8 +118,103 @@ test("what was found is said in a line", () => {
     assert.equal(describeFound(groups, groups, false), "6 routes on 5 lines.")
     assert.equal(describeFound(groups, filterGroups(groups, "metro"), false), "2 of 6 routes on 5 lines.")
     assert.equal(describeFound(groups, groups, true), "6 routes on 5 lines. There are more: zoom in to see them all.")
-    assert.equal(describeFound([], [], false), "No bus, trolleybus or tram routes (PTv2) here.")
+    assert.equal(describeFound([], [], false), "No bus, trolleybus, tram or subway routes (PTv2) here.")
 
     const one = groupRoutes({ routes: [route(1)], masters: [] })
     assert.equal(describeFound(one, one, false), "1 route on 1 line.")
+})
+
+// Lines of every kind of vehicle, and one of a kind the list does not know.
+const MIXED = {
+    routes: [
+        route(1, { ref: "1", vehicle: "subway", name: "Line 1" }),
+        route(2, { ref: "2", vehicle: "subway", name: "Line 2" }),
+        route(3, { ref: "10", vehicle: "bus", masterId: 50 }),
+        route(4, { ref: "10", vehicle: "bus", masterId: 50 }),
+        route(5, { ref: "T1", vehicle: "tram" }),
+        route(6, { ref: "40", vehicle: "trolleybus" }),
+        route(7, { ref: "M", vehicle: "monorail" }),
+        route(8, { ref: "3", vehicle: "bus" }),
+    ],
+    masters: [{ id: 50, ref: "10", name: "Bus 10", network: "", routeIds: [3, 4] }],
+}
+const ALL_MODES = new Set(ROUTE_MODES.map((mode) => mode.key))
+const refsOf = (groups: { ref: string }[]) => groups.map((g) => g.ref)
+
+test("the kinds of vehicle are bus, trolleybus, tram and subway, in that order", () => {
+    assert.deepEqual(
+        ROUTE_MODES.map((mode) => [mode.key, mode.label, mode.icon]),
+        [
+            ["bus", "Bus", "directions_bus"],
+            ["trolleybus", "Trolleybus", "directions_transit"],
+            ["tram", "Tram", "tram"],
+            ["subway", "Subway", "directions_subway"],
+        ],
+    )
+})
+
+test("switching a kind of vehicle off hides its lines, and a kind without a switch stays", () => {
+    const groups = groupRoutes(MIXED)
+
+    // nothing left out: the same list, so it reads as all of what was found
+    assert.equal(filterModes(groups, ALL_MODES), groups)
+    assert.deepEqual(refsOf(filterModes(groups, new Set(["subway"]))), ["1", "2", "M"])
+    assert.deepEqual(refsOf(filterModes(groups, new Set(["bus", "trolleybus"]))), ["3", "10", "40", "M"])
+    assert.deepEqual(refsOf(filterModes(groups, new Set())), ["M"])
+})
+
+test("the kinds of vehicle and the typed words narrow the list down together", () => {
+    const groups = groupRoutes(MIXED)
+    const shown = filterGroups(filterModes(groups, new Set(["subway", "bus"])), "line")
+    assert.deepEqual(refsOf(shown), ["1", "2"])
+    // the kind of vehicle can be typed too
+    assert.deepEqual(refsOf(filterGroups(groups, "subway")), ["1", "2"])
+})
+
+test("the lines are in a section for each kind of vehicle, bus first and subway last", () => {
+    const sections = sectionGroups(groupRoutes(MIXED))
+
+    assert.deepEqual(
+        sections.map((section) => [section.mode, section.label, section.icon, refsOf(section.groups)]),
+        [
+            ["bus", "Bus", "directions_bus", ["3", "10"]],
+            ["trolleybus", "Trolleybus", "directions_transit", ["40"]],
+            ["tram", "Tram", "tram", ["T1"]],
+            ["subway", "Subway", "directions_subway", ["1", "2"]],
+            ["other", "Other", "commute", ["M"]],
+        ],
+    )
+    const [bus, trolleybus] = sections
+    assert.ok(bus && trolleybus, "there are sections")
+    assert.equal(describeSection(bus), "Bus · 2 lines")
+    assert.equal(describeSection(trolleybus), "Trolleybus · 1 line")
+})
+
+test("a kind of vehicle without lines has no section, and the rest is only there when there are some", () => {
+    const groups = filterModes(groupRoutes(MIXED), new Set(["tram"]))
+    assert.deepEqual(
+        sectionGroups(groups).map((section) => section.mode),
+        ["tram", "other"],
+    )
+    assert.deepEqual(
+        sectionGroups(groupRoutes(FOUND)).map((section) => section.mode),
+        ["bus", "tram"],
+    )
+    assert.deepEqual(sectionGroups([]), [])
+})
+
+test("what is said of what was found counts what the kinds of vehicle and the typed words leave", () => {
+    const groups = groupRoutes(MIXED)
+
+    assert.equal(describeFound(groups, filterModes(groups, ALL_MODES), false), "8 routes on 7 lines.")
+    assert.equal(describeFound(groups, filterModes(groups, new Set(["subway"])), false), "3 of 8 routes on 7 lines.")
+    assert.equal(describeFound(groups, filterGroups(filterModes(groups, new Set(["bus"])), "10"), true), "2 of 8 routes on 7 lines. There are more: zoom in to see them all.")
+    assert.equal(describeFound(groups, filterModes(groups, new Set()), false), "1 of 8 routes on 7 lines.")
+})
+
+test("the list has sections only while more than one kind of vehicle is switched on", () => {
+    assert.equal(showsSections(new Set(["bus", "trolleybus", "tram", "subway"])), true)
+    assert.equal(showsSections(new Set(["bus", "subway"])), true)
+    assert.equal(showsSections(new Set(["bus"])), false)
+    assert.equal(showsSections(new Set()), false)
 })

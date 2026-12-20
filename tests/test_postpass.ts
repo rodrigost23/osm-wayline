@@ -332,8 +332,11 @@ test("the area is part of every query", () => {
     for (const sql of [buildRoadsSql(BBS, "bus"), buildRoadsSql(BBS, "tram"), buildStopsSql(BBS), buildStopAreasSql(BBS)]) assert.ok(sql.includes(envelope), sql)
 })
 
-test("an unsupported route type", () => {
-    assert.throws(() => buildRoadsSql(BBS, "ferry"))
+test("a subway route runs on subway and light rail track", () => {
+    const sql = buildRoadsSql(BBS, "subway")
+    assert.ok(sql.includes(`tags @> '{"railway":"subway"}'`), sql)
+    assert.ok(sql.includes(`tags @> '{"railway":"light_rail"}'`), sql)
+    assert.ok(!sql.includes("highway"), sql)
 })
 
 // --- the limit on the stop area query ---

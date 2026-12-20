@@ -13,6 +13,7 @@ import { gatherLimited } from "./openstreetmap.ts"
 import type { OpenStreetMap } from "./openstreetmap.ts"
 import type { OsmRelation } from "./osm.ts"
 import { PLATFORM, STOP_POSITION, isStopRole, memberKey, typedId } from "./stops.ts"
+import { isStation } from "./tags.ts"
 import type { Tags } from "./tags.ts"
 
 export type StopKind = typeof PLATFORM | typeof STOP_POSITION
@@ -31,8 +32,10 @@ type ApiNode = ApiElement & { lat: number; lon: number }
 export const memberStopKind = (tags: Tags, role: string): StopKind | null => {
     const publicTransport = tags["public_transport"]
     if (publicTransport === PLATFORM || publicTransport === STOP_POSITION) return publicTransport
+    // a station is neither, whatever its role says
+    if (isStation(tags)) return null
     if (tags["highway"] === "bus_stop" || tags["highway"] === "platform" || tags["railway"] === "platform") return PLATFORM
-    if (tags["railway"] === "tram_stop") return STOP_POSITION
+    if (tags["railway"] === "tram_stop" || tags["railway"] === "stop") return STOP_POSITION
     if (/^platform(_|$)/.test(role)) return PLATFORM
     if (/^stop(_|$)/.test(role)) return STOP_POSITION
     return null

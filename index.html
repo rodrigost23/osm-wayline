@@ -9,14 +9,14 @@
     content="default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src *; object-src 'none'; base-uri 'none'; form-action 'self'">
   <title>HumPTy-osm | Put OpenStreetMap public transport routes back together</title>
   <meta name="description"
-    content="HumPTy-osm puts OpenStreetMap public transport routes back together. A web editor for bus, trolleybus and tram route relations that runs entirely in your browser.">
+    content="HumPTy-osm puts OpenStreetMap public transport routes back together. A web editor for bus, trolleybus, tram and subway route relations that runs entirely in your browser.">
 
   <!-- The preview of a link to this site. The picture needs a full address. There is no og:url, as apps
        may link to that in place of the address that was shared, which can name a relation. -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="HumPTy-osm">
   <meta property="og:title" content="Put Public Transport routes back together">
-  <meta property="og:description" content="A web editor for OpenStreetMap bus, trolleybus and tram routes that runs entirely in your browser.">
+  <meta property="og:description" content="A web editor for OpenStreetMap bus, trolleybus, tram and subway routes that runs entirely in your browser.">
   <meta property="og:image" content="https://watmildon.github.io/humPTy-osm/img/hero.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1920">
@@ -105,7 +105,7 @@
         <div class="view" id="view-load">
           <h5 class="title">
             <span class="title-main">Open a route</span>
-            <span class="title-sub" id="load-title-sub" aria-live="polite">Bus, trolleybus or tram (PTv2)</span>
+            <span class="title-sub" id="load-title-sub" aria-live="polite">Bus, trolleybus, tram or subway (PTv2)</span>
           </h5>
           <!-- always 2px high, so that nothing moves when a relation is being opened -->
           <div class="view-progress" id="load-progress" role="progressbar" aria-label="Loading route data" aria-hidden="true">
@@ -131,6 +131,8 @@
                 <div class="entry-status d-none" id="find-routes-status"></div>
                 <input type="search" class="form-control mt-2 d-none" id="find-routes-filter"
                   placeholder="Filter by number or name" aria-label="Filter the routes">
+                <!-- a switch for each kind of vehicle (see routeFinder.ts), shown with the filter -->
+                <div class="mode-chips d-none" id="find-routes-modes" role="group" aria-label="Transport modes"></div>
               </div>
             </div>
 
@@ -369,7 +371,7 @@
               <div class="tutorial-panel">
                 <div class="tutorial-panel-title">
                   Open a route
-                  <div class="tutorial-panel-title-sub">Bus, trolleybus or tram (PTv2)</div>
+                  <div class="tutorial-panel-title-sub">Bus, trolleybus, tram or subway (PTv2)</div>
                 </div>
                 <div class="tutorial-panel-body">
                   <span class="d-block small mb-1">Relation ID</span>

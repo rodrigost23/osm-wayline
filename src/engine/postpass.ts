@@ -23,10 +23,10 @@ import type { Request } from "./net.ts"
 import { batches, gatherLimited } from "./openstreetmap.ts"
 import type { OpenStreetMap } from "./openstreetmap.ts"
 import { needsAllMemberWays, relationTags } from "./parentRelations.ts"
-import { Overpass, ROUTABLE_HIGHWAY, ROUTABLE_HIGHWAY_DESIGNATED, TRAM_TRACK, checkUrl, collectParents, isRoutable, isRoutableMember } from "./overpass.ts"
+import { Overpass, RAIL_TRACK, ROUTABLE_HIGHWAY, ROUTABLE_HIGHWAY_DESIGNATED, SUBWAY_TRACK, TRAM_TRACK, checkUrl, collectParents, isRoutable, isRoutableMember } from "./overpass.ts"
 import type { StopElement, WayElement } from "./overpass.ts"
 import type { Parents } from "./relationBuilder.ts"
-import type { Tags } from "./tags.ts"
+import type { RouteType, Tags } from "./tags.ts"
 import { parseXml } from "./xml.ts"
 
 type ElementType = "node" | "way" | "relation"
@@ -53,6 +53,7 @@ const STOP_CANDIDATE_TAGS: [key: string, value: string][] = [
     ["highway", "platform"],
     ["railway", "platform"],
     ["railway", "tram_stop"],
+    ["railway", "stop"],
 ]
 const BUS_ACCESS_KEYS = ["bus", "psv", "bus:conditional"]
 // Any of these keys makes an object a possible member of a stop area.
@@ -77,7 +78,7 @@ const sqlTagEquals = ([k, v]: [key: string, value: string]): string => `tags @> 
 // Ids of the ways that can carry the route. A superset of isRoutable(), and for
 // buses of the relation's route ways in the area, whatever their tags; they
 // are sorted out with isRoutableMember() (see isRoad). memberWays: their OSM ids.
-export const buildRoadsSql = (cellBbs: Bbox[], routeType: string, memberWays: Iterable<number> = []): string => {
+export const buildRoadsSql = (cellBbs: Bbox[], routeType: RouteType, memberWays: Iterable<number> = []): string => {
     let tags: string
     if (routeType === "bus") {
         const designated = `tags ?| ARRAY[${sqlList(BUS_ACCESS_KEYS)}]`
@@ -87,8 +88,7 @@ export const buildRoadsSql = (cellBbs: Bbox[], routeType: string, memberWays: It
             " AND NOT tags ? 'footway'"
         const ids = [...memberWays].filter(Number.isSafeInteger).sort((a, b) => a - b)
         if (ids.length > 0) tags = `(${tags} OR osm_id IN (${ids.join(",")}))`
-    } else if (routeType === "tram") tags = `(${TRAM_TRACK.map((value) => sqlTagEquals(["railway", value])).join(" OR ")})`
-    else throw new Error(`Unsupported route type '${routeType}'`)
+    } else tags = `(${RAIL_TRACK[routeType].map((value) => sqlTagEquals(["railway", value])).join(" OR ")})`
 
     return `SELECT osm_id FROM postpass_line WHERE osm_type='W' AND ${tags} AND ${sqlArea(cellBbs)}`
 }
@@ -154,11 +154,12 @@ export const ROUTES_LIMIT = 1000
 
 // The PTv2 route relations with a member way in the box: rows of { id, tags }.
 // Route relations have no geometry in the database either, so they are found
-// through the roads and tram tracks in the box, as the stop areas are through
-// their stops. The LIMIT is there for the same reason as above.
+// through the roads and the tram and metro tracks in the box, as the stop
+// areas are through their stops. The LIMIT is there for the same reason as above.
+const ROUTE_TRACK_SQL = `tags->>'railway' IN (${sqlList(new Set([...TRAM_TRACK, ...SUBWAY_TRACK]))})`
 export const buildRoutesInBoxSql = (bb: Bbox): string =>
     "WITH w AS (SELECT osm_id FROM postpass_line" +
-    ` WHERE osm_type='W' AND (tags ? 'highway' OR tags @> '{"railway":"tram"}') AND ${sqlArea([bb])}) ` +
+    ` WHERE osm_type='W' AND (tags ? 'highway' OR ${ROUTE_TRACK_SQL}) AND ${sqlArea([bb])}) ` +
     "SELECT id, tags FROM planet_osm_rels" +
     " WHERE planet_osm_member_ids(members,'W'::character(1)) && (SELECT array_agg(osm_id) FROM w)" +
     ` AND tags @> '{"public_transport:version":"2"}'` +
@@ -189,19 +190,18 @@ const SMALLEST_BOX = 0.001
 
 // The Overpass road filter and isRoutable(), on the way's current tags; for a
 // route way of the relation (memberWays, OSM ids), isRoutableMember().
-const isRoad = (way: { id: number; tags?: Tags; nodes?: number[] }, routeType: string, memberWays: Set<number>): boolean => {
+const isRoad = (way: { id: number; tags?: Tags; nodes?: number[] }, routeType: RouteType, memberWays: Set<number>): boolean => {
     const tags = way.tags ?? {}
     if (!way.nodes?.length) return false
     if (routeType === "bus")
         return "highway" in tags && !("footway" in tags) && (isRoutable(tags, routeType) || (memberWays.has(way.id) && isRoutableMember(tags, routeType)))
-    // a way with no railway tag is no tram track
+    // a way with no railway tag is no track
     const railway = tags["railway"]
-    if (routeType === "tram") return railway !== undefined && TRAM_TRACK.includes(railway)
-    throw new Error(`Unsupported route type '${routeType}'`)
+    return railway !== undefined && RAIL_TRACK[routeType].includes(railway)
 }
 
 // The Overpass stop and platform filters of buildQuery(), on the current tags.
-const isStop = (element: { type: string; tags?: Tags }, routeType: string): boolean => {
+const isStop = (element: { type: string; tags?: Tags }, routeType: RouteType): boolean => {
     const tags = element.tags ?? {}
     const isNode = element.type === "node"
     const publicTransport = tags["public_transport"]
@@ -213,7 +213,8 @@ const isStop = (element: { type: string; tags?: Tags }, routeType: string): bool
         if (publicTransport === "platform") return (tags["railway"] === "platform" && labelled) || ("tram" in tags && named)
         return isNode && publicTransport === "stop_position" && tags["railway"] === "tram_stop" && named
     }
-    throw new Error(`Unsupported route type '${routeType}'`)
+    if (publicTransport === "platform") return (tags["railway"] === "platform" && labelled) || ("subway" in tags && named)
+    return isNode && publicTransport === "stop_position" && (tags["subway"] === "yes" || tags["railway"] === "stop") && named
 }
 
 const contains = (bbs: Bbox[], node: { lat: number; lon: number }): boolean => bbs.some((bb) => bboxContains(bb, [node.lat, node.lon]))
@@ -279,7 +280,7 @@ export class Postpass extends Overpass {
         return result
     }
 
-    override _downloadCells(session: string, cellBbs: Bbox[], cellBbsExpanded: Bbox[], routeType: string, memberWays: Set<number> = new Set()): Promise<any[][]> {
+    override _downloadCells(session: string, cellBbs: Bbox[], cellBbsExpanded: Bbox[], routeType: RouteType, memberWays: Set<number> = new Set()): Promise<any[][]> {
         const key = JSON.stringify([session, cellBbs, cellBbsExpanded, routeType, [...memberWays].sort((a, b) => a - b)])
         return this.cellsCache.get(key, () => this._downloadCellsNow(cellBbs, cellBbsExpanded, routeType, memberWays))
     }
@@ -333,7 +334,7 @@ export class Postpass extends Overpass {
     }
 
     // the element lists of buildQuery in overpass.ts
-    async _downloadCellsNow(cellBbs: Bbox[], cellBbsExpanded: Bbox[], routeType: string, memberWays: Set<number>): Promise<any[][]> {
+    async _downloadCellsNow(cellBbs: Bbox[], cellBbsExpanded: Bbox[], routeType: RouteType, memberWays: Set<number>): Promise<any[][]> {
         const osm = this.osm
 
         // 1. Postpass: which objects? One query at a time, to go easy on the server.

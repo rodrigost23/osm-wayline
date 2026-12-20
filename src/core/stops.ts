@@ -327,11 +327,11 @@ export const carryStopChoices = (from: StopCollection[], to: StopCollection[]): 
 // --- the vehicle ---
 
 // The vehicles there are stop pins for.
-export const STOP_KINDS = ["bus", "trolleybus", "tram"] as const
+export const STOP_KINDS = ["bus", "trolleybus", "tram", "subway"] as const
 export type StopKind = (typeof STOP_KINDS)[number]
 
 // The vehicle that the stops of a route show, by its tags (route=bus,
-// trolleybus or tram): one of STOP_KINDS, and a bus for any other or none.
+// trolleybus, tram or subway): one of STOP_KINDS, and a bus for any other or none.
 export const stopKindOf = (tags: Record<string, string> | null | undefined): StopKind => {
     // TODO(ts-migration): cast to string, not checked
     const vehicle = tags?.[tags["type"] as string]

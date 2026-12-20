@@ -1,8 +1,8 @@
 // The load view's search: the routes in the part of the map that is shown, to
 // open one without knowing its relation id.
 import { call, describeError } from "./engineClient.ts"
-import { describeFound, filterGroups, groupRoutes, routeTitle } from "./core/routeList.ts"
-import type { FoundRoute, RouteGroup } from "./core/routeList.ts"
+import { describeFound, describeSection, filterGroups, filterModes, groupRoutes, OTHER_MODE, ROUTE_MODES, routeTitle, sectionGroups, showsSections } from "./core/routeList.ts"
+import type { FoundRoute, RouteGroup, RouteSection } from "./core/routeList.ts"
 import { colourBadge } from "./core/lineColour.ts"
 import { escapeHtml } from "./core/text.ts"
 import { ROUTES_IN_BOX_MAX_SIDE } from "./engine/config.ts"
@@ -15,6 +15,7 @@ import { byId } from "./elements.ts"
 const findBtn = document.querySelector<HTMLButtonElement>("#find-routes .btn-find-routes")!
 const statusElement = byId("find-routes-status", HTMLElement)
 const filterInput = byId("find-routes-filter", HTMLInputElement)
+const modesElement = byId("find-routes-modes", HTMLElement)
 const listElement = byId("find-routes-list", HTMLElement)
 
 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
@@ -24,6 +25,9 @@ const FIND_LABEL = findLabel.innerText
 // what the last search found (see core/routeList.ts), or null before the first
 let groups: RouteGroup[] | null = null
 let truncated = false
+// the kinds of vehicle whose lines are shown (see ROUTE_MODES): all of them at first, and kept
+// from one search to the next, as someone who looks for the subway goes on looking for it
+const enabledModes = new Set(ROUTE_MODES.map((mode) => mode.key))
 let searching = false
 // a search that is still running when the next one starts is not shown
 let searchNumber = 0
@@ -86,48 +90,111 @@ const routeButton = (route: FoundRoute, content: HTMLElement[], className: strin
     return button
 }
 
-const render = () => {
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const shown = filterGroups(groups!, filterInput.value)
+// A line of the list: the route itself when the line has one, else a row that opens to show its
+// variants. open: whether it starts open.
+const lineElement = (group: RouteGroup, about: string[], open: boolean): HTMLElement | null => {
+    const [first] = group.routes
+    if (!first) return null
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    statusElement.innerText = describeFound(groups!, shown, truncated)
+    // a line with one route: the route itself
+    if (group.masterId === null) return routeButton(first, rowContent(group, routeTitle(first), about.join(" · ")), "route-line")
+
+    // a line with variants: opens to show them
+    const line = document.createElement("details")
+    line.className = "route-group"
+    line.open = open
+
+    const summary = document.createElement("summary")
+    summary.className = "route-row route-line"
+    summary.append(...rowContent(group, group.name || routeTitle(first), [...about, `${group.routes.length} routes`].join(" · ")))
+    line.appendChild(summary)
+
+    const variants = document.createElement("div")
+    variants.className = "route-variants"
+    for (const route of group.routes) variants.appendChild(routeButton(route, rowContent(null, routeTitle(route), ""), "route-variant"))
+    line.appendChild(variants)
+    return line
+}
+
+// A section of the list, as in the design: a heading with the icon and name of its kind of vehicle
+// and its number of lines, which stays at the top while its lines scroll under it, then the lines.
+const sectionElement = (section: RouteSection, open: boolean): HTMLElement => {
+    const element = document.createElement("section")
+    element.className = "route-section"
+    element.dataset["mode"] = section.mode
+
+    const head = document.createElement("div")
+    head.className = "route-section-head"
+    const icon = document.createElement("span")
+    icon.className = "icon"
+    icon.setAttribute("aria-hidden", "true")
+    icon.textContent = section.icon
+    const label = document.createElement("span")
+    label.textContent = describeSection(section)
+    head.append(icon, label)
+    element.appendChild(head)
+
+    for (const group of section.groups) {
+        // the heading says the kind of vehicle, except for the rest, where the row still says it
+        const about = [group.network, section.mode === OTHER_MODE.key ? group.vehicle : ""].filter(Boolean)
+        const line = lineElement(group, about, open)
+        if (line) element.appendChild(line)
+    }
+    return element
+}
+
+const render = () => {
+    if (groups === null) return
+    const shown = filterGroups(filterModes(groups, enabledModes), filterInput.value)
+
+    statusElement.innerText = describeFound(groups, shown, truncated)
     statusElement.classList.remove("d-none")
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    filterInput.classList.toggle("d-none", groups!.length === 0)
+    filterInput.classList.toggle("d-none", groups.length === 0)
+    modesElement.classList.toggle("d-none", groups.length === 0)
     listElement.classList.toggle("d-none", shown.length === 0)
     listElement.innerHTML = ""
 
-    for (const group of shown) {
-        const about = [group.network, group.vehicle !== "bus" ? group.vehicle : ""].filter(Boolean)
-
-        // a line with one route: the route itself
-        if (group.masterId === null) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const route = group.routes[0]!
-            listElement.appendChild(routeButton(route, rowContent(group, routeTitle(route), about.join(" · ")), "route-line"))
-            continue
-        }
-
-        // a line with variants: opens to show them
-        const line = document.createElement("details")
-        line.className = "route-group"
-        // while filtering, what matched is in view at once
-        line.open = filterInput.value.trim() !== "" && shown.length <= 5
-
-        const summary = document.createElement("summary")
-        summary.className = "route-row route-line"
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        summary.append(...rowContent(group, group.name || routeTitle(group.routes[0]!), [...about, `${group.routes.length} routes`].join(" · ")))
-        line.appendChild(summary)
-
-        const variants = document.createElement("div")
-        variants.className = "route-variants"
-        for (const route of group.routes) variants.appendChild(routeButton(route, rowContent(null, routeTitle(route), ""), "route-variant"))
-        line.appendChild(variants)
-
-        listElement.appendChild(line)
+    // while filtering, what matched is in view at once
+    const open = filterInput.value.trim() !== "" && shown.length <= 5
+    if (showsSections(enabledModes)) {
+        for (const section of sectionGroups(shown)) listElement.appendChild(sectionElement(section, open))
+        return
     }
+
+    // one kind of vehicle switched on: its lines without a heading, as in the design; a line of a
+    // kind that has no switch still says what it is
+    for (const section of sectionGroups(shown))
+        for (const group of section.groups) {
+            const about = [group.network, section.mode === OTHER_MODE.key ? group.vehicle : ""].filter(Boolean)
+            const line = lineElement(group, about, open)
+            if (line) listElement.appendChild(line)
+        }
+}
+
+// The switches of the kinds of vehicle, as in the design: a pill for each, pressed while its lines
+// are shown. They narrow the list down together with what is typed.
+for (const mode of ROUTE_MODES) {
+    const chip = document.createElement("button")
+    chip.type = "button"
+    chip.className = "mode-chip"
+    chip.dataset["mode"] = mode.key
+    chip.setAttribute("aria-pressed", String(enabledModes.has(mode.key)))
+
+    const icon = document.createElement("span")
+    icon.className = "icon"
+    icon.setAttribute("aria-hidden", "true")
+    icon.textContent = mode.icon
+    const label = document.createElement("span")
+    label.textContent = mode.label
+    chip.append(icon, label)
+
+    chip.onclick = () => {
+        if (enabledModes.has(mode.key)) enabledModes.delete(mode.key)
+        else enabledModes.add(mode.key)
+        chip.setAttribute("aria-pressed", String(enabledModes.has(mode.key)))
+        render()
+    }
+    modesElement.appendChild(chip)
 }
 
 findBtn.onclick = () => {

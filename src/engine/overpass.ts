@@ -13,7 +13,8 @@ import type { Parents, XmlMember, XmlParent, XmlWay } from "./relationBuilder.ts
 import type { RouteWay } from "./route.ts"
 import { bestOf, buildStopCollections, memberKey, stopFromData, typedId } from "./stops.ts"
 import type { Collection, Stop } from "./stops.ts"
-import type { Tags } from "./tags.ts"
+import { isRailRouteType, isStation } from "./tags.ts"
+import type { RailRouteType, RouteType, Tags } from "./tags.ts"
 import { TtlCache } from "./ttlCache.ts"
 import { buildTurnRestrictions } from "./turnRestrictions.ts"
 import type { TurnRestriction } from "./turnRestrictions.ts"
@@ -122,12 +123,20 @@ const RESTRICTIONS_OUT = ".t out body qt;.t out count;"
 // railway=tram_stop.
 export const TRAM_TRACK = ["tram", "light_rail"]
 
+// The railway values of the track a subway route can run on: subway track, and
+// light rail track, which the metro wiki page gives for light metro lines
+// (https://wiki.openstreetmap.org/wiki/Metro_Mapping).
+export const SUBWAY_TRACK = ["subway", "light_rail"]
+
+// The track a route of a kind that runs on rails can use, by its kind.
+export const RAIL_TRACK: Record<RailRouteType, string[]> = { tram: TRAM_TRACK, subway: SUBWAY_TRACK }
+
 // Parts, each ended by a count: ways, their nodes, turning circles, stops and
 // platforms, stop areas, stop area platforms, stop area stop positions. For a
 // bus route there is an eighth: the turn restrictions of the ways (see
 // turnRestrictions.ts), which are picked up while the ways are at hand, and
 // written last.
-export const buildQuery = (cellBbs: Bbox[], cellBbsExpanded: Bbox[], timeout: number, routeType: string): string => {
+export const buildQuery = (cellBbs: Bbox[], cellBbsExpanded: Bbox[], timeout: number, routeType: RouteType): string => {
     const each = (bbs: Bbox[], statement: (bb: string) => string): string => bbs.map((bb) => statement(bboxString(bb))).join("")
 
     let waysFilter: (bb: string) => string
@@ -155,7 +164,25 @@ export const buildQuery = (cellBbs: Bbox[], cellBbsExpanded: Bbox[], timeout: nu
             "out tags geom qt;" +
             `nwr[tram][public_transport=platform][name](${bb});` +
             "out tags geom qt;"
-    } else throw new Error(`Unsupported route type '${routeType}'`)
+    } else {
+        // A metro stop position is tagged subway=yes, and sometimes also
+        // railway=stop, the train tag for where the cab stops
+        // (https://wiki.openstreetmap.org/wiki/Key:subway,
+        // https://wiki.openstreetmap.org/wiki/Tag:railway=stop). Those of
+        // other trains are left out on their tags, by isSubwayElement().
+        waysFilter = (bb) => `way[railway~"^(${SUBWAY_TRACK.join("|")})$"](${bb});`
+        stopsFilter = (bb) =>
+            `node[public_transport=stop_position][subway=yes][name](${bb});` +
+            "out tags center qt;" +
+            `node[public_transport=stop_position][railway=stop][name](${bb});` +
+            "out tags center qt;" +
+            `nwr[railway=platform][public_transport=platform][name](${bb});` +
+            "out tags geom qt;" +
+            `nwr[railway=platform][public_transport=platform][ref](${bb});` +
+            "out tags geom qt;" +
+            `nwr[subway][public_transport=platform][name](${bb});` +
+            "out tags geom qt;"
+    }
 
     return (
         `[out:json][timeout:${timeout}];` +
@@ -225,9 +252,8 @@ export const ROUTABLE_HIGHWAY_DESIGNATED = new Set(["pedestrian"])
 
 const NO_ACCESS = new Set(["private", "customers", "no"])
 
-export const isRoutable = (tags: Tags, routeType: string): boolean => {
-    if (routeType === "tram") return true // everything the query returns is routable
-    if (routeType !== "bus") throw new Error(`Unsupported route type '${routeType}'`)
+export const isRoutable = (tags: Tags, routeType: RouteType): boolean => {
+    if (isRailRouteType(routeType)) return true // everything the query returns is routable
 
     // a way with no highway tag is neither
     const highway = tags["highway"]
@@ -254,9 +280,8 @@ export const isRoutable = (tags: Tags, routeType: string): boolean => {
 // access tags say: the mapper put it on the route, and a way the editor cannot
 // show would stop the route there. Footways, paths and the like stay out, kept
 // in the member list where they are (see relationBuilder.keepHiddenMembers).
-export const isRoutableMember = (tags: Tags, routeType: string): boolean => {
-    if (routeType === "tram") return true
-    if (routeType !== "bus") throw new Error(`Unsupported route type '${routeType}'`)
+export const isRoutableMember = (tags: Tags, routeType: RouteType): boolean => {
+    if (isRailRouteType(routeType)) return true
     const highway = tags["highway"]
     return highway !== undefined && (ROUTABLE_HIGHWAY.has(highway) || ROUTABLE_HIGHWAY_DESIGNATED.has(highway)) && (tags["area"] ?? "no") === "no"
 }
@@ -268,21 +293,22 @@ export const isRoutableMember = (tags: Tags, routeType: string): boolean => {
 // backward or both). The wiki calls that a preferred direction, not a strict
 // one, but a tram in service keeps to it; and tram tracks are mostly tagged
 // with it rather than with oneway.
+// Subways: oneway, then railway:preferred_direction, as for trams. The metro
+// wiki page asks for railway:preferred_direction on metro track instead of
+// oneway (https://wiki.openstreetmap.org/wiki/Metro_Mapping).
 // Of oneway values, yes is 1 and -1 is -1. no, alternating and reversible (the
 // direction changes during the day), and any other value, are both ways. A
 // roundabout is one-way unless tagged otherwise.
-const ONEWAY_KEYS: Record<string, string[]> = { bus: ["oneway:bus", "oneway:psv", "oneway"], tram: ["oneway:tram", "oneway"] }
+const ONEWAY_KEYS: Record<RouteType, string[]> = { bus: ["oneway:bus", "oneway:psv", "oneway"], tram: ["oneway:tram", "oneway"], subway: ["oneway"] }
 const ONEWAY_VALUES: Record<string, number> = { yes: 1, "-1": -1 }
 const PREFERRED_DIRECTIONS: Record<string, number> = { forward: 1, backward: -1 }
-export const onewayOf = (tags: Tags, routeType = "bus"): number => {
-    const keys = ONEWAY_KEYS[routeType]
-    if (!keys) throw new Error(`Unsupported route type '${routeType}'`)
-    for (const key of keys) {
+export const onewayOf = (tags: Tags, routeType: RouteType = "bus"): number => {
+    for (const key of ONEWAY_KEYS[routeType]) {
         const value = tags[key]
         if (value !== undefined) return ONEWAY_VALUES[value] ?? 0
     }
     const preferredDirection = tags["railway:preferred_direction"]
-    if (routeType === "tram" && preferredDirection !== undefined) return PREFERRED_DIRECTIONS[preferredDirection] ?? 0
+    if (isRailRouteType(routeType) && preferredDirection !== undefined) return PREFERRED_DIRECTIONS[preferredDirection] ?? 0
     return tags["junction"] === "roundabout" ? 1 : 0
 }
 
@@ -298,6 +324,11 @@ const OTHER_MODES = ["tram", "train", "subway", "light_rail", "monorail", "funic
 export const isBusElement = (tags: Tags): boolean => isBusExplicit(tags) || !("railway" in tags || tags["bus"] === "no" || OTHER_MODES.some((mode) => tags[mode] === "yes"))
 
 const isTramElement = (tags: Tags): boolean => tags["tram"] === "yes" || ("railway" in tags && tags["train"] !== "yes" && tags["subway"] !== "yes")
+
+// A stop or platform that a subway route can use: tagged for subways, or a
+// railway one not tagged for trains or trams. A railway=stop of a train
+// station on the same box is left out by its train=yes.
+const isSubwayElement = (tags: Tags): boolean => tags["subway"] === "yes" || ("railway" in tags && tags["train"] !== "yes" && tags["tram"] !== "yes")
 
 // Gives the stop areas' tags (such as the name) to their members with the
 // given role. Changes the elements.
@@ -565,8 +596,8 @@ export class Overpass {
     // It is also given the relation's route ways (see queryRelation), which
     // this query does not need: it gets every road, whatever its tags.
     // postpass.ts also takes the relation's route ways
-    _downloadCells(session: string, cellBbs: Bbox[], cellBbsExpanded: Bbox[], routeType: string, memberWays?: Set<number>): Promise<any[][]>
-    _downloadCells(session: string, cellBbs: Bbox[], cellBbsExpanded: Bbox[], routeType: string): Promise<any[][]> {
+    _downloadCells(session: string, cellBbs: Bbox[], cellBbsExpanded: Bbox[], routeType: RouteType, memberWays?: Set<number>): Promise<any[][]>
+    _downloadCells(session: string, cellBbs: Bbox[], cellBbsExpanded: Bbox[], routeType: RouteType): Promise<any[][]> {
         const timeout = 180
         const query = buildQuery(cellBbs, cellBbsExpanded, timeout, routeType)
         return this.cellsCache.get(`${session}\n${query}`, async () => splitByCount((await this._post(query, timeout * 2)).elements))
@@ -574,7 +605,7 @@ export class Overpass {
 
     // Downloads every set of cells in the history (the cache holds all but the
     // newest) and joins the results. -> [the element lists, the downloaded boxes]
-    async _queryRelationHistory(relationId: number | string, downloadHistory: DownloadHistory, routeType: string, memberWays: Set<number>): Promise<[any[][], Bbox[]]> {
+    async _queryRelationHistory(relationId: number | string, downloadHistory: DownloadHistory, routeType: RouteType, memberWays: Set<number>): Promise<[any[][], Bbox[]]> {
         const [first, ...rest] = downloadHistory.history
         if (first === undefined || downloadHistory.history.some((cells) => cells.length === 0)) throw new Error("No grid cells to download")
 
@@ -620,7 +651,7 @@ export class Overpass {
         relationId: number | string,
         downloadHistory: DownloadHistory | null,
         downloadTargets: Cell[] | null,
-        routeType: string,
+        routeType: RouteType,
         {
             version = null,
             memberStops = async () => [],
@@ -635,7 +666,7 @@ export class Overpass {
         relationId: number | string,
         downloadHistory: DownloadHistory | null,
         downloadTargets: Cell[] | null,
-        routeType: string,
+        routeType: RouteType,
         memberStops: (roadIds: Set<number>) => Promise<StopElement[]>,
         memberWays: Set<number> = new Set(),
     ): Promise<RelationData> {
@@ -673,11 +704,14 @@ export class Overpass {
         const stopElements: StopElement[] = elementsSplit[3]!
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const stopAreaRelations: RelationElement[] = elementsSplit[4]!
-        // copies: their tags are changed below
+        // copies: their tags are changed below.
+        // A stop area's station is listed with the role station; one listed with
+        // the role platform or stop is still no platform or stop position, and
+        // is not made one by the role.
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const stopAreaPlatformElements: StopElement[] = elementsSplit[5]!.map((e) => ({ ...e }))
+        const stopAreaPlatformElements: StopElement[] = elementsSplit[5]!.filter((e) => !isStation(e.tags)).map((e) => ({ ...e }))
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const stopAreaStopPositionElements: StopElement[] = elementsSplit[6]!.map((e) => ({ ...e }))
+        const stopAreaStopPositionElements: StopElement[] = elementsSplit[6]!.filter((e) => !isStation(e.tags)).map((e) => ({ ...e }))
 
         mergeRelationsTags(stopAreaRelations, stopAreaPlatformElements, "platform", "platform")
         mergeRelationsTags(stopAreaRelations, stopAreaStopPositionElements, "stop", "stop_position")
@@ -724,6 +758,7 @@ export class Overpass {
         let elementsEx = downloaded
         if (routeType === "bus") elementsEx = elementsEx.filter((e) => isBusElement(e.tags))
         else if (routeType === "tram") elementsEx = elementsEx.filter((e) => isTramElement(e.tags))
+        else elementsEx = elementsEx.filter((e) => isSubwayElement(e.tags))
 
         // The relation's own stops and platforms are shown whatever the
         // filters say. One that was downloaded keeps the tags it got from its

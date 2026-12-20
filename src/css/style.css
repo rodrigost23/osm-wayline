@@ -870,7 +870,9 @@
 .is-waiting .form-control,
 .is-waiting .section-label,
 .is-waiting .route-row:not(.is-opening),
-.is-waiting .route-row-action {
+.is-waiting .route-row-action,
+.is-waiting .mode-chip,
+.is-waiting .route-section-head {
   opacity: .5;
 }
 
@@ -2764,6 +2766,96 @@ body.uploading {
 
 .route-variants .route-row-title {
   font-weight: 500;
+}
+
+/* The routes found, by kind of vehicle, as in the design's "Lines on Screen": a small heading
+   over each kind's lines, which stays at the top of the list while they scroll under it. */
+.route-section + .route-section {
+  border-top: 1px solid var(--wl-outline-variant);
+}
+
+.route-section > * + * {
+  border-top: 1px solid var(--wl-outline-variant);
+}
+
+.route-section-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--wl-gutter-sm) 16px var(--wl-gutter-xs);
+  background: var(--wl-surface);
+  font-size: .75rem;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: .4px;
+  color: var(--wl-on-surface-variant);
+}
+
+.route-section-head .icon {
+  font-size: 15px;
+  vertical-align: middle;
+}
+
+/* the switches of the kinds of vehicle: one row of pills that scrolls sideways rather than wrap,
+   pressed in the tint of the action colour */
+.mode-chips {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  /* room for the focus ring, which the scrolling would otherwise cut off; the margin takes it back
+     so the pills line up with the filter above */
+  margin: calc(var(--wl-gutter-sm) - 4px) -4px -4px;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.mode-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border: 0;
+  border-radius: var(--bs-border-radius-pill);
+  background: var(--wl-surface-low);
+  color: var(--wl-on-surface-variant);
+  font-size: .75rem;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: .4px;
+  white-space: nowrap;
+  transition-property: background-color, color;
+  transition-duration: var(--wl-dur-state);
+  transition-timing-function: var(--wl-ease-state);
+}
+
+.mode-chip .icon {
+  font-size: 15px;
+  vertical-align: middle;
+}
+
+.mode-chip:hover {
+  background: var(--wl-surface-container);
+}
+
+.mode-chip[aria-pressed="true"] {
+  background: var(--wl-primary-soft);
+  color: var(--wl-primary);
+}
+
+/* the action blue is too dark to read on its dark tint */
+[data-bs-theme="dark"] .mode-chip[aria-pressed="true"] {
+  color: var(--wl-on-primary-container);
+}
+
+.mode-chip:focus-visible {
+  outline: 2px solid var(--wl-primary);
+  outline-offset: 2px;
 }
 
 /* an unsaved change: the row to open it, and the button to discard it at its end */

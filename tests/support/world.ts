@@ -232,8 +232,10 @@ export const makeWorld = ({ nodes, nodeTags = {}, ways, relations }: WorldMap): 
             return { type: "node", id: Number(id), lat, lon, tags }
         })
         const turningCircles = tagged.filter((n) => n.tags["highway"] === "turning_circle" && roadBoxes.some((box) => inBox([n.lat, n.lon], box)))
-        // a bus route's stops are asked for named or not, a tram route's by name
-        const stops = tagged.filter((n) => n.tags["public_transport"] && (n.tags["name"] || query.includes(`[public_transport=${n.tags["public_transport"]}](`)))
+        // a bus route's stops are asked for named or not, a tram or subway route's by name; every
+        // query asks only for platforms and stop positions, never for a station
+        const isStopKind = (n: { tags: Tags }) => n.tags["public_transport"] === "platform" || n.tags["public_transport"] === "stop_position"
+        const stops = tagged.filter((n) => isStopKind(n) && (n.tags["name"] || query.includes(`[public_transport=${n.tags["public_transport"]}](`)))
         const elements = [...foundWays, count, ...wayNodes, count, ...turningCircles, count, ...stops, count, count, count, count]
         // the turn restrictions of those ways, where the query asks for them
         if (query.includes('rel(bw)[type~"^restriction"]->.t;')) {

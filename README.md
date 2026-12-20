@@ -1,7 +1,7 @@
 # HumPTy-osm
 <img width="1280" alt="HumPTy-osm: put Public Transport routes back together. Bus, trolleybus, tram." src="public/img/hero.png" />
 
-**Put OpenStreetMap bus, trolleybus and tram routes together again.** You pick the roads
+**Put OpenStreetMap bus, trolleybus, tram and subway routes together again.** You pick the roads
 and the stops. We work out the path, the order and the roles.
 
 **[Try it: watmildon.github.io/humPTy-osm](https://watmildon.github.io/humPTy-osm/)**
