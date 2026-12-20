@@ -45,6 +45,8 @@ const reviewRevertBtn = document.querySelector("#view-submit .review-revert") as
 const commentInput = byId("review-comment", HTMLTextAreaElement)
 const sourceInput = byId("review-source", HTMLInputElement)
 const reviewRequestedInput = byId("review-review-requested", HTMLInputElement)
+// while the change is being worked out: nothing of it is shown, and nothing can be sent
+let reviewWaiting = false
 // what scrolls with the list: the edit view, below its heading and its tabs
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const summaryScroller = document.querySelector("#view-edit .view-scroll") as HTMLElement
@@ -404,7 +406,7 @@ onViewShown((name: string) => {
 // checked off until the errors are fixed.
 session.on("route", ({ route }) => {
     routeSummary.classList.toggle("route-summary-stale", !route)
-    submitDownloadBtn.disabled = !route
+    submitDownloadBtn.disabled = !route || reviewWaiting
     if (route) processRouteStops(route, route.warnings.some((warning) => warning.severity === SEVERITY_HIGH))
     updateUploadButton()
 })
@@ -428,30 +430,83 @@ type Summary = MethodResult<"review_osm_change">
 // The change as the design has it: a section for the members and one for the tags, each a list of
 // rows. A row is added (green), taken off (red) or changed (the old value struck through, then the
 // new one), with the label of the member or tag in a column of its own.
-type RowTone = "add" | "del" | "plain"
+type RowTone = "add" | "del" | "change" | "plain"
 
 // A member's label as the design writes it: "node 4091283". A way made by cutting another has an id
 // that is not yet its own (a negative one): "new way".
 const memberLabel = ({ type, ref }: { type: string; ref: string }): string =>
     type === "way" && ref.startsWith("-") ? "new way" : `${type} ${ref}`
 
-// tag: a chip in a column of its own between the label and the values (the role of a member)
-const reviewRow = (tone: RowTone, label: string, values: (HTMLElement | string)[], tag?: HTMLElement): HTMLElement => {
+// A member as the page has it: its name (name, else local_ref, else ref) and where it is, from the
+// loaded stops and ways. A member the page has not loaded has neither, and is named by its id alone.
+type MemberPlace = { name: string; latLng: [number, number] | null; zoom: number }
+const tagName = (tags: Record<string, string> | undefined): string => tags?.["name"] || tags?.["local_ref"] || tags?.["ref"] || ""
+const memberPlace = ({ type, ref }: { type: string; ref: string }): MemberPlace => {
+    const none: MemberPlace = { name: "", latLng: null, zoom: 19 }
+    const loaded = session.loaded()
+    if (!loaded) return none
+    if (type === "way") {
+        const way = loaded.ways[ref]
+        // a way's tags are not kept on the loaded ways, so it is named by its id alone
+        return way ? { name: "", latLng: way.midpoint, zoom: 17 } : none
+    }
+    const key = `${type}/${ref}`
+    for (const collection of loaded.stops) {
+        for (const element of [collection.platform, collection.stop]) {
+            if (element && `${element.type}/${element.id}` === key) return { name: element.name || tagName(element.tags), latLng: element.latLng ?? null, zoom: 19 }
+        }
+    }
+    return none
+}
+
+// tag: a chip in a column of its own between the label and the values (the role of a member).
+// show: where the row's member is, for its "show me" button.
+// A row of the review: its sign (+, −, or ~ for a change), its name, a chip beside the name (the
+// role), what changes below the name, and the "show me" at the end when the place is on the map.
+const reviewRow = (tone: RowTone, label: string | HTMLElement, values: (HTMLElement | string)[], chip?: HTMLElement, show?: MemberPlace): HTMLElement => {
     const row = document.createElement("li")
-    row.className = `review-row review-row-${tone}${tag ? " review-row-tagged" : ""}`
-    const name = document.createElement("span")
-    name.className = "review-row-label"
-    name.textContent = tone === "add" ? `+ ${label}` : tone === "del" ? `− ${label}` : label
-    const value = document.createElement("span")
-    value.className = "review-row-value"
-    value.append(...values)
-    row.append(name)
-    if (tag) row.append(tag)
-    row.append(value)
+    row.className = `review-row review-row-${tone}`
+
+    const sign = document.createElement("span")
+    sign.className = "review-row-sign"
+    sign.setAttribute("aria-hidden", "true")
+    sign.textContent = tone === "add" ? "+" : tone === "del" ? "−" : tone === "change" ? "~" : ""
+    row.append(sign)
+
+    const body = document.createElement("div")
+    body.className = "review-row-body"
+    const head = document.createElement("div")
+    head.className = "review-row-head"
+    const name = document.createElement("div")
+    name.className = "review-row-name"
+    if (typeof label === "string") name.textContent = label
+    else name.append(label)
+    head.append(name)
+    if (chip) head.append(chip)
+    body.append(head)
+    if (values.length > 0) {
+        const detail = document.createElement("div")
+        detail.className = "review-row-detail"
+        detail.append(...values)
+        body.append(detail)
+    }
+    row.append(body)
+
+    if (show?.latLng) {
+        const latLng = show.latLng
+        const button = document.createElement("button")
+        button.type = "button"
+        button.className = "review-show-member"
+        button.setAttribute("aria-label", "Show me")
+        button.title = "Show me"
+        button.innerHTML = '<span class="icon" aria-hidden="true">my_location</span>'
+        button.addEventListener("click", () => showOnMap(latLng, show.zoom))
+        row.append(button)
+    }
     return row
 }
 
-const reviewChip = (text: string, tone: "old" | "new" | "role"): HTMLElement => {
+const reviewChip = (text: string, tone: "old" | "new" | "role" | "value"): HTMLElement => {
     const chip = document.createElement("span")
     chip.className = `review-chip review-chip-${tone}`
     chip.textContent = text
@@ -475,6 +530,16 @@ const reviewArrow = (): HTMLElement => {
 }
 
 const reviewSection = (title: string, count: number | null, rows: HTMLElement[]): HTMLElement => {
+    // once one row has a "show me", every row keeps its room for one, so that the chips line up
+    if (rows.some((row) => row.querySelector(".review-show-member"))) {
+        for (const row of rows) {
+            if (row.querySelector(".review-show-member")) continue
+            const slot = document.createElement("span")
+            slot.className = "review-show-slot"
+            slot.setAttribute("aria-hidden", "true")
+            row.append(slot)
+        }
+    }
     const section = document.createElement("div")
     section.className = "review-section"
     const heading = document.createElement("h2")
@@ -490,23 +555,53 @@ const reviewSection = (title: string, count: number | null, rows: HTMLElement[])
 
 // The members: a role that changes is one row (its old and new role); the stops taken off or put in
 // are red or green; the ways that are cut, and the notes on the order and the other relations
+// A member's row, named by its name when the page has it, with its id under the name.
+// The name and the kind come from the change (read from OpenStreetMap for the review); the place from
+// what is loaded, for the "show me". Under the name: what it is, and its id.
+const memberRow = (
+    tone: RowTone,
+    member: { type: string; ref: string; name?: string | undefined; kind?: string | undefined },
+    values: (HTMLElement | string)[],
+    tag?: HTMLElement,
+): HTMLElement => {
+    const place = memberPlace(member)
+    const name = member.name || place.name
+    const kind = member.kind ?? ""
+    // the id alone, as the kind is said in words: "stop position · 4091283"
+    const id = member.ref
+    const what = kind || (member.type === "way" ? "way" : member.type === "node" ? "node" : member.type)
+    if (!name && !kind) return reviewRow(tone, memberLabel(member), values, tag, place)
+    const label = document.createElement("span")
+    label.className = "review-member"
+    const top = document.createElement("span")
+    top.className = "review-member-name"
+    top.textContent = name || what
+    const bottom = document.createElement("span")
+    bottom.className = "review-member-id"
+    bottom.textContent = name ? `${what} · ${id}` : id
+    label.append(top, bottom)
+    return reviewRow(tone, label, values, tag, place)
+}
+
 const memberRows = (summary: Summary): { rows: HTMLElement[]; count: number } => {
-    const { added, removed, roleChanged, reordered } = summary.members
+    const { changes, reordered } = summary.members
     const cut = summary.ways.modified
+    // in the order the relation has them, as the engine's diff gives them
     const rows: HTMLElement[] = [
-        ...roleChanged.map(({ type, ref, before, after }) =>
-            reviewRow("plain", memberLabel({ type, ref }), [
-                reviewChange(before || "(none)", after || "(none)"),
-            ], reviewChip("role", "role"))),
-        ...removed.map((member) => reviewRow("del", memberLabel(member), member.role ? [`role: ${member.role}`] : [])),
-        ...added.map((member) => reviewRow("add", memberLabel(member), member.role ? [`role: ${member.role}`] : [])),
+        ...changes.map((change) => {
+            if (change.op === "role")
+                return memberRow("change", change, [reviewChange(change.before || "(none)", change.after || "(none)")])
+            // the role of a member taken off or put in is a chip beside its name
+            const role = change.role ? reviewChip(change.role, "value") : undefined
+            return memberRow(change.op === "del" ? "del" : "add", change, [], role)
+        }),
         ...cut.map((id) => reviewRow("add", `way ${id}`, ["split at junction"])),
         ...(reordered ? [reviewRow("plain", "order", ["members put in the route's order"])] : []),
         ...(summary.relationsUpdated > 0
             ? [reviewRow("plain", "relations", [`${summary.relationsUpdated} other ${summary.relationsUpdated === 1 ? "relation" : "relations"} updated for the split ways`])]
             : []),
     ]
-    return { rows, count: roleChanged.length + removed.length + added.length + cut.length }
+    return { rows, count: changes.length + cut.length }
 }
 
 // The tags: a tag changed is its old and new value; a tag put in or taken off is one row of its colour
@@ -604,13 +699,21 @@ const renderReview = (ask = true): void => {
     reviewName.textContent = waiting ? "Working out the changes…" : count === 0 ? "No changes" : count === 1 ? "1 change" : `${count} changes`
     reviewNone.classList.toggle("d-none", waiting || count !== 0 || summaryProblem !== null)
 
+    // While it is worked out, the list is empty and the controls wait for it
+    reviewWaiting = waiting
+    commentInput.disabled = waiting
+    sourceInput.disabled = waiting
+    reviewRequestedInput.disabled = waiting
+    submitDownloadBtn.disabled = waiting || session.route === null
+    updateUploadButton()
+
     const sections: HTMLElement[] = []
-    if (summary !== null) {
+    if (!waiting && summary !== null) {
         const members = memberRows(summary)
         if (members.rows.length > 0) sections.push(reviewSection("Members", members.count, members.rows))
         const tags = tagRows(summary)
         if (tags.length > 0) sections.push(reviewSection("Tags", tags.length, tags))
-    } else if (edits.length > 0) {
+    } else if (!waiting && edits.length > 0) {
         sections.push(reviewSection("Changes", edits.length, edits.map((label) => reviewRow("plain", label, []))))
     }
     if (summaryProblem !== null) {
@@ -678,6 +781,8 @@ export const updateUploadButton = (): void => {
     const label = submitUploadBtn.querySelector(".upload-label") as HTMLElement
     if (uploading) {
         label.innerText = "Uploading…"
+        submitUploadBtn.disabled = true
+    } else if (reviewWaiting) {
         submitUploadBtn.disabled = true
     } else if (getAccessToken() && !routeReady()) {
         label.innerText = "Checking the route…"

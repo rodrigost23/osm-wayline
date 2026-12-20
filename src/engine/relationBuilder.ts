@@ -9,6 +9,7 @@ import { ApiError, AssertionError } from "./errors.ts"
 import type { Cut } from "./cutWays.ts"
 import { haversineDistance, latLngKey } from "./geo.ts"
 import type { LatLng } from "./geo.ts"
+import { fetchMemberPlaces } from "./memberStops.ts"
 import type { OpenStreetMap } from "./openstreetmap.ts"
 import type { OsmMember } from "./osm.ts"
 import { KIND_ALL_PIECES, relationKind, relationLabel, relationTags, updateMembers } from "./parentRelations.ts"
@@ -550,6 +551,8 @@ export type ChangeSummary = {
         added: { type: string; ref: string; role: string }[]
         removed: { type: string; ref: string; role: string }[]
         roleChanged: { type: string; ref: string; before: string; after: string }[]
+        // the same changes, in the order the relation has them (see diffMembers)
+        changes: MemberChange[]
         // the members both have are in another order
         reordered: boolean
     }
@@ -562,10 +565,97 @@ export type ChangeSummary = {
 
 const memberKey = (member: { type: string; ref: string }): string => `${member.type}/${member.ref}`
 
+// One change to a member: one taken off (del), put in (add), or with its role changed (role).
+export type MemberChange = {
+    op: "add" | "del" | "role"
+    type: string
+    ref: string
+    role: string
+    before?: string
+    after?: string
+    // what the member is called, and what kind of element it is (see memberKind), as OpenStreetMap has it
+    name?: string
+    kind?: string
+}
+
+// What a member is, in words, from its tags: "station", "stop position", "platform", "bus stop"...
+// "" when its tags do not say.
+export const memberKind = (tags: Record<string, string>): string => {
+    if (tags["public_transport"] === "station" || tags["railway"] === "station") return "station"
+    if (tags["public_transport"] === "stop_position") return "stop position"
+    if (tags["public_transport"] === "platform" || tags["railway"] === "platform" || tags["highway"] === "platform") return "platform"
+    if (tags["highway"] === "bus_stop") return "bus stop"
+    if (tags["railway"] === "tram_stop") return "tram stop"
+    return ""
+}
+
+// The changes with the name and the kind of each member, as OpenStreetMap has it now: a member taken
+// off the route may not be loaded, so its tags are read from the API.
+const nameMembers = async (osm: OpenStreetMap, members: ChangeSummary["members"]): Promise<ChangeSummary["members"]> => {
+    if (members.changes.length === 0) return members
+    const places = await fetchMemberPlaces(osm, [...new Set(members.changes.map(memberKey))])
+    const changes = members.changes.map((change): MemberChange => {
+        const place = places.get(memberKey(change))
+        if (!place) return change
+        const name = place.tags["name"] || place.tags["local_ref"] || place.tags["ref"] || ""
+        return { ...change, name, kind: memberKind(place.tags) }
+    })
+    return { ...members, changes }
+}
+
+type ReadMember = { type: string; ref: string; role: string }
+
+// The changes from the members before to the members after, in the order the relation has them, as a
+// diff does: the members both keep are the anchors, and what is taken off and put in between two
+// anchors comes out in its place, the taken off first. A member that keeps its place with another role
+// is a role change at that place.
+export const diffMembers = (was: ReadMember[], now: ReadMember[]): MemberChange[] => {
+    const n = was.length
+    const m = now.length
+    // common[i][j]: the length of the longest common run of was[i..] and now[j..]
+    const common: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0))
+    for (let i = n - 1; i >= 0; i--)
+        for (let j = m - 1; j >= 0; j--)
+            common[i]![j] = memberKey(was[i]!) === memberKey(now[j]!) ? common[i + 1]![j + 1]! + 1 : Math.max(common[i + 1]![j]!, common[i]![j + 1]!)
+
+    const result: MemberChange[] = []
+    let taken: MemberChange[] = []
+    let put: MemberChange[] = []
+    const flush = () => {
+        result.push(...taken, ...put)
+        taken = []
+        put = []
+    }
+    let i = 0
+    let j = 0
+    while (i < n || j < m) {
+        if (i < n && j < m && memberKey(was[i]!) === memberKey(now[j]!)) {
+            flush()
+            const old = was[i]!
+            const member = now[j]!
+            if (old.role !== member.role)
+                result.push({ op: "role", type: member.type, ref: member.ref, role: member.role, before: old.role, after: member.role })
+            i++
+            j++
+        } else if (j < m && (i >= n || common[i]![j + 1]! >= common[i + 1]![j]!)) {
+            const member = now[j]!
+            put.push({ op: "add", type: member.type, ref: member.ref, role: member.role })
+            j++
+        } else {
+            const member = was[i]!
+            taken.push({ op: "del", type: member.type, ref: member.ref, role: member.role })
+            i++
+        }
+    }
+    flush()
+    return result
+}
+
 const summarizeMembers = (before: XmlMember[], after: XmlMember[]): ChangeSummary["members"] => {
-    const read = (member: XmlMember) => ({ type: String(member["@type"]), ref: String(member["@ref"]), role: String(member["@role"] ?? "") })
+    const read = (member: XmlMember): ReadMember => ({ type: String(member["@type"]), ref: String(member["@ref"]), role: String(member["@role"] ?? "") })
     const was = before.map(read)
     const now = after.map(read)
+    const changes = diffMembers(was, now)
     // by element, a member that is listed twice counts twice
     const take = (list: ReturnType<typeof read>[]): Map<string, ReturnType<typeof read>[]> => {
         const byKey = new Map<string, ReturnType<typeof read>[]>()
@@ -591,7 +681,7 @@ const summarizeMembers = (before: XmlMember[], after: XmlMember[]): ChangeSummar
     const wasOrder = common(was, nowBy)
     const nowOrder = common(now, wasBy)
     const reordered = wasOrder.length !== nowOrder.length || wasOrder.some((key, i) => key !== nowOrder[i])
-    return { added, removed, roleChanged, reordered }
+    return { added, removed, roleChanged, changes, reordered }
 }
 
 export const buildOsmChangeWithSummary = async (
@@ -746,7 +836,7 @@ export const buildOsmChangeWithSummary = async (
         tags: [...new Set([...Object.keys(tagsBefore), ...Object.keys(tags)])]
             .filter((key) => tagsBefore[key] !== tags[key])
             .map((key) => ({ key, before: tagsBefore[key] ?? null, after: tags[key] ?? null })),
-        members: summarizeMembers(membersBefore, relationData.member),
+        members: await nameMembers(osm, summarizeMembers(membersBefore, relationData.member)),
         ways: { modified: change.osmChange.modify.way.map((way) => String(way["@id"])), created: change.osmChange.create.way.length },
         // the relation itself is the last of the relations the change modifies
         relationsUpdated: change.osmChange.modify.relation.length - 1,
