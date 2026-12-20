@@ -6,9 +6,9 @@ import * as maplibregl from "maplibre-gl"
 // MapLibre looks for its worker next to its own script, which a bundle moves; this says where it is.
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url"
 import { initialMapView, readMapHash } from "./core/mapHash.ts"
-import { routeStyle } from "./core/routeStyle.ts"
 import { KEY_PREFIX } from "./core/storageKeys.ts"
 import { escapeHtml } from "./core/text.ts"
+import { versatilesStyle } from "./core/versatilesStyle.ts"
 import { showMessage } from "./messageBox.ts"
 import { showStartupProblems } from "./preflight.ts"
 import { createElementFromHTML } from "./utils.ts"
@@ -41,12 +41,11 @@ type BaseLayer = {
 }
 
 type BaseLayerName =
-    | "Route editing"
-    | "Route editing dark"
+    | "VersaTiles Colorful"
+    | "VersaTiles Colorful Dark"
     | "OpenStreetMap"
     | "OpenStreetMap DE"
     | "OpenStreetMap vector"
-    | "OpenStreetMap vector dark"
     | "Americana"
 
 // What openPopup gives: closes the popup, and has its element.
@@ -82,9 +81,16 @@ const osmAttribution = '&copy; <a href="https://www.openstreetmap.org/copyright"
 // lacks one that the tile server asks for. dark: a dark background, over
 // which the page draws in lighter colours (see mapView.ts).
 const baseLayers: Record<BaseLayerName, BaseLayer> = {
-    // made for editing routes, on the OSMF's vector tiles (see core/routeStyle.ts)
-    "Route editing": { label: "Route editing (OSM vector)", build: routeStyle },
-    "Route editing dark": { label: "Route editing, dark (OSM vector)", build: () => routeStyle({ dark: true }), dark: true },
+    // VersaTiles cartography, rendered from the OSMF's own Shortbread vector tiles.
+    "VersaTiles Colorful": {
+        label: "VersaTiles Colorful (OSM vector)",
+        build: () => versatilesStyle("colorful") as unknown as StyleJson,
+    },
+    "VersaTiles Colorful Dark": {
+        label: "VersaTiles Colorful Dark (OSM vector)",
+        build: () => versatilesStyle("colorful-dark") as unknown as StyleJson,
+        dark: true,
+    },
     OpenStreetMap: { label: "OpenStreetMap (standard)", tiles: "https://tile.openstreetmap.org/{z}/{x}/{y}.png" },
     "OpenStreetMap DE": { label: "OpenStreetMap (German style)", tiles: "https://tile.openstreetmap.de/{z}/{x}/{y}.png" },
     // the vector layer of openstreetmap.org ("Shortbread"), and a dark style
@@ -92,11 +98,6 @@ const baseLayers: Record<BaseLayerName, BaseLayer> = {
     "OpenStreetMap vector": {
         label: "OpenStreetMap vector (Shortbread)",
         style: "https://vector.openstreetmap.org/styles/svwd/svwd03style.json",
-    },
-    "OpenStreetMap vector dark": {
-        label: "OpenStreetMap vector, dark (Eclipse)",
-        style: "https://vector.openstreetmap.org/styles/shortbread/eclipse.json",
-        dark: true,
     },
     // https://tiles.openstreetmap.us/usage-policy/ asks for "Tiles by OSM US"
     Americana: {
@@ -109,7 +110,7 @@ const baseLayers: Record<BaseLayerName, BaseLayer> = {
         },
     },
 }
-const DEFAULT_BASE_LAYER: BaseLayerName = "Route editing"
+const DEFAULT_BASE_LAYER: BaseLayerName = "VersaTiles Colorful"
 
 const savedBaseLayer = localStorage.getItem("baseLayer")
 // TODO(ts-migration): cast to BaseLayerName, not checked; a value is asserted not to be null or undefined, not checked
