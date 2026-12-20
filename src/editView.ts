@@ -248,9 +248,23 @@ const showWay = (wayId: string | number, osmZoom: number) => {
     if (way) showOnMap(way.midpoint, osmZoom)
 }
 
+// The number of errors on the Stops tab: the high-severity warnings, as the review counts them.
+const stopsErrors = byId("edit-tab-stops-errors", HTMLElement)
+
+// A warning about a member of the relation that the route cannot use (see stops.UnmatchedMember).
+const isMemberProblem = (warning: Warning): boolean =>
+    (warning.code === WARNING_MEMBER_NOT_FOUND || warning.code === WARNING_MEMBER_WRONG_ROLE) && warning.extra.length > 0
+
 const processRouteWarnings = (data: RouteWarnings) => {
     editWarnings.innerHTML = ""
     let highestSeverityLevel = 0
+
+    const errors = data.warnings.filter((warning) => warning.severity === SEVERITY_HIGH).length
+    stopsErrors.classList.toggle("d-none", errors === 0)
+    stopsErrors.classList.toggle("view-tab-count-high", errors > 0)
+    stopsErrors.textContent = String(errors)
+    stopsErrors.title = errors === 1 ? "1 error" : `${errors} errors`
+    stopsErrors.setAttribute("aria-label", stopsErrors.title)
 
     for (const warning of data.warnings) {
         const severityLevel = warning.severity
@@ -259,6 +273,24 @@ const processRouteWarnings = (data: RouteWarnings) => {
         const message = escapeHtml(warning.message)
 
         highestSeverityLevel = Math.max(highestSeverityLevel, severityLevel)
+
+        // The members the route cannot use: one card for each kind of problem, with how many there
+        // are. It shows the first of them, whose red row in the stops is where the card goes.
+        if (isMemberProblem(warning)) {
+            const same = data.warnings.filter((other) => isMemberProblem(other) && other.code === warning.code)
+            if (same[0] !== warning) continue
+
+            const text = warning.code === WARNING_MEMBER_NOT_FOUND ? "missing from the map data" : "the wrong role"
+            const child = warningCard(severityText, same.length === 1 ? message : `${same.length} members are ${text}`, SHOW_ME)
+            const key = String(warning.extra[0])
+            child.querySelector<HTMLElement>("button.primary")?.addEventListener("click", () => {
+                const stopsTab = tabs[0]
+                if (stopsTab) selectTab(stopsTab)
+                focusMemberRow(key)
+            })
+            editWarnings.appendChild(child)
+            continue
+        }
 
         if (warning.code === WARNING_WAYS_NOT_USED) {
             const child = warningCard(
@@ -372,17 +404,6 @@ const processRouteWarnings = (data: RouteWarnings) => {
                 if (warning.at) showOnMap(warning.at, 19)
             }
 
-            editWarnings.appendChild(child)
-        } else if ((warning.code === WARNING_MEMBER_NOT_FOUND || warning.code === WARNING_MEMBER_WRONG_ROLE) && warning.extra.length > 0) {
-            // the member's red row in the list of stops has Replace and Remove:
-            // the card opens the Stops tab there, with Replace focused
-            const child = warningCard(severityText, message, SHOW_ME)
-            const key = String(warning.extra[0])
-            child.querySelector<HTMLElement>("button.primary")?.addEventListener("click", () => {
-                const stopsTab = tabs[0]
-                if (stopsTab) selectTab(stopsTab)
-                focusMemberRow(key)
-            })
             editWarnings.appendChild(child)
         } else if (warning.code === WARNING_MEMBERS_NOT_LOADED) {
             // the members, each a link to it on OpenStreetMap with its role
