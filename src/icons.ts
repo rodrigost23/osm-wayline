@@ -44,6 +44,9 @@ import alt_route from "@material-symbols/svg-500/outlined/alt_route.svg?raw"
 import call_split from "@material-symbols/svg-500/outlined/call_split.svg?raw"
 import chevron_right from "@material-symbols/svg-500/outlined/chevron_right.svg?raw"
 import expand_more from "@material-symbols/svg-500/outlined/keyboard_arrow_down.svg?raw"
+import expand_less from "@material-symbols/svg-500/outlined/keyboard_arrow_up.svg?raw"
+import tag from "@material-symbols/svg-500/outlined/tag.svg?raw"
+import filter_list from "@material-symbols/svg-500/outlined/filter_list.svg?raw"
 import sync_problem from "@material-symbols/svg-500/outlined/sync_problem.svg?raw"
 // the Material bus with a pantograph added (see the file), the same glyph as the trolleybus pins on the map
 import trolleybus from "./trolleybus.svg?raw"
@@ -53,7 +56,7 @@ const SOURCES: Record<string, string> = {
     refresh, add, remove, sync, download, edit, error, close, layers, login, logout, check, check_circle, my_location,
     location_disabled, warning, link, link_off, directions_bus, tram, directions_subway, directions_railway, commute, help, tune,
     code, start, sports_score, person, more_horiz, trolleybus,
-    swap_vert, alt_route, call_split, chevron_right, expand_more, sync_problem,
+    swap_vert, alt_route, call_split, chevron_right, expand_more, expand_less, sync_problem, tag, filter_list,
 }
 
 // The SVG of the icon with that name, to put in the HTML.

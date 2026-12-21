@@ -77,21 +77,23 @@ export const groupRoutes = ({ routes, masters }: Found): RouteGroup[] => {
         .sort((a, b) => compareRefs(a.ref, b.ref) || collator.compare(a.name, b.name) || (a.routes[0] as FoundRoute).id - (b.routes[0] as FoundRoute).id)
 }
 
-// A kind of vehicle the list knows: the value of the route tag, and how the list shows it.
-export type RouteMode = { key: string; label: string; icon: string }
+// A kind of vehicle the list knows: the value of the route tag, and how the list shows it. The
+// label heads its section; chipLabel is the shorter word on its switch, where the switches share
+// one row with the filter button.
+export type RouteMode = { key: string; label: string; chipLabel: string; icon: string }
 
 // The kinds of vehicle that routes_in_view finds, in the order the list shows them. The icon is
 // the name of an icon (see src/icons.ts).
 export const ROUTE_MODES: readonly RouteMode[] = [
-    { key: "bus", label: "Bus", icon: "directions_bus" },
-    { key: "trolleybus", label: "Trolleybus", icon: "trolleybus" },
-    { key: "tram", label: "Tram", icon: "tram" },
-    { key: "subway", label: "Subway", icon: "directions_subway" },
-    { key: "train", label: "Train", icon: "directions_railway" },
+    { key: "bus", label: "Bus", chipLabel: "Bus", icon: "directions_bus" },
+    { key: "trolleybus", label: "Trolleybus", chipLabel: "Trolley", icon: "trolleybus" },
+    { key: "tram", label: "Tram", chipLabel: "Tram", icon: "tram" },
+    { key: "subway", label: "Subway", chipLabel: "Subway", icon: "directions_subway" },
+    { key: "train", label: "Train", chipLabel: "Train", icon: "directions_railway" },
 ]
 
 // Where a line whose vehicle is none of ROUTE_MODES goes, after all of them.
-export const OTHER_MODE: RouteMode = { key: "other", label: "Other", icon: "commute" }
+export const OTHER_MODE: RouteMode = { key: "other", label: "Other", chipLabel: "Other", icon: "commute" }
 
 const knownModes = new Set(ROUTE_MODES.map((mode) => mode.key))
 
@@ -152,20 +154,34 @@ export const filterGroups = (groups: RouteGroup[], typed: string): RouteGroup[] 
 
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
-// One line of text about what was found and what of it is shown.
-// groups: all of them; shown: after the kinds of vehicle and the typed words have
-// narrowed them down; truncated: as from the engine.
-export const describeFound = (groups: RouteGroup[], shown: RouteGroup[], truncated: boolean): string => {
-    const routesIn = (list: RouteGroup[]) => list.reduce((sum, group) => sum + group.routes.length, 0)
-    const total = routesIn(groups)
-    if (total === 0) return "No bus, trolleybus, tram, subway or train routes (PTv2) here."
+const routesIn = (list: RouteGroup[]): number => list.reduce((sum, group) => sum + group.routes.length, 0)
 
-    const all = `${count(total, "route", "routes")} on ${count(groups.length, "line", "lines")}`
-    const more = truncated ? " There are more: zoom in to see them all." : ""
+// The line under the heading of the load view once a search has run: how many routes are listed of
+// all that were found, and on how many lines they all are.
+// groups: all of them; shown: after the kinds of vehicle and the typed words have narrowed them down.
+export const describeListed = (groups: RouteGroup[], shown: RouteGroup[]): string => {
+    const total = routesIn(groups)
+    if (total === 0) return "No routes in view"
+
+    const lines = count(groups.length, "line", "lines")
     // shown is part of groups, so as many routes is all of them
     const shownRoutes = routesIn(shown)
-    return (shownRoutes === total ? `${all}.` : `${shownRoutes} of ${all}.`) + more
+    if (shownRoutes === total) return `${count(total, "route", "routes")} · ${lines}`
+    return `Showing ${shownRoutes} of ${count(total, "route", "routes")} · ${lines}`
 }
+
+// What the list cannot say by itself, under the button that searches: that nothing was found, or
+// that there are more routes than the engine gave. Empty when there is nothing to add.
+// groups: all of them; truncated: as from the engine.
+export const describeFoundNote = (groups: RouteGroup[], truncated: boolean): string => {
+    if (routesIn(groups) === 0) return "No bus, trolleybus, tram, subway or train routes (PTv2) here."
+    return truncated ? "There are more routes here than are listed: zoom in to see them all." : ""
+}
+
+// What a line of the list that has variants says under its title: its network (and what else
+// about holds) and how many routes it has.
+export const describeLine = (group: RouteGroup, about: string[]): string =>
+    [...about, count(group.routes.length, "route", "routes")].join(" · ")
 
 // The heading of a section: its kind of vehicle and how many lines it has.
 export const describeSection = (section: RouteSection): string => `${section.label} · ${count(section.groups.length, "line", "lines")}`

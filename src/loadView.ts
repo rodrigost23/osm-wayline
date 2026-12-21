@@ -45,21 +45,33 @@ export const prefillRelationId = (id: number): void => {
 const openingSub = byId("load-title-sub", HTMLElement)
 const openingProgress = byId("load-progress", HTMLElement)
 const findRoutes = byId("find-routes", HTMLElement)
+const reloadRoutes = byId("find-routes-reload", HTMLButtonElement)
 const entryLists = byId("entry-lists", HTMLElement)
-const defaultSub = openingSub.textContent
+// what the line under the heading says while no relation is being opened: what the view opens,
+// then how much of what a search found is listed (see showListed)
+let idleSub = openingSub.textContent
+let isOpening = false
 // the row of a list that was clicked, while its relation opens: in the colour of the action, with
 // a spinner, and "Opening…" where it said what else there is to say
 let openingRows: Element[] = []
 
+// Says under the heading how much of what a search found is listed. It waits there while a
+// relation is being opened, and comes back after.
+export const showListed = (text: string): void => {
+    idleSub = text
+    if (!isOpening) openingSub.textContent = text
+}
+
 const showOpening = (openingId: number | null = null): void => {
     const opening = openingId !== null
-    openingSub.textContent = opening ? `Opening relation ${openingId}…` : defaultSub
+    isOpening = opening
+    openingSub.textContent = opening ? `Opening relation ${openingId}…` : idleSub
     openingSub.classList.toggle("title-sub-busy", opening)
     openingProgress.setAttribute("aria-hidden", opening ? "false" : "true")
     openingProgress.classList.toggle("view-progress-active", opening)
 
     // while it opens, the rest of the view waits, dimmed
-    for (const element of [findRoutes, entryLists, draftsElement]) {
+    for (const element of [findRoutes, reloadRoutes, entryLists, draftsElement]) {
         element.inert = opening
         element.classList.toggle("is-waiting", opening)
     }
@@ -192,28 +204,33 @@ const renderDraftsList = (): void => {
 
     for (const draft of drafts) {
         const item = document.createElement("div")
-        item.className = "route-row-item"
+        item.className = "draft-row"
 
         const open = document.createElement("button")
         open.type = "button"
-        open.className = "route-row"
+        open.className = "route-row draft-open"
         open.dataset["relation"] = String(draft.relationId)
         open.title = "Continue editing"
         const text = document.createElement("span")
         text.className = "route-row-text"
+        // "#id · name": the relation's id in the code font, in the colour of a link
         const name = document.createElement("span")
         name.className = "route-row-title"
-        name.innerText = draft.nameOrRef ? `#${draft.relationId} · ${draft.nameOrRef}` : `#${draft.relationId}`
+        const id = document.createElement("span")
+        id.className = "draft-id"
+        id.textContent = `#${draft.relationId}`
+        name.appendChild(id)
+        if (draft.nameOrRef) name.append(` · ${draft.nameOrRef}`)
         const savedAt = document.createElement("span")
         savedAt.className = "route-row-sub"
-        savedAt.innerText = `saved ${formatSavedAt(draft.savedAt)}`
+        savedAt.textContent = `saved ${formatSavedAt(draft.savedAt)}`
         text.append(name, savedAt)
         open.appendChild(text)
         open.onclick = () => loadRelation(draft.relationId, { restoreDraft: true })
 
         const discard = document.createElement("button")
         discard.type = "button"
-        discard.className = "route-row-action"
+        discard.className = "btn-round draft-discard"
         discard.title = "Discard these changes"
         discard.setAttribute("aria-label", `Discard your unsaved changes to relation ${draft.relationId}`)
         discard.innerHTML = `<span class="icon" aria-hidden="true">${iconSvg("close")}</span>`

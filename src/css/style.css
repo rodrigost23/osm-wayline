@@ -1259,6 +1259,21 @@
   overflow-wrap: anywhere;
 }
 
+/* The heading of the load view: the title and the line under it at the left, and at the right a
+   round button that searches the view again. */
+#menu .view-header-load {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--wl-gutter-md);
+}
+
+#menu .view-header-load-text {
+  min-width: 0;
+  margin: 0;
+  font: inherit;
+}
+
 /* a relation is being opened: the line under the heading says so, in the colour of the action */
 #menu .title-sub-busy {
   color: var(--wl-primary);
@@ -1320,19 +1335,61 @@
   overscroll-behavior: contain;
 }
 
-/* the unsaved changes: pinned under the routes found, never more than a third of the panel (they
-   scroll inside that when there are more) */
+/* the unsaved changes: a block of the low container tone pinned under the routes found, never
+   more than a third of the panel (they scroll inside that when there are more) */
 .entry-drafts {
   flex: none;
   max-height: 33%;
   overflow-y: auto;
   overscroll-behavior: contain;
+  padding: var(--wl-gutter-xs) var(--wl-gutter-sm) var(--wl-gutter-sm);
   border-top: 1px solid var(--wl-outline-variant);
-  background: var(--wl-surface);
+  background: var(--wl-surface-low);
 }
 
-.entry-drafts .route-list {
-  border-top: 0;
+.entry-drafts .section-label {
+  padding: var(--wl-gutter-sm) var(--wl-gutter-sm) var(--wl-gutter-xs);
+}
+
+/* an unsaved change: "#id · name" and when it was saved, which opens it, and a round button at its
+   end that discards it */
+.draft-row {
+  display: flex;
+  align-items: center;
+  gap: var(--wl-gutter-xs);
+  padding-right: var(--wl-gutter-xs);
+  border-radius: var(--bs-border-radius);
+  transition: background-color var(--wl-dur-state) var(--wl-ease-state);
+}
+
+.draft-row:hover {
+  background: color-mix(in srgb, var(--wl-on-surface) 4%, transparent);
+}
+
+.draft-row .route-row {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  min-height: 48px;
+  padding: var(--wl-gutter-sm);
+  background: transparent;
+}
+
+.draft-row .route-row:hover {
+  background: transparent;
+}
+
+/* the relation's id, in the code font and the colour of a link (the action blue is too dark to
+   read on the dark surfaces, the link colour is not) */
+.draft-id {
+  font-family: var(--wl-font-code);
+  font-weight: 500;
+  color: var(--wl-link);
+}
+
+.draft-discard:hover:not(:disabled) {
+  background: var(--wl-error-container);
+  color: var(--wl-on-error-container);
 }
 
 /* what waits while a relation is opened, as in the design: dimmed, except the row that was
@@ -1341,16 +1398,22 @@
 .is-waiting .form-control,
 .is-waiting .section-label,
 .is-waiting .route-row:not(.is-opening),
-.is-waiting .route-row-action,
+.is-waiting .btn-round,
+.is-waiting.btn-round,
 .is-waiting .mode-chip,
 .is-waiting .route-section-head {
   opacity: .5;
 }
 
-/* the row that is opening: tinted, its text in the colour of the action, a spinner at its end */
+/* the row that is opening: tinted, its text in the colour of the action, a spinner at its end in
+   place of its chevron */
 .route-row.is-opening {
-  background: color-mix(in srgb, var(--wl-primary) 5%, var(--wl-surface));
+  background: color-mix(in srgb, var(--wl-primary) 6%, transparent);
   cursor: progress;
+}
+
+.route-row.is-opening .route-row-chevron {
+  display: none;
 }
 
 .route-row.is-opening .route-row-title,
@@ -1614,7 +1677,7 @@
   margin-top: var(--wl-gutter-sm);
 }
 
-/* the design's tonal action: the lightest container fill, a small label, its icon in the action colour */
+/* the design's neutral action, Find in view: the container fill, a small label, its icon quiet */
 .btn-tonal {
   flex: 1 1 auto;
   display: inline-flex;
@@ -1625,7 +1688,7 @@
   padding: 0 10px;
   border: 0;
   border-radius: var(--bs-border-radius);
-  background: var(--wl-surface-low);
+  background: var(--wl-surface-container);
   color: var(--wl-on-surface);
   font-size: .75rem;
   font-weight: 600;
@@ -1636,11 +1699,11 @@
 
 .btn-tonal .icon {
   font-size: 16px;
-  color: var(--wl-primary);
+  color: var(--wl-on-surface-variant);
 }
 
 .btn-tonal:hover:not(:disabled) {
-  background: var(--wl-surface-container);
+  background: var(--wl-surface-high);
 }
 
 .btn-tonal:focus-visible {
@@ -1650,6 +1713,77 @@
 
 .btn-tonal:disabled {
   opacity: .5;
+}
+
+/* A round icon button, quiet until hovered, as the design's ghost buttons: the reload in the
+   heading, the filter beside the switches and the discard of an unsaved change. While it works,
+   its icon turns. */
+.btn-round {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--bs-border-radius-pill);
+  background: transparent;
+  color: var(--wl-on-surface-variant);
+  transition-property: background-color, color;
+  transition-duration: var(--wl-dur-state);
+  transition-timing-function: var(--wl-ease-state);
+}
+
+.btn-round .icon {
+  font-size: 18px;
+}
+
+.btn-round:hover:not(:disabled) {
+  background: var(--wl-surface-high);
+  color: var(--wl-on-surface);
+}
+
+.btn-round:focus-visible {
+  outline: 2px solid var(--wl-primary);
+  outline-offset: 2px;
+}
+
+.btn-round:disabled {
+  opacity: .5;
+}
+
+.btn-round.is-loading .icon {
+  animation: wl-spin 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-round.is-loading .icon { animation: none; }
+}
+
+/* the filter button is open while its drawer is, in the colours of a pressed switch */
+.filter-toggle[aria-expanded="true"],
+.filter-toggle[aria-expanded="true"]:hover:not(:disabled) {
+  background: var(--wl-primary-soft);
+  color: var(--wl-primary);
+}
+
+[data-bs-theme="dark"] .filter-toggle[aria-expanded="true"],
+[data-bs-theme="dark"] .filter-toggle[aria-expanded="true"]:hover:not(:disabled) {
+  color: var(--wl-on-primary-container);
+}
+
+/* the switches of the kinds of vehicle at the left, the filter button at the right; the drawer
+   with the filter opens under them */
+.find-routes-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--wl-gutter-sm);
+  margin-top: var(--wl-gutter-sm);
+}
+
+.filter-drawer {
+  margin-top: var(--wl-gutter-sm);
 }
 
 .entry-status {
@@ -3119,15 +3253,17 @@ body.uploading {
   background: var(--bs-primary);
 }
 
-/* The lists of the load view, the routes found on the map and the unsaved changes: rows of 56px
-   at least, full width, a hairline between them. A row has the number of its line as a badge, a
-   title, and a line under it of what else there is to say. */
+/* The routes found on the map, as the design's cards: a card for each line, rounded, 56px high at
+   least, a little apart and with no rule between them. A row has the number of its line as a
+   badge, a title, a line under it of what else there is to say, and a chevron at its end. */
 .route-list {
+  padding: var(--wl-gutter-sm);
   border-top: 1px solid var(--wl-outline-variant);
 }
 
-.route-list > * + * {
-  border-top: 1px solid var(--wl-outline-variant);
+.route-list > * + *,
+.route-section > * + * {
+  margin-top: 2px;
 }
 
 .route-row {
@@ -3136,9 +3272,10 @@ body.uploading {
   gap: var(--wl-gutter-md);
   width: 100%;
   min-height: 56px;
-  padding: var(--wl-gutter-sm) 16px;
+  padding: var(--wl-gutter-sm) var(--wl-gutter-md);
   border: 0;
-  background: var(--wl-surface);
+  border-radius: var(--bs-border-radius);
+  background: transparent;
   color: var(--wl-on-surface);
   text-align: left;
   cursor: pointer;
@@ -3146,7 +3283,7 @@ body.uploading {
 }
 
 .route-row:hover {
-  background: var(--wl-surface-low);
+  background: color-mix(in srgb, var(--wl-on-surface) 4%, transparent);
 }
 
 .route-row:focus-visible {
@@ -3180,67 +3317,74 @@ body.uploading {
   color: var(--wl-on-surface-variant);
 }
 
-/* a line with variants: a row that opens, with a chevron at its end that turns */
-.route-group > summary {
-  list-style: none;
-}
-
-.route-group > summary::-webkit-details-marker {
-  display: none;
-}
-
-.route-group > summary::after {
-  content: "";
+.route-row-chevron {
   flex: none;
-  width: 18px;
-  height: 18px;
-  background: currentColor;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='m524.26-481-198-198L375-727.74 621.74-481 375-234.26 326.26-283l198-198Z'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='m524.26-481-198-198L375-727.74 621.74-481 375-234.26 326.26-283l198-198Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  font-size: 18px;
   color: var(--wl-on-surface-variant);
-  transition: transform var(--wl-dur-state) var(--wl-ease-state);
 }
 
-.route-group[open] > summary::after {
-  transform: rotate(90deg);
+/* A line with variants: open, the card takes a light wash of the line's colour (--line-colour, set
+   from its colour tag; neutral without one) and its variants hang from a thin bar of that colour,
+   centred under the badge. */
+.route-card {
+  overflow: hidden;
+  border-radius: var(--bs-border-radius);
+  transition: background-color var(--wl-dur-state) var(--wl-ease-state);
 }
 
-/* its variants sit under the title of the line, not under its badge */
+.route-card.is-open {
+  background: color-mix(in srgb, var(--line-colour, var(--wl-on-surface-variant)) 6%, transparent);
+}
+
 .route-variants {
-  background: var(--wl-surface);
+  position: relative;
+  padding-bottom: var(--wl-gutter-sm);
 }
 
-.route-variants > * + * {
-  border-top: 1px solid var(--wl-outline-variant);
+/* the bar: the middle of the badge is the row's padding and half the badge's 32px */
+.route-variants::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  bottom: var(--wl-gutter-md);
+  left: calc(var(--wl-gutter-md) + 16px);
+  width: 2px;
+  border-radius: 1px;
+  background: var(--line-colour, var(--wl-outline));
+  opacity: .55;
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 
+/* a variant: a smaller row, indented past the bar, with its title as the only text */
 .route-variants .route-row {
-  min-height: 44px;
-  padding-left: calc(16px + 32px + var(--wl-gutter-md));
+  gap: var(--wl-gutter-sm);
+  min-height: 0;
+  padding: 6px var(--wl-gutter-md) 6px 56px;
+  border-radius: 0;
 }
 
 .route-variants .route-row-title {
+  font-size: .75rem;
   font-weight: 500;
+  line-height: 16px;
 }
 
-/* The routes found, by kind of vehicle, as in the design's "Lines on Screen": a small heading
-   over each kind's lines, which stays at the top of the list while they scroll under it. */
+.route-variants .route-row-chevron {
+  font-size: 16px;
+}
+
+/* The routes found, by kind of vehicle, as in the design: a plain heading over each kind's lines
+   ("Tram · 3 lines"), which stays at the top of the list while they scroll under it. */
 .route-section + .route-section {
-  border-top: 1px solid var(--wl-outline-variant);
-}
-
-.route-section > * + * {
-  border-top: 1px solid var(--wl-outline-variant);
+  margin-top: var(--wl-gutter-sm);
 }
 
 .route-section-head {
   position: sticky;
   top: 0;
   z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: var(--wl-gutter-sm) 16px var(--wl-gutter-xs);
+  padding: var(--wl-gutter-sm) var(--wl-gutter-md) var(--wl-gutter-xs);
   background: var(--wl-surface);
   font-size: .75rem;
   font-weight: 600;
@@ -3249,23 +3393,15 @@ body.uploading {
   color: var(--wl-on-surface-variant);
 }
 
-.route-section-head .icon {
-  font-size: 15px;
-  vertical-align: middle;
-}
-
-/* the switches of the kinds of vehicle: one row of pills that scrolls sideways rather than wrap,
-   pressed in the tint of the action colour */
+/* the switches of the kinds of vehicle: pills of text, which wrap onto a second row when the
+   panel is narrow, pressed in the tint of the action colour */
 .mode-chips {
   display: flex;
-  flex-wrap: nowrap;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
   gap: 6px;
-  /* room for the focus ring, which the scrolling would otherwise cut off; the margin takes it back
-     so the pills line up with the filter above */
-  margin: calc(var(--wl-gutter-sm) - 4px) -4px -4px;
-  padding: 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  min-width: 0;
+  padding-top: 2px;
 }
 
 .mode-chip {
@@ -3311,40 +3447,6 @@ body.uploading {
 .mode-chip:focus-visible {
   outline: 2px solid var(--wl-primary);
   outline-offset: 2px;
-}
-
-/* an unsaved change: the row to open it, and the button to discard it at its end */
-.route-row-item {
-  display: flex;
-  align-items: stretch;
-  background: var(--wl-surface);
-}
-
-.route-row-item .route-row {
-  flex: 1 1 auto;
-  width: auto;
-  min-width: 0;
-}
-
-.route-row-action {
-  flex: none;
-  width: 44px;
-  border: 0;
-  background: var(--wl-surface);
-  color: var(--wl-on-surface-variant);
-  transition-property: background-color, color;
-  transition-duration: var(--wl-dur-state);
-  transition-timing-function: var(--wl-ease-state);
-}
-
-.route-row-action:hover {
-  background: var(--wl-error-container);
-  color: var(--wl-on-error-container);
-}
-
-.route-row-action:focus-visible {
-  outline: 2px solid var(--wl-primary);
-  outline-offset: -2px;
 }
 
 /* waiting for a click on the partner of a platform or stop position (see busStopsLayer.ts) */

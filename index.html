@@ -103,10 +103,16 @@
       <div id="menu">
 
         <div class="view" id="view-load">
-          <h5 class="title">
-            <span class="title-main">Open a route</span>
-            <span class="title-sub" id="load-title-sub" aria-live="polite">Bus, trolleybus, tram, subway or train (PTv2)</span>
-          </h5>
+          <!-- the heading, with how much the list shows under it, and a button that searches the view
+               again (see routeFinder.ts), shown once a search has run -->
+          <header class="title view-header-load">
+            <h5 class="view-header-load-text">
+              <span class="title-main">Open a route</span>
+              <span class="title-sub" id="load-title-sub" aria-live="polite">Bus, trolleybus, tram, subway or train (PTv2)</span>
+            </h5>
+            <button type="button" class="btn-round d-none" id="find-routes-reload" aria-label="Reload routes in view"
+              title="Reload routes in view"><span class="icon" data-icon="refresh" aria-hidden="true"></span></button>
+          </header>
           <!-- always 2px high, so that nothing moves when a relation is being opened -->
           <div class="view-progress" id="load-progress" role="progressbar" aria-label="Loading route data" aria-hidden="true">
             <div class="view-progress-bar"></div>
@@ -115,7 +121,7 @@
             <div class="body entry">
               <form class="entry-search" id="load-relation-form">
                 <div class="entry-field">
-                  <span class="icon entry-field-icon" data-icon="search" aria-hidden="true"></span>
+                  <span class="icon entry-field-icon" data-icon="tag" aria-hidden="true"></span>
                   <input type="text" class="form-control" id="relation-id-input" name="relation-id" inputmode="numeric"
                     placeholder="Relation ID" aria-label="Relation ID" required>
                 </div>
@@ -129,10 +135,23 @@
                       class="btn-label">Find in view</span></button>
                 </div>
                 <div class="entry-status d-none" id="find-routes-status"></div>
-                <input type="search" class="form-control mt-2 d-none" id="find-routes-filter"
-                  placeholder="Filter by number or name" aria-label="Filter the routes">
-                <!-- a switch for each kind of vehicle (see routeFinder.ts), shown with the filter -->
-                <div class="mode-chips d-none" id="find-routes-modes" role="group" aria-label="Transport modes"></div>
+                <!-- shown with the routes found: a switch for each kind of vehicle (see routeFinder.ts), and
+                     a button that opens the filter under them -->
+                <div class="find-routes-tools d-none" id="find-routes-tools">
+                  <div class="find-routes-bar">
+                    <div class="mode-chips" id="find-routes-modes" role="group" aria-label="Transport modes"></div>
+                    <button type="button" class="btn-round filter-toggle" id="find-routes-filter-toggle" aria-expanded="false"
+                      aria-controls="find-routes-filter-drawer" aria-label="Filter by number or name"
+                      title="Filter by number or name"><span class="icon" data-icon="filter_list" aria-hidden="true"></span></button>
+                  </div>
+                  <div class="filter-drawer" id="find-routes-filter-drawer" hidden>
+                    <div class="entry-field">
+                      <span class="icon entry-field-icon" data-icon="search" aria-hidden="true"></span>
+                      <input type="search" class="form-control" id="find-routes-filter"
+                        placeholder="Filter by number or name" aria-label="Filter the routes">
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -144,7 +163,7 @@
             <!-- the unsaved changes stay at the bottom, whatever the list above holds -->
             <div class="d-none entry-drafts" id="drafts">
               <div class="section-label">Unsaved changes</div>
-              <div class="route-list" id="drafts-list"></div>
+              <div class="draft-list" id="drafts-list"></div>
             </div>
           </div>
         </div>
