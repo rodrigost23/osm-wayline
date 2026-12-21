@@ -186,7 +186,7 @@ test("the Overpass query is sent as a form field", async () => {
     await engine.dispatch("query", { relationId: 1 })
     const request = requests.find((r): r is SentRequest & { body: string } => r.body !== null && r.body.startsWith("data="))
     assert.ok(request, "an Overpass query was sent")
-    assert.equal(new URLSearchParams(request.body).get("data"), "[out:json][timeout:60];rel(1);way(r);out ids bb qt;")
+    assert.equal(new URLSearchParams(request.body).get("data"), "[out:json][timeout:60];rel(1);way(r);out ids geom qt;")
     assert.ok(request.headers["Content-Type"]?.startsWith("application/x-www-form-urlencoded"))
 })
 

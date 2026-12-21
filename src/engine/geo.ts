@@ -1,5 +1,5 @@
 // Coordinates are [lat, lon] arrays in degrees unless a name says otherwise.
-import { DOWNLOAD_RELATION_GRID_SIZE } from "./config.ts"
+import { DOWNLOAD_CORRIDOR_SAMPLE_STEP, DOWNLOAD_RELATION_GRID_SIZE } from "./config.ts"
 
 export type LatLng = [lat: number, lon: number]
 
@@ -122,6 +122,60 @@ export const gridCells = (bb: Bbox, expand = 0): Cell[] => {
     const cells: Cell[] = []
     for (let x = minX - expand; x <= maxX + expand; x++) for (let y = minY - expand; y <= maxY + expand; y++) cells.push({ x, y })
     return cells
+}
+
+// The grid cells within `meters` of a line, in the order the line reaches them.
+// A way's bounding box would take the whole square around a long diagonal way;
+// this takes only a strip along it. The line is looked at every
+// DOWNLOAD_CORRIDOR_SAMPLE_STEP metres, and the earth is taken as flat around
+// each point looked at, which is close enough at the width of the strip.
+export const corridorCells = (points: LatLng[], meters: number): Cell[] => {
+    const cells = new Map<string, Cell>()
+    const metresPerDegreeLat = radians(EARTH_RADIUS)
+
+    const addAround = ([lat, lon]: LatLng): void => {
+        const metresPerDegreeLon = metresPerDegreeLat * Math.cos(radians(lat))
+        const minX = floorDiv(lon - meters / metresPerDegreeLon, DOWNLOAD_RELATION_GRID_SIZE)
+        const maxX = floorDiv(lon + meters / metresPerDegreeLon, DOWNLOAD_RELATION_GRID_SIZE)
+        const minY = floorDiv(lat - meters / metresPerDegreeLat, DOWNLOAD_RELATION_GRID_SIZE)
+        const maxY = floorDiv(lat + meters / metresPerDegreeLat, DOWNLOAD_RELATION_GRID_SIZE)
+        for (let x = minX; x <= maxX; x++)
+            for (let y = minY; y <= maxY; y++) {
+                // the point of the cell nearest to the one looked at
+                const nearLon = Math.min(Math.max(lon, x * DOWNLOAD_RELATION_GRID_SIZE), (x + 1) * DOWNLOAD_RELATION_GRID_SIZE)
+                const nearLat = Math.min(Math.max(lat, y * DOWNLOAD_RELATION_GRID_SIZE), (y + 1) * DOWNLOAD_RELATION_GRID_SIZE)
+                const dx = (nearLon - lon) * metresPerDegreeLon
+                const dy = (nearLat - lat) * metresPerDegreeLat
+                const cell = { x, y }
+                if (dx * dx + dy * dy <= meters * meters && !cells.has(cellKey(cell))) cells.set(cellKey(cell), cell)
+            }
+    }
+
+    let previous: LatLng | undefined
+    for (const point of points) {
+        if (previous === undefined) addAround(point)
+        else {
+            const [lat1, lon1] = previous
+            const [lat2, lon2] = point
+            const metresPerDegreeLon = metresPerDegreeLat * Math.cos(radians((lat1 + lat2) / 2))
+            const length = Math.hypot((lat2 - lat1) * metresPerDegreeLat, (lon2 - lon1) * metresPerDegreeLon)
+            const steps = Math.max(1, Math.ceil(length / DOWNLOAD_CORRIDOR_SAMPLE_STEP))
+            for (let step = 1; step <= steps; step++) {
+                const t = step / steps
+                addAround([lat1 + (lat2 - lat1) * t, lon1 + (lon2 - lon1) * t])
+            }
+        }
+        previous = point
+    }
+    return [...cells.values()]
+}
+
+// The cells in parts of at most `size`, in their order: the cells of a corridor
+// come in the order of the line, so each part is one stretch of it.
+export const chunkCells = (cells: Cell[], size: number): Cell[][] => {
+    const parts: Cell[][] = []
+    for (let start = 0; start < cells.length; start += size) parts.push(cells.slice(start, start + size))
+    return parts
 }
 
 export const bboxFromGridCells = (x: number, y: number, xMax = x, yMax = y): Bbox => ({

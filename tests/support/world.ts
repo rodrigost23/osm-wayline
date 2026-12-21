@@ -156,24 +156,15 @@ export const makeWorld = ({ nodes, nodeTags = {}, ways, relations }: WorldMap): 
         [...query.matchAll(new RegExp(`${statement.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\(([-\\d.,]+)\\)`, "g"))].map((m) => boxOf(m[1]))
 
     const overpass = (query: string): string => {
-        // the bounds of the relation's ways
-        const boundsId = query.match(/^\[out:json\]\[timeout:\d+\];rel\((\d+)\);way\(r\);out ids bb qt;$/)?.[1]
-        if (boundsId !== undefined) {
-            const elements = relationOf(boundsId)
+        // the points of the relation's ways
+        const linesId = query.match(/^\[out:json\]\[timeout:\d+\];rel\((\d+)\);way\(r\);out ids geom qt;$/)?.[1]
+        if (linesId !== undefined) {
+            const elements = relationOf(linesId)
                 .members.filter(([type]) => type === "way")
-                .map(([, ref]) => {
-                    const points = wayOf(ref).nodes.map((n) => nodeOf(n))
-                    return {
-                        type: "way",
-                        id: ref,
-                        bounds: {
-                            minlat: Math.min(...points.map((p) => p[0])),
-                            minlon: Math.min(...points.map((p) => p[1])),
-                            maxlat: Math.max(...points.map((p) => p[0])),
-                            maxlon: Math.max(...points.map((p) => p[1])),
-                        },
-                    }
-                })
+                .map(([, ref]) => ({ type: "way", id: ref, geometry: wayOf(ref).nodes.map((n) => {
+                    const [lat, lon] = nodeOf(n)
+                    return { lat, lon }
+                }) }))
             return JSON.stringify({ osm3s: { timestamp_osm_base: "2026-01-01T00:00:00Z" }, elements })
         }
 
@@ -232,7 +223,7 @@ export const makeWorld = ({ nodes, nodeTags = {}, ways, relations }: WorldMap): 
             return { type: "node", id: Number(id), lat, lon, tags }
         })
         const turningCircles = tagged.filter((n) => n.tags["highway"] === "turning_circle" && roadBoxes.some((box) => inBox([n.lat, n.lon], box)))
-        // a bus route's stops are asked for named or not, a tram or subway route's by name; every
+        // a bus or train route's stops are asked for named or not, a tram or subway route's by name; every
         // query asks only for platforms and stop positions, never for a station
         const isStopKind = (n: { tags: Tags }) => n.tags["public_transport"] === "platform" || n.tags["public_transport"] === "stop_position"
         const stops = tagged.filter((n) => isStopKind(n) && (n.tags["name"] || query.includes(`[public_transport=${n.tags["public_transport"]}](`)))

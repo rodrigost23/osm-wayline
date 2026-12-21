@@ -18,13 +18,13 @@
 import { DEFAULT_POSTPASS_API_INTERPRETER } from "./config.ts"
 import { HttpStatusError } from "./errors.ts"
 import { bboxContains, center } from "./geo.ts"
-import type { Bbox } from "./geo.ts"
+import type { Bbox, LatLng } from "./geo.ts"
 import type { Request } from "./net.ts"
 import { batches, gatherLimited } from "./openstreetmap.ts"
 import type { OpenStreetMap } from "./openstreetmap.ts"
 import { needsAllMemberWays, relationTags } from "./parentRelations.ts"
-import { Overpass, RAIL_TRACK, ROUTABLE_HIGHWAY, ROUTABLE_HIGHWAY_DESIGNATED, SUBWAY_TRACK, TRAM_TRACK, checkUrl, collectParents, isRoutable, isRoutableMember } from "./overpass.ts"
-import type { StopElement, WayElement } from "./overpass.ts"
+import { Overpass, RAIL_TRACK, ROUTABLE_HIGHWAY, ROUTABLE_HIGHWAY_DESIGNATED, SUBWAY_TRACK, TRAIN_TRACK, TRAM_TRACK, checkUrl, collectParents, isRoutable, isRoutableMember } from "./overpass.ts"
+import type { StopElement, WayElement, WayLine } from "./overpass.ts"
 import type { Parents } from "./relationBuilder.ts"
 import type { RouteType, Tags } from "./tags.ts"
 import { parseXml } from "./xml.ts"
@@ -154,9 +154,9 @@ export const ROUTES_LIMIT = 1000
 
 // The PTv2 route relations with a member way in the box: rows of { id, tags }.
 // Route relations have no geometry in the database either, so they are found
-// through the roads and the tram and metro tracks in the box, as the stop
+// through the roads and the tram, metro and railway tracks in the box, as the stop
 // areas are through their stops. The LIMIT is there for the same reason as above.
-const ROUTE_TRACK_SQL = `tags->>'railway' IN (${sqlList(new Set([...TRAM_TRACK, ...SUBWAY_TRACK]))})`
+const ROUTE_TRACK_SQL = `tags->>'railway' IN (${sqlList(new Set([...TRAM_TRACK, ...SUBWAY_TRACK, ...TRAIN_TRACK]))})`
 export const buildRoutesInBoxSql = (bb: Bbox): string =>
     "WITH w AS (SELECT osm_id FROM postpass_line" +
     ` WHERE osm_type='W' AND (tags ? 'highway' OR ${ROUTE_TRACK_SQL}) AND ${sqlArea([bb])}) ` +
@@ -208,7 +208,9 @@ const isStop = (element: { type: string; tags?: Tags }, routeType: RouteType): b
     const named = "name" in tags
     const labelled = named || "ref" in tags
 
-    if (routeType === "bus") return publicTransport === "platform" || (isNode && publicTransport === "stop_position")
+    // a bus or train route's stops are loaded named or not; the element filters
+    // of overpass.ts leave out those of other kinds of transport
+    if (routeType === "bus" || routeType === "train") return publicTransport === "platform" || (isNode && publicTransport === "stop_position")
     if (routeType === "tram") {
         if (publicTransport === "platform") return (tags["railway"] === "platform" && labelled) || ("tram" in tags && named)
         return isNode && publicTransport === "stop_position" && tags["railway"] === "tram_stop" && named
@@ -257,25 +259,20 @@ export class Postpass extends Overpass {
         return data.result
     }
 
-    override async _queryRelationWayBounds(relationId: number | string): Promise<{ type: string; id: number; bounds: Bbox }[]> {
+    override async _queryRelationWayLines(relationId: number | string): Promise<WayLine[]> {
         // No index needed for this: the relation's own ways come from the OSM API.
         const elements = (await this.osm.getRelationFull(relationId)) ?? []
-        const nodes = new Map(elements.filter((e) => e.type === "node").map((e) => [e.id, e]))
-        const result: { type: string; id: number; bounds: Bbox }[] = []
+        const nodes = new Map<number, { lat: number; lon: number }>()
+        for (const e of elements) if (e.type === "node") nodes.set(e.id, e)
+        const result: WayLine[] = []
         for (const way of elements) {
             if (way.type !== "way") continue
-            const wayNodes = (way.nodes ?? []).map((n: number) => nodes.get(n)).filter(Boolean)
-            if (wayNodes.length === 0) continue
-            result.push({
-                type: "way",
-                id: way.id,
-                bounds: {
-                    minlat: Math.min(...wayNodes.map((n: { lat: number }) => n.lat)),
-                    minlon: Math.min(...wayNodes.map((n: { lon: number }) => n.lon)),
-                    maxlat: Math.max(...wayNodes.map((n: { lat: number }) => n.lat)),
-                    maxlon: Math.max(...wayNodes.map((n: { lon: number }) => n.lon)),
-                },
-            })
+            const points: LatLng[] = []
+            for (const id of way.nodes ?? []) {
+                const node = nodes.get(id)
+                if (node) points.push([node.lat, node.lon])
+            }
+            if (points.length > 0) result.push({ id: way.id, points })
         }
         return result
     }

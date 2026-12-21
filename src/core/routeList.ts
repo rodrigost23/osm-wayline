@@ -87,6 +87,7 @@ export const ROUTE_MODES: readonly RouteMode[] = [
     { key: "trolleybus", label: "Trolleybus", icon: "trolleybus" },
     { key: "tram", label: "Tram", icon: "tram" },
     { key: "subway", label: "Subway", icon: "directions_subway" },
+    { key: "train", label: "Train", icon: "directions_railway" },
 ]
 
 // Where a line whose vehicle is none of ROUTE_MODES goes, after all of them.
@@ -157,7 +158,7 @@ const count = (n: number, one: string, many: string): string => `${n} ${n === 1 
 export const describeFound = (groups: RouteGroup[], shown: RouteGroup[], truncated: boolean): string => {
     const routesIn = (list: RouteGroup[]) => list.reduce((sum, group) => sum + group.routes.length, 0)
     const total = routesIn(groups)
-    if (total === 0) return "No bus, trolleybus, tram or subway routes (PTv2) here."
+    if (total === 0) return "No bus, trolleybus, tram, subway or train routes (PTv2) here."
 
     const all = `${count(total, "route", "routes")} on ${count(groups.length, "line", "lines")}`
     const more = truncated ? " There are more: zoom in to see them all." : ""

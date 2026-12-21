@@ -118,7 +118,7 @@ test("what was found is said in a line", () => {
     assert.equal(describeFound(groups, groups, false), "6 routes on 5 lines.")
     assert.equal(describeFound(groups, filterGroups(groups, "metro"), false), "2 of 6 routes on 5 lines.")
     assert.equal(describeFound(groups, groups, true), "6 routes on 5 lines. There are more: zoom in to see them all.")
-    assert.equal(describeFound([], [], false), "No bus, trolleybus, tram or subway routes (PTv2) here.")
+    assert.equal(describeFound([], [], false), "No bus, trolleybus, tram, subway or train routes (PTv2) here.")
 
     const one = groupRoutes({ routes: [route(1)], masters: [] })
     assert.equal(describeFound(one, one, false), "1 route on 1 line.")
@@ -141,7 +141,7 @@ const MIXED = {
 const ALL_MODES = new Set(ROUTE_MODES.map((mode) => mode.key))
 const refsOf = (groups: { ref: string }[]) => groups.map((g) => g.ref)
 
-test("the kinds of vehicle are bus, trolleybus, tram and subway, in that order", () => {
+test("the kinds of vehicle are bus, trolleybus, tram, subway and train, in that order", () => {
     assert.deepEqual(
         ROUTE_MODES.map((mode) => [mode.key, mode.label, mode.icon]),
         [
@@ -149,6 +149,7 @@ test("the kinds of vehicle are bus, trolleybus, tram and subway, in that order",
             ["trolleybus", "Trolleybus", "trolleybus"],
             ["tram", "Tram", "tram"],
             ["subway", "Subway", "directions_subway"],
+            ["train", "Train", "directions_railway"],
         ],
     )
 })

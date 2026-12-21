@@ -400,7 +400,7 @@ export const createEngine = ({
 
         const tags = relation.tags ?? {}
         const routeType = getRouteType(tags)
-        if (routeType === null) throw new ApiError(400, "Relation must be a PTv2 bus/trolleybus/tram/subway route")
+        if (routeType === null) throw new ApiError(400, "Relation must be a PTv2 bus/trolleybus/tram/subway/train route")
 
         // the relation's own stops and platforms, read from OpenStreetMap; the
         // ways read for it are kept, for waysNotLoaded

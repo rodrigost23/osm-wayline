@@ -97,7 +97,8 @@ The editor and its engine follow these lines:
   turning circles driven out and back, U-turns where the relation or the user says the route
   doubles back, roundtrips that start at one stop and end at another, tram routes that run
   over light rail track, and subway routes on subway and light rail track, with their stop positions
-  tagged `subway=yes` or `railway=stop`.
+  tagged `subway=yes` or `railway=stop`, and train routes on railway and narrow gauge track, with
+  their stops loaded named or not, as a bus route's are.
 - **Stops as they are mapped.** For a bus route, stops and platforms are loaded with or without a name, and whatever
   their `highway` tag is. Those tagged only for another kind of transport, such as ferries, are not.
 - **Help while editing.** Routes can be [found on the map](docs/ENGINE.md#finding-routes-in-view),

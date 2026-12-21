@@ -87,7 +87,7 @@ const draw = () => {
     const stops = session.stops
     const shown = stops && surroundings ? visibleStops(stops, isNearRoute).map(withRings(stops)).map(withRouteRefs(stops)).map(withPair(stops)) : []
 
-    // the pins show the vehicle of the route: route=bus, trolleybus, tram or subway
+    // the pins show the vehicle of the route: route=bus, trolleybus, tram, subway or train
     showStops(shown, stopKindOf(session.tags))
 }
 

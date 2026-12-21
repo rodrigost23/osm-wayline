@@ -24,6 +24,24 @@ export const DOWNLOAD_RELATION_WAY_BB_EXPAND = 250 // meters
 export const DOWNLOAD_RELATION_GRID_SIZE = 0.01 // degrees
 export const DOWNLOAD_RELATION_GRID_CELL_EXPAND = 0.001 // degrees
 
+// How often along a way the cells around it are looked for, in metres: well under
+// the distance around the way that is downloaded, so that a cell the corridor only
+// clips between two points looked at is still found.
+export const DOWNLOAD_CORRIDOR_SAMPLE_STEP = 100
+
+// The most cells one download asks for. A longer route is downloaded in parts of
+// this many cells, one after the other, each a query an Overpass server can take:
+// about a hundred kilometres of corridor along a road or a track.
+export const DOWNLOAD_MAX_CELLS = 256
+
+// What Overpass is told a download may need, in MiB: this much for each cell,
+// and no less and no more than the bounds below. A busy server turns away a query
+// that asks for its default of 512 MiB, while a cell dense with roads and stops
+// takes a few tens of MiB to work through.
+export const DOWNLOAD_MIB_PER_CELL = 32
+export const DOWNLOAD_MIN_MIB = 128
+export const DOWNLOAD_MAX_MIB = 512
+
 // The widest and the tallest box that is searched for routes (see routesInBox.ts).
 // About what a full screen shows at zoom 14; in a city that is several hundred routes.
 export const ROUTES_IN_BOX_MAX_SIDE = 0.2 // degrees

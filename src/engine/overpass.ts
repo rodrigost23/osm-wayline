@@ -1,9 +1,19 @@
 // Downloading the map around a route from Overpass, and turning it into the
 // ways (cut at intersections) and stop collections the editor works with.
-import { DEFAULT_OVERPASS_API_INTERPRETER, DOWNLOAD_RELATION_GRID_CELL_EXPAND, DOWNLOAD_RELATION_WAY_BB_EXPAND, randomHex } from "./config.ts"
+import {
+    DEFAULT_OVERPASS_API_INTERPRETER,
+    DOWNLOAD_MAX_CELLS,
+    DOWNLOAD_MAX_MIB,
+    DOWNLOAD_MIB_PER_CELL,
+    DOWNLOAD_MIN_MIB,
+    DOWNLOAD_RELATION_GRID_CELL_EXPAND,
+    DOWNLOAD_RELATION_GRID_SIZE,
+    DOWNLOAD_RELATION_WAY_BB_EXPAND,
+    randomHex,
+} from "./config.ts"
 import { baseWayId, elementId } from "./elementId.ts"
 import { ApiError, HttpStatusError, NetworkError, assert } from "./errors.ts"
-import { bboxContains, bboxFromGridCells, bboxString, cellKey, extendBboxDegrees, extendBboxMeters, gridCells, isLine, lengthAndMidpoint } from "./geo.ts"
+import { bboxContains, bboxFromGridCells, bboxString, cellKey, chunkCells, corridorCells, extendBboxDegrees, gridCells, isLine, lengthAndMidpoint } from "./geo.ts"
 import type { Bbox, Cell, LatLng } from "./geo.ts"
 import type { MemberStop } from "./memberStops.ts"
 import type { Request } from "./net.ts"
@@ -28,6 +38,9 @@ type Tagged = { type: string; id: number; tags: Tags; stopArea?: number }
 export type WayElement = Tagged & { nodes: number[] }
 export type NodeElement = { type: string; id: number; lat: number; lon: number }
 type Point = { lat: number; lon: number }
+
+// A way of the relation and its points, which decide what is downloaded around it.
+export type WayLine = { id: number; points: LatLng[] }
 export type StopElement = MemberStop & { center?: Point; bounds?: Bbox }
 export type RelationElement = Tagged & { members: OsmMember[] }
 
@@ -91,7 +104,7 @@ const splitByCount = <E extends { type: string }>(elements: E[]): E[][] => {
     return result
 }
 
-const buildBbQuery = (relationId: number | string, timeout: number): string => `[out:json][timeout:${timeout}];rel(${relationId});way(r);out ids bb qt;`
+const buildWayLinesQuery = (relationId: number | string, timeout: number): string => `[out:json][timeout:${timeout}];rel(${relationId});way(r);out ids geom qt;`
 
 // A platform that can be a way or an area comes with its outline (geom, which
 // replaces center): a platform is measured to by its nearest point, and the
@@ -129,8 +142,24 @@ export const TRAM_TRACK = ["tram", "light_rail"]
 // (https://wiki.openstreetmap.org/wiki/Metro_Mapping).
 export const SUBWAY_TRACK = ["subway", "light_rail"]
 
+// The railway values of the track a train route can run on: standard and narrow
+// gauge railway (https://wiki.openstreetmap.org/wiki/Tag:route=train).
+export const TRAIN_TRACK = ["rail", "narrow_gauge"]
+
 // The track a route of a kind that runs on rails can use, by its kind.
-export const RAIL_TRACK: Record<RailRouteType, string[]> = { tram: TRAM_TRACK, subway: SUBWAY_TRACK }
+export const RAIL_TRACK: Record<RailRouteType, string[]> = { tram: TRAM_TRACK, subway: SUBWAY_TRACK, train: TRAIN_TRACK }
+
+// What a download of these boxes tells Overpass it may need, in bytes: so much
+// for each grid cell in them, within DOWNLOAD_MIN_MIB and DOWNLOAD_MAX_MIB. Asking
+// for what the download plausibly needs, and not the server's default, gets it
+// past a busy server's check of what it has left.
+export const downloadMaxsize = (cellBbs: Bbox[]): number => {
+    const cellsAcross = (from: number, to: number): number => Math.max(1, Math.round((to - from) / DOWNLOAD_RELATION_GRID_SIZE))
+    let cells = 0
+    for (const bb of cellBbs) cells += cellsAcross(bb.minlon, bb.maxlon) * cellsAcross(bb.minlat, bb.maxlat)
+    const mib = Math.min(DOWNLOAD_MAX_MIB, Math.max(DOWNLOAD_MIN_MIB, DOWNLOAD_MIB_PER_CELL * cells))
+    return mib * 1024 * 1024
+}
 
 // Parts, each ended by a count: ways, their nodes, turning circles, stops and
 // platforms, stop areas, stop area platforms, stop area stop positions. For a
@@ -165,7 +194,7 @@ export const buildQuery = (cellBbs: Bbox[], cellBbsExpanded: Bbox[], timeout: nu
             "out tags geom qt;" +
             `nwr[tram][public_transport=platform][name](${bb});` +
             "out tags geom qt;"
-    } else {
+    } else if (routeType === "subway") {
         // A metro stop position is tagged subway=yes, and sometimes also
         // railway=stop, the train tag for where the cab stops
         // (https://wiki.openstreetmap.org/wiki/Key:subway,
@@ -183,10 +212,21 @@ export const buildQuery = (cellBbs: Bbox[], cellBbsExpanded: Bbox[], timeout: nu
             "out tags geom qt;" +
             `nwr[subway][public_transport=platform][name](${bb});` +
             "out tags geom qt;"
+    } else {
+        // A train's stops as a bus route's: named or not, as the wiki gives a
+        // railway=stop no name of its own
+        // (https://wiki.openstreetmap.org/wiki/Railway_stations). Those of
+        // other kinds of transport are left out on their tags, by isTrainElement().
+        waysFilter = (bb) => `way[railway~"^(${TRAIN_TRACK.join("|")})$"](${bb});`
+        stopsFilter = (bb) =>
+            `nwr[public_transport=platform](${bb});` +
+            "out tags geom qt;" +
+            `node[public_transport=stop_position](${bb});` +
+            "out tags center qt;"
     }
 
     return (
-        `[out:json][timeout:${timeout}];` +
+        `[out:json][timeout:${timeout}][maxsize:${downloadMaxsize(cellBbs)}];` +
         `(${each(cellBbs, waysFilter)});` +
         "out body qt;" +
         "out count;" +
@@ -300,7 +340,7 @@ export const isRoutableMember = (tags: Tags, routeType: RouteType): boolean => {
 // Of oneway values, yes is 1 and -1 is -1. no, alternating and reversible (the
 // direction changes during the day), and any other value, are both ways. A
 // roundabout is one-way unless tagged otherwise.
-const ONEWAY_KEYS: Record<RouteType, string[]> = { bus: ["oneway:bus", "oneway:psv", "oneway"], tram: ["oneway:tram", "oneway"], subway: ["oneway"] }
+const ONEWAY_KEYS: Record<RouteType, string[]> = { bus: ["oneway:bus", "oneway:psv", "oneway"], tram: ["oneway:tram", "oneway"], subway: ["oneway"], train: ["oneway"] }
 const ONEWAY_VALUES: Record<string, number> = { yes: 1, "-1": -1 }
 const PREFERRED_DIRECTIONS: Record<string, number> = { forward: 1, backward: -1 }
 export const onewayOf = (tags: Tags, routeType: RouteType = "bus"): number => {
@@ -330,6 +370,15 @@ const isTramElement = (tags: Tags): boolean => tags["tram"] === "yes" || ("railw
 // railway one not tagged for trains or trams. A railway=stop of a train
 // station on the same box is left out by its train=yes.
 const isSubwayElement = (tags: Tags): boolean => tags["subway"] === "yes" || ("railway" in tags && tags["train"] !== "yes" && tags["tram"] !== "yes")
+
+// A stop or platform that a train route can use: tagged for trains, or a railway
+// one not tagged for subways, trams or light rail. A bus stop has no railway
+// tag, and is left out.
+const isTrainElement = (tags: Tags): boolean =>
+    tags["train"] === "yes" || ("railway" in tags && tags["subway"] !== "yes" && tags["tram"] !== "yes" && tags["light_rail"] !== "yes")
+
+// Whether a stop or platform is one a route of the given kind can use.
+const ELEMENT_FILTERS: Record<RouteType, (tags: Tags) => boolean> = { bus: isBusElement, tram: isTramElement, subway: isSubwayElement, train: isTrainElement }
 
 // Gives the stop areas' tags (such as the name) to their members with the
 // given role. Changes the elements.
@@ -586,10 +635,11 @@ export class Overpass {
     // The two methods below are the data source: postpass.ts overrides them.
 
     // The relation's member ways, as objects with "id" and "bounds".
-    async _queryRelationWayBounds(relationId: number | string): Promise<{ id: number; bounds: Bbox }[]> {
+    async _queryRelationWayLines(relationId: number | string): Promise<WayLine[]> {
         const timeout = 60
-        const data = await this._post(buildBbQuery(relationId, timeout), timeout * 2)
-        return data.elements
+        const data: { elements: { id: number; geometry?: (Point | null)[] }[] } = await this._post(buildWayLinesQuery(relationId, timeout), timeout * 2)
+        // a node that is gone leaves a null in the geometry
+        return data.elements.map((way) => ({ id: way.id, points: (way.geometry ?? []).filter((p): p is Point => p !== null).map((p): LatLng => [p.lat, p.lon]) }))
     }
 
     // Everything in the given boxes, as the element lists of buildQuery().
@@ -612,13 +662,27 @@ export class Overpass {
 
         const allBbs: Bbox[] = []
 
+        // More cells than one query can take are downloaded in parts, one after
+        // the other, and their lists joined as the downloads of the history are.
         const download = async (cells: Cell[]): Promise<any[][]> => {
-            const [cellBbs, cellBbsExpanded] = optimizeCellsAndGetBbs(cells)
-            allBbs.push(...cellBbs)
+            let joined: any[][] | null = null
+            for (const part of chunkCells(cells, DOWNLOAD_MAX_CELLS)) {
+                const [cellBbs, cellBbsExpanded] = optimizeCellsAndGetBbs(part)
+                allBbs.push(...cellBbs)
 
-            this.log(`[${this.name.toUpperCase()}] Downloading ${cellBbs.length} cells for relation ${relationId}`)
+                this.log(`[${this.name.toUpperCase()}] Downloading ${part.length} cells in ${cellBbs.length} boxes for relation ${relationId}`)
 
-            return this._downloadCells(downloadHistory.session, cellBbs, cellBbsExpanded, routeType, memberWays)
+                const elements = await this._downloadCells(downloadHistory.session, cellBbs, cellBbsExpanded, routeType, memberWays)
+                if (joined === null) joined = elements.map((list) => [...list])
+                else
+                    for (const [i, list] of elements.entries()) {
+                        const all = joined[i]
+                        if (!all) throw new Error(`The download of the cells has no list ${i} of the query`)
+                        all.push(...list)
+                    }
+            }
+            if (joined === null) throw new Error("No grid cells to download")
+            return joined
         }
 
         // copies: the downloaded lists stay in the cache
@@ -675,13 +739,14 @@ export class Overpass {
         let cells: Cell[]
 
         if (downloadTargets === null) {
-            const elements = await this._queryRelationWayBounds(relationId)
+            const elements = await this._queryRelationWayLines(relationId)
             if (elements.length === 0) throw new ApiError(400, "Relation is empty, which is not supported")
 
             relationWayMembers = new Set(elements.map((e) => e.id))
+            // the cells along each way, not the square around it, in the order of
+            // the relation's ways: a long route is then downloaded a stretch at a time
             const union = new Map<string, Cell>()
-            for (const way of elements)
-                for (const cell of gridCells(extendBboxMeters(way.bounds, DOWNLOAD_RELATION_WAY_BB_EXPAND))) union.set(cellKey(cell), cell)
+            for (const way of elements) for (const cell of corridorCells(way.points, DOWNLOAD_RELATION_WAY_BB_EXPAND)) union.set(cellKey(cell), cell)
             cells = [...union.values()]
         } else {
             // more map for a loaded relation: the page keeps which ways are members
@@ -755,12 +820,10 @@ export class Overpass {
         // itself, unless it has no name of its own (those are only downloaded
         // for a bus route). Then it keeps the name its stop area gave it.
         const inStopArea = new Set([...stopAreaPlatformElements, ...stopAreaStopPositionElements].map(typedId))
-        const ownStopElements = routeType === "bus" ? stopElements.filter((e) => "name" in e.tags || !inStopArea.has(typedId(e))) : stopElements
+        const ownStopElements = routeType === "bus" || routeType === "train" ? stopElements.filter((e) => "name" in e.tags || !inStopArea.has(typedId(e))) : stopElements
         const downloaded = preprocessElements([...stopAreaPlatformElements, ...stopAreaStopPositionElements, ...ownStopElements])
-        let elementsEx = downloaded
-        if (routeType === "bus") elementsEx = elementsEx.filter((e) => isBusElement(e.tags))
-        else if (routeType === "tram") elementsEx = elementsEx.filter((e) => isTramElement(e.tags))
-        else elementsEx = elementsEx.filter((e) => isSubwayElement(e.tags))
+        const isModeElement = ELEMENT_FILTERS[routeType]
+        let elementsEx = downloaded.filter((e) => isModeElement(e.tags))
 
         // The relation's own stops and platforms are shown whatever the
         // filters say. One that was downloaded keeps the tags it got from its

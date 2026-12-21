@@ -215,7 +215,7 @@ test("Postpass finds the routes through their ways, then their masters", async (
 test("the Postpass queries", () => {
     assert.equal(
         buildRoutesInBoxSql(WEST),
-        "WITH w AS (SELECT osm_id FROM postpass_line WHERE osm_type='W' AND (tags ? 'highway' OR tags->>'railway' IN ('light_rail','subway','tram'))" +
+        "WITH w AS (SELECT osm_id FROM postpass_line WHERE osm_type='W' AND (tags ? 'highway' OR tags->>'railway' IN ('light_rail','narrow_gauge','rail','subway','tram'))" +
             " AND (ST_Intersects(geom,ST_MakeEnvelope(-122.3500000,47.5900000,-122.3200000,47.6100000,4326)))) " +
             "SELECT id, tags FROM planet_osm_rels WHERE planet_osm_member_ids(members,'W'::character(1)) && (SELECT array_agg(osm_id) FROM w)" +
             " AND tags @> '{\"public_transport:version\":\"2\"}' AND tags->>'type' IN ('route','disused:route','was:route') LIMIT 1000",
