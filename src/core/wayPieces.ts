@@ -18,6 +18,7 @@ export type WayPiece = {
     latLngs: Line
     connectedTo: string[]
     midpoint: LatLng
+    name?: string
     oneway?: number
     roundabout?: boolean
     length?: number

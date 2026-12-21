@@ -178,12 +178,18 @@
           <div class="view-tabs" role="tablist" aria-label="Route sections">
             <button type="button" class="view-tab" role="tab" id="edit-tab-stops" aria-controls="edit-panel-stops"
               aria-selected="true">Stops<span class="view-tab-count view-tab-count-high d-none" id="edit-tab-stops-errors" role="img"></span></button>
+            <button type="button" class="view-tab" role="tab" id="edit-tab-ways" aria-controls="edit-panel-ways"
+              aria-selected="false" tabindex="-1">Ways<span class="view-tab-count d-none" id="edit-tab-ways-count" role="img"></span></button>
             <button type="button" class="view-tab" role="tab" id="edit-tab-tags" aria-controls="edit-panel-tags"
               aria-selected="false" tabindex="-1">Tags</button>
           </div>
           <div class="body view-scroll pt-0">
             <div id="edit-panel-stops" role="tabpanel" aria-labelledby="edit-tab-stops">
               <div id="route-summary"></div>
+            </div>
+
+            <div id="edit-panel-ways" role="tabpanel" aria-labelledby="edit-tab-ways" class="d-none">
+              <div id="edit-ways"></div>
             </div>
 
             <div id="edit-panel-tags" role="tabpanel" aria-labelledby="edit-tab-tags" class="d-none">

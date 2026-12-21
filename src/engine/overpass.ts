@@ -38,8 +38,9 @@ type WayPiece = Omit<WayElement, "id"> & { id: string; turnInPlaceStart: boolean
 // editing session they were downloaded in.
 export type DownloadHistory = { session: string; history: Cell[][] }
 
-// A downloaded way: a route way, whether it is a member, and its midpoint.
-export type DownloadedWay = RouteWay & { member: boolean; midpoint: LatLng }
+// A downloaded way: a route way, whether it is a member, its midpoint, and the
+// name it has on the map, if any.
+export type DownloadedWay = RouteWay & { member: boolean; midpoint: LatLng; name?: string }
 
 // What queryRelation gives.
 export type RelationData = {
@@ -746,6 +747,7 @@ export class Overpass {
                 turn_in_place_end: piece.turnInPlaceEnd,
                 length: length,
                 midpoint: midpoint,
+                ...(piece.tags["name"] ? { name: piece.tags["name"] } : {}),
             })
         }
 

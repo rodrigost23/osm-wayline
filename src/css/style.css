@@ -455,6 +455,146 @@
   color: var(--wl-on-error-container);
 }
 
+/* a number that only counts, as of the ways without a gap */
+.view-tab-count-neutral {
+  background: var(--wl-primary-soft);
+  color: var(--wl-primary);
+}
+
+/* THE WAYS TAB: a row for each way in the order driven, and a red one where the route has a gap */
+.way-list-head,
+.way-list-unused {
+  border-bottom: 1px solid var(--wl-outline-variant);
+}
+
+.way-row,
+.way-gap {
+  display: flex;
+  align-items: center;
+  gap: var(--wl-gutter-sm);
+  padding: var(--wl-gutter-sm) 16px;
+  border-bottom: 1px solid var(--wl-outline-variant);
+}
+
+.way-row {
+  cursor: pointer;
+}
+
+.way-row:focus-visible {
+  outline: 2px solid var(--wl-primary);
+  outline-offset: -2px;
+}
+
+.way-row:hover {
+  background: var(--wl-surface-low);
+}
+
+.way-row-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.way-row-id,
+.way-row-detail,
+.way-gap-detail {
+  display: block;
+  font-size: .75rem;
+  line-height: 16px;
+}
+
+/* a row keeps its height; what a gap says is shown in full */
+.way-row-id,
+.way-row-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.way-row-id {
+  font-family: var(--wl-font-code);
+}
+
+.way-row-detail {
+  color: var(--wl-on-surface-variant);
+}
+
+.way-row-end {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--bs-border-radius-pill);
+  color: #fff;
+  font-size: .75rem;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+/* the colours of the start and end pins on the map */
+.way-row-start {
+  background: #17693f;
+}
+
+.way-row-finish {
+  background: #b91c1c;
+}
+
+.way-row-remove {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 28px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font-size: .75rem;
+  font-weight: 600;
+  padding: 0 8px;
+  color: var(--wl-error);
+}
+
+.way-row-remove:hover:not(:disabled) {
+  background: var(--wl-error-container);
+}
+
+.way-row-remove:disabled {
+  opacity: .5;
+}
+
+.way-gap {
+  background: color-mix(in srgb, var(--wl-error-container) 70%, transparent);
+  color: var(--wl-on-error-container);
+}
+
+.way-gap-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .75rem;
+  font-weight: 600;
+}
+
+.way-gap-show {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--wl-error) 30%, transparent);
+  border-radius: 4px;
+  background: var(--wl-surface);
+  color: var(--wl-error);
+  font-size: .75rem;
+  font-weight: 600;
+}
+
+.way-row-remove:focus-visible,
+.way-gap-show:focus-visible {
+  outline: 2px solid var(--wl-primary);
+  outline-offset: 1px;
+}
+
 /* the buttons that finish, under what scrolls */
 .view-footer {
   flex: none;

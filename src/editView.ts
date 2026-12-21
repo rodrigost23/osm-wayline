@@ -42,6 +42,7 @@ import { focusMemberRow, revealNextStop } from "./submitView.ts"
 import { createElementFromHTML } from "./utils.ts"
 import { currentView, switchView, takeSubmitWish } from "./views.ts"
 import { byId } from "./elements.ts"
+import { revealGapRow } from "./waysList.ts"
 
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const editBackBtn = document.querySelector("#view-edit .btn-back") as HTMLButtonElement
@@ -177,7 +178,7 @@ const processDataAge = (data: QueryResult) => {
 
 // --- the tabs ---
 
-// The stops and the tags are two tabs of the view. The warnings of the route
+// The stops, the ways and the tags are the tabs of the view. The warnings of the route
 // are at the top of the stops, which they are mostly about.
 const tabs = [...document.querySelectorAll<HTMLElement>("#view-edit .view-tab")]
 
@@ -353,6 +354,9 @@ const processRouteWarnings = (data: RouteWarnings) => {
                 const ends = warning.ends ?? []
                 if (ends.length > 0) showAllOnMap(ends, 18)
                 else if (warning.at) showOnMap(warning.at, 19)
+                // and its row among the ways
+                selectTab(byId("edit-tab-ways", HTMLElement))
+                revealGapRow(warning.extra)
             }
 
             editWarnings.appendChild(child)
