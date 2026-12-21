@@ -556,11 +556,55 @@ export type ChangeSummary = {
         // the members both have are in another order
         reordered: boolean
     }
-    // the ways cut: those that keep their id with fewer nodes, and the new ways made of the rest
-    // (modified: the ids of the first kind)
-    ways: { modified: string[]; created: number }
+    // the ways cut
+    splits: SplitWay[]
     // other relations that hold a way that is cut, and are changed to hold its pieces
-    relationsUpdated: number
+    relations: UpdatedRelation[]
+}
+
+// A way that is cut. The first piece keeps the way's id, the others are new ways (negative ids).
+export type SplitWay = {
+    wayId: string
+    name: string
+    // how many nodes the way had
+    nodes: number
+    // held: the ids of the editor's pieces that the piece joins, in order along the way
+    pieces: { id: string; nodes: number; onRoute: boolean; held: string[] }[]
+}
+
+// Another relation changed for the split ways. changes: for each of its ways that was cut, the
+// pieces it has in its place, and the role the way had. allPieces: it got every piece of each.
+export type UpdatedRelation = {
+    id: string
+    kind: string
+    name: string
+    allPieces: boolean
+    changes: { wayId: string; pieces: string[]; role: string }[]
+}
+
+const relationKindName = (tags: Tags): string => {
+    const type = tags["type"] ?? ""
+    if (type === "restriction" || type.startsWith("restriction:")) return "turn restriction"
+    if (type === "public_transport") return "stop area"
+    return type.replace(/([a-z])([A-Z])/g, "$1 $2").replaceAll("_", " ").toLowerCase() || "relation"
+}
+
+const summarizeRelation = (before: XmlParent, after: XmlParent, pieceIds: Map<number, string[]>): UpdatedRelation => {
+    const tags = relationTags(after)
+    let allPieces = true
+    const changes: UpdatedRelation["changes"] = []
+    for (const [wayId, ids] of pieceIds) {
+        const had = before.member.find((member) => member["@type"] === "way" && Number(member["@ref"]) === wayId)
+        if (!had) continue
+        const held = new Set(after.member.filter((member) => member["@type"] === "way").map((member) => String(member["@ref"])))
+        const pieces = ids.filter((id) => held.has(id))
+        // it keeps the piece with the way's id alone: this way is not changed in it
+        if (pieces.length === 1 && pieces[0] === String(wayId)) continue
+        if (pieces.length < ids.length) allPieces = false
+        changes.push({ wayId: String(wayId), pieces, role: had["@role"] })
+    }
+    const name = tags["name"] || tags["ref"] || (tags["restriction"] ?? "").replaceAll("_", " ")
+    return { id: String(after["@id"]), kind: relationKindName(tags), name, allPieces, changes }
 }
 
 const memberKey = (member: { type: string; ref: string }): string => `${member.type}/${member.ref}`
@@ -592,8 +636,10 @@ export const memberKind = (tags: Record<string, string>): string => {
 // The changes with the name and the kind of each member, as OpenStreetMap has it now: a member taken
 // off the route may not be loaded, so its tags are read from the API.
 const nameMembers = async (osm: OpenStreetMap, members: ChangeSummary["members"]): Promise<ChangeSummary["members"]> => {
-    if (members.changes.length === 0) return members
-    const places = await fetchMemberPlaces(osm, [...new Set(members.changes.map(memberKey))])
+    // a way made by the cut is not on OpenStreetMap yet
+    const keys = members.changes.filter((change) => !change.ref.startsWith("-")).map(memberKey)
+    if (keys.length === 0) return members
+    const places = await fetchMemberPlaces(osm, [...new Set(keys)])
     const changes = members.changes.map((change): MemberChange => {
         const place = places.get(memberKey(change))
         if (!place) return change
@@ -747,6 +793,8 @@ export const buildOsmChangeWithSummary = async (
         },
     }
 
+    const splits: SplitWay[] = []
+    const relations: UpdatedRelation[] = []
     if (splitWays.size > 0) {
         // sorted: it decides the order of the result
         const splitWayIds = [...splitWays].sort((a, b) => a - b)
@@ -773,6 +821,21 @@ export const buildOsmChangeWithSummary = async (
             if (current.length !== downloaded.length || current.some((nodeId, i) => nodeId !== downloaded[i]))
                 throw new ApiError(409, `Conflict: Way ${wayId} was modified on OpenStreetMap after it was downloaded.`, ERROR_WAY_CONFLICT, { type: "way", id: wayId })
 
+            const onRoute = new Set(route.members.filter((member) => member.type === "way").map((member) => String(member.id)))
+            splits.push({
+                wayId: String(wayId),
+                name: relationTags(wayData as unknown as XmlRelation)["name"] ?? "",
+                nodes: current.length,
+                pieces: [...numbered]
+                    .sort((a, b) => a[0] - b[0])
+                    .map(([, pieceId]) => ({
+                        id: String(uniqueIds.get(pieceId)),
+                        nodes: pieceOfWay(pieceId).nodes.length,
+                        onRoute: onRoute.has(pieceId),
+                        held: [...pieceOf].filter(([, holder]) => holder === pieceId).map(([editorId]) => editorId),
+                    })),
+            })
+
             for (const [extraNum, pieceId] of numbered) {
                 const piece = pieceOfWay(pieceId)
                 const newData = { ...wayData, nd: piece.nodes.map((nodeId) => ({ "@ref": nodeId })) }
@@ -789,7 +852,8 @@ export const buildOsmChangeWithSummary = async (
         }
 
         // the other relations these ways are members of
-        const parents = structuredClone(await parentsPromise)
+        const parentsNow = await parentsPromise
+        const parents = structuredClone(parentsNow)
         const updated = updateRelationsAfterSplit(relationId, splitWayIds, parents, piecesByWay, pieces, uniqueIds, nativeIds)
         const [firstProblem] = updated.problems
         if (forUpload && firstProblem) {
@@ -801,7 +865,11 @@ export const buildOsmChangeWithSummary = async (
                 { type: "relation", id: firstProblem.relation["@id"] },
             )
         }
+        const relationsNow = new Map([...parentsNow.relations.values()].flat().map((relation) => [relation["@id"], relation]))
+        const pieceIds = new Map(splits.map((split) => [Number(split.wayId), split.pieces.map((piece) => piece.id)]))
         for (const parent of updated.relations) {
+            const before = relationsNow.get(parent["@id"])
+            if (before) relations.push(summarizeRelation(before, parent, pieceIds))
             stripMetadata(parent, forUpload)
             change.osmChange.modify.relation.push(parent)
         }
@@ -837,9 +905,8 @@ export const buildOsmChangeWithSummary = async (
             .filter((key) => tagsBefore[key] !== tags[key])
             .map((key) => ({ key, before: tagsBefore[key] ?? null, after: tags[key] ?? null })),
         members: await nameMembers(osm, summarizeMembers(membersBefore, relationData.member)),
-        ways: { modified: change.osmChange.modify.way.map((way) => String(way["@id"])), created: change.osmChange.create.way.length },
-        // the relation itself is the last of the relations the change modifies
-        relationsUpdated: change.osmChange.modify.relation.length - 1,
+        splits,
+        relations,
     }
     return { xml: buildXml(change, { pretty: !forUpload }), summary }
 }

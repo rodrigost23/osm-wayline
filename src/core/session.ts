@@ -6,7 +6,7 @@
 // Events (session.on(event, listener)):
 //
 //   load     a result of the engine's query was taken in
-//            { data, draft, merge, endpointsMoved }
+//            { data, draft, merge, rebase, endpointsMoved }
 //              data: the result; draft: the draft restored with it, or null;
 //              merge: the user's choices were kept (more map, or a refresh),
 //              as opposed to a relation loaded as it is on OpenStreetMap or
@@ -104,7 +104,7 @@ export type EngineCall = (method: string, model: object, options?: { signal?: Ab
 
 // The session's events and what each listener is given (see above).
 export type SessionEvents = {
-    load: { data: QueryResult; draft: NewDraft | null; merge: boolean; endpointsMoved: boolean }
+    load: { data: QueryResult; draft: NewDraft | null; merge: boolean; rebase: boolean; endpointsMoved: boolean }
     clear: Record<string, never>
     edit: { changes: ResolvedEntry }
     route: { route: Route | null; error: CallError | null; pending: boolean }
@@ -491,7 +491,7 @@ export const createSession = () => {
 
             revision++
             dropRoute(true)
-            emit("load", { data, draft, merge, endpointsMoved })
+            emit("load", { data, draft, merge, rebase, endpointsMoved })
         },
 
         // Closes the relation.

@@ -230,48 +230,22 @@
         </div>
 
         <div class="view d-none" id="view-submit">
-          <header class="title title-route view-header-route">
-            <div class="view-header-bar edit-toolbar" role="toolbar" aria-label="Relation">
-              <button type="button" class="btn btn-outline-secondary btn-back" aria-label="Back to editing"
-                data-tip="Back to editing"><span class="icon" data-icon="arrow_back" aria-hidden="true"></span></button>
-              <span class="view-header-id">review · relation <span class="relation-id"></span></span>
-              <a class="btn btn-outline-secondary btn-osm relation-url" target="_blank" rel="noopener" aria-label="Open on OpenStreetMap"
-                data-tip="Open on OpenStreetMap"><span class="icon" data-icon="open_in_new" aria-hidden="true"></span></a>
-            </div>
-            <div class="view-header-title">
-              <span class="line-badge d-none"></span>
-              <h1 class="route-title"><span class="route-name"></span></h1>
-            </div>
+          <header class="title review-header">
+            <button type="button" class="btn btn-outline-secondary btn-back" aria-label="Back to editing"
+              data-tip="Back to editing"><span class="icon" data-icon="arrow_back" aria-hidden="true"></span></button>
+            <h1>Review &amp; upload</h1>
+            <button type="button" class="btn-text btn-text-danger review-discard">Discard all changes</button>
           </header>
-          <!-- The review (submitView.ts): what changes in the relation, then the changeset's
-               comment and source, then the buttons. What changes is built when the view is shown. -->
+          <!-- The review (submitView.ts): what the upload changes, then the changeset's comment and
+               source, then the buttons. What changes is built when the view is shown. -->
           <div class="body view-scroll pt-0 review-scroll">
-            <section class="review-card" aria-label="Changes to this relation">
-              <div class="review-card-head">
-                <div class="review-card-text">
-                  <div class="review-card-title">
-                    <span class="review-name"></span>
-                    <span class="view-tab-count d-none review-errors" role="img"></span>
-                  </div>
-                  <div class="review-card-id">relation <span class="relation-id"></span></div>
-                </div>
-                <div class="review-card-actions">
-                  <button type="button" class="btn-text review-show">Show me</button>
-                  <button type="button" class="btn-text btn-text-danger review-revert">Revert</button>
-                </div>
-              </div>
-              <div class="warning warning-HIGH review-blocked d-none" role="alert">
-                <div class="warning-body"><div class="warning-message">The route has errors. Fix them in the stops before uploading.</div></div>
-              </div>
-              <div class="review-diff" aria-label="What changes"></div>
-              <p class="review-none d-none">Nothing has changed in this relation.</p>
-            </section>
+            <div class="review-body" aria-label="What changes"></div>
           </div>
           <div class="view-footer review-footer">
             <label class="review-field" for="review-comment">
               <span class="review-field-label">Changeset comment</span>
               <div class="suggest-anchor">
-                <textarea class="form-control" id="review-comment" rows="3" maxlength="255"></textarea>
+                <textarea class="form-control" id="review-comment" rows="2" maxlength="255"></textarea>
               </div>
             </label>
             <label class="review-field" for="review-source">

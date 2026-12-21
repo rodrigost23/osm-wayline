@@ -256,8 +256,8 @@ test("the review says what the change does to the relation's members and tags", 
     assert.deepEqual(summary.members.removed, [])
     assert.deepEqual(summary.members.roleChanged, [])
     assert.equal(summary.members.reordered, false)
-    assert.deepEqual(summary.ways, { modified: [], created: 0 })
-    assert.equal(summary.relationsUpdated, 0)
+    assert.deepEqual(summary.splits, [])
+    assert.deepEqual(summary.relations, [])
     // nothing was written
     assert.ok(requests.every((r) => r.method === "GET"))
 })

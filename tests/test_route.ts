@@ -895,6 +895,28 @@ test("using part of a way splits it, in every relation it belongs to", async () 
     assert.ok(parentsQuery, "the relations of the split way are asked for")
     assert.ok(parentsQuery.includes("way(20);(rel(bw);.r;)->.r;"), parentsQuery)
 
+    // the review says which way is cut into what, and what each other relation gets
+    const summary = await engine.call("review_osm_change", { relationId: 1, route } as MethodModel<"review_osm_change">)
+    assert.deepEqual(summary.splits, [
+        {
+            wayId: "20",
+            name: "Long & <Winding>",
+            nodes: 6,
+            pieces: [
+                { id: "20", nodes: 3, onRoute: true, held: ["20_1_3"] },
+                { id: "-1", nodes: 4, onRoute: false, held: ["20_2_3", "20_3_3"] },
+            ],
+        },
+    ])
+    assert.deepEqual(
+        summary.relations.map((r) => [r.id, r.kind, r.allPieces, r.changes]),
+        [
+            ["2", "route", true, [{ wayId: "20", pieces: ["20", "-1"], role: "forward" }]],
+            ["3", "route", true, [{ wayId: "20", pieces: ["20", "-1"], role: "" }]],
+            ["4", "street", true, [{ wayId: "20", pieces: ["20", "-1"], role: "street" }]],
+        ],
+    )
+
     // Building the change again gives the same document.
     // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
     assert.equal(await engine.call("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">), osc)

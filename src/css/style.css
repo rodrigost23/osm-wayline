@@ -609,45 +609,289 @@
   padding: 0 !important;
 }
 
-.review-card {
+/* the head of the review: back, what the view is, and discarding it all */
+#menu .title.review-header {
+  display: flex;
+  align-items: center;
+  gap: var(--wl-gutter-sm);
+}
+
+.review-header h1 {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 1rem;
+}
+
+/* a block of the review, ruled off from the one before */
+.review-block {
   display: flex;
   flex-direction: column;
   gap: var(--wl-gutter-sm);
   padding: var(--wl-gutter-md) var(--wl-gutter-lg);
 }
 
-.review-card-head {
+.review-body > * + * {
+  border-top: 1px solid color-mix(in srgb, var(--wl-outline-variant) 70%, transparent);
+}
+
+.review-block .warning {
+  margin: 0;
+}
+
+.review-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: var(--wl-gutter-sm) var(--wl-gutter-lg);
+  background: var(--wl-surface-low);
+}
+
+.review-strip-chip {
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--wl-outline) 20%, transparent);
+  border-radius: 4px;
+  background: var(--wl-surface);
+  font-family: var(--wl-font-code);
+  font-size: .6875rem;
+}
+
+.review-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--wl-gutter-sm);
 }
 
-.review-card-text {
+.review-head .btn-text,
+.review-split-head .btn-text {
+  flex: none;
+}
+
+.review-head-text {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 }
 
-.review-card-title {
+.review-head-title {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+}
+
+.review-head-title h2:not(.review-section-title) {
+  margin: 0;
+  overflow: hidden;
   font-size: .8125rem;
   font-weight: 600;
   line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.review-card-id {
+.review-head-icon {
+  color: var(--wl-primary);
+}
+
+.review-code {
   font-family: var(--wl-font-code);
   font-size: .75rem;
   line-height: 16px;
   color: var(--wl-on-surface-variant);
 }
 
-.review-card-actions {
+.review-split {
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--wl-outline) 30%, transparent);
+  border-radius: var(--bs-border-radius);
+}
+
+.review-split-head {
   display: flex;
-  flex: none;
   align-items: center;
-  gap: var(--wl-gutter-xs);
+  gap: var(--wl-gutter-sm);
+  padding: 8px var(--wl-gutter-md);
+}
+
+.review-split-toggle {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--wl-gutter-sm);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--wl-on-surface);
+  text-align: left;
+}
+
+.review-split-name {
+  font-size: .75rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.review-pieces {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--wl-font-code);
+  font-size: .75rem;
+  line-height: 16px;
+}
+
+.review-piece {
+  display: flex;
+  align-items: center;
+  gap: var(--wl-gutter-sm);
+  padding: 6px var(--wl-gutter-md);
+  border-top: 1px solid color-mix(in srgb, var(--wl-outline-variant) 70%, transparent);
+}
+
+.review-piece-kept {
+  background: var(--wl-surface-low);
+}
+
+.review-piece-kept .review-row-sign {
+  color: var(--wl-primary);
+}
+
+.review-piece-id {
+  flex: 1 1 auto;
+}
+
+.review-piece-detail {
+  font-size: .6875rem;
+}
+
+.review-relation-kinds {
+  padding: 8px var(--wl-gutter-md);
+  border: 1px solid color-mix(in srgb, var(--wl-outline) 30%, transparent);
+  border-radius: var(--bs-border-radius);
+  background: var(--wl-surface-low);
+  font-size: .75rem;
+}
+
+.review-relation {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px var(--wl-gutter-md);
+}
+
+.review-relation-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.review-relation-line > .review-chip,
+.review-relation-line > .review-code:not(.review-relation-change) {
+  flex: none;
+  white-space: nowrap;
+}
+
+.review-relation-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--wl-font-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.review-relation-change {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.review-tag-row {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--wl-gutter-sm);
+  padding: 6px var(--wl-gutter-md);
+  overflow-wrap: anywhere;
+}
+
+.review-tag-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.review-tag-row.review-row-del {
+  text-decoration: line-through;
+}
+
+.review-edit {
+  padding: 8px var(--wl-gutter-md);
+  font-family: var(--wl-font-body);
+}
+
+/* working out the change, and nothing to change */
+.review-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--wl-gutter-md);
+  padding: 48px var(--wl-gutter-lg);
+  text-align: center;
+}
+
+.review-state p {
+  margin: 0;
+}
+
+.review-state .spinner-border,
+.review-state-icon {
+  color: var(--wl-primary);
+  font-size: 1.5rem;
+}
+
+.review-state-title {
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.review-state-text {
+  font-size: .75rem;
+  color: var(--wl-on-surface-variant);
+}
+
+.review-conflict {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--wl-gutter-sm);
+  padding: var(--wl-gutter-sm) var(--wl-gutter-md);
+  border-radius: var(--bs-border-radius);
+  background: var(--wl-error-container);
+  color: var(--wl-on-error-container);
+  font-size: .75rem;
+}
+
+.review-conflict-body {
+  display: flex;
+  align-self: stretch;
+  gap: var(--wl-gutter-sm);
+}
+
+.review-conflict-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.review-conflict-text a {
+  color: inherit;
+  font-weight: 600;
 }
 
 /* a text action: the label alone, in the colour of what it does */
@@ -683,16 +927,6 @@
 
 .btn-text-danger:hover:not(:disabled) {
   background: var(--wl-error-container);
-}
-
-.review-diff {
-  display: flex;
-  flex-direction: column;
-  gap: var(--wl-gutter-md);
-}
-
-.review-diff:empty {
-  display: none;
 }
 
 .review-section {
@@ -791,6 +1025,8 @@
 }
 
 .review-member-name {
+  font-family: var(--wl-font-body);
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
@@ -806,6 +1042,15 @@
 /* a member taken off: its name is struck through, as the design has it */
 .review-row-del .review-member-name {
   text-decoration: line-through;
+}
+
+.review-row-del .review-chip-value {
+  text-decoration: line-through;
+}
+
+.review-chip-on {
+  background: color-mix(in srgb, var(--wl-primary) 15%, transparent);
+  color: var(--wl-primary);
 }
 
 /* a member changed: its sign is the primary colour */
@@ -875,12 +1120,6 @@
 
 .review-arrow {
   font-size: 14px;
-  color: var(--wl-on-surface-variant);
-}
-
-.review-none {
-  margin: 0;
-  font-size: .8125rem;
   color: var(--wl-on-surface-variant);
 }
 
@@ -1275,21 +1514,10 @@
   line-height: 18px;
   font-weight: 600;
 }
-
-/* the two actions share a row at the foot of the review: the grey download, then the upload, as
-   the design has them, each 36px tall */
-#view-submit .body > div {
-  display: flex;
-  gap: var(--wl-gutter-sm);
-}
-
-#view-submit .body > div > * {
-  flex: 1 1 0;
-  min-width: 0;
-  margin: 0 !important;
-}
-
 #view-submit .btn-back {
+  flex: none;
+  border-color: transparent;
+  color: var(--wl-primary);
   width: 32px;
   height: 32px;
   min-height: 32px;
@@ -2566,6 +2794,10 @@
 }
 
 /* the page is inert while an upload runs (see submitView.ts) */
+body.uploading #view-submit {
+  opacity: .7;
+}
+
 body.uploading {
   cursor: progress;
 }
