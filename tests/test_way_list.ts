@@ -67,6 +67,21 @@ test("selected ways the route does not use are under their own heading", () => {
     assert.deepEqual(said(list.rows), ["10 forward", "20 forward", "unused", "30 -"])
 })
 
+test("a way the route leaves out comes after the way closest to it", () => {
+    const at = (id: string, connectedTo: string[], lng: number): WayPiece => ({ ...piece(id, connectedTo), latLngs: [[0, lng], [0, lng]] }) as WayPiece
+    // 40 and 50 hang off 20; 60 touches nothing and lies by 10
+    const ways = waysOf(at("10_1_2", ["10_2_2"], 0), at("10_2_2", ["10_1_2", "20"], 1), at("20", ["10_2_2", "30", "40"], 2), at("30", ["20"], 3), at("40", ["20", "50"], 2), at("50", ["40"], 2), at("60", [], 0))
+    const route = ["10_1_2", "10_2_2", "20", "30"].map((id) => ({ id, reversed: false }))
+    const list = wayList({ ways, route, gaps: [], startWayId: "10_1_2", endWayId: "30", unused: ["40", "50", "60"] })
+
+    assert.deepEqual(said(list.rows), ["10 forward", "60 -", "20 forward", "40 -", "50 -", "30 forward"])
+    assert.deepEqual(
+        list.rows.map((row) => row.kind === "way" && row.unused),
+        [false, true, false, true, true, false],
+    )
+    assert.partialDeepStrictEqual(list.rows[0], { pieces: ["10_1_2", "10_2_2"] })
+})
+
 test("without a route the ways are listed with no direction and no gaps", () => {
     const ways = waysOf(piece("20", []), piece("10", []))
     const list = wayList({ ways, route: null, gaps: [{ pieces: ["10", "20"] }], startWayId: "10", endWayId: "20" })

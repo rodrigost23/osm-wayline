@@ -489,6 +489,21 @@
   background: var(--wl-surface-low);
 }
 
+/* a way the route leaves out: red, as a stop that cannot be used is */
+.way-row-problem,
+.way-row-problem:hover {
+  background: color-mix(in srgb, var(--wl-error-container) 40%, transparent);
+  color: var(--wl-on-error-container);
+}
+
+.way-row-problem:hover {
+  background: color-mix(in srgb, var(--wl-error-container) 70%, transparent);
+}
+
+.way-row-problem .way-row-detail {
+  color: inherit;
+}
+
 .way-row-text {
   flex: 1 1 auto;
   min-width: 0;

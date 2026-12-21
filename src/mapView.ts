@@ -84,7 +84,7 @@ const FAR = 9
 const collection = (features: Feature[] = []): FeatureCollection => ({ type: "FeatureCollection", features })
 
 // What the sources hold; set before the map has loaded, it is drawn once it has.
-const data = { ways: collection(), stops: collection(), platformPills: collection(), platformRings: collection(), platformHalos: collection(), platformHatch: collection(), platformAreas: collection(), pairLines: collection(), pairStops: collection(), endpoints: collection(), turns: collection(), gaps: collection() }
+const data = { ways: collection(), stops: collection(), platformPills: collection(), platformRings: collection(), platformHalos: collection(), platformHatch: collection(), platformAreas: collection(), pairLines: collection(), pairStops: collection(), endpoints: collection(), turns: collection(), gaps: collection(), unused: collection() }
 let ready = false
 
 // (A source is missing for a moment while a new background is put in; it is
@@ -258,6 +258,12 @@ export const showTurnPoints = (latLngs: LatLng[]): void => {
 export const showGaps = (latLngs: LatLng[]): void => {
     data.gaps = collection(latLngs.map((latLng) => ({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: toLngLat(latLng) } })))
     push("gaps")
+}
+
+// The ways the route should use and does not: each with a red halo.
+export const showUnusedWays = (lines: LatLng[][]): void => {
+    data.unused = collection(lines.map((latLngs) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: latLngs.map(toLngLat) } })))
+    push("unused")
 }
 
 // The calculated route, drawn as a line of dashes moving along it; null for none.
@@ -703,12 +709,30 @@ const addOverlay = () => {
     map.addSource("endpoints", { type: "geojson", data: data.endpoints })
     map.addSource("turns", { type: "geojson", data: data.turns })
     map.addSource("gaps", { type: "geojson", data: data.gaps })
+    map.addSource("unused", { type: "geojson", data: data.unused })
 
     const line: LineLayerSpecification["layout"] = { "line-cap": "round", "line-join": "round" }
     const icon: SymbolLayerSpecification["layout"] = { "icon-allow-overlap": true, "icon-ignore-placement": true }
     // the ways and the route go under the background's labels (see UNDER_LABELS)
     const underLabels = { metadata: { [UNDER_LABELS]: true } }
 
+    // under each way the route leaves out: a pale red halo with a thin edge, as at a gap
+    addOverlayLayer({
+        id: "unused-halo",
+        type: "line",
+        ...underLabels,
+        source: "unused",
+        layout: line,
+        paint: { "line-color": MAP.error, "line-width": 22, "line-opacity": 0.18 },
+    })
+    addOverlayLayer({
+        id: "unused-halo-edge",
+        type: "line",
+        ...underLabels,
+        source: "unused",
+        layout: line,
+        paint: { "line-color": MAP.error, "line-gap-width": 22, "line-width": 1.5, "line-opacity": 0.5 },
+    })
     // the halo under the pointer is 0 wide otherwise, so it is drawn only for the way hovered
     addOverlayLayer({
         id: "ways-other-halo",

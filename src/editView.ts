@@ -42,7 +42,7 @@ import { focusMemberRow, revealNextStop } from "./submitView.ts"
 import { createElementFromHTML } from "./utils.ts"
 import { currentView, switchView, takeSubmitWish } from "./views.ts"
 import { byId } from "./elements.ts"
-import { revealGapRow } from "./waysList.ts"
+import { revealGapRow, revealUnusedRows } from "./waysList.ts"
 
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const editBackBtn = document.querySelector("#view-edit .btn-back") as HTMLButtonElement
@@ -310,6 +310,9 @@ const processRouteWarnings = (data: RouteWarnings) => {
                 const way = loaded.ways[wayId]
                 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 showOnMap(way!.midpoint, 19)
+                // and their rows among the ways
+                selectTab(byId("edit-tab-ways", HTMLElement))
+                revealUnusedRows()
             }
 
             // TODO(ts-migration): a value is asserted not to be null or undefined, not checked

@@ -1,12 +1,13 @@
 // The line of the calculated route on the map, its start, its end, its
-// turn-round points and the ends of the ways at its gaps, and the menu on a
-// way that sets them.
+// turn-round points, the ends of the ways at its gaps and the ways it leaves
+// out, and the menu on a way that sets them.
 import { endpointEntry, turnEntry } from "./core/history.ts"
 import { menuDivider, menuHtml, menuItem, setMenuHeading } from "./mapMenu.ts"
 import { endpointPositions, nearerEnd, nodeLatLng } from "./core/wayPieces.ts"
 import { baseWayId } from "./engine/elementId.ts"
 import { openInOpenStreetMap, openPopup } from "./map.ts"
-import { showEndpoints, showGaps, showRoute, showTurnPoints } from "./mapView.ts"
+import { showEndpoints, showGaps, showRoute, showTurnPoints, showUnusedWays } from "./mapView.ts"
+import { unusedWayIds } from "./core/wayList.ts"
 import { session } from "./session.ts"
 import type { Route } from "./core/session.ts"
 import type { WayPiece } from "./core/wayPieces.ts"
@@ -42,6 +43,7 @@ session.on("route", ({ route, pending }) => {
     else return
     showRoute(shownRoute?.latLngs ?? null)
     showGaps(looseEnds())
+    showUnusedWays(unusedWayIds(shownRoute).flatMap((id) => (session.ways?.[id] ? [session.ways[id].latLngs] : [])))
     draw()
 })
 
@@ -58,6 +60,7 @@ session.on("load", ({ endpointsMoved }) => {
 session.on("clear", () => {
     clearPopup()
     showGaps([])
+    showUnusedWays([])
     draw()
     drawTurnPoints()
 })

@@ -3,7 +3,7 @@
 import { waysEntry } from "./core/history.ts"
 import type { Route } from "./core/session.ts"
 import { escapeHtml } from "./core/text.ts"
-import { wayList } from "./core/wayList.ts"
+import { unusedWayIds, wayList } from "./core/wayList.ts"
 import type { GapRow, ListGap, WayList, WayRow } from "./core/wayList.ts"
 import type { WayPiece } from "./core/wayPieces.ts"
 import { WARNING_ROUTE_GAP } from "./engine/codes.ts"
@@ -48,11 +48,11 @@ const onRowChosen = (item: HTMLElement, choose: () => void) => {
 }
 
 const wayElement = (row: WayRow): HTMLElement => {
-    const detail = [row.name || "unnamed", row.direction].filter(Boolean).join(" · ")
+    const detail = [row.name || "unnamed", row.direction, row.unused ? "not used by the route" : ""].filter(Boolean).join(" · ")
     // the first and the last way stay on the route
     const ends = `${row.start ? '<span class="way-row-end way-row-start">Start</span>' : ""}${row.end ? '<span class="way-row-end way-row-finish">End</span>' : ""}`
     const item = element(`
-    <div class="way-row">
+    <div class="way-row${row.unused ? " way-row-problem" : ""}">
         <div class="way-row-text">
             <span class="way-row-id">way ${escapeHtml(row.id)}</span>
             <span class="way-row-detail">${escapeHtml(detail)}</span>
@@ -104,10 +104,11 @@ const render = (list: WayList) => {
         }),
     )
 
+    const errors = list.gaps > 0 || list.rows.some((row) => row.kind === "way" && row.unused)
     count.textContent = String(list.ways)
     count.classList.remove("d-none")
-    count.classList.toggle("view-tab-count-high", list.gaps > 0)
-    count.classList.toggle("view-tab-count-neutral", list.gaps === 0)
+    count.classList.toggle("view-tab-count-high", errors)
+    count.classList.toggle("view-tab-count-neutral", !errors)
     count.title = `${plural(list.ways, "way")}${gaps}`
     count.setAttribute("aria-label", count.title)
 }
@@ -117,6 +118,20 @@ export const revealGapRow = (pieces: readonly unknown[]): void => {
     const key = gapKey(pieces)
     const row = [...container.querySelectorAll<HTMLElement>(".way-gap")].find((item) => item.dataset["gap"] === key)
     row?.scrollIntoView({ block: "nearest" })
+}
+
+// Scrolls the rows of the ways the route leaves out to the middle of the view: all of them
+// together when they fit in it, else the first.
+export const revealUnusedRows = (): void => {
+    const rows = container.querySelectorAll<HTMLElement>(".way-row-problem")
+    const first = rows[0]
+    const scroller = container.closest<HTMLElement>(".view-scroll")
+    if (!first || !scroller) return
+    const view = scroller.getBoundingClientRect()
+    const top = first.getBoundingClientRect().top
+    const bottom = rows[rows.length - 1]!.getBoundingClientRect().bottom
+    const middle = bottom - top <= view.height ? (top + bottom) / 2 : top + first.offsetHeight / 2
+    scroller.scrollTop += middle - (view.top + view.height / 2)
 }
 
 const show = (route: Route | null) => {
@@ -135,6 +150,7 @@ const show = (route: Route | null) => {
             gaps,
             startWayId: session.startWay?.id ?? null,
             endWayId: session.stopWay?.id ?? null,
+            unused: unusedWayIds(route),
         }),
     )
 }
