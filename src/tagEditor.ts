@@ -8,6 +8,7 @@ import { isNeededTag, newKeyProblem, tagChangeProblem, tagValue } from "./engine
 import type { TagChanges, Tags } from "./engine/tags.ts"
 import { session } from "./session.ts"
 import { byId } from "./elements.ts"
+import { iconSvg } from "./icons.ts"
 
 const rowsElement = byId("edit-tags", HTMLElement)
 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
@@ -139,7 +140,7 @@ const createRow = (key: string): RowView => {
         const fixed = needed || standard
         buttonCell.classList.toggle("d-none", !editing || fixed)
         valueCell.colSpan = fixed ? 2 : 1
-        icon.textContent = removed ? "undo" : "close"
+        icon.innerHTML = iconSvg(removed ? "undo" : "close")
         button.classList.toggle("invisible", empty)
         button.title = removed ? `Put the tag ${key} back` : `Remove the tag ${key}`
         button.setAttribute("aria-label", button.title)

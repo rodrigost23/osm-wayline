@@ -49,6 +49,7 @@
     "enhancedResolveOptions": {
       "extensions": [
         ".ts",
+        ".tsx",
         ".js",
         ".json"
       ]

@@ -3,7 +3,7 @@
 HumPTy-osm is a static site: plain HTML, CSS and ES modules, built with [Vite](https://vite.dev)
 into a folder of files for any static host. The engine that works out a route runs in the visitor's browser, in a worker. Overpass, Postpass and the OpenStreetMap API are
 called directly from the browser, so there is no server to operate. The engine and the tests have no dependencies; the page's
-libraries (MapLibre GL JS, Bootstrap, RBush) and Vite come from npm.
+libraries (MapLibre GL JS, Bootstrap, Preact, RBush) and Vite come from npm.
 
 More is in [docs/](docs/):
 
@@ -143,4 +143,5 @@ What the engine does in each case is described in the code, next to the code tha
 | [Inter](https://rsms.me/inter/), [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), [Spline Sans Mono](https://github.com/SorkinType/SplineSansMono) (`@fontsource-variable/*`) | The type | [SIL OFL 1.1](https://openfontlicense.org/) |
 | [Pinhead](https://pinhead.ink/) | The egg in the logo and the turn-round pin's style | [CC0 1.0](https://github.com/waysidemapping/pinhead/blob/main/LICENSE) |
 | [Rapid](https://github.com/meta/Rapid) | The one-colour OpenStreetMap logo | [ISC](https://github.com/meta/Rapid/blob/main/LICENSE.md) |
+| [Preact](https://preactjs.com/) | The page's shared components (`src/ui/`) | [MIT](https://github.com/preactjs/preact/blob/main/LICENSE) |
 | [RBush](https://github.com/mourner/rbush) | Finding the ways near a stop | [MIT](https://github.com/mourner/rbush/blob/master/LICENSE) |

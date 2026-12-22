@@ -57,6 +57,7 @@ const copiedFiles = {
             ["node_modules/maplibre-gl/LICENSE.txt", "licenses/maplibre-gl.txt"],
             ["node_modules/bootstrap/LICENSE", "licenses/bootstrap.txt"],
             ["node_modules/rbush/LICENSE", "licenses/rbush.txt"],
+            ["node_modules/preact/LICENSE", "licenses/preact.txt"],
         // TODO(ts-migration): cast to [from: string, to: string][], not checked
         ] as [from: string, to: string][])
             if (existsSync(join(root, from))) cpSync(join(root, from), join(out, to))
@@ -71,7 +72,7 @@ export default defineConfig({
     // the workers import each other's modules, which needs the module format
     worker: { format: "es" },
     // prepared when the server starts, so that the page does not reload when it first finds them
-    optimizeDeps: { include: ["bootstrap", "maplibre-gl", "rbush"] },
+    optimizeDeps: { include: ["bootstrap", "maplibre-gl", "preact", "preact/jsx-runtime", "preact/jsx-dev-runtime", "rbush"] },
     server: { host: "127.0.0.1", port: 8000, strictPort: false },
     preview: { host: "127.0.0.1", port: 8000 },
     build: {
