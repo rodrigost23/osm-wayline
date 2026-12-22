@@ -5,7 +5,7 @@ import type { AddLayerObject, ExpressionSpecification, GeoJSONSource, LineLayerS
 import type { FeatureCollection, Feature } from "geojson"
 import { STOP_KINDS } from "./core/stops.ts"
 import type { StopKind } from "./core/stops.ts"
-import { lengthAndMidpoint, sameLatLng } from "./engine/geo.ts"
+import { isClosed, pinAt } from "./pinAt.ts"
 import { hatchNormal, offsetRing } from "./core/area.ts"
 import { pillRing } from "./core/pill.ts"
 import type { LatLng } from "./engine/geo.ts"
@@ -132,12 +132,6 @@ const UNSELECTED_STOPS_MIN_ZOOM = 13
 // kind: the vehicle on the pins, one of STOP_KINDS (see stopKindOf).
 // a platform mapped as an area (a closed outline, as the PTv2 platform tags give it: area=yes or a
 // closed way) is its footprint; one mapped as a line is an open outline
-const isClosed = (outline: LatLng[]): boolean => outline.length >= 4 && sameLatLng(outline[0]!, outline[outline.length - 1]!)
-
-// Where a platform's pin is drawn: a platform mapped as a line has it halfway along the line, by
-// its length, so that it follows a curve; any other stop is drawn where it is.
-const pinAt = (stop: MapStop): LatLng => (stop.outline && stop.outline.length >= 2 && !isClosed(stop.outline) ? lengthAndMidpoint(stop.outline)[1] : stop.latLng)
-
 export const showStops = (stops: MapStop[], kind: StopKind): void => {
     shownStops = stops
     hideTooltip()

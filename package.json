@@ -26,6 +26,7 @@
     "bootstrap": "5.3.0-alpha3",
     "earcut": "^3.2.5",
     "maplibre-gl": "6.21.0",
+    "polylabel": "2.1.0",
     "preact": "11.3.0",
     "rbush": "4.0.1"
   },
