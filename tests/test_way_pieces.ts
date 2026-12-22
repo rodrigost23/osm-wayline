@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { carryOverMembership, endpointPositions, findPiece, nearerEnd, nodeLatLng, piecesForDraft, piecesFromDraft } from "../src/core/wayPieces.ts"
+import { carryOverMembership, endpointPositions, findPiece, joinedLines, nearerEnd,nodeLatLng, piecesForDraft, piecesFromDraft } from "../src/core/wayPieces.ts"
 import type { LatLng, WayPiece, Ways } from "../src/core/wayPieces.ts"
 
 // nodes 1..20 in a north-south line, 0.001° (about 111 m) apart
@@ -178,4 +178,12 @@ test("the start and end pins are where the route begins and ends, else at the ed
 
     // no relation open
     assert.deepEqual(endpointPositions(null, null, null), { start: null, stop: null })
+})
+
+test("lines that meet at their ends are joined into one, whichever way each runs", () => {
+    const line = (...nodes: number[]): LatLng[] => nodes.map(latLngOf)
+    // the second runs against the first, and the fourth joins the third to them
+    assert.deepEqual(joinedLines([line(1, 2), line(3, 2), line(4, 5), line(3, 4), line(8, 9)]), [line(1, 2, 3, 4, 5), line(8, 9)])
+    // where three meet, one stays on its own
+    assert.deepEqual(joinedLines([line(1, 2), line(2, 3), line(2, 4)]), [line(1, 2, 3), line(2, 4)])
 })

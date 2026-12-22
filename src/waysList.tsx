@@ -8,6 +8,7 @@ import type { Mark } from "./core/problems.ts"
 import { errorPieces, hasError, unusedWayIds, wayList } from "./core/wayList.ts"
 import { showErrorWays } from "./mapView.ts"
 import type { GapRow, ListGap, WayList, WayRow } from "./core/wayList.ts"
+import { joinedLines } from "./core/wayPieces.ts"
 import type { WayPiece } from "./core/wayPieces.ts"
 import { WARNING_ROUTE_GAP, WARNING_WAYS_AFTER_END, WARNING_WAYS_BEFORE_START } from "./engine/codes.ts"
 import type { Warning } from "./engine/warnings.ts"
@@ -183,7 +184,7 @@ const show = (route: Route | null) => {
         marks: wayMarks((route?.warnings ?? []) as Warning[], session.stopWay?.id ?? null),
     })
     renderList(false)
-    showErrorWays(errorPieces(shown.rows).flatMap((id) => (ways[id] ? [ways[id].latLngs] : [])))
+    showErrorWays(joinedLines(errorPieces(shown.rows).flatMap((id) => (ways[id] ? [ways[id].latLngs] : []))))
     showCount(
         shown,
         ((route?.warnings ?? []) as Warning[]).some((warning) => problemTabOf(warning.code) === "ways"),
