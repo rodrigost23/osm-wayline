@@ -189,6 +189,10 @@ const render = () => {
     statusElement.innerText = note
     statusElement.classList.toggle("d-none", note === "")
     toolsElement.classList.toggle("d-none", groups.length === 0)
+    // a switch only for the kinds of vehicle among what was found
+    const found = new Set(groups.map((group) => group.vehicle))
+    for (const chip of modesElement.querySelectorAll<HTMLElement>(".mode-chip")) chip.hidden = !found.has(chip.dataset["mode"]!)
+    updateModeArrows()
     listElement.classList.toggle("d-none", shown.length === 0)
     listElement.innerHTML = ""
 
