@@ -2,11 +2,12 @@
 // The route goes to the GPU once, as one strip along its line, joined at the bends so that the
 // dashes are drawn once there too; each frame only the offset of the dashes changes, so the map
 // has no data to rebuild. The dashes keep their size in pixels whatever the zoom, and have round
-// ends, as the line layer drew them before. Nothing here knows the map library beyond the shape of a custom layer:
-// mapView.ts adds the layer and asks for the frames.
-import type { CustomLayerInterface, CustomRenderMethodInput } from "maplibre-gl"
+// ends, as the line layer drew them before. mapView.ts adds the layer and asks for the frames.
+import type { CustomLayerInterface } from "maplibre-gl"
+import { mercator, meshLayer, worldSizeOf } from "./meshLayer.ts"
+import type { LngLat, Mesh, Shader } from "./meshLayer.ts"
 
-export type LngLat = [lng: number, lat: number]
+export type { LngLat } from "./meshLayer.ts"
 
 export type RouteFlowStyle = {
     // red, green and blue, each as a fraction of full
@@ -93,16 +94,23 @@ void main() {
     fragColor = u_color * (1.0 - smoothstep(u_radius - 0.5, u_radius + 0.5, reach));
 }`
 
-// Web Mercator, with the world as a unit square, as the map's matrices expect
-const mercator = ([lng, lat]: LngLat): [number, number] => [
-    (180 + lng) / 360,
-    (180 - (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))) / 360,
-]
+const SHADER: Shader = {
+    what: "the route's dashes",
+    vertex: VERTEX_SHADER,
+    fragment: FRAGMENT_SHADER,
+    uniforms: ["u_viewport", "u_half_width", "u_color", "u_world_size", "u_phase", "u_dash_on", "u_dash_period", "u_radius"],
+    attributes: [
+        ["a_pos", 2],
+        ["a_prev", 2],
+        ["a_next", 2],
+        ["a_side", 1],
+        ["a_dist", 1],
+    ],
+}
 
-// The strip along the route, around an origin (its first point) so that the GPU's single
-// precision keeps it exact. A point that repeats the one before it is left out, as it has no
-// direction.
-const buildStrip = (points: LngLat[]): { origin: [number, number]; vertices: Float32Array; indices: Uint32Array } => {
+// The strip along the route, around an origin (its first point). A point that repeats the one
+// before it is left out, as it has no direction.
+const buildStrip = (points: LngLat[]): Mesh => {
     const projected: [number, number][] = []
     for (const point of points.map(mercator)) {
         const last = projected.at(-1)
@@ -132,92 +140,8 @@ const buildStrip = (points: LngLat[]): { origin: [number, number]; vertices: Flo
     return { origin: [originX, originY], vertices, indices }
 }
 
-// The map's matrix from mercator to clip space, moved to start at the origin. Done in double
-// precision here, so that the GPU only gets small numbers.
-const matrixFrom = (main: ArrayLike<number>, [originX, originY]: [number, number]): Float32Array => {
-    const matrix = Float32Array.from(main)
-    for (let row = 0; row < 4; row++) {
-        matrix[12 + row] = (main[row] ?? 0) * originX + (main[4 + row] ?? 0) * originY + (main[12 + row] ?? 0)
-    }
-    return matrix
-}
-
-// Pixels per mercator unit: the map's matrix from mercator is its matrix from world pixels,
-// scaled by the size of the world in pixels.
-const worldSizeOf = (args: CustomRenderMethodInput): number => {
-    const main = args.defaultProjectionData.mainMatrix
-    const world = args.modelViewProjectionMatrix
-    const columnLength = (matrix: ArrayLike<number>) => Math.hypot(matrix[0] ?? 0, matrix[1] ?? 0, matrix[2] ?? 0, matrix[3] ?? 0)
-    const pixels = columnLength(world)
-    return pixels > 0 ? columnLength(main) / pixels : 0
-}
-
-const compile = (gl: WebGL2RenderingContext, type: number, source: string): WebGLShader => {
-    const shader = gl.createShader(type)
-    if (!shader) throw new Error("Could not create a shader for the route's dashes")
-    gl.shaderSource(shader, source)
-    gl.compileShader(shader)
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(`The route's dashes do not compile: ${gl.getShaderInfoLog(shader) ?? ""}`)
-    return shader
-}
-
-type Resources = {
-    program: WebGLProgram
-    vertexArray: WebGLVertexArrayObject
-    vertexBuffer: WebGLBuffer
-    indexBuffer: WebGLBuffer
-    uniforms: Record<string, WebGLUniformLocation | null>
-}
-
-const UNIFORMS = ["u_matrix", "u_viewport", "u_half_width", "u_color", "u_world_size", "u_phase", "u_dash_on", "u_dash_period", "u_radius"]
-const ATTRIBUTES: [name: string, size: number][] = [
-    ["a_pos", 2],
-    ["a_prev", 2],
-    ["a_next", 2],
-    ["a_side", 1],
-    ["a_dist", 1],
-]
-
-const createResources = (gl: WebGL2RenderingContext): Resources => {
-    const program = gl.createProgram()
-    gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, VERTEX_SHADER))
-    gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER))
-    gl.linkProgram(program)
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(`The route's dashes do not link: ${gl.getProgramInfoLog(program) ?? ""}`)
-
-    const vertexArray = gl.createVertexArray()
-    const vertexBuffer = gl.createBuffer()
-    const indexBuffer = gl.createBuffer()
-    gl.bindVertexArray(vertexArray)
-    gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer)
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer)
-    let offset = 0
-    for (const [name, size] of ATTRIBUTES) {
-        const location = gl.getAttribLocation(program, name)
-        gl.enableVertexAttribArray(location)
-        gl.vertexAttribPointer(location, size, gl.FLOAT, false, FLOATS_PER_VERTEX * 4, offset * 4)
-        offset += size
-    }
-    gl.bindVertexArray(null)
-
-    const uniforms = Object.fromEntries(UNIFORMS.map((name) => [name, gl.getUniformLocation(program, name)]))
-    return { program, vertexArray, vertexBuffer, indexBuffer, uniforms }
-}
-
-const deleteResources = (gl: WebGL2RenderingContext, resources: Resources) => {
-    gl.deleteProgram(resources.program)
-    gl.deleteVertexArray(resources.vertexArray)
-    gl.deleteBuffer(resources.vertexBuffer)
-    gl.deleteBuffer(resources.indexBuffer)
-}
-
 export const createRouteFlow = (id: string, style: RouteFlowStyle): RouteFlow => {
-    let resources: Resources | null = null
-    let failed = false
     let points: LngLat[] | null = null
-    let uploaded = false // whether the GPU has the route as it is now
-    let origin: [number, number] = [0, 0]
-    let indexCount = 0
     let phase = 0
 
     const radius = style.width / 2
@@ -225,83 +149,29 @@ export const createRouteFlow = (id: string, style: RouteFlowStyle): RouteFlow =>
     const [red, green, blue] = style.color
     const color = [red * style.opacity, green * style.opacity, blue * style.opacity, style.opacity] // premultiplied
 
-    const upload = (gl: WebGL2RenderingContext, current: Resources) => {
-        const strip = points && points.length > 1 ? buildStrip(points) : null
-        origin = strip?.origin ?? [0, 0]
-        indexCount = strip?.indices.length ?? 0
-        gl.bindBuffer(gl.ARRAY_BUFFER, current.vertexBuffer)
-        gl.bufferData(gl.ARRAY_BUFFER, strip?.vertices ?? new Float32Array(0), gl.STATIC_DRAW)
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, current.indexBuffer)
-        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, strip?.indices ?? new Uint32Array(0), gl.STATIC_DRAW)
-        uploaded = true
-    }
-
-    const layer: CustomLayerInterface = {
+    const { layer, changed } = meshLayer(
         id,
-        type: "custom",
-        renderingMode: "2d",
-        onAdd: (_map, gl) => {
-            failed = false
-            uploaded = false
-            try {
-                resources = createResources(gl)
-            } catch (error) {
-                // the rest of the map still works without the dashes
-                console.error(error)
-                failed = true
-            }
-        },
-        onRemove: (_map, gl) => {
-            if (resources) deleteResources(gl, resources)
-            resources = null
-        },
-        render: (gl, args) => {
-            if (failed) return
-            // after the graphics context is lost and comes back, what was on the GPU is gone
-            if (!resources || !gl.isProgram(resources.program)) {
-                try {
-                    resources = createResources(gl)
-                } catch (error) {
-                    console.error(error)
-                    failed = true
-                    return
-                }
-                uploaded = false
-            }
-            const current = resources
-            if (!uploaded) {
-                // the buffers are bound to the vertex array, so it is bound while they are filled
-                gl.bindVertexArray(current.vertexArray)
-                upload(gl, current)
-                gl.bindVertexArray(null)
-            }
-            if (indexCount === 0) return
-
+        SHADER,
+        () => buildStrip(points ?? []),
+        (gl, uniform, args) => {
             // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
             const canvas = gl.canvas as HTMLCanvasElement
-            const u = current.uniforms
-            gl.useProgram(current.program)
-            gl.uniformMatrix4fv(u["u_matrix"] ?? null, false, matrixFrom(args.defaultProjectionData.mainMatrix, origin))
-            gl.uniform2f(u["u_viewport"] ?? null, canvas.clientWidth, canvas.clientHeight)
-            gl.uniform1f(u["u_half_width"] ?? null, halfWidth)
-            gl.uniform4fv(u["u_color"] ?? null, color)
-            gl.uniform1f(u["u_world_size"] ?? null, worldSizeOf(args))
-            gl.uniform1f(u["u_phase"] ?? null, phase)
-            gl.uniform1f(u["u_dash_on"] ?? null, style.dashOn)
-            gl.uniform1f(u["u_dash_period"] ?? null, style.dashPeriod)
-            gl.uniform1f(u["u_radius"] ?? null, radius)
-
-            gl.bindVertexArray(current.vertexArray)
-            gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_INT, 0)
-            gl.bindVertexArray(null)
+            gl.uniform2f(uniform("u_viewport"), canvas.clientWidth, canvas.clientHeight)
+            gl.uniform1f(uniform("u_half_width"), halfWidth)
+            gl.uniform4fv(uniform("u_color"), color)
+            gl.uniform1f(uniform("u_world_size"), worldSizeOf(args))
+            gl.uniform1f(uniform("u_phase"), phase)
+            gl.uniform1f(uniform("u_dash_on"), style.dashOn)
+            gl.uniform1f(uniform("u_dash_period"), style.dashPeriod)
+            gl.uniform1f(uniform("u_radius"), radius)
         },
-    }
+    )
 
     return {
         layer,
         setRoute: (next) => {
             points = next
-            uploaded = false
+            changed()
         },
         setPhase: (pixels) => {
             phase = pixels

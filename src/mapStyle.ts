@@ -34,14 +34,21 @@ export const routeColour = (): string => colourTag ?? FALLBACK_ROUTE_COLOUR
 // Platforms in the route follow the route's colour too; without one they keep the accent blue.
 export const platformColour = (): string => colourTag ?? MAP.selected
 
-// black or white, whichever reads on a fill of this colour
-export function readableOnColour(colour: string): string {
+// red, green and blue of a hex colour, each 0 to 255, or null for what is not one
+export function channelsOf(colour: string): [number, number, number] | null {
     let hex = HEX_COLOUR.exec(colour)?.[1]
-    if (!hex) return "#fff"
+    if (!hex) return null
     if (hex.length === 3) hex = [...hex].map((c) => c + c).join("")
 
     // TODO(ts-migration): cast to [number, number, number], not checked
-    const [r, g, b] = [0, 2, 4].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
+    return [0, 2, 4].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
+}
+
+// black or white, whichever reads on a fill of this colour
+export function readableOnColour(colour: string): string {
+    const channels = channelsOf(colour)
+    if (!channels) return "#fff"
+    const [r, g, b] = channels
     return (r * 299 + g * 587 + b * 114) / 1000 > 160 ? "#0f172a" : "#fff"
 }
 

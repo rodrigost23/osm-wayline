@@ -6,11 +6,13 @@ import type { FeatureCollection, Feature } from "geojson"
 import { STOP_KINDS } from "./core/stops.ts"
 import type { StopKind } from "./core/stops.ts"
 import { lengthAndMidpoint, sameLatLng } from "./engine/geo.ts"
-import { hatchLines, offsetRing } from "./core/area.ts"
+import { hatchNormal, offsetRing } from "./core/area.ts"
 import { pillRing } from "./core/pill.ts"
 import type { LatLng } from "./engine/geo.ts"
 import { addOverlayLayer, isDarkBackground, map, mapReady, onDarkBackgroundChange, openPopup, toLngLat, UNDER_LABELS } from "./map.ts"
-import { darken, MAP, platformColour, readableOnColour, routeColour, setRouteColourTag } from "./mapStyle.ts"
+import { createHatch } from "./hatchLayer.ts"
+import type { HatchShape } from "./hatchLayer.ts"
+import { channelsOf, darken, MAP, platformColour, readableOnColour, routeColour, setRouteColourTag } from "./mapStyle.ts"
 import { createRouteFlow } from "./routeFlowLayer.ts"
 import type { LngLat } from "./routeFlowLayer.ts"
 
@@ -86,7 +88,7 @@ const FAR = 9
 const collection = (features: Feature[] = []): FeatureCollection => ({ type: "FeatureCollection", features })
 
 // What the sources hold; set before the map has loaded, it is drawn once it has.
-const data = { ways: collection(), stops: collection(), platformPills: collection(), platformRings: collection(), platformHalos: collection(), platformHatch: collection(), platformAreas: collection(), pairLines: collection(), pairStops: collection(), endpoints: collection(), turns: collection(), gaps: collection(), errorWays: collection() }
+const data = { ways: collection(), stops: collection(), platformPills: collection(), platformRings: collection(), platformHalos: collection(),platformAreas: collection(), pairLines: collection(), pairStops: collection(), endpoints: collection(), turns: collection(), gaps: collection(), errorWays: collection() }
 let ready = false
 
 // (A source is missing for a moment while a new background is put in; it is
@@ -155,7 +157,6 @@ export const showStops = (stops: MapStop[], kind: StopKind): void => {
     )
     // a platform mapped as a line is a pill (see rebuildPills); one mapped as an area is its footprint
     rebuildPills()
-    buildHatch()
     data.platformAreas = collection(
         stops.flatMap((stop, position): Feature[] =>
             stop.outline && isClosed(stop.outline)
@@ -187,28 +188,30 @@ export const showStops = (stops: MapStop[], kind: StopKind): void => {
 const PILL_HALF_WIDTH_M = 1
 // the hover halo: a band this far beyond the pill's or area's edge
 const PILL_HALO_M = 0.5
-// the stripes of an area's hatch, metres apart across them: the design's pill is 14px across and this
-// pill is 2m, so its 8px tile at 45 degrees (8 / √2 px apart) is about 0.8m
-const AREA_HATCH_M = 0.8
 const rebuildPills = (): void => {
     const fills: Feature[] = []
     const edges: Feature[] = []
     const halos: Feature[] = []
+    const hatched: { off: HatchShape[]; on: HatchShape[] } = { off: [], on: [] }
     shownStops.forEach((stop, position) => {
         const outline = stop.outline
         if (!outline || outline.length < 2) return
         const properties = { position, member: stop.member }
+        const side = hatched[stop.member ? "on" : "off"]
         if (isClosed(outline)) {
+            side.push({ rings: [outline, ...(stop.holes ?? [])].map((ring) => ring.map(toLngLat)), normal: hatchNormal(outline) })
             // an area: its edge is drawn as a pill's is, round its outline and its holes
             for (const ring of [outline, ...(stop.holes ?? [])]) edges.push({ type: "Feature", properties, geometry: { type: "LineString", coordinates: ring.map(toLngLat) } })
-            // the halo is the band outside its outline (its hatch is built by buildHatch)
+            // the halo is the band outside its outline
             halos.push({ type: "Feature", properties, geometry: { type: "Polygon", coordinates: [offsetRing(outline, PILL_HALO_M).map(toLngLat), outline.map(toLngLat)] } })
             // and inside each hole, which is outside the area too
             for (const hole of stop.holes ?? [])
                 halos.push({ type: "Feature", properties, geometry: { type: "Polygon", coordinates: [hole.map(toLngLat), offsetRing(hole, -PILL_HALO_M).map(toLngLat)] } })
             return
         }
-        const edge = pillRing(outline, PILL_HALF_WIDTH_M).map(toLngLat)
+        const shape = pillRing(outline, PILL_HALF_WIDTH_M)
+        const edge = shape.map(toLngLat)
+        side.push({ rings: [edge], normal: hatchNormal(shape) })
         fills.push({ type: "Feature", properties, geometry: { type: "Polygon", coordinates: [edge] } })
         edges.push({ type: "Feature", properties, geometry: { type: "LineString", coordinates: edge } })
         // the band between the pill's edge and the halo's: the pill is a hole in the halo's outer ring
@@ -221,22 +224,8 @@ const rebuildPills = (): void => {
     push("platformPills")
     push("platformRings")
     push("platformHalos")
-}
-
-// The hatch of each platform: stripes at 45 degrees to the longest edge of its shape (its area, or the
-// pill's fill), in lat/lon like the rest of the platform shapes, so they scale with the map.
-const buildHatch = (): void => {
-    const hatch: Feature[] = []
-    shownStops.forEach((stop, position) => {
-        const outline = stop.outline
-        if (!outline || outline.length < 2) return
-        const closed = isClosed(outline)
-        const shape = closed ? outline : pillRing(outline, PILL_HALF_WIDTH_M)
-        const stripes = hatchLines(shape, AREA_HATCH_M, stop.holes)
-        if (stripes.length > 0) hatch.push({ type: "Feature", properties: { position, member: stop.member, shape: closed ? "area" : "pill" }, geometry: { type: "MultiLineString", coordinates: stripes.map((run) => run.map(toLngLat)) } })
-    })
-    data.platformHatch = collection(hatch)
-    push("platformHatch")
+    hatches.off.setShapes(hatched.off)
+    hatches.on.setShapes(hatched.on)
 }
 
 // The first and the last way of the route: positions, or null.
@@ -508,6 +497,32 @@ const addFlowLayer = () => {
     addOverlayLayer({ ...flow.layer, metadata: { [UNDER_LABELS]: true } } as AddLayerObject)
 }
 
+// --- the platforms' hatch ---
+// Drawn by custom layers too (see hatchLayer.ts), one for the platforms off the route and one for
+// those on it, each under its platforms' edges.
+
+const hatches = { off: createHatch("platform-hatch-off", UNSELECTED_STOPS_MIN_ZOOM), on: createHatch("platform-hatch-on", 0) }
+
+// a colour as the layer takes it
+const fractions = (colour: string): [number, number, number] => {
+    const [red, green, blue] = channelsOf(colour) ?? [0, 0, 0]
+    return [red / 255, green / 255, blue / 255]
+}
+
+const colourHatches = () => {
+    hatches.off.setColor(fractions(palette().neutral))
+    hatches.on.setColor(fractions(platformColour()))
+}
+
+const addHatchLayers = () => {
+    colourHatches()
+    for (const side of ["off", "on"] as const) {
+        const { layer } = hatches[side]
+        if (map.getLayer(layer.id)) map.removeLayer(layer.id)
+        map.addLayer(layer, `platform-rings-${side}`)
+    }
+}
+
 // --- images and layers ---
 
 // The images on the map are drawn at the pixel density of the screen, and
@@ -698,6 +713,7 @@ map.on("style.load", () => {
         // TODO(ts-migration): cast to keyof typeof data, not checked
         for (const name of Object.keys(data)) push(name as keyof typeof data)
         addFlowLayer()
+        addHatchLayers()
     }
     applyPalette()
 })
@@ -711,7 +727,6 @@ const addOverlay = () => {
     map.addSource("platformPills", { type: "geojson", data: data.platformPills, promoteId: "position" })
     map.addSource("platformRings", { type: "geojson", data: data.platformRings, promoteId: "position" })
     map.addSource("platformHalos", { type: "geojson", data: data.platformHalos, promoteId: "position" })
-    map.addSource("platformHatch", { type: "geojson", data: data.platformHatch, promoteId: "position" })
     map.addSource("platformAreas", { type: "geojson", data: data.platformAreas, promoteId: "position" })
     map.addSource("pairLines", { type: "geojson", data: data.pairLines, promoteId: "position" })
     map.addSource("pairStops", { type: "geojson", data: data.pairStops, promoteId: "position" })
@@ -843,8 +858,8 @@ const addOverlay = () => {
             // dashes are in units of the line's width: equal dashes and gaps, so that the gaps show
             paint: { "line-color": pairColor(), "line-width": 2.5, "line-dasharray": [1.25, 1.25] },
         })
-        // a platform mapped as an area: the tint and the diagonal hatch over it
-        // (its edge is in the platform-rings layers, with the pills')
+        // a platform mapped as an area: the tint (its hatch and edge are drawn
+        // with the pills', see addHatchLayers and platform-rings)
         addOverlayLayer({
             id: `platform-areas-fill-${side}`,
             type: "fill",
@@ -852,15 +867,6 @@ const addOverlay = () => {
             filter: onSide,
             ...zoom,
             paint: { "fill-color": platformWayColor(), "fill-opacity": 0.12 },
-        })
-        addOverlayLayer({
-            id: `platform-areas-hatch-${side}`,
-            type: "line",
-            source: "platformHatch",
-            filter: ["all", onSide, ["==", ["get", "shape"], "area"]],
-            ...zoom,
-            layout: line,
-            paint: { "line-color": side === "on" ? platformColour() : palette().neutral, "line-width": 1.5, "line-opacity": 0.34 },
         })
         // a platform mapped as a way: a pill (12% fill with the diagonal hatch) and a 2px outline in the
         // platform's colour, which an area has too. Off the route the outline is dashed, and under
@@ -881,15 +887,6 @@ const addOverlay = () => {
             filter: onSide,
             ...zoom,
             paint: { "fill-color": platformWayColor(), "fill-opacity": 0.12 },
-        })
-        addOverlayLayer({
-            id: `platform-pills-hatch-${side}`,
-            type: "line",
-            source: "platformHatch",
-            filter: ["all", onSide, ["==", ["get", "shape"], "pill"]],
-            ...zoom,
-            layout: line,
-            paint: { "line-color": side === "on" ? platformColour() : palette().neutral, "line-width": 1.5, "line-opacity": 0.34 },
         })
         addOverlayLayer({
             id: `platform-rings-${side}`,
@@ -993,6 +990,7 @@ const addOverlay = () => {
         filter: isChecked,
         paint: { "circle-opacity": 0, "circle-stroke-width": 3, "circle-stroke-color": palette().checkedRing, "circle-radius": 14.5 },
     })
+    addHatchLayers()
 }
 
 // a way the route does not use goes black under the pointer (white over a dark background); one
@@ -1010,6 +1008,7 @@ const platformWayColor = (): ExpressionSpecification => ["case", hover, routeCol
 const applyPalette = () => {
     if (!ready || !map.getLayer("ways-other")) return
     drawImages()
+    colourHatches()
     map.setPaintProperty("ways-other", "line-color", otherColor())
     map.setPaintProperty("ways-member", "line-color", memberColor())
     map.setPaintProperty("ways-other-halo", "line-color", otherColor())
@@ -1026,8 +1025,6 @@ const applyPalette = () => {
         if (side === "off") map.setPaintProperty("stops-hover-ring-off", "circle-stroke-color", routeColour())
         if (side === "off") map.setPaintProperty("platform-rings-solid-off", "line-color", routeColour())
         map.setPaintProperty(`platform-areas-fill-${side}`, "fill-color", platformWayColor())
-        map.setPaintProperty(`platform-areas-hatch-${side}`, "line-color", side === "on" ? platformColour() : palette().neutral)
-        map.setPaintProperty(`platform-pills-hatch-${side}`, "line-color", side === "on" ? platformColour() : palette().neutral)
         map.setPaintProperty(`pair-stops-${side}`, "circle-stroke-color", pairColor())
         map.setPaintProperty(`stop-positions-${side}`, "circle-stroke-color", pairColor())
     }

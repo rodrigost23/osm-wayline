@@ -1,6 +1,5 @@
 // The shapes of a platform mapped as an area, as the map draws them: the halo outside its outline, and the
-// hatch inside it. Pure geometry, in lat/lon, so that it can be tested apart from the map (see mapView.ts).
-import { inRing } from "../engine/geo.ts"
+// slant of the hatch inside it. Pure geometry, so that it can be tested apart from the map (see mapView.ts).
 import type { LatLng } from "../engine/geo.ts"
 
 // A closed outline (an area) grown outward by `d` metres: every point `d` from the outline, mitred at the
@@ -40,57 +39,21 @@ export const offsetRing = (ring: LatLng[], d: number): LatLng[] => {
     return out
 }
 
-// The diagonal hatch of a closed outline: stripes at 45 degrees to its longest edge, `spacing` metres apart
-// across them, kept inside the outline and out of its holes. Each stripe's pieces are returned as lines.
-export const hatchLines = (ring: LatLng[], spacing: number, holes: LatLng[][] = []): LatLng[][] => {
-    const [lat0, lon0] = ring[0]!
-    const metresLat = 110574
-    const metresLon = 111320 * Math.cos((lat0 * Math.PI) / 180)
-    const xy = ([lat, lon]: LatLng): [number, number] => [(lon - lon0) * metresLon, (lat - lat0) * metresLat]
-    const toLatLng = ([x, y]: [number, number]): LatLng => [lat0 + y / metresLat, lon0 + x / metresLon]
-    const poly = ring.map(xy)
-    const n = poly.length - 1
-
-    // the longest edge gives the direction; the stripes run at 45 degrees to it (w), and across them is k
-    let cx = 1
-    let cy = 0
-    let longest = -1
-    for (let i = 0; i < n; i++) {
-        const dx = poly[i + 1]![0] - poly[i]![0]
-        const dy = poly[i + 1]![1] - poly[i]![1]
-        const length = Math.hypot(dx, dy)
-        if (length > longest) {
-            longest = length
-            cx = dx / (length || 1)
-            cy = dy / (length || 1)
+// The stripes of a closed outline's hatch run at 45 degrees to its longest edge. This is the direction
+// across them on the screen, north up: x to the right and y down.
+export const hatchNormal = (ring: LatLng[]): [number, number] => {
+    const metresLon = Math.cos((ring[0]![0] * Math.PI) / 180)
+    let [east, north] = [1, 0]
+    let longest = 0
+    for (let i = 0; i + 1 < ring.length; i++) {
+        const dx = (ring[i + 1]![1] - ring[i]![1]) * metresLon
+        const dy = ring[i + 1]![0] - ring[i]![0]
+        if (Math.hypot(dx, dy) > longest) {
+            longest = Math.hypot(dx, dy)
+            ;[east, north] = [dx, dy]
         }
     }
-    const w: [number, number] = [(cx - cy) * Math.SQRT1_2, (cx + cy) * Math.SQRT1_2]
-    const k: [number, number] = [-w[1], w[0]]
-
-    const along = poly.map((p) => p[0] * w[0] + p[1] * w[1])
-    const across = poly.map((p) => p[0] * k[0] + p[1] * k[1])
-    const sMin = Math.min(...along)
-    const sMax = Math.max(...along)
-    const tMin = Math.min(...across)
-    const tMax = Math.max(...across)
-    const step = spacing / 4
-
-    const inner = holes.map((hole) => hole.map(xy))
-    const inside = (p: [number, number]): boolean => inRing(p, poly) && !inner.some((hole) => inRing(p, hole))
-
-    const runs: LatLng[][] = []
-    for (let t = tMin; t <= tMax; t += spacing) {
-        let run: LatLng[] = []
-        for (let s = sMin; s <= sMax; s += step) {
-            const p: [number, number] = [k[0] * t + w[0] * s, k[1] * t + w[1] * s]
-            if (inside(p)) run.push(toLatLng(p))
-            else {
-                if (run.length > 1) runs.push(run)
-                run = []
-            }
-        }
-        if (run.length > 1) runs.push(run)
-    }
-    return runs
+    // the edge turned by 45 degrees, and then by 90 to be across the stripes
+    const across = Math.atan2(north, east) + (3 * Math.PI) / 4
+    return [Math.cos(across), -Math.sin(across)]
 }

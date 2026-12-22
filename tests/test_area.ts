@@ -1,8 +1,8 @@
 // The shapes of a platform mapped as an area (see src/core/area.ts): the halo grows the outline outward by
-// the distance given, and the hatch stays inside the outline.
+// the distance given, and the hatch is slanted to the outline.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { hatchLines, offsetRing } from "../src/core/area.ts"
+import { hatchNormal, offsetRing } from "../src/core/area.ts"
 import type { LatLng } from "../src/engine/geo.ts"
 
 const metresLat = 110574
@@ -39,30 +39,19 @@ test("the same grows a clockwise outline outward too", () => {
   assert.ok(Math.abs(Math.max(...lons) - 21) < 0.01, `right at ${Math.max(...lons)}`)
 })
 
-test("the hatch stays inside the outline, at 45 degrees to its longest edge", () => {
-  // a long rectangle, 40m by 10m: its longest edge runs east, so the stripes run at 45 degrees to east
-  const lat0 = 38.7
-  const rectangle: LatLng[] = [
-    [lat0, -9.1],
-    [lat0, -9.1 + 40 / metresLon(lat0)],
-    [lat0 + 10 / metresLat, -9.1 + 40 / metresLon(lat0)],
-    [lat0 + 10 / metresLat, -9.1],
-    [lat0, -9.1],
-  ]
-  const stripes = hatchLines(rectangle, 2)
-  assert.ok(stripes.length > 0)
-  for (const run of stripes) {
-    for (let i = 0; i + 1 < run.length; i++) {
-      const a = run[i]!
-      const b = run[i + 1]!
-      const dx = (b[1] - a[1]) * metresLon(lat0)
-      const dy = (b[0] - a[0]) * metresLat
-      const angle = (Math.atan2(Math.abs(dy), Math.abs(dx)) * 180) / Math.PI
-      assert.ok(Math.abs(angle - 45) < 1, `stripe at ${angle} degrees`)
-    }
-    for (const [lat, lon] of run) {
-      assert.ok(lat >= lat0 - 1e-9 && lat <= lat0 + 10 / metresLat + 1e-9, `stripe point at lat ${lat} is outside`)
-      assert.ok(lon >= -9.1 - 1e-9 && lon <= -9.1 + 40 / metresLon(lat0) + 1e-9, `stripe point at lon ${lon} is outside`)
-    }
+test("the hatch runs at 45 degrees to the longest edge", () => {
+  // the angle on the screen of the stripes (y down), from 0 to 180 degrees
+  const stripeAngle = (bearing: number): number => {
+    const lat0 = 38.7
+    const end = (length: number, degrees: number): LatLng => [lat0 + (length * Math.sin((degrees * Math.PI) / 180)) / metresLat, -9.1 + (length * Math.cos((degrees * Math.PI) / 180)) / metresLon(lat0)]
+    // a 40m by 10m rectangle, its long edges at `bearing` degrees from east
+    const along = end(40, bearing)
+    const across = end(10, bearing + 90)
+    const [x, y] = hatchNormal([[lat0, -9.1], along, [along[0] + across[0] - lat0, along[1] + across[1] + 9.1], across, [lat0, -9.1]])
+    return (((Math.atan2(y, x) * 180) / Math.PI + 90) % 180 + 180) % 180
   }
+  // up and to the right on the screen is 135 degrees with y down
+  assert.ok(Math.abs(stripeAngle(0) - 135) < 0.5, `${stripeAngle(0)}`)
+  assert.ok(Math.abs(stripeAngle(90) - 45) < 0.5, `${stripeAngle(90)}`)
+  assert.ok(Math.abs(stripeAngle(30) - 105) < 0.5, `${stripeAngle(30)}`)
 })
