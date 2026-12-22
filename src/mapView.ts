@@ -386,7 +386,7 @@ const showTooltip = (stop: MapStop): void => {
     hideTooltip()
     tooltipStop = stop
     // TODO(ts-migration): cast to Parameters<typeof openPopup>[2], not checked
-    tooltip = openPopup(stop.latLng, stop.name, { className: "map-tooltip", closeOnClick: false, offset: 14, anchor: "bottom" } as Parameters<typeof openPopup>[2])
+    tooltip = openPopup(pinAt(stop), stop.name, { className: "map-tooltip", closeOnClick: false, offset: 14, anchor: "bottom" } as Parameters<typeof openPopup>[2])
 }
 
 const latLngOf = (e: MapMouseEvent): LatLng => [e.lngLat.lat, e.lngLat.lng]
