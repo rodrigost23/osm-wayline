@@ -35,6 +35,7 @@ export type StopElement = {
     stopArea?: number | null
     // a platform mapped as a way: its points (see engine/stops.ts)
     outline?: [number, number][] | undefined
+    holes?: [number, number][][] | undefined
 }
 
 // The user's choice of entry and exit at a stop.

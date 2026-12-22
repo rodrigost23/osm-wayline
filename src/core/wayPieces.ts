@@ -178,34 +178,6 @@ export const nearerEnd = (piece: WayPiece, latLng: LatLng): { node: number; latL
     return { node: piece.nodes[index] as number, latLng: index === 0 ? piece.latLngs[0] : lastLatLng }
 }
 
-// The lines with those that meet at an end made into one, so that what is drawn
-// around them goes on from one to the next. Where more than two meet, two of
-// them are joined.
-export const joinedLines = (lines: LatLng[][]): LatLng[][] => {
-    const same = (a: LatLng | undefined, b: LatLng | undefined): boolean => a?.[0] === b?.[0] && a?.[1] === b?.[1]
-    // the two as one line, or null when they share no end
-    const join = (a: LatLng[], b: LatLng[]): LatLng[] | null => {
-        if (same(a.at(-1), b[0])) return [...a, ...b.slice(1)]
-        if (same(a.at(-1), b.at(-1))) return [...a, ...b.toReversed().slice(1)]
-        if (same(a[0], b.at(-1))) return [...b, ...a.slice(1)]
-        if (same(a[0], b[0])) return [...b.toReversed(), ...a.slice(1)]
-        return null
-    }
-    const joined: LatLng[][] = []
-    for (let line of lines) {
-        // the line may join two that were apart
-        for (let i = 0; i < joined.length; i++) {
-            const both = join(joined[i] as LatLng[], line)
-            if (!both) continue
-            line = both
-            joined.splice(i, 1)
-            i = -1
-        }
-        joined.push(line)
-    }
-    return joined
-}
-
 // Where the start and the end pins go: { start, stop }, positions or null.
 // With a route that begins on the start way, the start pin is where the route
 // begins, and with one that ends on the end way, the end pin is where it ends.

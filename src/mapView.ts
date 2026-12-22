@@ -28,8 +28,9 @@ export type MapStop = {
     warned?: "error" | "warning" | undefined
     // the pin stands for a platform (see pairDrawing in core/visibility.ts)
     platform?: boolean | undefined
-    // the platform as a line, when it is mapped as a way
+    // the platform as a line or an area, when it is mapped as a way or a multipolygon
     outline?: LatLng[] | null | undefined
+    holes?: LatLng[][] | undefined
     // from the platform to the stop position it is paired with
     line?: [LatLng, LatLng] | null | undefined
     // where the stop position of a pair is drawn, when the pin is not on it
@@ -157,7 +158,9 @@ export const showStops = (stops: MapStop[], kind: StopKind): void => {
     buildHatch()
     data.platformAreas = collection(
         stops.flatMap((stop, position): Feature[] =>
-            stop.outline && isClosed(stop.outline) ? [{ type: "Feature", properties: { position, member: stop.member }, geometry: { type: "Polygon", coordinates: [stop.outline.map(toLngLat)] } }] : [],
+            stop.outline && isClosed(stop.outline)
+                ? [{ type: "Feature", properties: { position, member: stop.member }, geometry: { type: "Polygon", coordinates: [stop.outline, ...(stop.holes ?? [])].map((ring) => ring.map(toLngLat)) } }]
+                : [],
         ),
     )
     // the line from each platform to its stop position, and the circle on the stop position
@@ -180,7 +183,7 @@ export const showStops = (stops: MapStop[], kind: StopKind): void => {
 
 // The shapes of the platforms, built once for each set of stops, in lat/lon so that they scale with the
 // map like the streets. A platform mapped as a line is a pill, 2m across, with its outline on its edge;
-// one mapped as an area gets the hatch that follows its shape. Both get a halo outside their edge.
+// one mapped as an area has the same edge round its own shape. Both get a halo outside their edge.
 const PILL_HALF_WIDTH_M = 1
 // the hover halo: a band this far beyond the pill's or area's edge
 const PILL_HALO_M = 0.5
@@ -196,8 +199,13 @@ const rebuildPills = (): void => {
         if (!outline || outline.length < 2) return
         const properties = { position, member: stop.member }
         if (isClosed(outline)) {
-            // an area: the halo is the band outside its outline (its hatch is built by buildAreaHatch)
+            // an area: its edge is drawn as a pill's is, round its outline and its holes
+            for (const ring of [outline, ...(stop.holes ?? [])]) edges.push({ type: "Feature", properties, geometry: { type: "LineString", coordinates: ring.map(toLngLat) } })
+            // the halo is the band outside its outline (its hatch is built by buildHatch)
             halos.push({ type: "Feature", properties, geometry: { type: "Polygon", coordinates: [offsetRing(outline, PILL_HALO_M).map(toLngLat), outline.map(toLngLat)] } })
+            // and inside each hole, which is outside the area too
+            for (const hole of stop.holes ?? [])
+                halos.push({ type: "Feature", properties, geometry: { type: "Polygon", coordinates: [hole.map(toLngLat), offsetRing(hole, -PILL_HALO_M).map(toLngLat)] } })
             return
         }
         const edge = pillRing(outline, PILL_HALF_WIDTH_M).map(toLngLat)
@@ -224,7 +232,7 @@ const buildHatch = (): void => {
         if (!outline || outline.length < 2) return
         const closed = isClosed(outline)
         const shape = closed ? outline : pillRing(outline, PILL_HALF_WIDTH_M)
-        const stripes = hatchLines(shape, AREA_HATCH_M)
+        const stripes = hatchLines(shape, AREA_HATCH_M, stop.holes)
         if (stripes.length > 0) hatch.push({ type: "Feature", properties: { position, member: stop.member, shape: closed ? "area" : "pill" }, geometry: { type: "MultiLineString", coordinates: stripes.map((run) => run.map(toLngLat)) } })
     })
     data.platformHatch = collection(hatch)
@@ -329,7 +337,7 @@ const pick = (point: Point): Target => {
     if (pairStop) return { stop: shownStops[pairStop.properties["position"]], part: "stop" }
 
     // a platform mapped as a way, or as an area, is the platform by its line, or by its area
-    const [platformLine] = map.queryRenderedFeatures(point, { layers: ["platform-pills-on", "platform-pills-off", "platform-areas-on", "platform-areas-off", "platform-areas-fill-on", "platform-areas-fill-off"] })
+    const [platformLine] = map.queryRenderedFeatures(point, { layers: ["platform-pills-on", "platform-pills-off", "platform-rings-on", "platform-rings-off", "platform-areas-fill-on", "platform-areas-fill-off"] })
     if (platformLine) return { stop: shownStops[platformLine.properties["position"]], part: "pin" }
 
     const reach = MEMBER_WIDTH / 2 + FAR
@@ -835,17 +843,8 @@ const addOverlay = () => {
             // dashes are in units of the line's width: equal dashes and gaps, so that the gaps show
             paint: { "line-color": pairColor(), "line-width": 2.5, "line-dasharray": [1.25, 1.25] },
         })
-        // a platform mapped as an area: a white halo round the outline, the
-        // tint, the diagonal hatch over it, and a solid edge
-        addOverlayLayer({
-            id: `platform-areas-halo-${side}`,
-            type: "line",
-            source: "platformAreas",
-            filter: onSide,
-            ...zoom,
-            layout: line,
-            paint: { "line-color": "#FFFFFF", "line-width": 5 },
-        })
+        // a platform mapped as an area: the tint and the diagonal hatch over it
+        // (its edge is in the platform-rings layers, with the pills')
         addOverlayLayer({
             id: `platform-areas-fill-${side}`,
             type: "fill",
@@ -863,17 +862,8 @@ const addOverlay = () => {
             layout: line,
             paint: { "line-color": side === "on" ? platformColour() : palette().neutral, "line-width": 1.5, "line-opacity": 0.34 },
         })
-        addOverlayLayer({
-            id: `platform-areas-${side}`,
-            type: "line",
-            source: "platformAreas",
-            filter: onSide,
-            ...zoom,
-            layout: line,
-            paint: { "line-color": platformWayColor(), "line-width": 2.2 },
-        })
         // a platform mapped as a way: a pill (12% fill with the diagonal hatch) and a 2px outline in the
-        // platform's colour. Off the route the outline is dashed, and under
+        // platform's colour, which an area has too. Off the route the outline is dashed, and under
         // the pointer a solid one in the route's colour is drawn over the dashes (see rebuildPills).
         // under the pointer, a route-coloured band round the pill, outside its edge
         addOverlayLayer({
@@ -1038,7 +1028,6 @@ const applyPalette = () => {
         map.setPaintProperty(`platform-areas-fill-${side}`, "fill-color", platformWayColor())
         map.setPaintProperty(`platform-areas-hatch-${side}`, "line-color", side === "on" ? platformColour() : palette().neutral)
         map.setPaintProperty(`platform-pills-hatch-${side}`, "line-color", side === "on" ? platformColour() : palette().neutral)
-        map.setPaintProperty(`platform-areas-${side}`, "line-color", platformWayColor())
         map.setPaintProperty(`pair-stops-${side}`, "circle-stroke-color", pairColor())
         map.setPaintProperty(`stop-positions-${side}`, "circle-stroke-color", pairColor())
     }

@@ -878,6 +878,16 @@ test("matching roles give no member warnings", async () => {
 })
 
 for (const [source, settings] of SOURCES)
+    test(`${source}: a platform mapped as a multipolygon comes with its outer ring`, async () => {
+        const members: Member[] = [["node", 101, "platform_entry_only"], ["node", 102, "platform"], ["relation", 9, "platform"], ["node", 103, "platform_exit_only"], ...MEMBERS.slice(5)]
+        const definition = street({ members, ways: { 8: { nodes: [80, 81, 82, 80], tags: {} } } })
+        definition.nodes = { ...NODES, 80: at(3.95, -0.12), 81: at(4.05, -0.12), 82: at(4.05, -0.14) }
+        definition.relations[9] = { tags: { type: "multipolygon", public_transport: "platform", name: "Second" }, members: [["way", 8, "outer"]] }
+        const { query } = await load(definition, settings)
+        assert.deepEqual(collectionWith(query, "relation/9")?.platform?.outline, [at(3.95, -0.12), at(4.05, -0.12), at(4.05, -0.14), at(3.95, -0.12)])
+    })
+
+for (const [source, settings] of SOURCES)
     test(`${source}: a platform mapped as a way comes with its outline, for the map to draw it as a line`, async () => {
         const members: Member[] = [["node", 101, "platform_entry_only"], ["node", 102, "platform"], ["way", 8, "platform"], ["node", 103, "platform_exit_only"], ...MEMBERS.slice(5)]
         const definition = street({ members, ways: { 8: { nodes: [80, 81], tags: { highway: "platform", public_transport: "platform", name: "Second" } } } })

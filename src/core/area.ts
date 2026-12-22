@@ -1,5 +1,6 @@
 // The shapes of a platform mapped as an area, as the map draws them: the halo outside its outline, and the
 // hatch inside it. Pure geometry, in lat/lon, so that it can be tested apart from the map (see mapView.ts).
+import { inRing } from "../engine/geo.ts"
 import type { LatLng } from "../engine/geo.ts"
 
 // A closed outline (an area) grown outward by `d` metres: every point `d` from the outline, mitred at the
@@ -40,8 +41,8 @@ export const offsetRing = (ring: LatLng[], d: number): LatLng[] => {
 }
 
 // The diagonal hatch of a closed outline: stripes at 45 degrees to its longest edge, `spacing` metres apart
-// across them, kept inside the outline. Each stripe's pieces inside it are returned as lines.
-export const hatchLines = (ring: LatLng[], spacing: number): LatLng[][] => {
+// across them, kept inside the outline and out of its holes. Each stripe's pieces are returned as lines.
+export const hatchLines = (ring: LatLng[], spacing: number, holes: LatLng[][] = []): LatLng[][] => {
     const [lat0, lon0] = ring[0]!
     const metresLat = 110574
     const metresLon = 111320 * Math.cos((lat0 * Math.PI) / 180)
@@ -75,16 +76,8 @@ export const hatchLines = (ring: LatLng[], spacing: number): LatLng[][] => {
     const tMax = Math.max(...across)
     const step = spacing / 4
 
-    // whether a point is inside the outline (even-odd rule)
-    const inside = (p: [number, number]): boolean => {
-        let result = false
-        for (let i = 0, j = n - 1; i < n; j = i++) {
-            const a = poly[i]!
-            const b = poly[j]!
-            if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) result = !result
-        }
-        return result
-    }
+    const inner = holes.map((hole) => hole.map(xy))
+    const inside = (p: [number, number]): boolean => inRing(p, poly) && !inner.some((hole) => inRing(p, hole))
 
     const runs: LatLng[][] = []
     for (let t = tMin; t <= tMax; t += spacing) {

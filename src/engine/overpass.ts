@@ -16,6 +16,8 @@ import { ApiError, HttpStatusError, NetworkError, assert } from "./errors.ts"
 import { bboxContains, bboxFromGridCells, bboxString, cellKey, chunkCells, corridorCells, extendBboxDegrees, gridCells, isLine, lengthAndMidpoint } from "./geo.ts"
 import type { Bbox, Cell, LatLng } from "./geo.ts"
 import type { MemberStop } from "./memberStops.ts"
+import { relationArea } from "./platformArea.ts"
+import type { AreaMember } from "./platformArea.ts"
 import type { Request } from "./net.ts"
 import type { OsmMember } from "./osm.ts"
 import type { XmlRelation } from "./parentRelations.ts"
@@ -107,7 +109,7 @@ const splitByCount = <E extends { type: string }>(elements: E[]): E[][] => {
 const buildWayLinesQuery = (relationId: number | string, timeout: number): string => `[out:json][timeout:${timeout}];rel(${relationId});way(r);out ids geom qt;`
 
 // A platform that can be a way or an area comes with its outline (geom, which
-// replaces center): a platform is measured to by its nearest point, and the
+// replaces center; with body, which lists a multipolygon's ways):a platform is measured to by its nearest point, and the
 // middle of a long one can be further from its stop position than the other
 // platform's is. preprocessElements works the middle out from its bounds.
 const STOP_AREA_QUERY =
@@ -118,7 +120,7 @@ const STOP_AREA_QUERY =
     "way(r.r:platform);" +
     "out tags geom qt;" +
     "rel(r.r:platform);" +
-    "out tags geom qt;" +
+    "out body geom qt;" +
     "out count;" +
     "node(r.r:stop);" +
     "out tags center qt;" +
@@ -180,7 +182,7 @@ export const buildQuery = (cellBbs: Bbox[], cellBbsExpanded: Bbox[], timeout: nu
         // kinds of transport are left out on their tags, by isBusElement()
         stopsFilter = (bb) =>
             `nwr[public_transport=platform](${bb});` +
-            "out tags geom qt;" +
+            "out body geom qt;" +
             `node[public_transport=stop_position](${bb});` +
             "out tags center qt;"
     } else if (routeType === "tram") {
@@ -189,11 +191,11 @@ export const buildQuery = (cellBbs: Bbox[], cellBbsExpanded: Bbox[], timeout: nu
             `node[railway=tram_stop][public_transport=stop_position][name](${bb});` +
             "out tags center qt;" +
             `nwr[railway=platform][public_transport=platform][name](${bb});` +
-            "out tags geom qt;" +
+            "out body geom qt;" +
             `nwr[railway=platform][public_transport=platform][ref](${bb});` +
-            "out tags geom qt;" +
+            "out body geom qt;" +
             `nwr[tram][public_transport=platform][name](${bb});` +
-            "out tags geom qt;"
+            "out body geom qt;"
     } else if (routeType === "subway") {
         // A metro stop position is tagged subway=yes, and sometimes also
         // railway=stop, the train tag for where the cab stops
@@ -207,11 +209,11 @@ export const buildQuery = (cellBbs: Bbox[], cellBbsExpanded: Bbox[], timeout: nu
             `node[public_transport=stop_position][railway=stop][name](${bb});` +
             "out tags center qt;" +
             `nwr[railway=platform][public_transport=platform][name](${bb});` +
-            "out tags geom qt;" +
+            "out body geom qt;" +
             `nwr[railway=platform][public_transport=platform][ref](${bb});` +
-            "out tags geom qt;" +
+            "out body geom qt;" +
             `nwr[subway][public_transport=platform][name](${bb});` +
-            "out tags geom qt;"
+            "out body geom qt;"
     } else {
         // A train's stops as a bus route's: named or not, as the wiki gives a
         // railway=stop no name of its own
@@ -220,7 +222,7 @@ export const buildQuery = (cellBbs: Bbox[], cellBbsExpanded: Bbox[], timeout: nu
         waysFilter = (bb) => `way[railway~"^(${TRAIN_TRACK.join("|")})$"](${bb});`
         stopsFilter = (bb) =>
             `nwr[public_transport=platform](${bb});` +
-            "out tags geom qt;" +
+            "out body geom qt;" +
             `node[public_transport=stop_position](${bb});` +
             "out tags center qt;"
     }
@@ -477,14 +479,17 @@ export const preprocessElements = <E extends { type: string; id: number; center?
     })
 }
 
-// The outline of each platform mapped as a way, by typed id ("way/123"). A
-// relation comes with the geometry of its members, not an outline of its own,
-// and a node has none, so those are measured to by their center.
-export const platformOutlines = (elements: { type: string; id: number; geometry?: Point[] }[]): Map<string, LatLng[]> => {
+// The outline of each platform mapped as a way or a multipolygon, by typed id
+// ("way/123"): a multipolygon's is its outer ring. A node has none, and is
+// measured to by its center.
+export const platformOutlines = (elements: { type: string; id: number; geometry?: Point[]; members?: AreaMember[] }[]): Map<string, LatLng[]> => {
     const outlines = new Map<string, LatLng[]>()
-    for (const e of elements)
+    for (const e of elements) {
         if (e.type === "way" && e.geometry && e.geometry.length >= 2)
             outlines.set(typedId(e), e.geometry.map((p): LatLng => [p.lat, p.lon]))
+        const area = e.type === "relation" ? relationArea(e.members) : null
+        if (area) outlines.set(typedId(e), area.outline)
+    }
     return outlines
 }
 
@@ -846,10 +851,13 @@ export class Overpass {
         const outlines = platformOutlines(elementsEx)
 
         const isMember = (element: Stop | null): boolean => element !== null && memberKeys.has(typedId(element))
-        // a platform way keeps its outline, which the map draws
+        // a platform way or area keeps its outline, which the map draws, and an
+        // area the holes in it
+        const holes = new Map(elementsEx.flatMap((e) => (e.type === "relation" ? [[typedId(e), relationArea(e.members)?.holes ?? []] as const] : [])))
         const withOutline = (stop: Stop): Stop => {
             const outline = outlines.get(typedId(stop))
-            return outline ? { ...stop, outline } : stop
+            const inner = holes.get(typedId(stop))
+            return outline ? { ...stop, outline, ...(inner?.length && { holes: inner }) } : stop
         }
         const stopCollections = buildStopCollections(elementsEx.map(stopFromData).map(withOutline), memberKeys, { routeNodeIds, outlines }).filter(
             (c) => bbs.some((bb) => bboxContains(bb, bestOf(c).latLng)) || isMember(c.platform) || isMember(c.stop),

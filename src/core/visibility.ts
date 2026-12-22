@@ -121,6 +121,8 @@ export type PairDrawing = {
     // the platform as the line it is, when it is mapped as a way, as the
     // design draws it; left out for a platform node or no platform
     outline?: LatLng[]
+    // the holes in a platform mapped as a multipolygon
+    holes?: LatLng[][]
     // from the platform to its stop position, for a pair: from the platform's
     // nearest point when it is a way, from its middle when it is a node
     line: [LatLng, LatLng] | null
@@ -134,7 +136,7 @@ const sameLatLng = (a: LatLng, b: LatLng): boolean => a[0] === b[0] && a[1] === 
 export const pairDrawing = (collection: StopCollection, placedAt: LatLng): PairDrawing => {
     const { platform, stop } = collection
     const outline = platform?.outline && platform.outline.length >= 2 ? platform.outline : null
-    const drawn = outline ? { outline } : {}
+    const drawn = outline ? { outline, ...(platform?.holes && { holes: platform.holes }) } : {}
     if (!platform || !stop) return { platform: Boolean(platform), ...drawn, line: null, stopAt: null }
 
     const to = at(stop)

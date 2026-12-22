@@ -19,6 +19,7 @@ import { DEFAULT_POSTPASS_API_INTERPRETER } from "./config.ts"
 import { HttpStatusError } from "./errors.ts"
 import { bboxContains, center } from "./geo.ts"
 import type { Bbox, LatLng } from "./geo.ts"
+import { membersWithGeometry } from "./platformArea.ts"
 import type { Request } from "./net.ts"
 import { batches, gatherLimited } from "./openstreetmap.ts"
 import type { OpenStreetMap } from "./openstreetmap.ts"
@@ -405,7 +406,7 @@ export class Postpass extends Overpass {
             const full = fulls[i] ?? []
             const relation = full.find((e) => e.type === "relation" && e.id === relationId)
             const c = center(full.filter((e) => e.type === "node"))
-            if (relation && c !== null) points.set(`relation/${relationId}`, point(relation, ...c))
+            if (relation && c !== null) points.set(`relation/${relationId}`, { ...point(relation, ...c), members: membersWithGeometry(relation.members ?? [], full) })
         }
 
         const roadElements: WayElement[] = []

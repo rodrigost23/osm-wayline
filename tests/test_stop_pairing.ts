@@ -8,6 +8,7 @@ import { createEngine } from "../src/engine/engine.ts"
 import type { LatLng } from "../src/engine/geo.ts"
 import { haversineDistance } from "../src/engine/geo.ts"
 import { buildQuery, platformOutlines, preprocessElements } from "../src/engine/overpass.ts"
+import { relationArea } from "../src/engine/platformArea.ts"
 import { buildStopCollections, distanceToOutline, nearestOnOutline, pairingCost, pairingDistance, stopFromData } from "../src/engine/stops.ts"
 import type { Collection, PairingHints, Stop } from "../src/engine/stops.ts"
 import type { Tags } from "../src/engine/tags.ts"
@@ -264,7 +265,7 @@ test("preprocessing twice gives the same middle", () => {
     assert.partialDeepStrictEqual(twice, { lat: once.lat, lon: once.lon })
 })
 
-test("the outline of a platform way is kept by its id, and not of a node or a relation", () => {
+test("the outline of a platform way is kept by its id, and not of a node or a relation without ways", () => {
     const point = { type: "node", id: 1, lat: 53.2, lon: -4.5, tags: { highway: "bus_stop" } }
     const relation = { type: "relation", id: 2, bounds: { minlat: 53, minlon: -4, maxlat: 54, maxlon: -3 }, members: [], tags: { public_transport: "platform" } }
     const outlines = platformOutlines(preprocessElements([point, wayWithOutline(), relation]))
@@ -283,20 +284,37 @@ test("the outline of a platform way is kept by its id, and not of a node or a re
     )
 })
 
+test("a multipolygon's outline is the ring its outer ways make, and its inner ways make holes in it", () => {
+    const way = (role: string, ...points: [number, number][]) => ({ type: "way", ref: 1, role, geometry: points.map(([lat, lon]) => ({ lat, lon })) })
+    const members = [
+        // the outer ring in two ways, the second running against the first
+        way("outer", [0, 0], [0, 4], [4, 4]),
+        way("outer", [0, 0], [4, 0], [4, 4]),
+        way("inner", [1, 1], [1, 2], [2, 2], [1, 1]),
+    ]
+    assert.deepEqual(relationArea(members), {
+        outline: [[0, 0], [0, 4], [4, 4], [4, 0], [0, 0]],
+        holes: [[[1, 1], [1, 2], [2, 2], [1, 1]]],
+    })
+    assert.deepEqual([...platformOutlines([{ type: "relation", id: 2, members }]).keys()], ["relation/2"])
+    // ways that close no ring make no area
+    assert.equal(relationArea(members.slice(0, 1)), null)
+})
+
 test("the outline is asked for on the platforms that can be ways or areas, and not on the nodes", () => {
     const bb = { minlat: 53.3, minlon: -4.7, maxlat: 53.4, maxlon: -4.6 }
     const area = "(53.300000,-4.700000,53.400000,-4.600000)"
 
     const bus = buildQuery([bb], [bb], 60, "bus")
-    assert.ok(bus.includes(`nwr[public_transport=platform]${area};out tags geom qt;`))
+    assert.ok(bus.includes(`nwr[public_transport=platform]${area};out body geom qt;`))
     assert.ok(bus.includes(`node[public_transport=stop_position]${area};out tags center qt;`))
     assert.ok(bus.includes("node(r.r:platform);out tags center qt;"))
     assert.ok(bus.includes("way(r.r:platform);out tags geom qt;"))
-    assert.ok(bus.includes("rel(r.r:platform);out tags geom qt;"))
+    assert.ok(bus.includes("rel(r.r:platform);out body geom qt;"))
     assert.ok(bus.includes("node(r.r:stop);out tags center qt;"))
 
     const tram = buildQuery([bb], [bb], 60, "tram")
-    assert.ok(tram.includes(`nwr[railway=platform][public_transport=platform][name]${area};out tags geom qt;`))
+    assert.ok(tram.includes(`nwr[railway=platform][public_transport=platform][name]${area};out body geom qt;`))
     assert.ok(tram.includes(`node[railway=tram_stop][public_transport=stop_position][name]${area};out tags center qt;`))
 })
 

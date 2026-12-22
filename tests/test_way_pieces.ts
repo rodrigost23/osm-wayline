@@ -6,7 +6,8 @@
 
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { carryOverMembership, endpointPositions, findPiece, joinedLines, nearerEnd,nodeLatLng, piecesForDraft, piecesFromDraft } from "../src/core/wayPieces.ts"
+import { carryOverMembership, endpointPositions, findPiece, nearerEnd, nodeLatLng, piecesForDraft, piecesFromDraft } from "../src/core/wayPieces.ts"
+import { joinedLines } from "../src/engine/geo.ts"
 import type { LatLng, WayPiece, Ways } from "../src/core/wayPieces.ts"
 
 // nodes 1..20 in a north-south line, 0.001° (about 111 m) apart

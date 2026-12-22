@@ -6,6 +6,45 @@ export type LatLng = [lat: number, lon: number]
 // The points of a way: OpenStreetMap gives every way two nodes or more.
 export type Line = [LatLng, LatLng, ...LatLng[]]
 
+// The lines with those that meet at an end made into one. Where more than two
+// meet, two of them are joined.
+export const joinedLines = (lines: LatLng[][]): LatLng[][] => {
+    const same = (a: LatLng | undefined, b: LatLng | undefined): boolean => a?.[0] === b?.[0] && a?.[1] === b?.[1]
+    // the two as one line, or null when they share no end
+    const join = (a: LatLng[], b: LatLng[]): LatLng[] | null => {
+        if (same(a.at(-1), b[0])) return [...a, ...b.slice(1)]
+        if (same(a.at(-1), b.at(-1))) return [...a, ...b.toReversed().slice(1)]
+        if (same(a[0], b.at(-1))) return [...b, ...a.slice(1)]
+        if (same(a[0], b[0])) return [...b.toReversed(), ...a.slice(1)]
+        return null
+    }
+    const joined: LatLng[][] = []
+    for (let line of lines) {
+        // the line may join two that were apart
+        for (let i = 0; i < joined.length; i++) {
+            const both = join(joined[i] as LatLng[], line)
+            if (!both) continue
+            line = both
+            joined.splice(i, 1)
+            i = -1
+        }
+        joined.push(line)
+    }
+    return joined
+}
+
+// Whether a point is inside a closed ring (even-odd rule), on any flat
+// coordinates.
+export const inRing = ([x, y]: [number, number], ring: [number, number][]): boolean => {
+    let inside = false
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [ax, ay] = ring[i]!
+        const [bx, by] = ring[j]!
+        if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside
+    }
+    return inside
+}
+
 // Whether points make a line: what the download checks once, where a way is made.
 export const isLine = (points: LatLng[]): points is Line => points.length >= 2
 

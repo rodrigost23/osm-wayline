@@ -27,8 +27,10 @@ export type Stop = {
     // the stop area relation it is a member of, or null
     stopArea: number | null
     // a platform mapped as a way: its points, to draw it as the line it is
-    // and to measure to its nearest point (see nearestOnOutline)
+    // and to measure to its nearest point (see nearestOnOutline); one mapped
+    // as a multipolygon: its outer ring, and the holes in it
     outline?: LatLng[]
+    holes?: LatLng[][]
 }
 // A platform, with the stop position it is paired with or none, or a stop
 // position alone.
