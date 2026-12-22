@@ -83,7 +83,7 @@ const load = async (definition: WorldMap) => {
     return { world, engine, query }
 }
 
-const messages = (route: Pick<CalcRoute, "warnings">) => route.warnings.map((w) => w.message)
+const messages = (route: Pick<CalcRoute, "warnings">) => route.warnings.map((w) => w.title)
 
 test("loading cuts ways at intersections and finds the members", async () => {
     const { query } = await load(street())
@@ -134,7 +134,7 @@ test("a route along the street", async () => {
         "way/12:",
     ])
     // nothing to do: this is what the relation already has
-    assert.deepEqual(route.warnings, [{ severity: 10, code: "unchanged", message: "The route is unchanged", extra: [] }])
+    assert.deepEqual(route.warnings, [{ severity: 10, code: "unchanged", title: "No changes to upload", extra: [] }])
 })
 
 // https://github.com/watmildon/humPTy-osm/issues/35
@@ -153,7 +153,7 @@ test("a long last way is reached", async () => {
         route.busStops.map((c) => c.platform?.name),
         ["First", "Second", "Third"],
     )
-    assert.deepEqual(messages(route), ["The route is unchanged"])
+    assert.deepEqual(messages(route), ["No changes to upload"])
 })
 
 // ---------- searching somewhere else, and stopping the search ----------
@@ -295,7 +295,8 @@ test("a search that gives up says so, and the route cannot be finished", async (
     assert.deepEqual(route.warnings[1], {
         severity: 1,
         code: "search_stopped",
-        message: "The selected ways are too complex: the search for the route was stopped, and this may not be the best route. Unselect ways that the route does not take.",
+        title: "The route search stopped early",
+        description: "The selected ways are too complex, so this may not be the best route. Unselect ways the route does not take.",
         extra: [],
     })
 
@@ -328,11 +329,11 @@ test("a one-way street against the route stops it", async () => {
     assert.deepEqual(wayIds(route), ["10"])
     // blocking problems first
     assert.deepEqual(messages(route), [
-        "Some ways are not used",
-        "The stop point is not reached",
-        "Some stops are not reached",
-        "The route has less than 2 stops",
-        "Some stops are far away",
+        "2 selected ways are not used",
+        "The route cannot reach its End",
+        "2 stops are not served",
+        "A route needs at least 2 stops",
+        "2 stops are more than 120 m from the route",
     ])
     assert.deepEqual(
         route.warnings.map((w) => w.severity),
@@ -410,7 +411,7 @@ test("a oneway=-1 street drawn against the route is driven along it", async () =
         [false, true, false],
     )
     // nothing to fix: the relation already has this route
-    assert.deepEqual(messages(route), ["The route is unchanged"])
+    assert.deepEqual(messages(route), ["No changes to upload"])
 })
 
 test("a oneway=-1 street drawn along the route stops it", async () => {
@@ -420,7 +421,7 @@ test("a oneway=-1 street drawn along the route stops it", async () => {
     const route = await engine.call("calc_route", calcInput(1, query))
 
     assert.deepEqual(wayIds(route), ["10"])
-    assert.ok(messages(route).includes("Some ways are not used"))
+    assert.ok(route.warnings.some((w) => w.code === "ways_not_used"))
 })
 
 // https://github.com/watmildon/humPTy-osm/issues/36
@@ -469,7 +470,7 @@ test("a one-way way is not turned around on at a turning circle", async () => {
 
         // it cannot come back along 11, so it does not go out along it either
         assert.deepEqual(wayIds(route), ["10"], oneway)
-        assert.ok(messages(route).includes("Some ways are not used"), oneway)
+        assert.ok(route.warnings.some((w) => w.code === "ways_not_used"), oneway)
     }
 })
 
@@ -486,7 +487,7 @@ test("a one-way first way drawn against the route stops it", async () => {
         route.ways.map((w) => w.reversed_latLngs),
         [false],
     )
-    assert.ok(messages(route).includes("Some ways are not used"))
+    assert.ok(route.warnings.some((w) => w.code === "ways_not_used"))
 })
 
 test("a reversible street is driven either way", async () => {
@@ -512,8 +513,8 @@ test("a member way off the route is reported", async () => {
 
     // a dead end without a turning circle cannot be part of the route
     assert.deepEqual(wayIds(route), ["10", "11", "12"])
-    assert.deepEqual(messages(route), ["Some ways are not used"])
-    assert.deepEqual(route.warnings[0], { severity: 1, code: "ways_not_used", message: "Some ways are not used", extra: ["13"] })
+    assert.deepEqual(messages(route), ["1 selected way is not used"])
+    assert.deepEqual(route.warnings[0], { severity: 1, code: "ways_not_used", title: "1 selected way is not used", extra: ["13"] })
 })
 
 // The relation's way members in another order, as when a way is added at the
@@ -534,7 +535,7 @@ test("ways that go on past a misplaced end are said to, and not listed as unused
     assert.deepEqual(wayIds(route), ["10", "11"])
     const codes = route.warnings.map((w) => w.code)
     assert.ok(!codes.includes("ways_not_used"), "Deselect all would take them off the route")
-    assert.deepEqual(route.warnings[0], { severity: 1, code: "ways_after_end", message: "Some ways go on past the end", extra: ["12"] })
+    assert.deepEqual(route.warnings[0], { severity: 1, code: "ways_after_end", title: "1 way goes on past the End", extra: ["12"] })
 
     // at the end it suggests, the route takes every way
     const fixed = await engine.call("calc_route", calcInput(1, query, { stopWay: "12" }))
@@ -549,7 +550,7 @@ test("ways that lead up to a misplaced start are said to", async () => {
 
     assert.deepEqual(wayIds(route), ["11", "12"])
     assert.ok(!route.warnings.some((w) => w.code === "ways_not_used"))
-    assert.deepEqual(route.warnings[0], { severity: 1, code: "ways_before_start", message: "Some ways come before the start", extra: ["10"] })
+    assert.deepEqual(route.warnings[0], { severity: 1, code: "ways_before_start", title: "1 way comes before the Start", extra: ["10"] })
 })
 
 test("an unused way at a route that ends at a dead end is only unused", async () => {
@@ -602,7 +603,7 @@ test("a way that the route could only take in by going round a loop is not drive
     const route = await engine.call("calc_route", calcInput(1, query))
 
     assert.deepEqual(wayIds(route), ["10", "11", "12"])
-    assert.deepEqual(route.warnings[0], { severity: 1, code: "ways_not_used", message: "Some ways are not used", extra: ["15"] })
+    assert.deepEqual(route.warnings[0], { severity: 1, code: "ways_not_used", title: "1 selected way is not used", extra: ["15"] })
 
     // without it, nothing to report
     const fixed = await engine.call("calc_route", calcInput(1, query, { deselect: new Set(["15"]) }))
@@ -677,7 +678,7 @@ test("a way driven out and back without reaching a stop in between is reported",
     assert.deepEqual([...ids].sort(), ["10", "11", "12", "13", "13", "20", "21", "22", "23"])
     assert.deepEqual([ids[1], ids[6]], ["13", "13"])
     assert.deepEqual(route.warnings, [
-        { severity: 0, code: "doubled_back", message: "The route drives some ways out and back without reaching a stop in between", extra: ["13"] },
+        { severity: 0, code: "doubled_back", title: "1 way is driven out and back with no stop", extra: ["13"] },
     ])
 })
 
@@ -766,8 +767,7 @@ test("a stop the route does not pass is reported", async () => {
     assert.equal(query.busStops.length, 4)
     assert.deepEqual(wayIds(route), ["10", "11", "12"])
     // it is still a member, placed at the nearest way, and flagged
-    assert.ok(messages(route).includes("Some stops are far away"), messages(route).join())
-    assert.deepEqual(route.warnings.find((w) => w.message === "Some stops are far away")?.extra, ["node/104"])
+    assert.deepEqual(route.warnings.find((w) => w.code === "stops_far_away")?.extra, ["node/104"])
 })
 
 test("existing roles are kept where they fit, and new members get the standard ones", async () => {
@@ -1060,7 +1060,7 @@ test("a roundtrip's path ends where it starts", async () => {
     // path ends on another way than it starts on, so no stop is listed twice
     // (https://github.com/watmildon/humPTy-osm/issues/13)
     assert.deepEqual(memberList(route).slice(0, 3), ["node/101:platform", "node/102:platform", "way/10:"])
-    assert.ok(!messages(route).includes("The route is not a valid roundtrip"))
+    assert.ok(!messages(route).includes("The route does not return to its start"))
 })
 
 // https://github.com/watmildon/humPTy-osm/issues/13
@@ -1206,7 +1206,7 @@ test("a roundtrip whose path drives its first way again at the end lists its fir
     assert.deepEqual(stopMembersOf(route), ["node/5:stop", "node/101:platform", "node/102:platform", "node/103:platform", "node/5:stop", "node/101:platform"])
     // the path ends at the far end of its first way, not where it started,
     // which the roundtrip warning still says
-    assert.ok(messages(route).includes("The route is not a valid roundtrip"))
+    assert.ok(messages(route).includes("The route does not return to its start"))
 })
 
 test("a relation whose ways start and end with one way keeps its first stop at both ends", async () => {
@@ -1936,13 +1936,13 @@ test("a turn-round point does nothing on a one-way way, or where the route has n
     const oneWay = await load(definition)
     let route = await oneWay.engine.call("calc_route", { ...calcInput(1, oneWay.query), turnNodes: [7] })
     assert.deepEqual(wayIds(route), ["10", "11", "12"])
-    assert.ok(messages(route).includes("Some ways are not used"))
+    assert.ok(route.warnings.some((w) => w.code === "ways_not_used"))
 
     // points along the street: turning there takes in nothing more
     const plain = await load(street())
     route = await plain.engine.call("calc_route", { ...calcInput(1, plain.query), turnNodes: [3, 4, 6, 999] })
     assert.deepEqual(wayIds(route), ["10", "11", "12"])
-    assert.deepEqual(messages(route), ["The route is unchanged"])
+    assert.deepEqual(messages(route), ["No changes to upload"])
 })
 
 test("a marked turn taken for no stop is reported like any other", async () => {
@@ -2089,7 +2089,7 @@ test("a stop is next to the way closest to its line, not to the points along it"
         route.busStops.map((c) => c.platform?.name),
         ["Depot", "Hill", "Terminus"],
     )
-    assert.deepEqual(messages(route), ["The route is unchanged"])
+    assert.deepEqual(messages(route), ["No changes to upload"])
 })
 
 // Relation 15999105 (Schröcken Tannbergbrücke): the stop position is at a
@@ -2141,7 +2141,7 @@ test("a stop at a junction the route passes twice is served where it is on the k
         route.busStops.map((c) => c.platform?.name),
         ["Loop", "Corner", "End"],
     )
-    assert.deepEqual(messages(route), ["The route is unchanged"])
+    assert.deepEqual(messages(route), ["No changes to upload"])
 })
 
 test("a stop is also next to the ways through its stop position that it is beside, and about as close to", () => {
@@ -2281,7 +2281,9 @@ test("every warning says which one it is, apart from the English text", async ()
         ["unchanged"],
     )
 
-    for (const warning of [...route.warnings, ...unchanged.warnings]) assert.deepEqual(Object.keys(warning).sort(), ["code", "extra", "message", "severity"])
+    // a description is there only where the title is not enough
+    for (const warning of [...route.warnings, ...unchanged.warnings])
+        assert.deepEqual(Object.keys(warning).sort(), warning.code === "end_not_reached" ? ["code", "description", "extra", "severity", "title"] : ["code", "extra", "severity", "title"])
 })
 
 test("a conflict says which error it is, and does not name the page's buttons", async () => {

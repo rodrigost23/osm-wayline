@@ -42,11 +42,12 @@ export const showCheckedStops = (keys: Set<string>): void => {
     draw()
 }
 
-// The stops that the warnings of the route name, as they name them ("node/104").
-const STOP_WARNINGS = [WARNING_STOPS_FAR_AWAY, WARNING_STOPS_NOT_REACHED]
-let warnedIds: Set<string> = new Set()
+// The stops that the warnings of the route name, as they name them ("node/104"): an error
+// for one the route does not reach, a warning for one far from it.
+const STOP_WARNINGS = [WARNING_STOPS_NOT_REACHED, WARNING_STOPS_FAR_AWAY]
+let warnedIds: Map<string, "error" | "warning"> = new Map()
 
-// Each stop pin has a ring when it is checked off, and another when a warning names it.
+// Each stop pin has a ring when it is checked off, and a halo when a warning names it.
 // stops: the session's, which the shown stops index.
 const withRings = (stops: StopCollection[]) => (shownStop: ShownStop) => {
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
@@ -56,7 +57,8 @@ const withRings = (stops: StopCollection[]) => (shownStop: ShownStop) => {
     return {
         ...shownStop,
         checked: shownStop.member && stopKeys(collection).some((key) => checkedKeys.has(key)),
-        warned: elements.some((element) => warnedIds.has(typedId(element))),
+        // the worse of the two, when the platform and the stop position differ
+        warned: (["error", "warning"] as const).find((level) => elements.some((element) => warnedIds.get(typedId(element)) === level)),
     }
 }
 
@@ -102,17 +104,22 @@ session.on("load", () => {
     redrawAll()
 })
 session.on("clear", () => {
-    warnedIds = new Set()
+    warnedIds = new Map()
     setPending(null)
     redrawAll()
 })
 
-// The rings of the warnings follow the route. While a change is being
+// The halos of the warnings follow the route. While a change is being
 // calculated, those of the route before stay, rather than blink.
 session.on("route", ({ route, pending }) => {
     if (pending) return
-    const ids = new Set((route?.warnings ?? []).filter((warning) => STOP_WARNINGS.includes(warning["code"])).flatMap((warning) => warning["extra"]))
-    if (ids.size === warnedIds.size && [...ids].every((id) => warnedIds.has(id))) return
+    const ids = new Map<string, "error" | "warning">()
+    // the errors last, so that they win for a stop both name
+    for (const code of [...STOP_WARNINGS].reverse())
+        for (const warning of route?.warnings ?? [])
+            if (warning["code"] === code)
+                for (const id of warning["extra"] as string[]) ids.set(id, code === WARNING_STOPS_NOT_REACHED ? "error" : "warning")
+    if (ids.size === warnedIds.size && [...ids].every(([id, level]) => warnedIds.get(id) === level)) return
     warnedIds = ids
     draw()
 })

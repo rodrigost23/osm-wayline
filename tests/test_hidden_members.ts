@@ -129,7 +129,7 @@ for (const [source, settings] of SOURCES) {
         assert.deepEqual(warning, {
             severity: 0,
             code: "members_not_loaded",
-            message: "Some members cannot be shown here and are kept where they are in the member list",
+            title: "2 members are not stops or ways",
             extra: ["node/301", "way/20"],
             members: [
                 { type: "node", id: 301, role: "" },
@@ -822,17 +822,16 @@ test("a stop position listed as a platform is reported, off the route, and block
 
     const route = await engine.call("calc_route", calcInput(1, query))
     const warning = route.warnings.find((w) => w.code === "member_wrong_role")
-    assert.deepEqual(warning && [warning.severity, warning.message, warning.extra, warning.after], [1, "node/3 is a stop position, not a platform", ["node/3"], "node/101"])
+    assert.deepEqual(warning && [warning.severity, warning.title, warning.extra, warning.after], [1, "1 member has the wrong role",["node/3"], "node/101"])
 })
 
-test("a member the user removes leaves the relation, with a low warning", async () => {
+test("a member the user removes leaves the relation, with no warning about it", async () => {
     const { engine, query } = await load(withMisnamedStop())
     const route = await engine.call("calc_route", { ...calcInput(1, query), memberFixes: { "node/3": null } })
 
     assert.ok(!memberList(route).some((m) => m.startsWith("node/3:")))
     assert.ok(!codes(route).includes("member_wrong_role"))
-    const warning = route.warnings.find((w) => w.code === "members_removed")
-    assert.deepEqual(warning && [warning.severity, warning.message], [0, "A member will be removed from the relation: node/3"])
+    assert.ok(!codes(route).includes("members_removed"))
 })
 
 test("a member replaced with a stop on the route leaves the relation and nothing blocks", async () => {
@@ -867,7 +866,7 @@ test("a stop member that cannot be read is reported missing and kept where it is
     const route = await engine.call("calc_route", calcInput(1, query))
     assert.deepEqual(memberList(route).slice(0, 4), ["node/101:platform_entry_only", "node/999:platform", "node/102:platform", "node/103:platform_exit_only"])
     const warning = route.warnings.find((w) => w.code === "member_not_found")
-    assert.deepEqual(warning && [warning.severity, warning.message, warning.after], [1, "Missing node/999 (platform)", "node/101"])
+    assert.deepEqual(warning && [warning.severity, warning.title, warning.after], [1, "1 member is missing","node/101"])
     assert.deepEqual(route.warnings.find((w) => w.code === "members_not_loaded")?.extra, ["way/20"])
 })
 

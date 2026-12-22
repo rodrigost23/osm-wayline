@@ -2,6 +2,7 @@
 // (see core/wayList.ts). A way can be shown on the map and taken off the route.
 import { waysEntry } from "./core/history.ts"
 import type { Route } from "./core/session.ts"
+import { problemTabOf } from "./core/problems.ts"
 import { escapeHtml } from "./core/text.ts"
 import { unusedWayIds, wayList } from "./core/wayList.ts"
 import type { GapRow, ListGap, WayList, WayRow } from "./core/wayList.ts"
@@ -93,7 +94,8 @@ const gapElement = (row: GapRow): HTMLElement => {
     return item
 }
 
-const render = (list: WayList) => {
+// wrong: whether the route has an error about its ways (see core/problems.ts)
+const render = (list: WayList, wrong: boolean) => {
     const gaps = list.gaps > 0 ? ` · ${plural(list.gaps, "gap")}` : ""
     container.replaceChildren(
         element(`<div class="section-label way-list-head">${plural(list.ways, "way")}${gaps}</div>`),
@@ -104,11 +106,10 @@ const render = (list: WayList) => {
         }),
     )
 
-    const errors = list.gaps > 0 || list.rows.some((row) => row.kind === "way" && row.unused)
     count.textContent = String(list.ways)
     count.classList.remove("d-none")
-    count.classList.toggle("view-tab-count-high", errors)
-    count.classList.toggle("view-tab-count-neutral", !errors)
+    count.classList.toggle("view-tab-count-high", wrong)
+    count.classList.toggle("view-tab-count-neutral", !wrong)
     count.title = `${plural(list.ways, "way")}${gaps}`
     count.setAttribute("aria-label", count.title)
 }
@@ -152,6 +153,7 @@ const show = (route: Route | null) => {
             endWayId: session.stopWay?.id ?? null,
             unused: unusedWayIds(route),
         }),
+        ((route?.warnings ?? []) as Warning[]).some((warning) => problemTabOf(warning.code) === "ways"),
     )
 }
 

@@ -180,7 +180,7 @@ test("the warnings stop the route from being finished, and uploading refuses", a
     const warning = calculated.warnings.find((w) => w.code === WARNING_RELATION_INVALID)
     assert.ok(warning, "the broken restriction is warned about")
     assert.equal(warning.severity, 1) // high
-    assert.match(warning.message, /restriction \d+, which is broken: the from way \d+ does not start or end at the via node/)
+    assert.match(warning.description ?? "",/restriction \d+, which is broken: the from way \d+ does not start or end at the via node/)
 
     await assert.rejects(
         engine.call("upload_osm", { relationId: Number(routeId), route: calculated, tags: query.tags, accessToken: "token" }),

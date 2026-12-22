@@ -344,7 +344,7 @@ test("a roundtrip that is neither yes nor no gets a warning, also one that the r
         assert.equal(Boolean(found), warned, value)
         if (found) {
             assert.equal(found.severity, 0)
-            assert.ok(found.message.includes(`"${value}"`), found.message)
+            assert.ok(found.description?.includes(`"${value}"`), found.description)
         }
     }
 
@@ -369,7 +369,7 @@ test("taking off the name, number or an end of the route gets a warning; never h
     assert.deepEqual(await removed(), {
         severity: 0,
         code: "tags_removed",
-        message: "You removed tags that a route should have: name, to",
+        title: "You removed the name and to tags",
         extra: ["name", "to"],
     })
     session.undo()

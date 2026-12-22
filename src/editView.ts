@@ -7,7 +7,8 @@ import { describeError } from "./engineClient.ts"
 import type { Draft } from "./core/drafts.ts"
 import { removeDraft } from "./core/drafts.ts"
 import { endpointEntry, waysEntry } from "./core/history.ts"
-import { describeDataAge, escapeHtml, formatSavedAt, gapDetailHtml, hiddenMembersHtml } from "./core/text.ts"
+import { describeDataAge, escapeHtml, formatSavedAt,gapDetailHtml, hiddenMembersHtml, warningTextHtml } from "./core/text.ts"
+import { problemTabOf } from "./core/problems.ts"
 import type { CallError, QueryResult, Route } from "./core/session.ts"
 import { pinPlacer } from "./core/visibility.ts"
 import {
@@ -26,6 +27,7 @@ import {
     WARNING_STOPS_NOT_REACHED,
     WARNING_TURN_RESTRICTION_AVOIDED,
     WARNING_TURN_RESTRICTION_BROKEN,
+    WARNING_UNCHANGED,
     WARNING_WAYS_AFTER_END,
     WARNING_WAYS_BEFORE_START,
     WARNING_WAYS_NOT_USED,
@@ -62,8 +64,12 @@ const editSubmitBtn = editFinish.querySelector(".btn-next") as HTMLButtonElement
 
 // Reviewing (on to the summary and the upload) needs a route without high
 // warnings. The .osc file is downloaded from the summary.
-const setFinishButtons = ({ canFinish }: { canFinish: boolean }) => {
+const reviewLabel = editSubmitBtn.textContent
+
+// unchangedTitle: the warning that there is nothing to upload, which the button says itself
+const setFinishButtons = ({ canFinish, unchangedTitle }: { canFinish: boolean; unchangedTitle?: string | undefined }) => {
     editSubmitBtn.disabled = !canFinish
+    editSubmitBtn.textContent = unchangedTitle ?? reviewLabel
 }
 
 // --- unsaved changes ---
@@ -249,7 +255,7 @@ const showWay = (wayId: string | number, osmZoom: number) => {
     if (way) showOnMap(way.midpoint, osmZoom)
 }
 
-// The number of errors on the Stops tab: the high-severity warnings, as the review counts them.
+// The number of errors on the Stops tab: the high-severity warnings about stops.
 const stopsErrors = byId("edit-tab-stops-errors", HTMLElement)
 
 // A warning about a member of the relation that the route cannot use (see stops.UnmatchedMember).
@@ -260,7 +266,7 @@ const processRouteWarnings = (data: RouteWarnings) => {
     editWarnings.innerHTML = ""
     let highestSeverityLevel = 0
 
-    const errors = data.warnings.filter((warning) => warning.severity === SEVERITY_HIGH).length
+    const errors = data.warnings.filter((warning) => warning.severity === SEVERITY_HIGH && problemTabOf(warning.code) === "stops").length
     stopsErrors.classList.toggle("d-none", errors === 0)
     stopsErrors.classList.toggle("view-tab-count-high", errors > 0)
     stopsErrors.textContent = String(errors)
@@ -271,9 +277,12 @@ const processRouteWarnings = (data: RouteWarnings) => {
         const severityLevel = warning.severity
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const severityText = SEVERITY_TEXT[severityLevel]!
-        const message = escapeHtml(warning.message)
+        const message = warningTextHtml(warning.title, warning.description)
 
         highestSeverityLevel = Math.max(highestSeverityLevel, severityLevel)
+
+        // there is nothing to upload: the button says so, in place of a card
+        if (warning.code === WARNING_UNCHANGED) continue
 
         // The members the route cannot use: one card for each kind of problem, with how many there
         // are. It shows the first of them, whose red row in the stops is where the card goes.
@@ -281,8 +290,11 @@ const processRouteWarnings = (data: RouteWarnings) => {
             const same = data.warnings.filter((other) => isMemberProblem(other) && other.code === warning.code)
             if (same[0] !== warning) continue
 
-            const text = warning.code === WARNING_MEMBER_NOT_FOUND ? "missing from the map data" : "the wrong role"
-            const child = warningCard(severityText, same.length === 1 ? message : `${same.length} members are ${text}`, SHOW_ME)
+            const grouped =
+                warning.code === WARNING_MEMBER_NOT_FOUND
+                    ? warningTextHtml(`${same.length} members are missing`, "The relation lists them, but they are not in the map data.")
+                    : warningTextHtml(`${same.length} members have the wrong role`, warning.description)
+            const child = warningCard(severityText, same.length === 1 ? message : grouped, SHOW_ME)
             const key = String(warning.extra[0])
             child.querySelector<HTMLElement>("button.primary")?.addEventListener("click", () => {
                 const stopsTab = tabs[0]
@@ -422,11 +434,11 @@ const processRouteWarnings = (data: RouteWarnings) => {
 
     // the other relations of the ways the route splits, checked after it
     if (data.relationCheck === "pending") {
-        editWarnings.appendChild(warningCard("LOW", "Checking the other relations of the ways the route splits…"))
+        editWarnings.appendChild(warningCard("LOW", "Checking other relations"))
     } else if (data.relationCheck === "failed") {
         highestSeverityLevel = Math.max(highestSeverityLevel, SEVERITY_HIGH)
-        const message = `Could not check the other relations of the ways the route splits: ${describeError(data.relationCheckError)}. Change the route to try again.`
-        editWarnings.appendChild(warningCard("HIGH", escapeHtml(message)))
+        const description = `${describeError(data.relationCheckError)}. Change the route to try again.`
+        editWarnings.appendChild(warningCard("HIGH", warningTextHtml("Other relations could not be checked", description)))
     }
 
     // A card that shows its route part is itself the button for it: a click on it, or Enter or
@@ -452,7 +464,7 @@ const processRouteWarnings = (data: RouteWarnings) => {
 
     // the failures of a calculation come without a route
     const canFinish = highestSeverityLevel === SEVERITY_LOW && data.relationCheck !== "pending"
-    setFinishButtons({ canFinish })
+    setFinishButtons({ canFinish, unchangedTitle: data.warnings.find((warning) => warning.code === WARNING_UNCHANGED)?.title })
 
     // The summary stays open through changes made while it is shown, as long
     // as the route can still be finished: only the edit view shows what
@@ -501,7 +513,8 @@ session.on("route", ({ route, error, pending }) => {
                 {
                     severity: SEVERITY_HIGH,
                     code: "calculation_cancelled",
-                    message: "Route calculation was cancelled. Change the route, or undo the last change, to calculate it again.",
+                    title: "Route calculation was cancelled",
+                    description: "Change the route, or undo the last change, to calculate it again.",
                     extra: [],
                 },
             ],
@@ -509,7 +522,7 @@ session.on("route", ({ route, error, pending }) => {
     } else if (error) {
         console.error(error)
         processRouteWarnings({
-            warnings: [{ severity: SEVERITY_HIGH, code: "calculation_failed", message: `Route calculation failed: ${describeError(error)}`, extra: [] }],
+            warnings: [{ severity: SEVERITY_HIGH, code: "calculation_failed", title: "The route could not be calculated", description: describeError(error), extra: [] }],
         })
     // TODO(ts-migration): the session's warnings type is looser than the engine's, so it is cast
     } else if (route) processRouteWarnings(route as RouteWarnings)

@@ -259,8 +259,8 @@ const summary = await evaluate(`(async () => JSON.stringify({
     unnamedStops: (await import("/src/session.ts")).session.stops
         .filter((c) => !(c.platform?.name || c.stop?.name))
         .map((c) => [c.platform, c.stop].filter(Boolean).map((e) => e.type + "/" + e.id + (e.member ? " on" : "")).join("+")),
-    // high warnings, and "the route is unchanged": nothing to finish
-    blockingWarnings: document.querySelectorAll("#edit-warnings .warning-HIGH, #edit-warnings .warning-UNCHANGED").length,
+    // high warnings, and no changes to upload (the button says so): nothing to finish
+    blockingWarnings: document.querySelectorAll("#edit-warnings .warning-HIGH").length + Number(document.querySelector("#view-edit .btn-next").textContent === "No changes to upload"),
     finishShown: ${visible("#view-edit .btn-next")},
     canFinish: ${enabled("#view-edit .btn-next")},
     stopMarkers: (await import("/src/mapView.ts")).shownCounts().stops,

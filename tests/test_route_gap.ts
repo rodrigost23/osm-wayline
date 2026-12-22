@@ -76,7 +76,7 @@ test("a missing way is a gap, said by the ways on either side and where it is", 
     const [gap] = found
     assert.ok(gap)
     assert.equal(gap.severity, 1)
-    assert.equal(gap.message, "The route has a gap")
+    assert.equal(gap.title, "The route is broken in 1 place")
     assert.deepEqual(gap.extra, ["22", "24"])
     assert.deepEqual(gap.ways, ["22", "24"])
     assert.ok(gap.at, "the gap has a place")

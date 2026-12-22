@@ -636,7 +636,9 @@ const warningCards = (): HTMLElement[] =>
         .filter((warning) => warning.severity !== SEVERITY_UNCHANGED)
         .map((warning) => {
             const tone = warning.severity === SEVERITY_HIGH ? "HIGH" : "LOW"
-            return element("div", `warning warning-${tone}`, element("div", "warning-body", element("div", "warning-message", String(warning["message"]))))
+            const text = element("div", "warning-message", String(warning["title"]))
+            if (warning["description"]) text.append(element("div", "warning-detail", String(warning["description"])))
+            return element("div", `warning warning-${tone}`, element("div", "warning-body", text))
         })
 
 const routeBlock = (summary: Summary): HTMLElement => {

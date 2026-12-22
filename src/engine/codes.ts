@@ -54,9 +54,6 @@ export const WARNING_MEMBERS_NOT_LOADED = "members_not_loaded"
 // null, so that the page can show it in its place among the stops.
 export const WARNING_MEMBER_NOT_FOUND = "member_not_found"
 export const WARNING_MEMBER_WRONG_ROLE = "member_wrong_role"
-// Members the user chose to remove, or replaced with another stop: they leave
-// the relation. Low. extra: their typed ids, in member order.
-export const WARNING_MEMBERS_REMOVED = "members_removed"
 // The route splits a way of another relation that this editor does not
 // update, so it would be left as it is (see parentRelations.ts). One warning
 // for each relation; extra: [the relation's id].

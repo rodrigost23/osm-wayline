@@ -86,6 +86,10 @@ export const hiddenMembersHtml = (members: { type: unknown; id: unknown; role?: 
     return items.length > 0 ? `<ul class="warning-members">${items.join("")}</ul>` : ""
 }
 
+// The text of a warning card: its title, and the description under it when it has one. HTML.
+export const warningTextHtml = (title: string, description?: string): string =>
+    `${escapeHtml(title)}${description ? `<div class="warning-detail">${escapeHtml(description)}</div>` : ""}`
+
 // The line under a gap's warning (see engine/codes.ts, WARNING_ROUTE_GAP): the
 // two ways on either side of it, by their OpenStreetMap ids ("123", not the
 // piece "123_2" the editor cut it into). Returns HTML; "" without two ways.

@@ -1,7 +1,7 @@
 // Everything that is drawn on the map, and the clicks on it. The modules that
 // hold the data (waysLayer.ts, busStopsLayer.ts, waysEndpoint.ts) say what to
 // show; nothing here decides anything about the route.
-import type { AddLayerObject, CircleLayerSpecification, ExpressionSpecification, GeoJSONSource, LineLayerSpecification, MapMouseEvent, Point, SymbolLayerSpecification } from "maplibre-gl"
+import type { AddLayerObject, ExpressionSpecification, GeoJSONSource, LineLayerSpecification, MapMouseEvent, Point, SymbolLayerSpecification } from "maplibre-gl"
 import type { FeatureCollection, Feature } from "geojson"
 import { STOP_KINDS } from "./core/stops.ts"
 import type { StopKind } from "./core/stops.ts"
@@ -24,7 +24,8 @@ export type MapStop = {
     member: boolean | null | undefined
     name: string
     checked?: boolean | null | undefined
-    warned?: boolean | undefined
+    // what a warning of the route says of the stop: an error, or a warning that does not block
+    warned?: "error" | "warning" | undefined
     // the pin stands for a platform (see pairDrawing in core/visibility.ts)
     platform?: boolean | undefined
     // the platform as a line, when it is mapped as a way
@@ -123,8 +124,8 @@ const stopImage = (kind: StopKind, member: boolean | null | undefined): string =
 const UNSELECTED_STOPS_MIN_ZOOM = 13
 
 // stops: [{ index, latLng, member, name, checked, warned }]; name is HTML,
-// shown on hover; checked: checked off in the summary, warned: named by a
-// warning, each drawn as a ring round the pin.
+// shown on hover; checked: checked off in the summary, drawn as a ring round
+// the pin; warned: named by a warning, drawn as a halo under it.
 // kind: the vehicle on the pins, one of STOP_KINDS (see stopKindOf).
 // a platform mapped as an area (a closed outline, as the PTv2 platform tags give it: area=yes or a
 // closed way) is its footprint; one mapped as a line is an open outline
@@ -146,7 +147,7 @@ export const showStops = (stops: MapStop[], kind: StopKind): void => {
                 platform: stop.platform !== false,
                 icon: stopImage(kind, stop.member),
                 checked: Boolean(stop.checked),
-                warned: Boolean(stop.warned),
+                warned: stop.warned ?? "",
             },
             geometry: { type: "Point", coordinates: toLngLat(pinAt(stop)) },
         })),
@@ -804,6 +805,16 @@ const addOverlay = () => {
         source: "gaps",
         paint: { "circle-radius": 6.5, "circle-color": "#fff", "circle-stroke-width": 3, "circle-stroke-color": MAP.error },
     })
+    // under each stop a warning names: a pale halo with a thin edge, as at a gap, red for an
+    // error and amber for a warning
+    const warnedColour: ExpressionSpecification = ["match", ["get", "warned"], "error", MAP.error, MAP.warning]
+    addOverlayLayer({
+        id: "stops-warned",
+        type: "circle",
+        source: "stops",
+        filter: ["!=", ["get", "warned"], ""],
+        paint: { "circle-radius": 21, "circle-color": warnedColour, "circle-opacity": 0.18, "circle-stroke-width": 1.5, "circle-stroke-color": warnedColour, "circle-stroke-opacity": 0.5 },
+    })
     // The stops, off the route under those on it, so that a stop on the route is never covered
     // by one that is not. Each side has, from the bottom: the tether from a platform to the stop
     // position it is paired with, a platform mapped as a way as its line (over the tether, which
@@ -981,19 +992,17 @@ const addOverlay = () => {
             })
     }
     addOverlayLayer({ id: "endpoints", type: "symbol", source: "endpoints", layout: { ...icon, "icon-image": ["get", "icon"] } })
-    // over all the pins, rings round the stops: dark round one checked off in
-    // the summary, amber (further out, when both) round one that a warning
-    // names, with dark edges to stand out from the yellow and orange of the
-    // roads. A pin on the route is 26 pixels across. Over the pins, so that no
-    // pin next to it hides a part of a ring; a click goes to the pin under it
-    // (see pick).
+    // over all the pins, a dark ring round each stop checked off in the summary.
+    // A pin on the route is 26 pixels across. Over the pins, so that no pin next
+    // to it hides a part of a ring; a click goes to the pin under it (see pick).
     const isChecked: ExpressionSpecification = ["boolean", ["get", "checked"], false]
-    const isWarned: ExpressionSpecification = ["boolean", ["get", "warned"], false]
-    const ring = (color: string, width: number): CircleLayerSpecification["paint"] => ({ "circle-opacity": 0, "circle-stroke-width": width, "circle-stroke-color": color })
-    const warnedRadius: ExpressionSpecification = ["case", isChecked, 18, 15]
-    addOverlayLayer({ id: "stops-warned-edge", type: "circle", source: "stops", filter: isWarned, paint: { ...ring("#1b1b1b", 5), "circle-radius": warnedRadius } })
-    addOverlayLayer({ id: "stops-warned", type: "circle", source: "stops", filter: isWarned, paint: { ...ring("#ffb000", 3), "circle-radius": warnedRadius } })
-    addOverlayLayer({ id: "stops-checked", type: "circle", source: "stops", filter: isChecked, paint: { ...ring(palette().checkedRing, 3), "circle-radius": 14.5 } })
+    addOverlayLayer({
+        id: "stops-checked",
+        type: "circle",
+        source: "stops",
+        filter: isChecked,
+        paint: { "circle-opacity": 0, "circle-stroke-width": 3, "circle-stroke-color": palette().checkedRing, "circle-radius": 14.5 },
+    })
 }
 
 // a way the route does not use goes black under the pointer (white over a dark background); one

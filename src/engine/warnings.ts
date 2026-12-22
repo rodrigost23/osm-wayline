@@ -1,5 +1,6 @@
-// Checks on a calculated route. A warning is { severity, code, message, extra }:
-// the code says which warning it is (see codes.ts), the message says it in English.
+// Checks on a calculated route. A warning is { severity, code, title, description, extra }:
+// the code says which warning it is (see codes.ts), the title says it in English, and the
+// description, only where the title is not enough, says more.
 import {
     SEVERITY_HIGH,
     SEVERITY_LOW,
@@ -9,7 +10,6 @@ import {
     WARNING_MEMBER_NOT_FOUND,
     WARNING_MEMBER_WRONG_ROLE,
     WARNING_MEMBERS_NOT_LOADED,
-    WARNING_MEMBERS_REMOVED,
     WARNING_NOT_ROUNDTRIP,
     WARNING_RELATION_INVALID,
     WARNING_RELATION_NOT_UPDATED,
@@ -45,7 +45,8 @@ import type { Step, TurnRestriction } from "./turnRestrictions.ts"
 export type Warning = {
     severity: number
     code: string
-    message: string
+    title: string
+    description?: string
     extra: (string | number)[]
     ways?: string[]
     at?: LatLng | null
@@ -55,10 +56,10 @@ export type Warning = {
 }
 
 // The members that the route cannot use as they are (see codes.ts,
-// WARNING_MEMBER_NOT_FOUND), and those the user removed or replaced.
+// WARNING_MEMBER_NOT_FOUND).
 // after: as in the warning.
 export type MemberProblem = { type: string; id: number; role: string; after: string | null }
-export type MemberProblems = { notFound?: MemberProblem[]; wrongRole?: MemberProblem[]; removed?: string[] }
+export type MemberProblems = { notFound?: MemberProblem[]; wrongRole?: MemberProblem[] }
 
 // What the search found besides the path (see checkForIssues).
 export type SearchResult = {
@@ -70,7 +71,7 @@ export type SearchResult = {
 
 // Unused ways that the route would take if it ended or started elsewhere
 // (see misplacedEnds).
-type MisplacedEnd = { code: string; message: string; extra: string[] }
+type MisplacedEnd = { code: string; title: string; extra: string[] }
 
 const FAR_AWAY_THRESHOLD = 120 // meters
 
@@ -78,7 +79,19 @@ const FAR_AWAY_THRESHOLD = 120 // meters
 // be taken as going on past the end (or leading up to the start).
 const NEAR_ROUTE_END = 500 // meters
 
-const warning = (severity: number, code: string, message: string, extra: (string | number)[] = []): Warning => ({ severity, code, message, extra })
+const warning = (severity: number, code: string, title: string, extra: (string | number)[] = [], description?: string): Warning => ({
+    severity,
+    code,
+    title,
+    ...(description === undefined ? {} : { description }),
+    extra,
+})
+
+// "1 way is …" or "3 ways are …"
+const counted = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
+
+// "name", "name and to", "name, from and to"
+const listed = (words: string[]): string => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`)
 
 // What the turn restrictions have to do with the route.
 //
@@ -160,12 +173,18 @@ const turnRestrictionWarnings = (
 
     return [
         ...[...brokenWays].map(([id, wayIds]) => ({
-            ...warning(SEVERITY_LOW, WARNING_TURN_RESTRICTION_BROKEN, `The route makes a turn that turn restriction ${named(id)} does not allow`, [id]),
+            ...warning(SEVERITY_LOW, WARNING_TURN_RESTRICTION_BROKEN, "The route makes 1 forbidden turn", [id], `Turn restriction ${named(id)}`),
             ways: wayIds,
             at: turnAt(id),
         })),
         ...[...avoidedWays].map(([id, wayIds]) => ({
-            ...warning(SEVERITY_LOW, WARNING_TURN_RESTRICTION_AVOIDED, `Turn restriction ${named(id)} does not allow the turn onto a way that is not used`, [id]),
+            ...warning(
+                SEVERITY_LOW,
+                WARNING_TURN_RESTRICTION_AVOIDED,
+                `A turn restriction blocks ${counted(wayIds.length, "way", "ways")}`,
+                [id],
+                `Turn restriction ${named(id)}`,
+            ),
             ways: wayIds,
             at: turnAt(id),
         })),
@@ -177,7 +196,7 @@ const turnRestrictionWarnings = (
 // really where the route starts or ends: one added at the end of the list
 // instead of in its place, say. Such an end is not a dead end among the
 // members, while the unused ways that meet the route near it lead to one.
-// -> [{ code, message, extra }]: extra is the dead end, where the route may
+// -> [{ code, title, extra }]: extra is the dead end, where the route may
 // really end (or start), then the other unused ways that lead there.
 const misplacedEnds = (route: BuiltRoute, ways: Map<string, RouteWay>, unusedWayIds: string[], endWayId: string): MisplacedEnd[] => {
     if (route.ways.length === 0 || unusedWayIds.length === 0) return []
@@ -284,15 +303,18 @@ const misplacedEnds = (route: BuiltRoute, ways: Map<string, RouteWay>, unusedWay
         if (!afterEnd && endReached && !isDeadEnd(endWayId) && fromEnd <= NEAR_ROUTE_END) {
             const deadEnd = farthestDeadEnd(group, meeting(last.id))
             if (deadEnd !== null && deadEnd !== startWayId) {
-                afterEnd = { code: WARNING_WAYS_AFTER_END, message: "Some ways go on past the end", extra: extra(deadEnd) }
+                const ids = extra(deadEnd)
+                afterEnd = { code: WARNING_WAYS_AFTER_END, title: `${counted(ids.length, "way goes", "ways go")} on past the End`, extra: ids }
                 continue
             }
         }
 
         if (!beforeStart && !isDeadEnd(startWayId) && first.startsAt <= NEAR_ROUTE_END) {
             const deadEnd = farthestDeadEnd(group, meeting(first.id))
-            if (deadEnd !== null && deadEnd !== endWayId)
-                beforeStart = { code: WARNING_WAYS_BEFORE_START, message: "Some ways come before the start", extra: extra(deadEnd) }
+            if (deadEnd !== null && deadEnd !== endWayId) {
+                const ids = extra(deadEnd)
+                beforeStart = { code: WARNING_WAYS_BEFORE_START, title: `${counted(ids.length, "way comes", "ways come")} before the Start`, extra: ids }
+            }
         }
     }
     // TODO(ts-migration): cast to MisplacedEnd[], not checked
@@ -436,22 +458,31 @@ export const checkForIssues = (
             warning(
                 SEVERITY_HIGH,
                 WARNING_SEARCH_STOPPED,
-                "The selected ways are too complex: the search for the route was stopped, and this may not be the best route. Unselect ways that the route does not take.",
+                "The route search stopped early",
+                [],
+                "The selected ways are too complex, so this may not be the best route. Unselect ways the route does not take.",
             ),
         )
     const routeWayIds = new Set(route.ways.map((routeWay) => routeWay.way.id))
 
     // with no ways driven out and back there is nothing to warn about
     if (search.doubledBack && search.doubledBack.length > 0)
-        warnings.push(warning(SEVERITY_LOW, WARNING_DOUBLED_BACK, "The route drives some ways out and back without reaching a stop in between", search.doubledBack))
+        warnings.push(
+            warning(
+                SEVERITY_LOW,
+                WARNING_DOUBLED_BACK,
+                `${counted(search.doubledBack.length, "way is", "ways are")} driven out and back with no stop`,
+                search.doubledBack,
+            ),
+        )
 
     let unusedWayIds = [...ways.keys()].filter((id) => !routeWayIds.has(id))
     warnings.push(...turnRestrictionWarnings(route, ways, unusedWayIds, search))
 
     // Ways that the route would take if it ended (or started) elsewhere are
     // said so, and not listed as unused: "Deselect all" would throw them away.
-    for (const { code, message, extra } of misplacedEnds(route, ways, unusedWayIds, endWayId)) {
-        warnings.push(warning(SEVERITY_HIGH, code, message, extra))
+    for (const { code, title, extra } of misplacedEnds(route, ways, unusedWayIds, endWayId)) {
+        warnings.push(warning(SEVERITY_HIGH, code, title, extra))
         unusedWayIds = unusedWayIds.filter((id) => !extra.includes(id))
     }
 
@@ -460,11 +491,23 @@ export const checkForIssues = (
     // mended.
     const gaps = routeGaps(route, ways, endWayId)
     for (const gap of gaps)
-        warnings.push({ ...warning(SEVERITY_HIGH, WARNING_ROUTE_GAP, "The route has a gap", gap.ways), ways: gap.ways, at: gap.at, ends: gap.ends })
+        warnings.push({ ...warning(SEVERITY_HIGH, WARNING_ROUTE_GAP, "The route is broken in 1 place", gap.ways), ways: gap.ways, at: gap.at, ends: gap.ends })
 
-    if (gaps.length === 0 && unusedWayIds.length > 0) warnings.push(warning(SEVERITY_HIGH, WARNING_WAYS_NOT_USED, "Some ways are not used", unusedWayIds))
+    if (gaps.length === 0 && unusedWayIds.length > 0)
+        warnings.push(
+            warning(SEVERITY_HIGH, WARNING_WAYS_NOT_USED, `${counted(unusedWayIds.length, "selected way is", "selected ways are")} not used`, unusedWayIds),
+        )
 
-    if (gaps.length === 0 && !routeWayIds.has(endWayId)) warnings.push(warning(SEVERITY_HIGH, WARNING_END_NOT_REACHED, "The stop point is not reached"))
+    if (gaps.length === 0 && !routeWayIds.has(endWayId))
+        warnings.push(
+            warning(
+                SEVERITY_HIGH,
+                WARNING_END_NOT_REACHED,
+                "The route cannot reach its End",
+                [],
+                "The selected ways connect, but cannot be driven from the Start to the End.",
+            ),
+        )
 
     const farAway = sortStopsOnPath(
         collections,
@@ -476,7 +519,7 @@ export const checkForIssues = (
             warning(
                 SEVERITY_LOW,
                 WARNING_STOPS_FAR_AWAY,
-                "Some stops are far away",
+                `${counted(farAway.length, "stop is", "stops are")} more than ${FAR_AWAY_THRESHOLD} m from the route`,
                 farAway.map((entry) => typedId(bestOf(entry.collection))),
             ),
         )
@@ -496,54 +539,50 @@ export const checkForIssues = (
     }
     const reached = countByElement(route.busStops)
     const notReached = [...countByElement(collections)].filter(([key, count]) => (reached.get(key) ?? 0) < count).map(([key]) => key)
-    if (gaps.length === 0 && notReached.length > 0) warnings.push(warning(SEVERITY_HIGH, WARNING_STOPS_NOT_REACHED, "Some stops are not reached", notReached))
+    if (gaps.length === 0 && notReached.length > 0)
+        warnings.push(warning(SEVERITY_HIGH, WARNING_STOPS_NOT_REACHED, `${counted(notReached.length, "stop is", "stops are")} not served`, notReached))
 
-    if (route.busStops.length < 2) warnings.push(warning(SEVERITY_HIGH, WARNING_TOO_FEW_STOPS, "The route has less than 2 stops"))
+    if (route.busStops.length < 2) warnings.push(warning(SEVERITY_HIGH, WARNING_TOO_FEW_STOPS, "A route needs at least 2 stops"))
 
     if (isRoundtrip(route) && route.latLngs.length > 0 && !endsWhereItStarts(route))
-        warnings.push(warning(SEVERITY_LOW, WARNING_NOT_ROUNDTRIP, "The route is not a valid roundtrip"))
+        warnings.push(
+            warning(SEVERITY_LOW, WARNING_NOT_ROUNDTRIP, "The route does not return to its start", [], "The tags say roundtrip=yes. Change the ways or the tag."),
+        )
 
     const { roundtrip } = route.tags
     if (roundtrip !== undefined && roundtrip !== "yes" && roundtrip !== "no")
-        warnings.push(warning(SEVERITY_LOW, WARNING_ROUNDTRIP_VALUE, `The tag roundtrip should be "yes" or "no". With "${roundtrip}" the route is not treated as a roundtrip`))
+        warnings.push(
+            warning(
+                SEVERITY_LOW,
+                WARNING_ROUNDTRIP_VALUE,
+                "The roundtrip tag is unclear",
+                [],
+                `It should be "yes" or "no". With "${roundtrip}" the route is not treated as a roundtrip.`,
+            ),
+        )
 
     const removed = DESCRIPTIVE_KEYS.filter((key) => route.tagChanges?.[key] === null)
-    if (removed.length > 0) warnings.push(warning(SEVERITY_LOW, WARNING_TAGS_REMOVED, `You removed tags that a route should have: ${removed.join(", ")}`, removed))
+    if (removed.length > 0)
+        warnings.push(warning(SEVERITY_LOW, WARNING_TAGS_REMOVED, `You removed the ${listed(removed)} ${removed.length === 1 ? "tag" : "tags"}`, removed))
 
     // Each member the route cannot use as it is, in its place among the stops.
-    const kindWord = (role: string): string => (/^stop(_|$)/.test(role) ? "stop position" : "platform")
     const notFound = memberProblems.notFound ?? []
     for (const member of notFound) {
         const key = typedId(member)
         warnings.push({
-            ...warning(SEVERITY_HIGH, WARNING_MEMBER_NOT_FOUND, `Missing ${key} (${kindWord(member.role)})`, [key]),
+            ...warning(SEVERITY_HIGH, WARNING_MEMBER_NOT_FOUND, "1 member is missing", [key], "The relation lists it, but it is not in the map data."),
             members: [{ type: member.type, id: member.id, role: member.role }],
             after: member.after,
         })
     }
     for (const member of memberProblems.wrongRole ?? []) {
         const key = typedId(member)
-        const wanted = kindWord(member.role)
-        const is = wanted === "platform" ? "stop position" : "platform"
         warnings.push({
-            ...warning(SEVERITY_HIGH, WARNING_MEMBER_WRONG_ROLE, `${key} is a ${is}, not a ${wanted}`, [key]),
+            ...warning(SEVERITY_HIGH, WARNING_MEMBER_WRONG_ROLE, "1 member has the wrong role", [key], "A platform is listed as a stop position, or the reverse."),
             members: [{ type: member.type, id: member.id, role: member.role }],
             after: member.after,
         })
     }
-    const removedMembers = memberProblems.removed ?? []
-    if (removedMembers.length > 0)
-        warnings.push(
-            warning(
-                SEVERITY_LOW,
-                WARNING_MEMBERS_REMOVED,
-                removedMembers.length === 1
-                    ? `A member will be removed from the relation: ${removedMembers.join(", ")}`
-                    : `${removedMembers.length} members will be removed from the relation: ${removedMembers.join(", ")}`,
-                removedMembers,
-            ),
-        )
-
     // Each member once, with its role, which the page shows with it; those
     // reported above as missing are not repeated here.
     const missing = new Set(notFound.map(typedId))
@@ -554,7 +593,7 @@ export const checkForIssues = (
     }
     if (hidden.size > 0)
         warnings.push({
-            ...warning(SEVERITY_LOW, WARNING_MEMBERS_NOT_LOADED, "Some members cannot be shown here and are kept where they are in the member list", [...hidden.keys()]),
+            ...warning(SEVERITY_LOW, WARNING_MEMBERS_NOT_LOADED, `${counted(hidden.size, "member is not a stop or way", "members are not stops or ways")}`, [...hidden.keys()]),
             members: [...hidden.values()],
         })
 
@@ -564,7 +603,7 @@ export const checkForIssues = (
         return other !== undefined && sameMember(member, other)
     }
     if (!route.tagChanges && route.members.length === relationMembers.length && route.members.every(unchanged))
-        warnings.push(warning(SEVERITY_UNCHANGED, WARNING_UNCHANGED, "The route is unchanged"))
+        warnings.push(warning(SEVERITY_UNCHANGED, WARNING_UNCHANGED, "No changes to upload"))
 
     // the most severe first
     return warnings.sort((a, b) => b.severity - a.severity)
@@ -581,14 +620,16 @@ export const checkSplitRelations = (problems: SplitProblem[]): Warning[] =>
             return warning(
                 SEVERITY_HIGH,
                 WARNING_RELATION_INVALID,
-                `The route splits a way of ${label}, which is broken: ${problem}. Fix it on OpenStreetMap, or keep the route from splitting the way.`,
+                "A broken relation blocks a split",
                 [id],
+                `The route splits a way of ${label}, which is broken: ${problem}. Fix it on OpenStreetMap, or keep the route from splitting the way.`,
             )
         const why = problem ?? (tags["type"] ? `relations of type "${tags["type"]}" are not updated` : "it has no type")
         return warning(
             SEVERITY_HIGH,
             WARNING_RELATION_NOT_UPDATED,
-            `The route splits a way of ${label}, which this editor cannot update: ${why}. Export the change and edit it in another editor, or keep the route from splitting the way.`,
+            "A relation cannot be updated",
             [id],
+            `The route splits a way of ${label}, which this editor cannot update: ${why}. Export the change and edit it in another editor, or keep the route from splitting the way.`,
         )
     })

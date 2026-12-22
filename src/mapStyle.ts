@@ -8,6 +8,7 @@ export const MAP = {
     start: "#17693F",
     end: "#B91C1C",
     error: "#B91C1C", // a blocking error, as a gap in the route
+    warning: "#B45309", // a warning that does not block
 }
 
 // The route's colour tag, as OSM carries it. A route without one keeps the orange the map has

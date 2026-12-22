@@ -259,9 +259,8 @@ const waysNotLoaded = async (
 
 // The members with a stop or platform role that the route cannot use as they
 // are (see stops.findUnmatchedMembers), as calc_route has them: not loaded at
-// all, or loaded as the other kind and not on the route; and those the user
-// removed or replaced (fixes). The user puts one right by putting it on the
-// route, by replacing it, or by removing it. platforms: the typed ids of the
+// all, or loaded as the other kind and not on the route. The user puts one
+// right by putting it on the route, by replacing it, or by removing it. platforms: the typed ids of the
 // loaded platforms; without them no role is checked.
 const memberProblems = (
     route: BuiltRoute,
@@ -269,7 +268,6 @@ const memberProblems = (
     relationMembers: RelationMember[],
     keptMembers: RelationMember[],
     isHidden: (member: RelationMember) => boolean,
-    fixes: Map<string, string | null>,
     platforms: string[] | undefined,
 ) => {
     const onRoute = new Set(collections.flatMap((c) => [c.platform, c.stop]).flatMap((element) => (element ? [typedId(element)] : [])))
@@ -298,8 +296,7 @@ const memberProblems = (
         else if (loadedPlatforms && !onRoute.has(key) && roleDisagrees(member.role, loadedPlatforms.has(key) ? PLATFORM : STOP_POSITION)) wrongRole.push(problem)
     }
 
-    const removed = [...new Set(relationMembers.map(typedId).filter((key) => fixes.has(key)))]
-    return { notFound, wrongRole, removed }
+    return { notFound, wrongRole }
 }
 
 // The search for the route, right here. It cannot be stopped while it runs.
@@ -614,7 +611,7 @@ export const createEngine = ({
                 doubledBack: found.doubledBack ?? [],
                 stopped: found.stopped === true,
             },
-            memberProblems(route, collections, relationMembers, keptMembers, isHidden, fixes, model.loaded.platforms),
+            memberProblems(route, collections, relationMembers, keptMembers, isHidden, model.loaded.platforms),
         )
         return route
     }
