@@ -1672,6 +1672,20 @@ button.problem-summary-head:hover {
   display: none;
 }
 
+/* an unsaved change that is opening is tinted whole, and its spinner takes the place of the
+   discard button */
+.draft-row:has(> .is-opening) {
+  background: color-mix(in srgb, var(--wl-primary) 6%, transparent);
+}
+
+.draft-row .route-row.is-opening {
+  background: transparent;
+}
+
+.draft-row:has(> .is-opening) > .draft-discard {
+  display: none;
+}
+
 .route-row.is-opening .route-row-title,
 .route-row.is-opening .route-row-sub {
   color: var(--wl-primary);
