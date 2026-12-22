@@ -42,6 +42,7 @@ import more_horiz from "@material-symbols/svg-500/outlined/more_horiz.svg?raw"
 import swap_vert from "@material-symbols/svg-500/outlined/swap_vert.svg?raw"
 import alt_route from "@material-symbols/svg-500/outlined/alt_route.svg?raw"
 import call_split from "@material-symbols/svg-500/outlined/call_split.svg?raw"
+import chevron_left from "@material-symbols/svg-500/outlined/chevron_left.svg?raw"
 import chevron_right from "@material-symbols/svg-500/outlined/chevron_right.svg?raw"
 import expand_more from "@material-symbols/svg-500/outlined/keyboard_arrow_down.svg?raw"
 import expand_less from "@material-symbols/svg-500/outlined/keyboard_arrow_up.svg?raw"
@@ -56,7 +57,7 @@ const SOURCES: Record<string, string> = {
     refresh, add, remove, sync, download, edit, error, close, layers, login, logout, check, check_circle, my_location,
     location_disabled, warning, link, link_off, directions_bus, tram, directions_subway, directions_railway, commute, help, tune,
     code, start, sports_score, person, more_horiz, trolleybus,
-    swap_vert, alt_route, call_split, chevron_right, expand_more, expand_less, sync_problem, tag, filter_list,
+    swap_vert, alt_route, call_split, chevron_left, chevron_right, expand_more, expand_less, sync_problem, tag, filter_list,
 }
 
 // The SVG of the icon with that name, to put in the HTML.

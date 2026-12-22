@@ -139,7 +139,16 @@
                      a button that opens the filter under them -->
                 <div class="find-routes-tools d-none" id="find-routes-tools">
                   <div class="find-routes-bar">
-                    <div class="mode-chips" id="find-routes-modes" role="group" aria-label="Transport modes"></div>
+                    <!-- the switches scroll sideways; a fade and an arrow on each side that has more -->
+                    <div class="mode-strip">
+                      <div class="mode-chips" id="find-routes-modes" role="group" aria-label="Transport modes"></div>
+                      <div class="mode-fade mode-fade-left" aria-hidden="true"></div>
+                      <div class="mode-fade mode-fade-right" aria-hidden="true"></div>
+                      <button type="button" class="mode-arrow mode-arrow-left" id="find-routes-modes-left"
+                        aria-label="Scroll transport modes left" hidden><span class="icon" data-icon="chevron_left" aria-hidden="true"></span></button>
+                      <button type="button" class="mode-arrow mode-arrow-right" id="find-routes-modes-right"
+                        aria-label="Scroll transport modes right" hidden><span class="icon" data-icon="chevron_right" aria-hidden="true"></span></button>
+                    </div>
                     <button type="button" class="btn-round filter-toggle" id="find-routes-filter-toggle" aria-expanded="false"
                       aria-controls="find-routes-filter-drawer" aria-label="Filter by number or name"
                       title="Filter by number or name"><span class="icon" data-icon="filter_list" aria-hidden="true"></span></button>

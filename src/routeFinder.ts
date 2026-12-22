@@ -236,6 +236,23 @@ for (const mode of ROUTE_MODES) {
     modesElement.appendChild(chip)
 }
 
+// The switches are one row that scrolls sideways: each side with more of them has a fade and an
+// arrow. The observer also covers the row first being shown, when it gets its width.
+const modesStrip = modesElement.parentElement!
+const modesLeft = byId("find-routes-modes-left", HTMLButtonElement)
+const modesRight = byId("find-routes-modes-right", HTMLButtonElement)
+const updateModeArrows = (): void => {
+    const { scrollLeft, scrollWidth, clientWidth } = modesElement
+    modesLeft.hidden = scrollLeft <= 2
+    modesRight.hidden = scrollLeft + clientWidth >= scrollWidth - 2
+    modesStrip.classList.toggle("can-scroll-left", !modesLeft.hidden)
+    modesStrip.classList.toggle("can-scroll-right", !modesRight.hidden)
+}
+modesElement.addEventListener("scroll", updateModeArrows, { passive: true })
+new ResizeObserver(updateModeArrows).observe(modesElement)
+modesLeft.onclick = () => modesElement.scrollBy({ left: -120 })
+modesRight.onclick = () => modesElement.scrollBy({ left: 120 })
+
 // The filter by number or name, in a drawer under the switches that the button beside them opens.
 // Opened, it takes the keyboard; closed, what was typed is cleared, as a list narrowed down by
 // words that are out of sight would look as if routes were missing.
