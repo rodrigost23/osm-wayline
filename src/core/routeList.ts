@@ -88,8 +88,8 @@ export const ROUTE_MODES: readonly RouteMode[] = [
     { key: "bus", label: "Bus", chipLabel: "Bus", icon: "directions_bus" },
     { key: "trolleybus", label: "Trolleybus", chipLabel: "Trolley", icon: "trolleybus" },
     { key: "tram", label: "Tram", chipLabel: "Tram", icon: "tram" },
-    { key: "subway", label: "Subway", chipLabel: "Subway", icon: "directions_subway" },
-    { key: "train", label: "Train", chipLabel: "Train", icon: "directions_railway" },
+    { key: "subway", label: "Subway", chipLabel: "Subway", icon: "subway" },
+    { key: "train", label: "Train", chipLabel: "Train", icon: "train" },
 ]
 
 // Where a line whose vehicle is none of ROUTE_MODES goes, after all of them.

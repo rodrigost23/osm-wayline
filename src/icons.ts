@@ -29,8 +29,8 @@ import link from "@material-symbols/svg-500/outlined/link.svg?raw"
 import link_off from "@material-symbols/svg-500/outlined/link_off.svg?raw"
 import directions_bus from "@material-symbols/svg-500/outlined/directions_bus.svg?raw"
 import tram from "@material-symbols/svg-500/outlined/tram.svg?raw"
-import directions_subway from "@material-symbols/svg-500/outlined/directions_subway.svg?raw"
-import directions_railway from "@material-symbols/svg-500/outlined/directions_railway.svg?raw"
+import subway from "@material-symbols/svg-500/outlined/subway.svg?raw"
+import train from "@material-symbols/svg-500/outlined/train.svg?raw"
 import commute from "@material-symbols/svg-500/outlined/commute.svg?raw"
 import help from "@material-symbols/svg-500/outlined/help.svg?raw"
 import tune from "@material-symbols/svg-500/outlined/tune.svg?raw"
@@ -55,7 +55,7 @@ import trolleybus from "./trolleybus.svg?raw"
 const SOURCES: Record<string, string> = {
     u_turn_left, undo, redo, delete: delete_icon, search, travel_explore, arrow_back, arrow_forward, open_in_new,
     refresh, add, remove, sync, download, edit, error, close, layers, login, logout, check, check_circle, my_location,
-    location_disabled, warning, link, link_off, directions_bus, tram, directions_subway, directions_railway, commute, help, tune,
+    location_disabled, warning, link, link_off, directions_bus, tram, subway, train, commute, help, tune,
     code, start, sports_score, person, more_horiz, trolleybus,
     swap_vert, alt_route, call_split, chevron_left, chevron_right, expand_more, expand_less, sync_problem, tag, filter_list,
 }
