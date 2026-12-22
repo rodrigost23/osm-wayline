@@ -2,12 +2,14 @@
 // age of the data, unsaved changes, the warnings about the route), and the
 // buttons to leave it, start over, refresh and finish. Its tags are in
 // tagEditor.ts.
+import { render } from "preact"
+import type { ComponentChildren } from "preact"
 import { confirmDialog } from "./confirmBox.ts"
 import { describeError } from "./engineClient.ts"
 import type { Draft } from "./core/drafts.ts"
 import { removeDraft } from "./core/drafts.ts"
 import { endpointEntry, waysEntry } from "./core/history.ts"
-import { describeDataAge, escapeHtml, formatSavedAt,gapDetailHtml, hiddenMembersHtml, warningTextHtml } from "./core/text.ts"
+import { describeDataAge, escapeHtml, formatSavedAt, gapDetail, hiddenMembers } from "./core/text.ts"
 import { problemTabOf } from "./core/problems.ts"
 import type { CallError, QueryResult, Route } from "./core/session.ts"
 import { pinPlacer } from "./core/visibility.ts"
@@ -41,7 +43,8 @@ import { showMessage } from "./messageBox.ts"
 import { refreshMapData, routeQueue } from "./queues.ts"
 import { session } from "./session.ts"
 import { focusMemberRow, revealNextStop } from "./submitView.ts"
-import { createElementFromHTML } from "./utils.ts"
+import { Alert } from "./ui/Alert.tsx"
+import type { AlertProps, Tone } from "./ui/Alert.tsx"
 import { currentView, switchView, takeSubmitWish } from "./views.ts"
 import { byId } from "./elements.ts"
 import { revealGapRow, revealUnusedRows } from "./waysList.ts"
@@ -55,8 +58,7 @@ const editStartOverBtn = document.querySelector("#changes-bar .btn-start-over") 
 const editRefreshBtn = document.querySelector("#view-edit .btn-refresh") as HTMLButtonElement
 const editWarnings = byId("edit-warnings", HTMLElement)
 const editRouteProgress = byId("edit-route-progress", HTMLElement)
-const editDataAge = byId("edit-data-age", HTMLElement)
-const editDraftNotice = byId("edit-draft-notice", HTMLElement)
+const editNotices = byId("edit-notices", HTMLElement)
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const editFinish = document.querySelector("#view-edit .edit-finish") as HTMLElement
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
@@ -72,31 +74,48 @@ const setFinishButtons = ({ canFinish, unchangedTitle }: { canFinish: boolean; u
     editSubmitBtn.textContent = unchangedTitle ?? reviewLabel
 }
 
+// --- the notices over the tabs ---
+
+// about the changes that are kept in this browser, and about the age of the map data
+let draftNotice: { tone: Tone; text: string; discardButton: boolean } | null = null
+let dataAge: { text: string; stale: boolean } | null = null
+
+const renderNotices = () =>
+    render(
+        <>
+            {draftNotice && (
+                <Alert
+                    inset
+                    id="edit-draft-notice"
+                    tone={draftNotice.tone}
+                    actions={
+                        draftNotice.discardButton && (
+                            <button class="btn btn-sm" onClick={() => startOver()}>
+                                Discard my changes
+                            </button>
+                        )
+                    }>
+                    {draftNotice.text}
+                </Alert>
+            )}
+            {/* data that is fresh enough is nothing to tell about: its age is filled in, but not shown */}
+            <Alert inset id="edit-data-age" tone="warning" hidden={!dataAge?.stale}>
+                {dataAge?.text}
+            </Alert>
+        </>,
+        editNotices,
+    )
+
 // --- unsaved changes ---
 
-const showDraftNotice = (alertClass: string, text: string, { discardButton = false }: { discardButton?: boolean } = {}) => {
-    editDraftNotice.innerHTML = ""
-    editDraftNotice.className = `alert notice-card ${alertClass}`
-
-    const body = document.createElement("div")
-    body.className = "notice-message"
-    const message = document.createElement("div")
-    message.innerText = text
-    body.appendChild(message)
-
-    if (discardButton) {
-        const button = document.createElement("button")
-        button.className = "btn btn-sm"
-        button.innerText = "Discard my changes"
-        button.onclick = () => startOver()
-        body.appendChild(button)
-    }
-    editDraftNotice.append(body)
+const showDraftNotice = (tone: Tone, text: string, { discardButton = false }: { discardButton?: boolean } = {}) => {
+    draftNotice = { tone, text, discardButton }
+    renderNotices()
 }
 
 const hideDraftNotice = () => {
-    editDraftNotice.innerHTML = ""
-    editDraftNotice.className = "d-none"
+    draftNotice = null
+    renderNotices()
 }
 
 const showRestoredNotice = (draft: Pick<Draft, "savedAt" | "relationVersion">, currentVersion: number | null | undefined) => {
@@ -105,16 +124,16 @@ const showRestoredNotice = (draft: Pick<Draft, "savedAt" | "relationVersion">, c
 
     if (changed)
         showDraftNotice(
-            "alert-warning",
+            "warning",
             `Restored your unsaved changes from ${when}. The relation has been changed on OpenStreetMap since then (version ${draft.relationVersion} → ${currentVersion}). Uploading replaces its ways, its stops and the tags you changed with yours, so check them against the current version first.`,
             { discardButton: true },
         )
-    else showDraftNotice("alert-secondary", `Restored your unsaved changes from ${when}.`, { discardButton: true })
+    else showDraftNotice("info",`Restored your unsaved changes from ${when}.`, { discardButton: true })
 }
 
 onDraftChangedElsewhere(({ removed }: { removed: boolean }) =>
     showDraftNotice(
-        "alert-warning",
+        "warning",
         removed
             ? "This relation's changes were uploaded or discarded in another tab or window. Your changes here are kept while this page is open, and saved again with your next change."
             : "This relation is also being edited in another tab or window. Each saves its changes over the other's, so only the last one changed is kept: carry on in one of them only.",
@@ -125,7 +144,7 @@ onDraftSaveFailure(() => {
     saveFailed = true
     showDraftStatus()
     showDraftNotice(
-        "alert-warning",
+        "warning",
         "Your changes could not be saved in this browser (its storage is full or turned off), so they will be lost if this page is closed.",
     )
 })
@@ -167,19 +186,11 @@ session.on("load", ({ data, draft }) => {
 
 session.on("clear", hideDraftNotice)
 
-// A warning when the downloaded data is old (see describeDataAge). Data that
-// is fresh enough is nothing to tell the user about: its age is filled in, but
-// not shown.
+// A warning when the downloaded data is old (see describeDataAge).
 const processDataAge = (data: QueryResult) => {
     // TODO(ts-migration): the query result type does not declare the data age fields, so it is cast
-    const age = describeDataAge(data as Parameters<typeof describeDataAge>[0], Date.now())
-    if (!age) {
-        editDataAge.classList.add("d-none")
-        return
-    }
-
-    byId("edit-data-age-text", HTMLElement).innerText = age.text
-    editDataAge.classList.toggle("d-none", !age.stale)
+    dataAge = describeDataAge(data as Parameters<typeof describeDataAge>[0], Date.now())
+    renderNotices()
 }
 
 // --- the tabs ---
@@ -235,17 +246,8 @@ const removeUnusedWays = (wayIds: (string | number)[]) => {
     session.commit(waysEntry(pieces.length === 1 ? "Deselect unused way" : `Deselect ${pieces.length} unused ways`, pieces, false))
 }
 
-// The class of a warning by its severity: warning-LOW, warning-HIGH, warning-UNCHANGED.
-const SEVERITY_TEXT: Record<number, string> = { [SEVERITY_LOW]: "LOW", [SEVERITY_HIGH]: "HIGH", [SEVERITY_UNCHANGED]: "UNCHANGED" }
-
-// A warning in the list: its message, and the buttons beside it, if any (both HTML).
-const warningCard = (severityText: string, messageHtml: string, buttonsHtml = ""): HTMLElement => {
-    const buttons = buttonsHtml ? `<div class="warning-actions">${buttonsHtml}</div>` : ""
-    // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
-    return createElementFromHTML(`<div class="warning warning-${severityText}"><div class="warning-body"><div class="warning-message">${messageHtml}</div>${buttons}</div></div>`) as HTMLElement
-}
-
-const SHOW_ME = '<button class="btn primary btn-primary">Show me</button>'
+// The tone of a warning's card, by its severity.
+const TONES: Record<number, Tone> = { [SEVERITY_LOW]: "warning", [SEVERITY_HIGH]: "error", [SEVERITY_UNCHANGED]: "info" }
 
 // Shows a loaded way at an OpenStreetMap zoom level; nothing when it is not loaded.
 const showWay = (wayId: string | number, osmZoom: number) => {
@@ -262,135 +264,125 @@ const stopsErrors = byId("edit-tab-stops-errors", HTMLElement)
 const isMemberProblem = (warning: Warning): boolean =>
     (warning.code === WARNING_MEMBER_NOT_FOUND || warning.code === WARNING_MEMBER_WRONG_ROLE) && warning.extra.length > 0
 
-const processRouteWarnings = (data: RouteWarnings) => {
-    editWarnings.innerHTML = ""
-    let highestSeverityLevel = 0
+// The line under a gap's warning, about the two ways on either side of it.
+const GapDetail = ({ wayIds }: { wayIds: Warning["extra"] }) => {
+    const detail = gapDetail(wayIds)
+    return detail ? <div class="warning-detail">{detail}</div> : null
+}
 
-    const errors = data.warnings.filter((warning) => warning.severity === SEVERITY_HIGH && problemTabOf(warning.code) === "stops").length
-    stopsErrors.classList.toggle("d-none", errors === 0)
-    stopsErrors.classList.toggle("view-tab-count-high", errors > 0)
-    stopsErrors.textContent = String(errors)
-    stopsErrors.title = errors === 1 ? "1 error" : `${errors} errors`
-    stopsErrors.setAttribute("aria-label", stopsErrors.title)
+// The members that are not loaded, each a link to it on OpenStreetMap with its role.
+const MemberList = ({ members }: { members: Warning["members"] }) => (
+    <ul class="warning-members">
+        {hiddenMembers(members).map(({ name, role }) => (
+            <li>
+                <a href={`https://www.openstreetmap.org/${name}`} target="_blank" rel="noopener">
+                    {name}
+                </a>{" "}
+                ({role})
+            </li>
+        ))}
+    </ul>
+)
 
-    for (const warning of data.warnings) {
-        const severityLevel = warning.severity
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const severityText = SEVERITY_TEXT[severityLevel]!
-        const message = warningTextHtml(warning.title, warning.description)
+// What a warning's card says and does, or null where it has no card of its own. A card that shows
+// its part of the route is clicked to do so (onChoose). stale: the route it is about has gone, so
+// its buttons are not to be used.
+const cardOf = (warning: Warning, warnings: Warning[], stale: boolean): Omit<AlertProps, "tone"> | null => {
+    const card = { title: warning.title, description: warning.description }
+    const button = (label: ComponentChildren, style: string, onClick: () => void) => (
+        <button class={`btn ${style}`} disabled={stale} onClick={onClick}>
+            {label}
+        </button>
+    )
+    const link = (style: string) => (
+        <a class={`btn ${style}`} href={`https://www.openstreetmap.org/relation/${warning.extra[0]}`} target="_blank" rel="noopener">
+            Open
+        </a>
+    )
 
-        highestSeverityLevel = Math.max(highestSeverityLevel, severityLevel)
+    // there is nothing to upload: the button says so, in place of a card
+    if (warning.code === WARNING_UNCHANGED) return null
 
-        // there is nothing to upload: the button says so, in place of a card
-        if (warning.code === WARNING_UNCHANGED) continue
+    // The members the route cannot use: one card for each kind of problem, with how many there
+    // are. It shows the first of them, whose red row in the stops is where the card goes.
+    if (isMemberProblem(warning)) {
+        const same = warnings.filter((other) => isMemberProblem(other) && other.code === warning.code)
+        if (same[0] !== warning) return null
 
-        // The members the route cannot use: one card for each kind of problem, with how many there
-        // are. It shows the first of them, whose red row in the stops is where the card goes.
-        if (isMemberProblem(warning)) {
-            const same = data.warnings.filter((other) => isMemberProblem(other) && other.code === warning.code)
-            if (same[0] !== warning) continue
-
-            const grouped =
-                warning.code === WARNING_MEMBER_NOT_FOUND
-                    ? warningTextHtml(`${same.length} members are missing`, "The relation lists them, but they are not in the map data.")
-                    : warningTextHtml(`${same.length} members have the wrong role`, warning.description)
-            const child = warningCard(severityText, same.length === 1 ? message : grouped, SHOW_ME)
-            const key = String(warning.extra[0])
-            child.querySelector<HTMLElement>("button.primary")?.addEventListener("click", () => {
-                const stopsTab = tabs[0]
-                if (stopsTab) selectTab(stopsTab)
-                focusMemberRow(key)
-            })
-            editWarnings.appendChild(child)
-            continue
+        const key = String(warning.extra[0])
+        const onChoose = () => {
+            const stopsTab = tabs[0]
+            if (stopsTab) selectTab(stopsTab)
+            focusMemberRow(key)
         }
+        if (same.length === 1) return { ...card, onChoose }
+        return warning.code === WARNING_MEMBER_NOT_FOUND
+            ? { title: `${same.length} members are missing`, description: "The relation lists them, but they are not in the map data.", onChoose }
+            : { ...card, title: `${same.length} members have the wrong role`, onChoose }
+    }
 
-        if (warning.code === WARNING_WAYS_NOT_USED) {
-            const child = warningCard(
-                severityText,
-                message,
-                `${SHOW_ME}<button class="btn secondary btn-outline-danger">${warning.extra.length === 1 ? "Deselect" : "Deselect all"}</button>`,
-            )
-
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            child.querySelector<HTMLElement>("button.primary")!.onclick = () => {
-                // show me
+    if (warning.code === WARNING_WAYS_NOT_USED)
+        return {
+            ...card,
+            onChoose: () => {
                 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                const wayId = warning.extra[0]!
-                const loaded = session.loaded()
-                if (!loaded) throw new Error(`Way ${wayId} is to be shown, but no relation is loaded`)
-                const way = loaded.ways[wayId]
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                showOnMap(way!.midpoint, 19)
+                showWay(warning.extra[0]!, 19)
                 // and their rows among the ways
                 selectTab(byId("edit-tab-ways", HTMLElement))
                 revealUnusedRows()
-            }
+            },
+            actions: button(warning.extra.length === 1 ? "Deselect" : "Deselect all", "btn-outline-danger", () => removeUnusedWays(warning.extra)),
+        }
 
+    // the route likely ends (or starts) in the wrong place: extra[0] is where those ways lead,
+    // which can be made the end (or the start)
+    if (warning.code === WARNING_WAYS_AFTER_END || warning.code === WARNING_WAYS_BEFORE_START) {
+        const atEnd = warning.code === WARNING_WAYS_AFTER_END
+        const setThere = () => {
+            const loaded = session.loaded()
+            if (!loaded) throw new Error("The route is to end or start at a way, but no relation is loaded")
             // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            child.querySelector<HTMLElement>("button.secondary")!.onclick = () => {
-                // deselect all
-                removeUnusedWays(warning.extra)
-            }
+            const way = loaded.ways[warning.extra[0]!]
+            if (!way) return
+            if (atEnd) session.commit(endpointEntry("Set end", "stop", session.stopWay, way))
+            else session.commit(endpointEntry("Set start", "start", session.startWay, way))
+        }
+        const label = (
+            <>
+                Set <b>{atEnd ? "END" : "START"}</b> there
+            </>
+        )
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+        return { ...card, onChoose: () => showWay(warning.extra[0]!, 17), actions: button(label, "btn-outline-primary", setThere) }
+    }
 
-            editWarnings.appendChild(child)
-        } else if (warning.code === WARNING_WAYS_AFTER_END || warning.code === WARNING_WAYS_BEFORE_START) {
-            // the route likely ends (or starts) in the wrong place: extra[0] is
-            // where those ways lead, which can be made the end (or the start)
-            const atEnd = warning.code === WARNING_WAYS_AFTER_END
-            const child = warningCard(
-                severityText,
-                message,
-                `${SHOW_ME}<button class="btn secondary btn-outline-primary">Set <b>${atEnd ? "END" : "START"}</b> there</button>`,
-            )
-
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            child.querySelector<HTMLElement>("button.primary")!.onclick = () => showWay(warning.extra[0]!, 17)
-
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            child.querySelector<HTMLElement>("button.secondary")!.onclick = () => {
-                const loaded = session.loaded()
-                if (!loaded) throw new Error("The route is to end or start at a way, but no relation is loaded")
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                const way = loaded.ways[warning.extra[0]!]
-                if (!way) return
-                if (atEnd) session.commit(endpointEntry("Set end", "stop", session.stopWay, way))
-                else session.commit(endpointEntry("Set start", "start", session.startWay, way))
-            }
-
-            editWarnings.appendChild(child)
-        } else if (warning.code === WARNING_ROUTE_GAP) {
-            // the two ways on either side, and where they are nearest each other
-            const child = warningCard(severityText, message + gapDetailHtml(warning.extra), SHOW_ME)
-
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            child.querySelector<HTMLElement>("button.primary")!.onclick = () => {
-                // show me: both ends across the gap, close up but each in sight
+    // the two ways on either side, and where they are nearest each other
+    if (warning.code === WARNING_ROUTE_GAP)
+        return {
+            ...card,
+            children: <GapDetail wayIds={warning.extra} />,
+            onChoose: () => {
+                // both ends across the gap, close up but each in sight
                 const ends = warning.ends ?? []
                 if (ends.length > 0) showAllOnMap(ends, 18)
                 else if (warning.at) showOnMap(warning.at, 19)
                 // and its row among the ways
                 selectTab(byId("edit-tab-ways", HTMLElement))
                 revealGapRow(warning.extra)
-            }
+            },
+        }
 
-            editWarnings.appendChild(child)
-        } else if (warning.code === WARNING_DOUBLED_BACK && warning.extra.length > 0) {
-            const child = warningCard(severityText, message, SHOW_ME)
+    // the first of the ways
+    if (warning.code === WARNING_DOUBLED_BACK && warning.extra.length > 0)
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+        return { ...card, onChoose: () => showWay(warning.extra[0]!, 17) }
 
-            // show me: the first of the ways
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            child.querySelector<HTMLElement>("button.primary")!.onclick = () => showWay(warning.extra[0]!, 17)
-
-            editWarnings.appendChild(child)
-        } else if ((warning.code === WARNING_STOPS_FAR_AWAY || warning.code === WARNING_STOPS_NOT_REACHED) && warning.extra.length > 0) {
-            const child = warningCard(severityText, message, SHOW_ME)
-
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            child.querySelector<HTMLElement>("button.primary")!.onclick = () => {
-                // show me: the warning names a stop by the element it is
-                // known by, with its type ("node/104"), as a node and a way
-                // can have the same number
+    if ((warning.code === WARNING_STOPS_FAR_AWAY || warning.code === WARNING_STOPS_NOT_REACHED) && warning.extra.length > 0)
+        return {
+            ...card,
+            onChoose: () => {
+                // the warning names a stop by the element it is known by, with its type
+                // ("node/104"), as a node and a way can have the same number
                 const stopKey = warning.extra[0]
                 const loaded = session.loaded()
                 if (!loaded) throw new Error(`Stop ${stopKey} is to be shown, but no relation is loaded`)
@@ -399,68 +391,64 @@ const processRouteWarnings = (data: RouteWarnings) => {
 
                 // where its pin is
                 if (stop) showOnMap(pinPlacer(loaded.stops)(stop), 19)
-            }
-
-            editWarnings.appendChild(child)
-        } else if ((warning.code === WARNING_RELATION_INVALID || warning.code === WARNING_RELATION_NOT_UPDATED) && Number.isSafeInteger(warning.extra[0])) {
-            // the relation to fix or edit elsewhere
-            const url = `https://www.openstreetmap.org/relation/${warning.extra[0]}`
-            editWarnings.appendChild(
-                warningCard(severityText, message, `<a class="btn primary btn-primary" href="${url}" target="_blank" rel="noopener">Open</a>`),
-            )
-        } else if ((warning.code === WARNING_TURN_RESTRICTION_BROKEN || warning.code === WARNING_TURN_RESTRICTION_AVOIDED) && Number.isSafeInteger(warning.extra[0])) {
-            // where the turn is, and the restriction on OpenStreetMap
-            const url = `https://www.openstreetmap.org/relation/${warning.extra[0]}`
-            const child = warningCard(
-                severityText,
-                message,
-                `${SHOW_ME}<a class="btn secondary btn-outline-primary" href="${url}" target="_blank" rel="noopener">Open</a>`,
-            )
-
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            child.querySelector<HTMLElement>("button.primary")!.onclick = () => {
-                // show me: the junction
-                if (warning.at) showOnMap(warning.at, 19)
-            }
-
-            editWarnings.appendChild(child)
-        } else if (warning.code === WARNING_MEMBERS_NOT_LOADED) {
-            // the members, each a link to it on OpenStreetMap with its role
-            editWarnings.appendChild(warningCard(severityText, message + hiddenMembersHtml(warning.members)))
-        } else {
-            editWarnings.appendChild(warningCard(severityText, message))
+            },
         }
-    }
 
-    // the other relations of the ways the route splits, checked after it
-    if (data.relationCheck === "pending") {
-        editWarnings.appendChild(warningCard("LOW", "Checking other relations"))
-    } else if (data.relationCheck === "failed") {
-        highestSeverityLevel = Math.max(highestSeverityLevel, SEVERITY_HIGH)
-        const description = `${describeError(data.relationCheckError)}. Change the route to try again.`
-        editWarnings.appendChild(warningCard("HIGH", warningTextHtml("Other relations could not be checked", description)))
-    }
+    // the relation to fix or edit elsewhere
+    if ((warning.code === WARNING_RELATION_INVALID || warning.code === WARNING_RELATION_NOT_UPDATED) && Number.isSafeInteger(warning.extra[0]))
+        return { ...card, actions: link("btn-primary") }
 
-    // A card that shows its route part is itself the button for it: a click on it, or Enter or
-    // Space when it has the focus, does what "Show me" did. Its other buttons do what they say.
-    for (const card of editWarnings.querySelectorAll<HTMLElement>(".warning")) {
-        const showMe = card.querySelector<HTMLElement>(".warning-actions > button.btn-primary")
-        if (!showMe) continue
-        showMe.remove()
-        card.querySelector(".warning-actions:empty")?.remove()
+    // where the turn is, and the restriction on OpenStreetMap
+    if ((warning.code === WARNING_TURN_RESTRICTION_BROKEN || warning.code === WARNING_TURN_RESTRICTION_AVOIDED) && Number.isSafeInteger(warning.extra[0]))
+        return {
+            ...card,
+            onChoose: () => {
+                if (warning.at) showOnMap(warning.at, 19)
+            },
+            actions: link("btn-outline-primary"),
+        }
 
-        card.classList.add("warning-clickable")
-        card.tabIndex = 0
-        card.addEventListener("click", (e) => {
-            // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
-            if (!(e.target as Element).closest(".warning-actions")) showMe.click()
-        })
-        card.addEventListener("keydown", (e) => {
-            if (e.target !== card || (e.key !== "Enter" && e.key !== " ")) return
-            e.preventDefault()
-            showMe.click()
-        })
-    }
+    if (warning.code === WARNING_MEMBERS_NOT_LOADED) return { ...card, children: <MemberList members={warning.members} /> }
+
+    return card
+}
+
+// the warnings shown, which stay while the route they are about is calculated again
+let shownWarnings: RouteWarnings | null = null
+
+const renderWarnings = (stale: boolean) => {
+    if (!shownWarnings) return
+    const { warnings, relationCheck, relationCheckError } = shownWarnings
+    render(
+        <>
+            {warnings.map((warning, index) => {
+                const card = cardOf(warning, warnings, stale)
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+                return card && <Alert key={`${index}-${warning.code}`} tone={TONES[warning.severity]!} {...card} />
+            })}
+            {/* the other relations of the ways the route splits, checked after it */}
+            {relationCheck === "pending" && <Alert tone="warning" title="Checking other relations" />}
+            {relationCheck === "failed" && (
+                <Alert tone="error" title="Other relations could not be checked" description={`${describeError(relationCheckError)}. Change the route to try again.`} />
+            )}
+        </>,
+        editWarnings,
+    )
+}
+
+const processRouteWarnings = (data: RouteWarnings) => {
+    const errors = data.warnings.filter((warning) => warning.severity === SEVERITY_HIGH && problemTabOf(warning.code) === "stops").length
+    stopsErrors.classList.toggle("d-none", errors === 0)
+    stopsErrors.classList.toggle("view-tab-count-high", errors > 0)
+    stopsErrors.textContent = String(errors)
+    stopsErrors.title = errors === 1 ? "1 error" : `${errors} errors`
+    stopsErrors.setAttribute("aria-label", stopsErrors.title)
+
+    shownWarnings = data
+    renderWarnings(false)
+
+    let highestSeverityLevel = Math.max(0, ...data.warnings.map((warning) => warning.severity))
+    if (data.relationCheck === "failed") highestSeverityLevel = Math.max(highestSeverityLevel, SEVERITY_HIGH)
 
     // the failures of a calculation come without a route
     const canFinish = highestSeverityLevel === SEVERITY_LOW && data.relationCheck !== "pending"
@@ -533,7 +521,7 @@ session.on("route", ({ route, error, pending }) => {
         setFinishButtons({ canFinish: false })
 
         // the warnings shown are about the route that has gone
-        for (const button of editWarnings.querySelectorAll("button")) button.disabled = true
+        renderWarnings(true)
     }
 })
 

@@ -8,7 +8,7 @@ import { byId } from "./elements.ts"
 
 // The bar over the map, at the top centre, shown while a relation is open (the edit view and the
 // summary): the buttons to undo and redo, how many changes there are, and the button to
-// discard them (which editView.ts takes care of).
+// discard them (which editView.tsx takes care of).
 const bar = byId("changes-bar", HTMLElement)
 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const undoBtn = bar.querySelector<HTMLButtonElement>(".btn-undo")!

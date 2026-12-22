@@ -9,9 +9,9 @@ import {
     describeEngineError,
     describeEngineErrorHtml,
     escapeHtml,
-    gapDetailHtml,
+    gapDetail,
     stopNameHtml,
-    hiddenMembersHtml,
+    hiddenMembers,
     routeRefsHtml,
     stopLabel,
     styleStopName,
@@ -67,26 +67,26 @@ test("a stop in the label of a change: by its name, or as an unnamed stop", () =
     assert.equal(stopLabel(named(null, null)), "unnamed stop")
 })
 
-test("the members that are not loaded are listed as links, with their roles as text", () => {
-    assert.equal(
-        hiddenMembersHtml([
+test("the members that are not loaded are listed by name and role", () => {
+    assert.deepEqual(
+        hiddenMembers([
             { type: "node", id: 9, role: "" },
             { type: "relation", id: 88, role: "platform" },
         ]),
-        '<ul class="warning-members">' +
-            '<li><a href="https://www.openstreetmap.org/node/9" target="_blank" rel="noopener">node/9</a> (no role)</li>' +
-            '<li><a href="https://www.openstreetmap.org/relation/88" target="_blank" rel="noopener">relation/88</a> (platform)</li>' +
-            "</ul>",
+        [
+            { name: "node/9", role: "no role" },
+            { name: "relation/88", role: "platform" },
+        ],
     )
-    // a role is written by anyone; type and id are checked, not escaped
-    const html = hiddenMembersHtml([
-        { type: "way", id: 5, role: `<img src=x onerror="alert(1)">` },
-        { type: "javascript:alert(1)//", id: 1, role: "" },
-        { type: "node", id: "1 onclick=x", role: "" },
-    ])
-    assert.equal(html, '<ul class="warning-members"><li><a href="https://www.openstreetmap.org/way/5" target="_blank" rel="noopener">way/5</a> (&lt;img src=x onerror=&quot;alert(1)&quot;&gt;)</li></ul>')
-    assert.equal(hiddenMembersHtml([]), "")
-    assert.equal(hiddenMembersHtml(undefined), "")
+    // the name becomes part of a link, so type and id are checked
+    assert.deepEqual(
+        hiddenMembers([
+            { type: "javascript:alert(1)//", id: 1, role: "" },
+            { type: "node", id: "1 onclick=x", role: "" },
+        ]),
+        [],
+    )
+    assert.deepEqual(hiddenMembers(undefined), [])
 })
 
 test("the route's ways that cannot be loaded are listed as links, with what they are as text", () => {
@@ -248,11 +248,10 @@ test("an error without a remedy, or with a code this page does not know, is show
 })
 
 test("the line under a gap names its two ways by their OpenStreetMap ids", () => {
-    assert.equal(gapDetailHtml(["22", "24"]), '<div class="warning-detail">Way 22 and way 24 are disconnected</div>')
+    assert.equal(gapDetail(["22", "24"]), "Way 22 and way 24 are disconnected")
     // pieces the editor cut a way into are named by the way
-    assert.equal(gapDetailHtml(["22_2", "24_1"]), '<div class="warning-detail">Way 22 and way 24 are disconnected</div>')
-    assert.equal(gapDetailHtml(["22_1", "22_3"]), '<div class="warning-detail">Part of way 22 is missing</div>')
-    assert.equal(gapDetailHtml(["<b>", "24"]), '<div class="warning-detail">Way &lt;b&gt; and way 24 are disconnected</div>')
-    assert.equal(gapDetailHtml(["22"]), "")
-    assert.equal(gapDetailHtml(null), "")
+    assert.equal(gapDetail(["22_2", "24_1"]), "Way 22 and way 24 are disconnected")
+    assert.equal(gapDetail(["22_1", "22_3"]), "Part of way 22 is missing")
+    assert.equal(gapDetail(["22"]), "")
+    assert.equal(gapDetail(null), "")
 })

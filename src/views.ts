@@ -1,7 +1,7 @@
 // The panel over the map shows one of three views: load (pick a relation),
 // edit (the editor's notices and warnings) and submit (the summary and the
 // upload). Which one is shown is kept here; what is in them is in loadView.ts,
-// editView.ts and submitView.ts.
+// editView.tsx and submitView.ts.
 import { colourBadge } from "./core/lineColour.ts"
 import { session } from "./session.ts"
 
@@ -91,7 +91,7 @@ session.on("clear", () => {
 
 // After signing in to upload, the page comes back and goes straight on to the
 // summary, once there is a route that can be finished. The wish is made when
-// the page loads and is used up by the first route (see editView.ts).
+// the page loads and is used up by the first route (see editView.tsx).
 let submitWanted = false
 
 export const wantSubmit = (wanted: boolean): void => {

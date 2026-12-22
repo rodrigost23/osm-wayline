@@ -215,7 +215,7 @@ const { wantSubmit } = await import("./views.ts")
 const { loadRelation, prefillRelationId } = await import("./loadView.ts")
 await import("./routeFinder.ts")
 await import("./tagEditor.ts")
-await import("./editView.ts")
+await import("./editView.tsx")
 const { updateUploadButton } = await import("./submitView.ts")
 
 // Now the editor is there, what the address asks for (read above).

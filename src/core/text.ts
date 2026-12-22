@@ -73,30 +73,21 @@ export const stopLabel = (collection: NamedCollection): string => {
 const ELEMENT_TYPES: readonly unknown[] = ["node", "way", "relation"]
 
 // The members of the relation that the editor did not load (the warning
-// members_not_loaded, see engine/codes.ts), as a list of links to them on
-// OpenStreetMap with the role after each. Returns HTML.
-export const hiddenMembersHtml = (members: { type: unknown; id: unknown; role?: string }[] | null | undefined): string => {
-    const items = (members ?? [])
+// members_not_loaded, see engine/codes.ts): each by its name on OpenStreetMap
+// ("node/9") and its role. A member without a safe type and id is left out, as
+// the name becomes part of a link.
+export const hiddenMembers = (members: { type: unknown; id: unknown; role?: string }[] | null | undefined): { name: string; role: string }[] =>
+    (members ?? [])
         .filter((m) => ELEMENT_TYPES.includes(m.type) && Number.isSafeInteger(m.id))
-        .map((m) => {
-            const name = `${m.type}/${m.id}`
-            const role = m.role ? escapeHtml(m.role) : "no role"
-            return `<li><a href="https://www.openstreetmap.org/${name}" target="_blank" rel="noopener">${name}</a> (${role})</li>`
-        })
-    return items.length > 0 ? `<ul class="warning-members">${items.join("")}</ul>` : ""
-}
-
-// The text of a warning card: its title, and the description under it when it has one. HTML.
-export const warningTextHtml = (title: string, description?: string): string =>
-    `${escapeHtml(title)}${description ? `<div class="warning-detail">${escapeHtml(description)}</div>` : ""}`
+        .map((m) => ({ name: `${m.type}/${m.id}`, role: m.role || "no role" }))
 
 // The line under a gap's warning (see engine/codes.ts, WARNING_ROUTE_GAP): the
 // two ways on either side of it, by their OpenStreetMap ids ("123", not the
-// piece "123_2" the editor cut it into). Returns HTML; "" without two ways.
-export const gapDetailHtml = (wayIds: unknown[] | null | undefined): string => {
+// piece "123_2" the editor cut it into). Plain text; "" without two ways.
+export const gapDetail = (wayIds: unknown[] | null | undefined): string => {
     const [a, b] = (wayIds ?? []).map((id) => baseWayId(String(id)))
     if (a === undefined || b === undefined) return ""
-    return `<div class="warning-detail">${a === b ? `Part of way ${escapeHtml(a)} is missing` : `Way ${escapeHtml(a)} and way ${escapeHtml(b)} are disconnected`}</div>`
+    return a === b ? `Part of way ${a} is missing` : `Way ${a} and way ${b} are disconnected`
 }
 
 // The route's ways that the editor could not load (unsupportedWays of the

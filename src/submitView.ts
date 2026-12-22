@@ -165,7 +165,7 @@ const showMemberRows = (problems: MemberProblemRow[], busStops: StopCollection[]
 }
 
 // The red row of a member in the list, to bring it into view and focus its
-// Replace button (see the member warnings in editView.ts).
+// Replace button (see the member warnings in editView.tsx).
 export const focusMemberRow = (key: string): void => {
     const row = [...routeSummary.querySelectorAll<HTMLElement>(".member-row")].find((element) => element.dataset["member"] === key)
     if (!row) return
@@ -951,7 +951,7 @@ new MutationObserver(() => {
     if (currentView() === "submit") renderReview(false)
 }).observe(refreshBtn, { attributes: true, attributeFilter: ["disabled"] })
 
-// the same question and the same start over as the button over the map (editView.ts)
+// the same question and the same start over as the button over the map (editView.tsx)
 reviewDiscardBtn.onclick = () => document.querySelector<HTMLButtonElement>("#changes-bar .btn-start-over")?.click()
 
 const forgetReview = () => {

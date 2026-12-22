@@ -67,7 +67,7 @@
   <div class="container-full-screen">
 
     <!-- Over the top of the map, to the right of the panel. In the middle: the changes made, while a
-         relation is open (undoButtons.ts, editView.ts): undo, redo, how many, whether they are kept
+         relation is open (undoButtons.ts, editView.tsx): undo, redo, how many, whether they are kept
          in this browser, and discard. At the right: the login or the account (main.ts) and the
          help and settings button. Signing in is only needed to upload. -->
     <div class="top-bar">
@@ -197,11 +197,7 @@
             </div>
           </header>
           <!-- the notices about the route are over the tabs: they are about all of it -->
-          <div class="d-none" id="edit-draft-notice"></div>
-
-          <div class="alert alert-warning notice-card d-none" id="edit-data-age">
-            <div class="notice-message" id="edit-data-age-text"></div>
-          </div>
+          <div id="edit-notices"></div>
 
           <div class="view-tabs" role="tablist" aria-label="Route sections">
             <button type="button" class="view-tab" role="tab" id="edit-tab-stops" aria-controls="edit-panel-stops"
