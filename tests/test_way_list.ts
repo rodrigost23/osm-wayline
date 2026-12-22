@@ -1,7 +1,9 @@
 // The list of the route's ways, as the Ways tab shows it.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { wayList } from "../src/core/wayList.ts"
+import { errorPieces, wayList } from "../src/core/wayList.ts"
+import { wayMarks } from "../src/core/problems.ts"
+import { SEVERITY_HIGH, WARNING_WAYS_AFTER_END, WARNING_WAYS_BEFORE_START } from "../src/engine/codes.ts"
 import type { WayListRow } from "../src/core/wayList.ts"
 import type { WayPiece, Ways } from "../src/core/wayPieces.ts"
 
@@ -11,9 +13,8 @@ const piece = (id: string, connectedTo: string[], name?: string, member = true):
 
 const waysOf = (...pieces: WayPiece[]): Ways => Object.fromEntries(pieces.map((way) => [way.id, way]))
 
-// a row in a few words: "10 forward", "gap 10-30", "unused"
-const said = (rows: WayListRow[]): string[] =>
-    rows.map((row) => (row.kind === "way" ? `${row.id} ${row.direction ?? "-"}` : row.kind === "gap" ? `gap ${row.from}-${row.to}` : "unused"))
+// a row in a few words: "10 forward", "gap 10-30"
+const said = (rows: WayListRow[]): string[] => rows.map((row) => (row.kind === "way" ? `${row.id} ${row.direction ?? "-"}` : `gap ${row.from}-${row.to}`))
 
 test("the route's pieces of one way are one row, in the order driven", () => {
     const ways = waysOf(
@@ -59,12 +60,29 @@ test("the ways past a gap come after it, chained from where the gap ends", () =>
     assert.equal(list.gaps, 2)
 })
 
-test("selected ways the route does not use are under their own heading", () => {
+test("selected ways the route does not use come last", () => {
     const ways = waysOf(piece("10", ["20"]), piece("30_2_2", []), piece("20", ["10"]), piece("30_1_2", []))
     const route = [{ id: "10", reversed: false }, { id: "20", reversed: false }]
     const list = wayList({ ways, route, gaps: [], startWayId: "10", endWayId: "20" })
 
-    assert.deepEqual(said(list.rows), ["10 forward", "20 forward", "unused", "30 -"])
+    assert.deepEqual(said(list.rows), ["10 forward", "20 forward", "30 -"])
+})
+
+test("the ways before the Start and past the End are placed there", () => {
+    const ways = waysOf(piece("10", ["5", "30"]), piece("30", ["10", "40"]), piece("40", ["30"]), piece("5", ["10"]))
+    const route = [{ id: "10", reversed: false }]
+    const marks = wayMarks(
+        [
+            { severity: SEVERITY_HIGH, code: WARNING_WAYS_BEFORE_START, title: "", extra: ["5"] },
+            // the first is the farthest, where the route may really end
+            { severity: SEVERITY_HIGH, code: WARNING_WAYS_AFTER_END, title: "", extra: ["40", "30"] },
+        ],
+        "10",
+    )
+    const list = wayList({ ways, route, gaps: [], startWayId: "10", endWayId: "10", marks })
+
+    assert.deepEqual(said(list.rows), ["5 -", "10 forward", "30 -", "40 -"])
+    assert.deepEqual(errorPieces(list.rows), ["5", "30", "40"])
 })
 
 test("a way the route leaves out comes after the way closest to it", () => {
@@ -80,6 +98,7 @@ test("a way the route leaves out comes after the way closest to it", () => {
         [false, true, false, true, true, false],
     )
     assert.partialDeepStrictEqual(list.rows[0], { pieces: ["10_1_2", "10_2_2"] })
+    assert.deepEqual(errorPieces(list.rows), ["60", "40", "50"])
 })
 
 test("without a route the ways are listed with no direction and no gaps", () => {

@@ -2,10 +2,11 @@
 // way in the order the route drives them, a row where the route has a gap, a way
 // the route should use and does not next to the way closest to it, and the other
 // selected ways the route does not use at the end. No DOM.
-import { WARNING_WAYS_NOT_USED } from "../engine/codes.ts"
+import { WARNING_WAYS_AFTER_END, WARNING_WAYS_BEFORE_START, WARNING_WAYS_NOT_USED } from "../engine/codes.ts"
 import { baseWayId } from "../engine/elementId.ts"
 import { haversineDistance } from "../engine/geo.ts"
 import type { LatLng } from "../engine/geo.ts"
+import type { Mark } from "./problems.ts"
 import type { Ways } from "./wayPieces.ts"
 
 export type WayRow = {
@@ -18,6 +19,7 @@ export type WayRow = {
     start: boolean // holds the start of the route
     end: boolean // holds the end of the route
     unused: boolean // an error: the route leaves it out
+    marks: Mark[] // what else is wrong with it
 }
 
 export type GapRow = {
@@ -30,10 +32,7 @@ export type GapRow = {
     at: LatLng | null
 }
 
-// The rows under it are of ways the route does not use.
-export type UnusedRow = { kind: "unused" }
-
-export type WayListRow = WayRow | GapRow | UnusedRow
+export type WayListRow = WayRow | GapRow
 
 // ways: how many OSM ways are selected.
 export type WayList = { rows: WayListRow[]; ways: number; gaps: number }
@@ -50,7 +49,15 @@ export type WayListInput = {
     endWayId: string | null
     // the pieces the route's warning says are not used
     unused?: string[]
+    // what the route's warnings say of each piece (see problems.wayMarks)
+    marks?: Map<string, Mark[]>
 }
+
+// Whether a row is shown as an error: its way is left out, or an error marks it.
+export const hasError = (row: WayRow): boolean => row.unused || row.marks.some((mark) => mark.tone === "error")
+
+// The pieces of the rows shown as errors, which are pointed out on the map too.
+export const errorPieces = (rows: WayListRow[]): string[] => rows.flatMap((row) => (row.kind === "way" && hasError(row) ? row.pieces : []))
 
 // The pieces a route's warnings say it should use and does not.
 export const unusedWayIds = (route: { warnings: { [key: string]: unknown }[] } | null): string[] =>
@@ -87,7 +94,7 @@ const anchors = (ways: Ways, route: { id: string }[], unused: string[]): Map<num
     return result
 }
 
-export const wayList = ({ ways, route, gaps, startWayId, endWayId, unused = [] }: WayListInput): WayList => {
+export const wayList = ({ ways, route, gaps, startWayId, endWayId, unused = [], marks = new Map() }: WayListInput): WayList => {
     const members = Object.values(ways).filter((way) => way.member)
     const rows: WayListRow[] = []
 
@@ -98,10 +105,12 @@ export const wayList = ({ ways, route, gaps, startWayId, endWayId, unused = [] }
         const name = ways[pieceId]?.name ?? ""
         let row = rows.at(-1)
         if (row?.kind !== "way" || row.id !== id || row.direction !== direction || row.unused !== isUnused) {
-            row = { kind: "way", id, name, direction, pieces: [], start: false, end: false, unused: isUnused }
+            row = { kind: "way", id, name, direction, pieces: [], start: false, end: false, unused: isUnused, marks: [] }
             rows.push(row)
         }
         row.pieces.push(pieceId)
+        // each thing is said once for the row, though several pieces have it
+        for (const mark of marks.get(pieceId) ?? []) if (!row.marks.some(({ note }) => note === mark.note)) row.marks.push(mark)
         row.name ||= name
         row.start ||= pieceId === startWayId
         row.end ||= pieceId === endWayId
@@ -119,6 +128,22 @@ export const wayList = ({ ways, route, gaps, startWayId, endWayId, unused = [] }
         for (const id of waiting.sort(byWay)) add(id, null, true)
         waiting = []
     }
+    // The ways before the Start and past the End are placed there, from where the route may
+    // really start to where it may really end.
+    const beyond = (end: "start" | "end"): string[] => {
+        const code = end === "start" ? WARNING_WAYS_BEFORE_START : WARNING_WAYS_AFTER_END
+        const found = [...left].filter((id) => marks.get(id)?.some((mark) => mark.code === code))
+        const isFarthest = (id: string): number => Number(marks.get(id)?.some((mark) => mark.setThere === end) ?? false)
+        return found.sort((a, b) => (end === "start" ? isFarthest(b) - isFarthest(a) : isFarthest(a) - isFarthest(b)) || byWay(a, b))
+    }
+    const addBeyond = (end: "start" | "end") => {
+        for (const id of beyond(end)) {
+            add(id, null)
+            left.delete(id)
+        }
+    }
+
+    if (route) addBeyond("start")
     for (const [index, { id, reversed }] of (route ?? []).entries()) {
         const direction = reversed ? "backward" : "forward"
         const row = rows.at(-1)
@@ -131,6 +156,7 @@ export const wayList = ({ ways, route, gaps, startWayId, endWayId, unused = [] }
         }
     }
     flush()
+    if (route) addBeyond("end")
 
     // The pieces left that are joined to the given one, each after one it
     // touches; they are taken out of those left.
@@ -155,11 +181,8 @@ export const wayList = ({ ways, route, gaps, startWayId, endWayId, unused = [] }
         for (const id of joinedTo(after)) add(id, null)
     }
 
-    if (left.size > 0) {
-        if (route) rows.push({ kind: "unused" })
-        // one row for each way, with its pieces together
-        for (const id of [...left].sort(byWay)) add(id, null)
-    }
+    // the other selected ways, one row for each, with its pieces together
+    for (const id of [...left].sort(byWay)) add(id, null)
 
     return { rows, ways: new Set(members.map((way) => baseWayId(way.id))).size, gaps: shownGaps.length }
 }

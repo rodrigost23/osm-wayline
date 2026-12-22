@@ -325,6 +325,11 @@
   color: var(--wl-error);
 }
 
+.map-menu-item.is-remove,
+.map-menu-item.is-remove .map-menu-icon {
+  color: var(--wl-error);
+}
+
 .map-menu-item.is-active {
   color: var(--wl-primary);
   font-weight: 600;
@@ -462,8 +467,11 @@
 }
 
 /* THE WAYS TAB: a row for each way in the order driven, and a red one where the route has a gap */
-.way-list-head,
-.way-list-unused {
+#edit-ways {
+  margin: 0 -16px; /* the rows run to the panel's edges */
+}
+
+.way-list-head {
   border-bottom: 1px solid var(--wl-outline-variant);
 }
 
@@ -477,6 +485,7 @@
 }
 
 .way-row {
+  align-items: flex-start;
   cursor: pointer;
 }
 
@@ -489,19 +498,80 @@
   background: var(--wl-surface-low);
 }
 
-/* a way the route leaves out: red, as a stop that cannot be used is */
+/* a row with an error is tinted red, its name as any other; what is wrong is said under it */
 .way-row-problem,
 .way-row-problem:hover {
-  background: color-mix(in srgb, var(--wl-error-container) 40%, transparent);
-  color: var(--wl-on-error-container);
+  background: color-mix(in srgb, var(--wl-error-container) 25%, transparent);
 }
 
 .way-row-problem:hover {
-  background: color-mix(in srgb, var(--wl-error-container) 70%, transparent);
+  background: color-mix(in srgb, var(--wl-error-container) 40%, transparent);
 }
 
-.way-row-problem .way-row-detail {
+.way-row-name {
+  display: block;
+  overflow: hidden;
+  font-size: .8125rem;
+  font-weight: 600;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.way-row-unnamed {
+  color: var(--wl-on-surface-variant);
+  font-style: italic;
+  font-weight: 400;
+}
+
+/* a member that is neither a stop nor a way: its row only links and removes, and lines up with
+   the tags above it */
+.way-row.other-member {
+  cursor: default;
+  padding-inline: 0;
+}
+
+#edit-other-members .way-list-head {
+  padding-inline: 0;
+}
+
+.other-member .way-row-id {
   color: inherit;
+}
+
+/* a way to look at, which does not stop the upload: amber */
+.way-row-warning,
+.way-row-warning:hover {
+  background: color-mix(in srgb, var(--wl-warning-container) 25%, transparent);
+}
+
+.way-row-warning:hover {
+  background: color-mix(in srgb, var(--wl-warning-container) 40%, transparent);
+}
+
+/* why a row of the ways or the stops is marked, a line for each reason */
+.row-note {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  color: var(--wl-error);
+  font-size: .75rem;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.row-note-warning {
+  color: var(--wl-on-warning-container);
+}
+
+.row-note .icon {
+  flex: none;
+  font-size: .875rem;
+}
+
+.row-note-warning .icon {
+  color: var(--wl-warning);
 }
 
 .way-row-text {
@@ -510,46 +580,69 @@
 }
 
 .way-row-id,
-.way-row-detail,
-.way-gap-detail {
+.way-row-detail {
   display: block;
+  margin-top: 2px;
+  color: var(--wl-on-surface-variant);
   font-size: .75rem;
   line-height: 16px;
-}
-
-/* a row keeps its height; what a gap says is shown in full */
-.way-row-id,
-.way-row-detail {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .way-row-id {
   font-family: var(--wl-font-code);
+  font-variant-numeric: tabular-nums;
 }
 
-.way-row-detail {
-  color: var(--wl-on-surface-variant);
-}
-
+/* the first and the last way of the route, in the colours of their pins */
 .way-row-end {
   flex: none;
-  padding: 1px 6px;
-  border-radius: var(--bs-border-radius-pill);
-  color: #fff;
-  font-size: .75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: .6875rem;
   font-weight: 600;
-  line-height: 16px;
 }
 
-/* the colours of the start and end pins on the map */
 .way-row-start {
-  background: #17693f;
+  background: var(--wl-success-container);
+  color: var(--wl-success);
 }
 
 .way-row-finish {
-  background: #b91c1c;
+  background: var(--wl-error-container);
+  color: var(--wl-on-error-container);
+}
+
+/* makes the route start or end at the way */
+.way-row-set {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--wl-outline-variant);
+  border-radius: 4px;
+  background: var(--wl-surface);
+  color: var(--wl-primary);
+  font-size: .6875rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.way-row-set:hover:not(:disabled) {
+  background: var(--wl-primary-soft);
+}
+
+.way-row-set-start .icon {
+  color: var(--wl-success);
+}
+
+.way-row-set-end .icon {
+  color: var(--wl-error);
 }
 
 .way-row-remove {
@@ -557,27 +650,29 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
   border: 0;
   border-radius: 4px;
   background: transparent;
-  font-size: .75rem;
-  font-weight: 600;
-  padding: 0 8px;
-  color: var(--wl-error);
+  color: var(--wl-on-surface-variant);
+  font-size: .9375rem;
 }
 
 .way-row-remove:hover:not(:disabled) {
   background: var(--wl-error-container);
+  color: var(--wl-error);
 }
 
+.way-row-set:disabled,
 .way-row-remove:disabled {
   opacity: .5;
 }
 
 .way-gap {
-  background: color-mix(in srgb, var(--wl-error-container) 70%, transparent);
+  justify-content: space-between;
+  background: color-mix(in srgb, var(--wl-error-container) 60%, transparent);
   color: var(--wl-on-error-container);
 }
 
@@ -585,8 +680,15 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
   font-size: .75rem;
   font-weight: 600;
+}
+
+/* their icons are as big as their text */
+.way-gap-title .icon,
+.way-gap-show .icon {
+  font-size: 1em;
 }
 
 .way-gap-show {
@@ -594,16 +696,17 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 28px;
-  padding: 0 10px;
+  height: 24px;
+  padding: 0 8px;
   border: 1px solid color-mix(in srgb, var(--wl-error) 30%, transparent);
   border-radius: 4px;
   background: var(--wl-surface);
   color: var(--wl-error);
-  font-size: .75rem;
-  font-weight: 600;
+  font-size: .6875rem;
+  font-weight: 500;
 }
 
+.way-row-set:focus-visible,
 .way-row-remove:focus-visible,
 .way-gap-show:focus-visible {
   outline: 2px solid var(--wl-primary);
@@ -1231,15 +1334,168 @@
   padding-top: 4px;
 }
 
-/* the warnings above the button: as many as fit in a third of the panel, the rest scrolls */
-#view-edit .view-footer #edit-warnings {
-  max-height: 33vh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+#view-edit .view-footer {
+  padding-block: var(--wl-gutter-sm);
+  background: var(--wl-surface-low);
 }
 
 #view-edit .view-footer .warning {
   margin-bottom: var(--wl-gutter-sm);
+}
+
+/* WHAT IS WRONG WITH THE ROUTE, above the button: one card, a line that sums it up over the list
+   of the problems, which scrolls in itself so that what is above keeps its room */
+.problem-summary {
+  --problem-accent: var(--wl-error);
+  --problem-tint: var(--wl-error-container);
+  --problem-on-tint: var(--wl-on-error-container);
+  margin-bottom: var(--wl-gutter-sm);
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--problem-accent) 25%, transparent);
+  border-radius: 6px;
+  background: var(--wl-surface);
+  font-size: .75rem;
+  line-height: 16px;
+}
+
+.problem-summary-warning {
+  --problem-accent: var(--wl-warning);
+  --problem-tint: var(--wl-warning-container);
+  --problem-on-tint: var(--wl-on-warning-container);
+}
+
+.problem-summary-head {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: var(--wl-gutter-sm);
+  padding: 6px 12px;
+  border: 0;
+  background: color-mix(in srgb, var(--problem-tint) 45%, transparent);
+  color: var(--problem-on-tint);
+  text-align: left;
+}
+
+button.problem-summary-head:hover {
+  background: color-mix(in srgb, var(--problem-tint) 65%, transparent);
+}
+
+.problem-summary-head > .icon {
+  flex: none;
+  color: var(--problem-accent);
+  font-size: .9375rem;
+}
+
+.problem-summary-head > .problem-summary-chevron {
+  color: var(--wl-on-surface-variant);
+  font-size: 1rem;
+}
+
+.problem-summary-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* one problem alone is said in full */
+.problem-summary-alone .problem-summary-text {
+  white-space: normal;
+}
+
+.problem-summary-extra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wl-gutter-sm);
+  padding: 6px 12px;
+}
+
+.problem-list {
+  max-height: 144px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--wl-outline-variant);
+  list-style: none;
+}
+
+.problem {
+  display: flex;
+  align-items: center;
+  gap: var(--wl-gutter-sm);
+  padding-right: 12px;
+}
+
+.problem + .problem {
+  border-top: 1px solid var(--wl-outline-variant);
+}
+
+.problem:hover {
+  background: color-mix(in srgb, var(--wl-error-container) 30%, transparent);
+}
+
+.problem-warning:hover {
+  background: color-mix(in srgb, var(--wl-warning-container) 30%, transparent);
+}
+
+.problem-text {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: var(--wl-gutter-sm);
+  padding: 6px 0 6px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--wl-on-surface);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.problem-text > .icon {
+  flex: none;
+  color: var(--wl-error);
+  font-size: .875rem;
+}
+
+.problem-warning .problem-text > .icon {
+  color: var(--wl-warning);
+}
+
+.problem-detail {
+  display: block;
+  color: var(--wl-on-surface-variant);
+}
+
+.problem-action {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--wl-primary);
+  font-size: .6875rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.problem-action:hover {
+  text-decoration: underline;
+}
+
+.problem-action:disabled {
+  opacity: .5;
+}
+
+.problem-summary button:focus-visible,
+.problem-summary a:focus-visible {
+  outline: 2px solid var(--wl-primary);
+  outline-offset: -2px;
 }
 
 /* the tonal band at the head of every view, in place of a ruled-off title: the look is the
@@ -2059,14 +2315,6 @@
   line-height: 16px;
 }
 
-/* the message and, beside it, its actions: as the design has them, in one row */
-.warning-body:has(> .warning-actions) {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--wl-gutter-sm);
-}
-
 .warning:not(:last-child) {
   margin-bottom: var(--wl-gutter-sm);
 }
@@ -2131,34 +2379,8 @@
   text-decoration: underline;
 }
 
-/* the actions of a card, to the right of its message */
-.warning-actions {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  align-items: center;
-  align-self: center;
-  justify-content: flex-end;
-  gap: var(--wl-gutter-xs);
-}
-
-/* a card that is clicked to show what it is about */
-.warning.warning-clickable {
-  cursor: pointer;
-}
-
-.warning.warning-clickable:hover {
-  background: color-mix(in srgb, var(--warning-bg) 80%, var(--warning-accent) 20%);
-}
-
-.warning.warning-clickable:focus-visible {
-  outline: 2px solid var(--wl-primary);
-  outline-offset: 2px;
-}
-
 /* an action of a card, as the design has it: a small white button with a hairline in the card's
-   colour, its label in the card's text colour. A card is clicked to show its part of the route,
-   so there is no "Show me" button. */
+   colour, its label in the card's text colour */
 .warning .btn,
 .notice-card .btn {
   --bs-btn-padding-x: 10px;
@@ -2608,6 +2830,28 @@
 /* a stop of the relation that the route does not reach: dimmed, and off the spine of the route */
 .route-summary-item-unreached {
   opacity: .6;
+}
+
+/* a stop a warning names: red where the route does not serve it, amber where it is only far */
+.route-summary-item-error,
+.route-summary-item-error:hover {
+  background: color-mix(in srgb, var(--wl-error-container) 25%, transparent);
+  opacity: 1;
+}
+
+.route-summary-item-warning,
+.route-summary-item-warning:hover {
+  background: color-mix(in srgb, var(--wl-warning-container) 25%, transparent);
+}
+
+/* the reasons go under the name, each on its own line */
+.route-summary-item .stop-name:has(> .row-note) {
+  flex-wrap: wrap;
+  align-content: center;
+}
+
+.stop-name > .row-note {
+  flex: 0 0 100%;
 }
 
 .route-summary-item-unreached::before {

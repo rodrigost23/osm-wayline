@@ -3,7 +3,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { endpointEntry, entryExitEntry, stopEntry, turnEntry, waysEntry } from "../src/core/history.ts"
+import { endpointEntry, entryExitEntry, removeMemberEntry, stopEntry, turnEntry, waysEntry } from "../src/core/history.ts"
 import { createSession } from "../src/core/session.ts"
 import type { QueryResult, Route, Session, SessionEvents } from "../src/core/session.ts"
 import type { StopCollection, StopElement } from "../src/core/stops.ts"
@@ -319,6 +319,18 @@ test("a draft whose end way is gone falls back to the end on OpenStreetMap", () 
 
     assert.partialDeepStrictEqual(restored.stopWay, { id: "3" })
     assert.partialDeepStrictEqual(restored.startWay, { id: "1" })
+})
+
+test("the removal of a member that is no stop or way is kept in a draft", () => {
+    const { session } = opened()
+    session.commit(removeMemberEntry("Remove node/900", "node/900", session))
+    const { draft } = draftOf(session)
+
+    const restored = createSession()
+    restored.open(5)
+    restored.load(result(), draft)
+
+    assert.deepEqual(restored.memberFixes, { "node/900": null })
 })
 
 test("a route is taken for the revision it was asked for, and announced", () => {

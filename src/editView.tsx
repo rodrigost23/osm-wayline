@@ -3,30 +3,31 @@
 // buttons to leave it, start over, refresh and finish. Its tags are in
 // tagEditor.ts.
 import { render } from "preact"
-import type { ComponentChildren } from "preact"
 import { confirmDialog } from "./confirmBox.ts"
 import { describeError } from "./engineClient.ts"
 import type { Draft } from "./core/drafts.ts"
 import { removeDraft } from "./core/drafts.ts"
-import { endpointEntry, waysEntry } from "./core/history.ts"
-import { describeDataAge, escapeHtml, formatSavedAt, gapDetail, hiddenMembers } from "./core/text.ts"
-import { problemTabOf } from "./core/problems.ts"
+import { removeMemberEntry, waysEntry } from "./core/history.ts"
+import { describeDataAge, escapeHtml, formatSavedAt, hiddenMembers } from "./core/text.ts"
+import { gapsTogether, problemTabOf, turnsTogether } from "./core/problems.ts"
 import type { CallError, QueryResult, Route } from "./core/session.ts"
 import { pinPlacer } from "./core/visibility.ts"
 import {
     ERROR_ROUTE_CANCELLED,
     SEVERITY_HIGH,
     SEVERITY_LOW,
-    SEVERITY_UNCHANGED,
     WARNING_DOUBLED_BACK,
+    WARNING_END_NOT_REACHED,
     WARNING_MEMBER_NOT_FOUND,
     WARNING_MEMBER_WRONG_ROLE,
     WARNING_MEMBERS_NOT_LOADED,
     WARNING_RELATION_INVALID,
     WARNING_RELATION_NOT_UPDATED,
+    WARNING_ROUNDTRIP_VALUE,
     WARNING_ROUTE_GAP,
     WARNING_STOPS_FAR_AWAY,
     WARNING_STOPS_NOT_REACHED,
+    WARNING_TAGS_REMOVED,
     WARNING_TURN_RESTRICTION_AVOIDED,
     WARNING_TURN_RESTRICTION_BROKEN,
     WARNING_UNCHANGED,
@@ -42,12 +43,16 @@ import { showAllOnMap, showOnMap } from "./map.ts"
 import { showMessage } from "./messageBox.ts"
 import { refreshMapData, routeQueue } from "./queues.ts"
 import { session } from "./session.ts"
-import { focusMemberRow, revealNextStop } from "./submitView.ts"
+import { focusMemberRow, revealNextStop, revealStopRow } from "./submitView.ts"
 import { Alert } from "./ui/Alert.tsx"
-import type { AlertProps, Tone } from "./ui/Alert.tsx"
+import type { Tone } from "./ui/Alert.tsx"
+import { Icon } from "./ui/Icon.tsx"
+import { ProblemSummary } from "./ui/ProblemSummary.tsx"
+import type { Problem } from "./ui/ProblemSummary.tsx"
+import { RowButton } from "./ui/RowButton.tsx"
 import { currentView, switchView, takeSubmitWish } from "./views.ts"
 import { byId } from "./elements.ts"
-import { revealGapRow, revealUnusedRows } from "./waysList.ts"
+import { revealGapRow, revealWayRows } from "./waysList.tsx"
 
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const editBackBtn = document.querySelector("#view-edit .btn-back") as HTMLButtonElement
@@ -246,17 +251,6 @@ const removeUnusedWays = (wayIds: (string | number)[]) => {
     session.commit(waysEntry(pieces.length === 1 ? "Deselect unused way" : `Deselect ${pieces.length} unused ways`, pieces, false))
 }
 
-// The tone of a warning's card, by its severity.
-const TONES: Record<number, Tone> = { [SEVERITY_LOW]: "warning", [SEVERITY_HIGH]: "error", [SEVERITY_UNCHANGED]: "info" }
-
-// Shows a loaded way at an OpenStreetMap zoom level; nothing when it is not loaded.
-const showWay = (wayId: string | number, osmZoom: number) => {
-    const loaded = session.loaded()
-    if (!loaded) throw new Error(`Way ${wayId} is to be shown, but no relation is loaded`)
-    const way = loaded.ways[wayId]
-    if (way) showOnMap(way.midpoint, osmZoom)
-}
-
 // The number of errors on the Stops tab: the high-severity warnings about stops.
 const stopsErrors = byId("edit-tab-stops-errors", HTMLElement)
 
@@ -264,39 +258,70 @@ const stopsErrors = byId("edit-tab-stops-errors", HTMLElement)
 const isMemberProblem = (warning: Warning): boolean =>
     (warning.code === WARNING_MEMBER_NOT_FOUND || warning.code === WARNING_MEMBER_WRONG_ROLE) && warning.extra.length > 0
 
-// The line under a gap's warning, about the two ways on either side of it.
-const GapDetail = ({ wayIds }: { wayIds: Warning["extra"] }) => {
-    const detail = gapDetail(wayIds)
-    return detail ? <div class="warning-detail">{detail}</div> : null
+// Shows ways on the map, all in sight, and their rows among the ways: those a warning of the
+// given code marks, or without one those the route leaves out.
+const showWays = (wayIds: (string | number)[], code?: string) => {
+    const loaded = session.loaded()
+    if (!loaded) throw new Error("Ways are to be shown, but no relation is loaded")
+    const points = wayIds.flatMap((id) => loaded.ways[id]?.latLngs ?? [])
+    if (points.length > 0) showAllOnMap(points, 18)
+    selectTab(byId("edit-tab-ways", HTMLElement))
+    revealWayRows(code)
 }
 
-// The members that are not loaded, each a link to it on OpenStreetMap with its role.
-const MemberList = ({ members }: { members: Warning["members"] }) => (
-    <ul class="warning-members">
-        {hiddenMembers(members).map(({ name, role }) => (
-            <li>
-                <a href={`https://www.openstreetmap.org/${name}`} target="_blank" rel="noopener">
-                    {name}
-                </a>{" "}
-                ({role})
-            </li>
-        ))}
-    </ul>
-)
+// The same for stops, which a warning names by the element each is known by, with its type
+// ("node/104"), as a node and a way can have the same number.
+const showStops = (keys: (string | number)[], code: string) => {
+    const loaded = session.loaded()
+    if (!loaded) throw new Error("Stops are to be shown, but no relation is loaded")
+    // where their pins are
+    const placeOf = pinPlacer(loaded.stops)
+    // TODO(ts-migration): core's stop types and the engine's disagree (ids are numbers in one, text in the other), so they are cast
+    const points = loaded.stops.filter((c) => keys.includes(typedId(bestOf(c as never)))).map(placeOf)
+    if (points.length > 0) showAllOnMap(points, 18)
+    const stopsTab = tabs[0]
+    if (stopsTab) selectTab(stopsTab)
+    revealStopRow(code)
+}
 
-// What a warning's card says and does, or null where it has no card of its own. A card that shows
-// its part of the route is clicked to do so (onChoose). stale: the route it is about has gone, so
-// its buttons are not to be used.
-const cardOf = (warning: Warning, warnings: Warning[], stale: boolean): Omit<AlertProps, "tone"> | null => {
-    const card = { title: warning.title, description: warning.description }
-    const button = (label: ComponentChildren, style: string, onClick: () => void) => (
-        <button class={`btn ${style}`} disabled={stale} onClick={onClick}>
-            {label}
-        </button>
+// The members of the relation that are neither a stop or platform nor a way of the route, in
+// the Details tab: each with its role, and a button that takes it out of the relation.
+const OtherMembers = ({ members, stale }: { members: Warning["members"]; stale: boolean }) => {
+    const listed = hiddenMembers(members)
+    if (listed.length === 0) return null
+    return (
+        <>
+            <div class="section-label way-list-head">Other members</div>
+            {listed.map(({ name, role }) => (
+                <div class="way-row other-member" key={name}>
+                    <div class="way-row-text">
+                        <a class="way-row-id" href={`https://www.openstreetmap.org/${name}`} target="_blank" rel="noopener">
+                            {name}
+                        </a>
+                        <span class="way-row-detail">{role}</span>
+                    </div>
+                    <RowButton label={`Remove ${name}`}disabled={stale} onClick={() => session.commit(removeMemberEntry(`Remove ${name}`, name, session))} />
+                </div>
+            ))}
+        </>
     )
-    const link = (style: string) => (
-        <a class={`btn ${style}`} href={`https://www.openstreetmap.org/relation/${warning.extra[0]}`} target="_blank" rel="noopener">
+}
+
+const editOtherMembers = byId("edit-other-members", HTMLElement)
+
+const renderOtherMembers = (stale: boolean) => {
+    const members = shownWarnings?.warnings.find((warning) => warning.code === WARNING_MEMBERS_NOT_LOADED)?.members
+    render(<OtherMembers members={members} stale={stale} />, editOtherMembers)
+}
+
+// What a warning's line in the summary says and does, or null where it has no line of its own.
+// stale: the route it is about has gone, so its buttons are not to be used.
+const problemOf = (warning: Warning, warnings: Warning[], stale: boolean): Omit<Problem, "tone"> | null => {
+    const card = { title: warning.title, description: warning.description }
+    const link = () => (
+        <a class="problem-action" href={`https://www.openstreetmap.org/relation/${warning.extra[0]}`} target="_blank" rel="noopener">
             Open
+            <Icon name="open_in_new" />
         </a>
     )
 
@@ -324,43 +349,34 @@ const cardOf = (warning: Warning, warnings: Warning[], stale: boolean): Omit<Ale
     if (warning.code === WARNING_WAYS_NOT_USED)
         return {
             ...card,
-            onChoose: () => {
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                showWay(warning.extra[0]!, 19)
-                // and their rows among the ways
-                selectTab(byId("edit-tab-ways", HTMLElement))
-                revealUnusedRows()
-            },
-            actions: button(warning.extra.length === 1 ? "Deselect" : "Deselect all", "btn-outline-danger", () => removeUnusedWays(warning.extra)),
+            onChoose: () => showWays(warning.extra),
+            actions: (
+                <button type="button" class="problem-action" disabled={stale} onClick={() => removeUnusedWays(warning.extra)}>
+                    {warning.extra.length === 1 ? "Deselect" : "Deselect all"}
+                </button>
+            ),
         }
 
-    // the route likely ends (or starts) in the wrong place: extra[0] is where those ways lead,
-    // which can be made the end (or the start)
-    if (warning.code === WARNING_WAYS_AFTER_END || warning.code === WARNING_WAYS_BEFORE_START) {
-        const atEnd = warning.code === WARNING_WAYS_AFTER_END
-        const setThere = () => {
-            const loaded = session.loaded()
-            if (!loaded) throw new Error("The route is to end or start at a way, but no relation is loaded")
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const way = loaded.ways[warning.extra[0]!]
-            if (!way) return
-            if (atEnd) session.commit(endpointEntry("Set end", "stop", session.stopWay, way))
-            else session.commit(endpointEntry("Set start", "start", session.startWay, way))
-        }
-        const label = (
-            <>
-                Set <b>{atEnd ? "END" : "START"}</b> there
-            </>
-        )
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        return { ...card, onChoose: () => showWay(warning.extra[0]!, 17), actions: button(label, "btn-outline-primary", setThere) }
-    }
+    // the route likely ends (or starts) in the wrong place
+    if (warning.code === WARNING_WAYS_AFTER_END || warning.code === WARNING_WAYS_BEFORE_START) return { ...card, onChoose: () => showWays(warning.extra, warning.code) }
 
-    // the two ways on either side, and where they are nearest each other
-    if (warning.code === WARNING_ROUTE_GAP)
+    // Several gaps are one card, which shows them all, with the first one's row among the ways.
+    // One gap has the two ways on either side of it, and shows where they are nearest each other.
+    if (warning.code === WARNING_ROUTE_GAP) {
+        const together = gapsTogether(warnings)
+        if (together) {
+            if (warnings.find((other) => other.code === WARNING_ROUTE_GAP) !== warning) return null
+            return {
+                title: together.title,
+                onChoose: () => {
+                    showAllOnMap(together.ends, 18)
+                    selectTab(byId("edit-tab-ways", HTMLElement))
+                    revealGapRow(together.first)
+                },
+            }
+        }
         return {
             ...card,
-            children: <GapDetail wayIds={warning.extra} />,
             onChoose: () => {
                 // both ends across the gap, close up but each in sight
                 const ends = warning.ends ?? []
@@ -371,44 +387,35 @@ const cardOf = (warning: Warning, warnings: Warning[], stale: boolean): Omit<Ale
                 revealGapRow(warning.extra)
             },
         }
+    }
 
-    // the first of the ways
-    if (warning.code === WARNING_DOUBLED_BACK && warning.extra.length > 0)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        return { ...card, onChoose: () => showWay(warning.extra[0]!, 17) }
+    if (warning.code === WARNING_DOUBLED_BACK && warning.extra.length > 0) return { ...card, onChoose: () => showWays(warning.extra, warning.code) }
+
+    if (warning.code === WARNING_END_NOT_REACHED) return { ...card, onChoose: () => showWays(session.stopWay ? [session.stopWay.id] : [], warning.code) }
 
     if ((warning.code === WARNING_STOPS_FAR_AWAY || warning.code === WARNING_STOPS_NOT_REACHED) && warning.extra.length > 0)
-        return {
-            ...card,
-            onChoose: () => {
-                // the warning names a stop by the element it is known by, with its type
-                // ("node/104"), as a node and a way can have the same number
-                const stopKey = warning.extra[0]
-                const loaded = session.loaded()
-                if (!loaded) throw new Error(`Stop ${stopKey} is to be shown, but no relation is loaded`)
-                // TODO(ts-migration): core's stop types and the engine's disagree (ids are numbers in one, text in the other), so they are cast
-                const stop = loaded.stops.find((c) => typedId(bestOf(c as never)) === stopKey)
-
-                // where its pin is
-                if (stop) showOnMap(pinPlacer(loaded.stops)(stop), 19)
-            },
-        }
+        return { ...card, onChoose: () => showStops(warning.extra, warning.code) }
 
     // the relation to fix or edit elsewhere
     if ((warning.code === WARNING_RELATION_INVALID || warning.code === WARNING_RELATION_NOT_UPDATED) && Number.isSafeInteger(warning.extra[0]))
-        return { ...card, actions: link("btn-primary") }
+        return { ...card, actions: link() }
 
-    // where the turn is, and the restriction on OpenStreetMap
-    if ((warning.code === WARNING_TURN_RESTRICTION_BROKEN || warning.code === WARNING_TURN_RESTRICTION_AVOIDED) && Number.isSafeInteger(warning.extra[0]))
+    // Turn restrictions are one line for each kind. One alone says which it is, and has a link to
+    // it on OpenStreetMap.
+    if (warning.code === WARNING_TURN_RESTRICTION_BROKEN || warning.code === WARNING_TURN_RESTRICTION_AVOIDED) {
+        const together = turnsTogether(warnings, warning.code)
+        if (!together || warnings.find((other) => other.code === warning.code) !== warning) return null
+        const alone = warnings.filter((other) => other.code === warning.code).length === 1
         return {
-            ...card,
-            onChoose: () => {
-                if (warning.at) showOnMap(warning.at, 19)
-            },
-            actions: link("btn-outline-primary"),
+            title: together.title,
+            description: alone ? warning.description : undefined,
+            onChoose: () => showWays(together.ways, warning.code),
+            actions: alone && Number.isSafeInteger(warning.extra[0]) ? link() : undefined,
         }
+    }
 
-    if (warning.code === WARNING_MEMBERS_NOT_LOADED) return { ...card, children: <MemberList members={warning.members} /> }
+    // what they are about is in the Details tab
+    if (warning.code === WARNING_MEMBERS_NOT_LOADED || warning.code === WARNING_ROUNDTRIP_VALUE || warning.code === WARNING_TAGS_REMOVED) return { ...card, onChoose: () => selectTab(byId("edit-tab-tags", HTMLElement)) }
 
     return card
 }
@@ -418,23 +425,31 @@ let shownWarnings: RouteWarnings | null = null
 
 const renderWarnings = (stale: boolean) => {
     if (!shownWarnings) return
+    renderOtherMembers(stale)
     const { warnings, relationCheck, relationCheckError } = shownWarnings
+    const problems: Problem[] = warnings.flatMap((warning) => {
+        const problem = problemOf(warning, warnings, stale)
+        return problem ? [{ ...problem, tone: warning.severity === SEVERITY_HIGH ? "error" : "warning" }] : []
+    })
+    if (relationCheck === "failed")
+        problems.push({ tone: "error", title: "Other relations could not be checked", description: `${describeError(relationCheckError)}. Change the route to try again.` })
+
     render(
         <>
-            {warnings.map((warning, index) => {
-                const card = cardOf(warning, warnings, stale)
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                return card && <Alert key={`${index}-${warning.code}`} tone={TONES[warning.severity]!} {...card} />
-            })}
+            <ProblemSummary problems={problems} />
             {/* the other relations of the ways the route splits, checked after it */}
             {relationCheck === "pending" && <Alert tone="warning" title="Checking other relations" />}
-            {relationCheck === "failed" && (
-                <Alert tone="error" title="Other relations could not be checked" description={`${describeError(relationCheckError)}. Change the route to try again.`} />
-            )}
         </>,
         editWarnings,
     )
 }
+
+// a relation that is closed takes its cards and its list of other members with it
+session.on("clear", () => {
+    shownWarnings = null
+    render(null, editWarnings)
+    render(null, editOtherMembers)
+})
 
 const processRouteWarnings = (data: RouteWarnings) => {
     const errors = data.warnings.filter((warning) => warning.severity === SEVERITY_HIGH && problemTabOf(warning.code) === "stops").length

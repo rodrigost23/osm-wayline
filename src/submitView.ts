@@ -7,11 +7,13 @@ import { removeDraft } from "./core/drafts.ts"
 import { hydrateIcons, iconSvg } from "./icons.ts"
 import { entryExitChoiceOf, showCheckedStops, startReplacingMember, stopMenuFor } from "./busStopsLayer.ts"
 import { entryExitText } from "./stopPopup.ts"
-import type { StopMenu } from "./stopPopup.ts"
+import { openListMenu } from "./listMenu.ts"
 import type { EntryExitChoice } from "./core/stops.ts"
 import { collectionKey, stopKeys, stopKindOf } from "./core/stops.ts"
 import { removeMemberEntry } from "./core/history.ts"
 import { escapeHtml, memberRowHtml, stopNameHtml, styleStopName } from "./core/text.ts"
+import { stopMarks } from "./core/problems.ts"
+import { bestOf, typedId } from "./engine/stops.ts"
 import { pinPlacer } from "./core/visibility.ts"
 import { ERROR_RELATION_CONFLICT, ERROR_WAY_CONFLICT, SEVERITY_HIGH, SEVERITY_UNCHANGED, WARNING_MEMBER_NOT_FOUND, WARNING_MEMBER_WRONG_ROLE } from "./engine/codes.ts"
 import { makeComment } from "./engine/changeset.ts"
@@ -173,34 +175,8 @@ export const focusMemberRow = (key: string): void => {
     row.querySelector<HTMLElement>(".member-row-replace")?.focus()
 }
 
-// The menu of a stop of the list, where its row was right-clicked. It closes when one of its rows
-// is picked, when a click is made elsewhere, or with Escape.
-let listMenu: HTMLElement | null = null
-
-const closeListMenu = (): void => {
-    listMenu?.remove()
-    listMenu = null
-}
-
-const openListMenu = (menu: StopMenu, x: number, y: number): void => {
-    closeListMenu()
-    const box = document.createElement("div")
-    box.className = "list-menu"
-    box.innerHTML = menu.html
-    menu.wire(box, closeListMenu)
-    document.body.append(box)
-    // kept on the screen
-    box.style.left = `${Math.max(0, Math.min(x, innerWidth - box.offsetWidth - 8))}px`
-    box.style.top = `${Math.max(0, Math.min(y, innerHeight - box.offsetHeight - 8))}px`
-    listMenu = box
-}
-
-document.addEventListener("pointerdown", (e) => {
-    if (listMenu && !listMenu.contains(e.target as Node)) closeListMenu()
-})
-document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closeListMenu()
-})
+// Brings into view the first stop that a warning of the given code marks.
+export const revealStopRow = (code: string): void => reveal(routeSummary.querySelector<HTMLElement>(`.route-summary-item[data-codes~="${code}"]`))
 
 // The mark after the name of a stop where passengers only get on or only get off, as the design has
 // it: a login or logout icon (none when they both get on and off).
@@ -225,7 +201,12 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
     const keys = places.map(({ key }) => key)
     const problems = memberProblemsOf(data.warnings)
     const choices = listed.map((collection) => entryExitChoiceOf(collection) ?? "").join(",")
-    const signature = `${stopKind}|${blocked}|${keys.join("|")}|${choices}|${problems.map((problem) => `${problem.member.key}@${problem.after}`).join("|")}`
+    // what the warnings say of each stop, named by the element it is known by
+    const marks = stopMarks(data.warnings as unknown as Parameters<typeof stopMarks>[0])
+    // TODO(ts-migration): core's stop types and the engine's disagree (ids are numbers in one, text in the other), so they are cast
+    const marksOf = listed.map((collection) => marks.get(typedId(bestOf(collection as never))) ?? [])
+    const markedCodes = marksOf.map((of) => of.map((mark) => mark.code).join(" ")).join(",")
+    const signature = `${stopKind}|${blocked}|${keys.join("|")}|${choices}|${markedCodes}|${problems.map((problem) => `${problem.member.key}@${problem.after}`).join("|")}`
     if (signature === shownSignature) return
 
     // a stop that was not in the list before, nor held, is marked
@@ -268,10 +249,13 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
         }
 
         // the spine of the route runs through the numbers: not above the first, nor under the last
+        const why = marksOf[index] ?? []
+        const tone = why.some((mark) => mark.tone === "error") ? " route-summary-item-error" : why.length > 0 ? " route-summary-item-warning" : ""
+        const note = why.map((mark) => `<span class="row-note row-note-${mark.tone}"><span class="icon">${iconSvg(mark.tone)}</span>${mark.note}</span>`).join("")
         const item = createElementFromHTML(`
-        <div class="route-summary-item${index === 0 ? " route-summary-item-first" : ""}${index === listed.length - 1 ? " route-summary-item-last" : ""}${index >= reachedCount ? " route-summary-item-unreached" : ""}" ${index >= reachedCount ? 'title="Not reached by the route"' : ""}>
+        <div class="route-summary-item${index === 0 ? " route-summary-item-first" : ""}${index === listed.length - 1 ? " route-summary-item-last" : ""}${index >= reachedCount ? " route-summary-item-unreached" : ""}${tone}" data-codes="${why.map((mark) => mark.code).join(" ")}" ${index >= reachedCount ? 'title="Not reached by the route"' : ""}>
             <button type="button" class="stop-icon"><span class="stop-number">${index + 1}</span><span class="icon">${iconSvg("check")}</span></button>
-            <div class="stop-name">${styleStopName(stopNameHtml(collection))}${entryExitMarkHtml(entryExitChoiceOf(collection))}</div>
+            <div class="stop-name">${styleStopName(stopNameHtml(collection))}${entryExitMarkHtml(entryExitChoiceOf(collection))}${note}</div>
             <div class="stop-info">${badge(collection.stop, "S", "stop-info-stop", "This stop has a stopping position", "No stopping position")}${badge(collection.platform, "P", "stop-info-platform", "This stop has a platform", "No platform")}${badge(stopArea(collection), "A", "stop-info-area", "This stop is in a stop area", "No stop area")}</div>
         </div>`)
 

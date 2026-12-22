@@ -9,7 +9,6 @@ import {
     ERROR_RELATION_CONFLICT,
     ERROR_WAY_CONFLICT,
 } from "../engine/codes.ts"
-import { baseWayId } from "../engine/elementId.ts"
 
 // What the text of a stop is made from: the names, kinds and tags of its two elements, as a
 // StopCollection has them (see stops.ts).
@@ -80,15 +79,6 @@ export const hiddenMembers = (members: { type: unknown; id: unknown; role?: stri
     (members ?? [])
         .filter((m) => ELEMENT_TYPES.includes(m.type) && Number.isSafeInteger(m.id))
         .map((m) => ({ name: `${m.type}/${m.id}`, role: m.role || "no role" }))
-
-// The line under a gap's warning (see engine/codes.ts, WARNING_ROUTE_GAP): the
-// two ways on either side of it, by their OpenStreetMap ids ("123", not the
-// piece "123_2" the editor cut it into). Plain text; "" without two ways.
-export const gapDetail = (wayIds: unknown[] | null | undefined): string => {
-    const [a, b] = (wayIds ?? []).map((id) => baseWayId(String(id)))
-    if (a === undefined || b === undefined) return ""
-    return a === b ? `Part of way ${a} is missing` : `Way ${a} and way ${b} are disconnected`
-}
 
 // The route's ways that the editor could not load (unsupportedWays of the
 // engine's query: { id, kind }), as a list of links to them on OpenStreetMap

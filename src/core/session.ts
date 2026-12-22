@@ -34,6 +34,7 @@
 //   epoch     goes up when a relation is opened or closed. Map data is only
 //             taken in during the epoch it was asked for.
 import { buildCalcInput } from "../engine/calcInput.ts"
+import { baseWayId } from "../engine/elementId.ts"
 import { splitsWays } from "../engine/relationBuilder.ts"
 import { applyTagChanges, effectiveTagChanges, nameOrRefOf } from "../engine/tags.ts"
 import type { UnmatchedMember } from "../engine/stops.ts"
@@ -481,10 +482,18 @@ export const createSession = () => {
             // user's fixes of them: kept from the draft, or through more map,
             // for each member that the result still names. A member that
             // more map stands for now needs no fix.
+            const namedBefore = new Set(unmatchedMembers.map((member) => member.key))
             unmatchedMembers = Array.isArray(data.unmatchedMembers) ? data.unmatchedMembers : []
             const fixes = draft ? Object.entries(memberFixesOf(draft.memberFixes)) : merge ? [...memberFixes] : []
             const named = new Set(unmatchedMembers.map((member) => member.key))
-            memberFixes = new Map(fixes.filter(([key]) => named.has(key)))
+            // The removal of a member that is no stop or way (an "other member" of
+            // the relation) was never named, and stays.
+            const inResult = new Set([
+                ...(data.busStops ?? []).flatMap((c) => [c.platform, c.stop]).flatMap((element) => (element ? [`${element.type}/${element.id}`] : [])),
+                ...Object.keys(data.ways).map((id) => `way/${baseWayId(id)}`),
+            ])
+            const isOther = (key: string): boolean => !inResult.has(key) && !(merge && namedBefore.has(key))
+            memberFixes = new Map(fixes.filter(([key, to]) => named.has(key) || (to === null && isOther(key))))
 
             downloadHistory = data.downloadHistory
             downloadTriggers = data.downloadTriggers

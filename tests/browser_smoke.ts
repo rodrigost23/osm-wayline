@@ -245,14 +245,14 @@ await send("Page.navigate", { url: `http://127.0.0.1:${serverPort}/?relation=${r
 await waitFor("the page says which relation is being opened", `document.getElementById("load-title-sub")?.textContent ==="Opening relation ${relationId}…"`, 30000)
 
 await waitFor("relation loaded, editor shown", visible("#view-edit"), 180000)
-await waitFor("route calculated, warnings rendered or finish button enabled", `${enabled("#view-edit .btn-next")} || document.querySelectorAll("#edit-warnings .warning").length > 0`, 60000)
+await waitFor("route calculated, warnings rendered or finish button enabled", `${enabled("#view-edit .btn-next")} || document.querySelectorAll("#edit-warnings .problem-summary").length > 0`, 60000)
 
 await waitFor("map layers set up", `(async () => (await import("/src/mapView.ts")).shownCounts().ready)()`, 30000)
 
 const summary = await evaluate(`(async () => JSON.stringify({
     tags: [...document.querySelectorAll("#edit-tags tr")].map((tr) => tr.innerText.replace(/\\s+/g, " ")),
     dataAge: document.getElementById("edit-data-age").innerText,
-    warnings: [...document.querySelectorAll("#edit-warnings .warning-message")].map((e) => e.innerText),
+    warnings: [...document.querySelectorAll("#edit-warnings .problem-text, #edit-warnings .problem-summary-alone .problem-summary-text")].map((e) => e.innerText),
     // the members that are not loaded, each a link to it on OpenStreetMap
     memberLinks: [...document.querySelectorAll("#edit-warnings .warning-members a")].map((a) => a.href),
     // the relation's stops without a name, which are shown too
@@ -260,7 +260,7 @@ const summary = await evaluate(`(async () => JSON.stringify({
         .filter((c) => !(c.platform?.name || c.stop?.name))
         .map((c) => [c.platform, c.stop].filter(Boolean).map((e) => e.type + "/" + e.id + (e.member ? " on" : "")).join("+")),
     // high warnings, and no changes to upload (the button says so): nothing to finish
-    blockingWarnings: document.querySelectorAll("#edit-warnings .warning-HIGH").length + Number(document.querySelector("#view-edit .btn-next").textContent === "No changes to upload"),
+    blockingWarnings: document.querySelectorAll("#edit-warnings .problem-summary-error").length +Number(document.querySelector("#view-edit .btn-next").textContent === "No changes to upload"),
     finishShown: ${visible("#view-edit .btn-next")},
     canFinish: ${enabled("#view-edit .btn-next")},
     stopMarkers: (await import("/src/mapView.ts")).shownCounts().stops,

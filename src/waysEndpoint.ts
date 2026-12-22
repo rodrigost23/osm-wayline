@@ -1,13 +1,12 @@
 // The line of the calculated route on the map, its start, its end, its
-// turn-round points, the ends of the ways at its gaps and the ways it leaves
-// out, and the menu on a way that sets them.
-import { endpointEntry, turnEntry } from "./core/history.ts"
+// turn-round points and the ends of the ways at its gaps, and the menu on a
+// way that sets them.
+import { endpointEntry, turnEntry, waysEntry } from "./core/history.ts"
 import { menuDivider, menuHtml, menuItem, setMenuHeading } from "./mapMenu.ts"
 import { endpointPositions, nearerEnd, nodeLatLng } from "./core/wayPieces.ts"
 import { baseWayId } from "./engine/elementId.ts"
 import { openInOpenStreetMap, openPopup } from "./map.ts"
-import { showEndpoints, showGaps, showRoute, showTurnPoints, showUnusedWays } from "./mapView.ts"
-import { unusedWayIds } from "./core/wayList.ts"
+import { showEndpoints, showGaps, showRoute, showTurnPoints } from "./mapView.ts"
 import { session } from "./session.ts"
 import type { Route } from "./core/session.ts"
 import type { WayPiece } from "./core/wayPieces.ts"
@@ -43,7 +42,6 @@ session.on("route", ({ route, pending }) => {
     else return
     showRoute(shownRoute?.latLngs ?? null)
     showGaps(looseEnds())
-    showUnusedWays(unusedWayIds(shownRoute).flatMap((id) => (session.ways?.[id] ? [session.ways[id].latLngs] : [])))
     draw()
 })
 
@@ -60,7 +58,6 @@ session.on("load", ({ endpointsMoved }) => {
 session.on("clear", () => {
     clearPopup()
     showGaps([])
-    showUnusedWays([])
     draw()
     drawTurnPoints()
 })
@@ -111,7 +108,7 @@ export function showContextMenu(latLng: LatLng, way: WayPiece): void {
         latLng,
         menuHtml(
             "Way actions",
-            `${menuItem({ id: "ep-set-start", icon: "start", label: "Set as start of route", className: "is-start" })}
+            `${menuItem({ id: "ep-set-start", icon: "resume", label: "Set as start of route", className: "is-start" })}
              ${menuItem({ id: "ep-set-stop", icon: "sports_score", label: "Set as end of route", className: "is-end" })}
              ${menuItem({ id: "ep-set-turn", icon: "u_turn_left", label: `${turns ? "Remove" : "Add"} U-turn`, attrs: `title="${turnTitle}"${canTurn ? "" : " disabled"}` })}
              ${menuDivider}
@@ -148,6 +145,39 @@ export function showContextMenu(latLng: LatLng, way: WayPiece): void {
     }
 
     openOsmButton.onclick = () => inspect(way)
+}
+
+// The menu of a row of the ways list, which stands for one or more pieces of a way, in the order
+// driven: the route can be made to start at the first of them or end at the last, and the way
+// taken off it, unless it holds the start or the end.
+export function wayRowMenu(pieces: WayPiece[]): { html: string; wire: (root: HTMLElement, close: () => void) => void } {
+    const first = pieces[0]
+    const last = pieces[pieces.length - 1]
+    if (!first || !last) throw new Error("The menu of a way is asked for, but the way has no pieces")
+    const locked = pieces.some((piece) => piece.id === session.startWay?.id || piece.id === session.stopWay?.id)
+
+    return {
+        html: menuHtml(
+            "Way actions",
+            `${menuItem({ id: "wr-set-start", icon: "resume", label: "Set as start of route", className: "is-start" })}
+             ${menuItem({ id: "wr-set-stop", icon: "sports_score", label: "Set as end of route", className: "is-end" })}
+             ${locked ? "" : menuItem({ id: "wr-remove", icon: "delete", label: "Remove way from route", className: "is-remove" })}`,
+        ),
+        wire: (root, close) => {
+            setMenuHeading(root, `way ${baseWayId(first.id)}`)
+            const pick = (id: string, run: () => void) => {
+                const button = root.querySelector<HTMLButtonElement>(`#${id}`)
+                if (button)
+                    button.onclick = () => {
+                        close()
+                        run()
+                    }
+            }
+            pick("wr-set-start", () => session.commit(endpointEntry("Set start", "start", session.startWay, first)))
+            pick("wr-set-stop", () => session.commit(endpointEntry("Set end", "stop", session.stopWay, last)))
+            pick("wr-remove", () => session.commit(waysEntry("Remove way", pieces, false)))
+        },
+    }
 }
 
 // Opens the way on OpenStreetMap: the whole way, of which this may be a piece.
