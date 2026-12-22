@@ -204,10 +204,11 @@ const platformKeyOf = (collection: StopCollection): string | null => (collection
 // What else changes with it is in the entry too, so that undoing it gives
 // back the stops exactly as they were. Another platform that was paired with
 // the stop position by hand stands alone now. Which collections are on the
-// route: the platform decides for its stop, so the new pair is on the route
-// when the platform was; a stop position left on its own is off it; any
-// other collection that the pairing makes anew is as its platform was. A
-// platform's entry and exit choice goes with the platform in the same way.
+// route: the new pair is on the route when the platform or the stop position
+// was, so that pairing adds the one to the other; a stop position left on its
+// own is off it; any other collection that the pairing makes anew is as its
+// platform was. A platform's entry and exit choice goes with the platform in
+// the same way; a pair on the route for its stop position takes that one's.
 // The stops are made anew when the entry is applied, and take on what was
 // chosen of each collection whose key they still have (see
 // carryStopChoices); the entry holds the rest, by key.
@@ -234,6 +235,7 @@ export const pairEntry = (
 
     const beforeByKey = new Map(before.map((collection) => [collectionKey(collection), collection]))
     const ofPlatform = (key: string | null) => before.filter((collection) => platformKeyOf(collection) === key)
+    const ofStop = before.filter((collection) => collection.stop && collectionKey({ platform: null, stop: collection.stop }) === stopKey)
 
     // what each collection after the pairing should have
     const wanted = (collection: StopCollection): { member: boolean; choice: EntryExitChoice | null } => {
@@ -243,8 +245,12 @@ export const pairEntry = (
         if (same && platform !== platformKey) return { member: isMember(same), choice: same.entryExit ?? null }
         if (!platform) return { member: false, choice: null }
         const own = ofPlatform(platform)
-        const choice = same?.entryExit ?? own.find((c) => isEntryExitChoice(c.entryExit))?.entryExit ?? null
-        return { member: own.some(isMember), choice }
+        // the collections that are one stop now: the platform's, and for the
+        // new pair the stop position's
+        const joined = platform === platformKey ? [...own, ...ofStop] : own
+        const onRoute = own.some(isMember) ? own : joined.filter(isMember)
+        const choice = same?.entryExit ?? [...own, ...onRoute].find((c) => isEntryExitChoice(c.entryExit))?.entryExit ?? null
+        return { member: joined.some(isMember), choice }
     }
 
     // TODO(ts-migration): cast to string, not checked

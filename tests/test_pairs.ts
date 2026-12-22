@@ -162,7 +162,7 @@ test("a pairing is a change: the stops are made anew, and undo and redo give bac
     assert.deepEqual(session.pairs, { "way,301": "node,202" })
 })
 
-test("the stop position takes its platform's membership", () => {
+test("a pair is on the route when its platform or its stop position was", () => {
     // platform 302 off the route, stop position 203 alone on it
     const stops = pairedStops()
     const [, , pair302, alone203] = stops
@@ -174,10 +174,10 @@ test("the stop position takes its platform's membership", () => {
     const before = snapshot(session)
 
     session.commit(pairEntry("Pair Bay 302 with Stop 203", "way,302", "node,203", session))
-    assert.deepEqual(members(session), { "node,101": true, "way,301+node,201": true, "way,302+node,203": false, "node,202": false })
-    const paired302 = stopsOf(session)[2]?.stop
-    assert.ok(paired302, "platform 302 has a stop position")
-    assert.equal(paired302.member, false)
+    assert.deepEqual(members(session), { "node,101": true, "way,301+node,201": true, "way,302+node,203": true, "node,202": false })
+    const paired302 = stopsOf(session)[2]
+    assert.ok(paired302?.platform && paired302.stop, "platform 302 has a stop position")
+    assert.deepEqual([paired302.platform.member, paired302.stop.member], [true, true])
 
     session.undo()
     assert.deepEqual(snapshot(session), before)
@@ -185,7 +185,7 @@ test("the stop position takes its platform's membership", () => {
     // and a platform on the route takes a stop position that was off it along
     session.redo()
     session.commit(pairEntry("Pair Bay 301 with Stop 202", "way,301", "node,202", session))
-    assert.deepEqual(members(session), { "node,101": true, "way,301+node,202": true, "way,302+node,203": false, "node,201": false })
+    assert.deepEqual(members(session), { "node,101": true, "way,301+node,202": true, "way,302+node,203": true, "node,201": false })
 })
 
 test("an unpaired platform keeps its membership, and its stop position goes off the route", () => {

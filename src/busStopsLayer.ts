@@ -169,13 +169,13 @@ session.on("route", () => {
 
 // The engine pairs each platform with a stop position, and sometimes picks the
 // wrong one. The menu of a platform or of a stop position on its own offers
-// "Pair with platform / stop", marked "✓ Paired" on a platform that has a stop
-// position, which can also be unpaired. Pairing then waits for a click on the
-// other kind, with a bar on the map saying so; Escape or its Cancel button lets
+// "Pair with stop" or "Pair with platform", the first marked "✓ Paired" on a
+// platform that has a stop position, which can also be unpaired. Pairing then
+// waits for a click on the other kind, with a bar on the map saying so; Escape or its Cancel button lets
 // it go. A stop position is picked by its circle
 // beside a platform, or by its own circle when it stands alone; a platform by
 // its pin. The pair replaces whatever either was paired with, and is on the
-// route when the platform was (see pairEntry in history.ts).
+// route when either of the two was (see pairEntry in history.ts).
 
 // A member of the relation that the route cannot use as it is (see
 // engine/stops.ts) is replaced the same way: its warning's Replace button
@@ -244,12 +244,11 @@ const pair = (platform: StopElement, stop: StopElement | null): void => {
 // platform menu.
 const pairingActions = (collection: StopCollection): StopAction[] => {
     const { platform, stop } = collection
-    const label = "Pair with platform / stop"
     if (platform) {
         const actions: StopAction[] = [
             {
                 icon: "link",
-                label,
+                label: "Pair with stop",
                 ...(stop ? { done: "Paired" } : {}),
                 run: () => setPending({ mode: "pair", key: elementKey(platform), name: elementName(platform), kind: "platform" }),
             },
@@ -257,7 +256,7 @@ const pairingActions = (collection: StopCollection): StopAction[] => {
         if (stop) actions.push({ icon: "link_off", label: "Unpair stop position", run: () => pair(platform, null) })
         return actions
     }
-    if (stop) return [{ icon: "link", label, run: () => setPending({ mode: "pair", key: elementKey(stop), name: elementName(stop), kind: "stop" }) }]
+    if (stop) return [{ icon: "link", label: "Pair with platform", run: () => setPending({ mode: "pair", key: elementKey(stop), name: elementName(stop), kind: "stop" }) }]
     return []
 }
 
