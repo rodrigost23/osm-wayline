@@ -5,7 +5,8 @@ import { call, describeErrorHtml } from "./engineClient.ts"
 import { getAccessToken, loginAvailable } from "./auth.ts"
 import { removeDraft } from "./core/drafts.ts"
 import { hydrateIcons, iconSvg } from "./icons.ts"
-import { entryExitChoiceOf, showCheckedStops, startReplacingMember, stopMenuFor } from "./busStopsLayer.ts"
+import { cancelPick, currentPick, entryExitChoiceOf, onPickChange, showCheckedStops, startPairing, startReplacingMember, stopMenuFor } from "./busStopsLayer.ts"
+import type { Picking } from "./busStopsLayer.ts"
 import { entryExitText } from "./stopPopup.ts"
 import { openListMenu } from "./listMenu.ts"
 import type { EntryExitChoice } from "./core/stops.ts"
@@ -18,7 +19,7 @@ import { pinPlacer } from "./core/visibility.ts"
 import { ERROR_RELATION_CONFLICT, ERROR_WAY_CONFLICT, SEVERITY_HIGH, SEVERITY_UNCHANGED, WARNING_MEMBER_NOT_FOUND, WARNING_MEMBER_WRONG_ROLE } from "./engine/codes.ts"
 import { makeComment } from "./engine/changeset.ts"
 import { loginAndReturn } from "./loginReturn.ts"
-import { showAllOnMap, showOnMap, slideTo } from "./map.ts"
+import { isAnyInView, showAllOnMap, showOnMap, slideTo } from "./map.ts"
 import { showMessage } from "./messageBox.ts"
 import { downloadOsmChange } from "./oscDownload.ts"
 import { session } from "./session.ts"
@@ -235,12 +236,15 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
     for (const [index, collection] of listed.entries()) {
         // The badges say which of the stop's parts it has, stop position first as
         // in the design; one it lacks is shown dimmed, so that the columns line up.
-        const badge = (element: StopElement | null | undefined, letter: string, className: string, title: string, missingTitle: string): string =>
+        // pick: the kind of a missing element that the badge starts a pairing for
+        const badge = (element: StopElement | null | undefined, letter: string, className: string, title: string, missingTitle: string, pick?: "stop" | "platform"): string =>
             element
                 ? `<a class="stop-badge ${className}" title="${title}"
                     href="https://www.openstreetmap.org/${encodeURIComponent(element.type)}/${encodeURIComponent(element.id)}"
                     target="_blank" rel="noopener">${letter}</a>`
-                : `<span class="stop-badge stop-badge-missing" title="${missingTitle}">${letter}</span>`
+                : pick
+                  ? `<button type="button" class="stop-badge stop-badge-missing" data-pick="${pick}" title="${missingTitle} · Click to pair on map">${letter}</button>`
+                  : `<span class="stop-badge stop-badge-missing" title="${missingTitle}">${letter}</span>`
 
         // the stop area, as a relation to link to: the platform's, else the stop position's
         const stopArea = (collection: StopCollection): StopElement | null => {
@@ -256,7 +260,7 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
         <div class="route-summary-item${index === 0 ? " route-summary-item-first" : ""}${index === listed.length - 1 ? " route-summary-item-last" : ""}${index >= reachedCount ? " route-summary-item-unreached" : ""}${tone}" data-codes="${why.map((mark) => mark.code).join(" ")}" ${index >= reachedCount ? 'title="Not reached by the route"' : ""}>
             <button type="button" class="stop-icon"><span class="stop-number">${index + 1}</span><span class="icon">${iconSvg("check")}</span></button>
             <div class="stop-name">${styleStopName(stopNameHtml(collection))}${entryExitMarkHtml(entryExitChoiceOf(collection))}${note}</div>
-            <div class="stop-info">${badge(collection.stop, "S", "stop-info-stop", "This stop has a stopping position", "No stopping position")}${badge(collection.platform, "P", "stop-info-platform", "This stop has a platform", "No platform")}${badge(stopArea(collection), "A", "stop-info-area", "This stop is in a stop area", "No stop area")}</div>
+            <div class="stop-info">${badge(collection.stop, "S", "stop-info-stop", "This stop has a stopping position", "No stopping position", "stop")}${badge(collection.platform, "P", "stop-info-platform", "This stop has a platform", "No platform", "platform")}${badge(stopArea(collection), "A", "stop-info-area", "This stop is in a stop area", "No stop area")}</div>
         </div>`)
 
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
@@ -264,6 +268,8 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
     }
 
     showMemberRows(problems, listed)
+    listedStops = listed
+    showPick(currentPick())
 
     shownKeys = keys
     shownSignature = signature
@@ -295,6 +301,19 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
             showChecks()
         }
 
+        // the badge of a missing platform or stop position waits for one, with the map on the stop
+        const missing = item.querySelector<HTMLButtonElement>("button[data-pick]")
+        if (missing)
+            missing.onclick = (e) => {
+                e.stopPropagation()
+                const collection = listed[index]
+                const loaded = session.loaded()
+                if (!collection || !loaded) return
+                const latLng = pinPlacer(loaded.stops)(collection)
+                if (!isAnyInView([latLng])) slideTo(latLng, 17)
+                startPairing(collection)
+            }
+
         item.onclick = (e) => {
             e.stopPropagation()
             // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
@@ -320,6 +339,62 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
         }
     }
 }
+
+// --- a pick on the map ---
+
+// While a pick waits, the panel is locked but for the row it started from, which says what it
+// waits for and can cancel it. The list is shown, with that row in view.
+let listedStops: StopCollection[] = [] // the collection of each stop row
+
+const PANEL_PARTS = "#view-edit > header, #edit-notices, #view-edit .view-tabs, #view-edit .view-footer, #view-submit > header, #view-submit .body, #view-submit .view-footer"
+
+const lock = (element: Element, locked: boolean): void => {
+    element.classList.toggle("pick-locked", locked)
+    element.toggleAttribute("inert", locked)
+}
+
+const rowPick = (text: string): HTMLElement => {
+    const line = createElementFromHTML(`<span class="row-pick"><span></span><button type="button" class="row-pick-cancel">Cancel</button></span>`) as HTMLElement
+    line.querySelector("span")!.textContent = text
+    line.querySelector("button")!.onclick = (e) => {
+        e.stopPropagation()
+        cancelPick()
+    }
+    return line
+}
+
+const showPick = (picking: Picking | null): void => {
+    for (const element of document.querySelectorAll(PANEL_PARTS)) lock(element, picking !== null)
+    for (const element of routeSummary.querySelectorAll(".row-pick")) element.remove()
+    for (const element of routeSummary.querySelectorAll(".stop-badge-picking")) element.classList.remove("stop-badge-picking")
+
+    const waiting = picking && `Picking ${picking.wanted === "stop" ? "stop position" : "platform"}…`
+    for (const [index, item] of routeSummary.querySelectorAll<HTMLElement>(".route-summary-item").entries()) {
+        const collection = listedStops[index]
+        const source = picking !== null && "element" in picking && collection !== undefined && stopKeys(collection).includes(picking.element)
+        item.classList.toggle("pick-source", source)
+        lock(item, picking !== null && !source)
+        for (const control of item.querySelectorAll(".stop-icon, .stop-info")) control.toggleAttribute("inert", source)
+        if (source && waiting) {
+            item.append(rowPick(waiting))
+            item.querySelector(picking.wanted === "stop" ? ".stop-info > :nth-child(1)" : ".stop-info > :nth-child(2)")?.classList.add("stop-badge-picking")
+        }
+    }
+    for (const row of routeSummary.querySelectorAll<HTMLElement>(".member-row")) {
+        const source = picking !== null && "member" in picking && row.dataset["member"] === picking.member
+        row.classList.toggle("pick-source", source)
+        lock(row, picking !== null && !source)
+        for (const button of row.querySelectorAll(".member-row-replace, .member-row-remove")) button.classList.toggle("d-none", source)
+        if (source && waiting) row.querySelector(".member-row-actions")?.append(rowPick(waiting))
+    }
+}
+
+onPickChange((picking) => {
+    showPick(picking)
+    if (!picking || currentView() !== "edit") return
+    document.getElementById("edit-tab-stops")?.click()
+    reveal(routeSummary.querySelector<HTMLElement>(".pick-source"))
+})
 
 const itemAt = (index: number): HTMLElement | null => routeSummary.querySelectorAll<HTMLElement>(".route-summary-item")[index] ?? null
 

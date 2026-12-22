@@ -3780,17 +3780,129 @@ body.uploading {
   outline-offset: -2px;
 }
 
-/* waiting for a click on the partner of a platform or stop position (see busStopsLayer.ts) */
-.pair-bar {
+/* a pick on the map waiting (see busStopsLayer.ts): a banner in the place of the bar of the changes */
+.pick-banner {
   display: flex;
   align-items: center;
   gap: var(--wl-gutter-sm);
-  padding-top: var(--wl-gutter-md);
-  max-width: 320px;
+  max-width: 540px;
+  padding: 10px 10px 10px 14px;
+  border-radius: 12px;
+  background: var(--wl-surface);
+  box-shadow: var(--wl-shadow-chip);
+  pointer-events: auto;
 }
 
-.pair-bar p {
-  margin-bottom: 0;
+.pick-banner:not(.d-none) ~ .changes-bar {
+  display: none;
+}
+
+.pick-banner-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--wl-on-primary-container);
+  color: var(--wl-primary);
+  font-size: 18px;
+}
+
+.pick-banner-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pick-banner-what {
+  margin: 0;
+  font-size: .8125rem;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.pick-banner-for {
+  margin: 2px 0 0;
+  font-size: .75rem;
+  line-height: 16px;
+  color: var(--wl-on-surface-variant);
+}
+
+/* while it waits, the panel is locked (inert) but for the row the pick started from */
+[inert].pick-locked {
+  opacity: .45;
+  filter: grayscale(.55);
+}
+
+.pick-source {
+  background: color-mix(in srgb, var(--wl-primary) 5%, transparent);
+}
+
+.row-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wl-gutter-sm);
+  font-size: .75rem;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--wl-primary);
+}
+
+.row-pick-cancel {
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--wl-surface);
+  box-shadow: 0 0 0 1px var(--wl-outline-variant);
+  color: var(--wl-on-surface);
+  font-size: .6875rem;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.row-pick-cancel:hover {
+  background: var(--wl-surface-container);
+}
+
+/* the stop's row while it waits: what it waits for goes under both its name and its badges */
+.route-summary-item.pick-source {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  row-gap: 0;
+}
+
+.pick-source > .stop-icon {
+  grid-row: span 2;
+}
+
+.pick-source > .stop-name {
+  padding-bottom: 4px;
+}
+
+.pick-source > .row-pick {
+  grid-column: 2 / -1;
+  padding-bottom: 8px;
+}
+
+.stop-badge-picking {
+  background: color-mix(in srgb, var(--wl-primary) 15%, transparent);
+  color: var(--wl-primary);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--wl-primary) 40%, transparent);
+  opacity: 1;
+}
+
+button.stop-badge-missing {
+  border: 0;
+  cursor: pointer;
+}
+
+button.stop-badge-missing:hover {
+  background: var(--wl-surface-container);
+  color: var(--wl-on-surface);
+  opacity: 1;
 }
 
 .maplibregl-canvas.pairing {

@@ -132,6 +132,10 @@ export type PairDrawing = {
 
 const sameLatLng = (a: LatLng, b: LatLng): boolean => a[0] === b[0] && a[1] === b[1]
 
+// Where a line to a stop position leaves its platform: from the platform's nearest point when it
+// is a way or an area (outline), and else from where it is (middle).
+export const platformEnd = (outline: LatLng[] | null | undefined, middle: LatLng, stopAt: LatLng): LatLng => (outline && nearestOnOutline(stopAt, outline)?.at) ?? middle
+
 // placedAt: where the collection's pin is, as pinPlacer puts it.
 export const pairDrawing = (collection: StopCollection, placedAt: LatLng): PairDrawing => {
     const { platform, stop } = collection
@@ -140,6 +144,6 @@ export const pairDrawing = (collection: StopCollection, placedAt: LatLng): PairD
     if (!platform || !stop) return { platform: Boolean(platform), ...drawn, line: null, stopAt: null }
 
     const to = at(stop)
-    const from = (outline && nearestOnOutline(to, outline)?.at) ?? at(platform)
+    const from = platformEnd(outline, at(platform), to)
     return { platform: true, ...drawn, line: sameLatLng(from, to) ? null : [from, to], stopAt: sameLatLng(placedAt, to) ? null : to }
 }

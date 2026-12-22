@@ -11,10 +11,10 @@ import { WARNING_STOPS_FAR_AWAY, WARNING_STOPS_NOT_REACHED } from "./engine/code
 import { PLATFORM, typedId } from "./engine/stops.ts"
 import type { UnmatchedMember } from "./engine/stops.ts"
 import { map, showOnMap } from "./map.ts"
-import { setMapHandlers, showStops } from "./mapView.ts"
-import type { StopPart } from "./mapView.ts"
+import { setMapHandlers, setPicking, showStops } from "./mapView.ts"
+import type { PickKind, StopPart } from "./mapView.ts"
 import { session } from "./session.ts"
-import { createElementFromHTML } from "./utils.ts"
+import { byId } from "./elements.ts"
 import type { Box, ShownStop } from "./core/visibility.ts"
 import type { EntryExitChoice, StopCollection, StopElement } from "./core/stops.ts"
 import type { LatLng } from "./engine/geo.ts"
@@ -78,6 +78,14 @@ const withPair = (stops: StopCollection[]) => <S extends ShownStop>(shownStop: S
     ...pairDrawing(stops[shownStop.index]!, shownStop.latLng),
 })
 
+// Which of a stop's elements the waiting pick started from, if any.
+const withPickSource = (stops: StopCollection[]) => <S extends ShownStop>(shownStop: S) => {
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+    const { platform, stop } = stops[shownStop.index]!
+    const isSource = (element: StopElement | null | undefined) => Boolean(element && pending?.mode === "pair" && elementKey(element) === pending.key)
+    return { ...shownStop, source: isSource(platform) ? ("platform" as const) : isSource(stop) ? ("stop" as const) : undefined }
+}
+
 // Shown are the member stops, and the others near a member way.
 const draw = () => {
     const isNearRoute = (latLng: LatLng) =>
@@ -85,7 +93,7 @@ const draw = () => {
         surroundings!.search({ minX: latLng[0], minY: latLng[1], maxX: latLng[0], maxY: latLng[1] }).length > 0
 
     const stops = session.stops
-    const shown = stops && surroundings ? visibleStops(stops, isNearRoute).map(withRings(stops)).map(withRouteRefs(stops)).map(withPair(stops)) : []
+    const shown = stops && surroundings ? visibleStops(stops, isNearRoute).map(withRings(stops)).map(withRouteRefs(stops)).map(withPair(stops)).map(withPickSource(stops)) : []
 
     // the pins show the vehicle of the route: route=bus, trolleybus, tram, subway or train
     showStops(shown, stopKindOf(session.tags))
@@ -170,12 +178,14 @@ session.on("route", () => {
 // The engine pairs each platform with a stop position, and sometimes picks the
 // wrong one. The menu of a platform or of a stop position on its own offers
 // "Pair with stop" or "Pair with platform", the first marked "✓ Paired" on a
-// platform that has a stop position, which can also be unpaired. Pairing then
-// waits for a click on the other kind, with a bar on the map saying so; Escape or its Cancel button lets
-// it go. A stop position is picked by its circle
-// beside a platform, or by its own circle when it stands alone; a platform by
-// its pin. The pair replaces whatever either was paired with, and is on the
-// route when either of the two was (see pairEntry in history.ts).
+// platform that has a stop position, which can also be unpaired. So does the
+// badge of the missing one in the stop list. Pairing then waits for a click on
+// the other kind: a banner over the map says so, the map fades all else, and
+// the panel is locked but for the row it started from. Escape or a Cancel
+// button lets it go. A stop position is picked by its circle beside a platform,
+// or by its own circle when it stands alone; a platform by its pin, line or
+// area. The pair replaces whatever either was paired with, and is on the route
+// when either of the two was (see pairEntry in history.ts).
 
 // A member of the relation that the route cannot use as it is (see
 // engine/stops.ts) is replaced the same way: its warning's Replace button
@@ -184,44 +194,60 @@ session.on("route", () => {
 
 // What waits for a click on the map: a platform or stop position waiting for
 // its partner, with the key of its element ("way,123", as stopKeys gives it),
-// its name for the bar, and which kind it is; or a member of the relation
+// its name for the banner, and which kind it is; or a member of the relation
 // waiting for the element that replaces it.
-type Pending = { mode: "pair"; key: string; name: string; kind: "platform" | "stop" } | { mode: "replace"; member: UnmatchedMember }
+type Pending = { mode: "pair"; key: string; name: string; kind: PickKind } | { mode: "replace"; member: UnmatchedMember }
 let pending: Pending | null = null
 
-const pairBar = createElementFromHTML(`
-    <div class="maplibregl-ctrl maplibregl-ctrl-group download-bar pair-bar d-none" role="status">
-        <p class="mb-0 pair-bar-text"></p>
-        <button type="button" class="btn btn-sm btn-outline-secondary pair-bar-cancel">Cancel</button>
-    </div>`)
-map.addControl({ onAdd: () => pairBar, onRemove: () => pairBar.remove() }, "bottom-right")
-// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked; a value is asserted not to be null or undefined, not checked
-pairBar.querySelector<HTMLButtonElement>(".pair-bar-cancel")!.onclick = () => setPending(null)
+const pickBanner = byId("pick-banner", HTMLElement)
+byId("pick-banner-cancel", HTMLButtonElement).onclick = () => setPending(null)
 
 // The kind of element a click has to pick for what waits.
-const wantedKind = (waiting: Pending): "platform" | "stop" => {
+const wantedKind = (waiting: Pending): PickKind => {
     if (waiting.mode === "replace") return waiting.member.kind === PLATFORM ? "platform" : "stop"
     return waiting.kind === "platform" ? "stop" : "platform"
 }
 
-const barText = (waiting: Pending): string => {
-    if (waiting.mode === "pair") return `Click a ${wantedKind(waiting)} on the map to pair it with ${waiting.name}. Escape cancels.`
-    const wanted = wantedKind(waiting) === "platform" ? "platform" : "stop position"
-    return `Click a ${wanted} on the map to take the place of the relation's ${waiting.member.key}. Escape cancels.`
+const KIND_NAMES: Record<PickKind, string> = { platform: "platform", stop: "stop position" }
+
+// What the pick is for, as the banner says it under what to pick.
+const purposeOf = (waiting: Pending): string => {
+    if (waiting.mode === "pair") return `To pair with ${waiting.name} (${KIND_NAMES[waiting.kind]})`
+    const { name, key } = waiting.member
+    return `To replace ${name || `Unnamed ${KIND_NAMES[wantedKind(waiting)]}`} (${key})`
+}
+
+// The stop list marks the row a pick started from, and locks the rest of the panel (see submitView.ts):
+// the kind wanted, and the key of the element or of the member it started from.
+export type Picking = { wanted: PickKind; element: string } | { wanted: PickKind; member: string }
+const pickListeners: ((picking: Picking | null) => void)[] = []
+export const onPickChange = (listener: (picking: Picking | null) => void): number => pickListeners.push(listener)
+
+export const currentPick = (): Picking | null => {
+    if (!pending) return null
+    const wanted = wantedKind(pending)
+    return pending.mode === "pair" ? { wanted, element: pending.key } : { wanted, member: pending.member.key }
 }
 
 function setPending(next: Pending | null): void {
+    if (!next && !pending) return
     pending = next
-    pairBar.classList.toggle("d-none", !next)
+    pickBanner.classList.toggle("d-none", !next)
     map.getCanvas().classList.toggle("pairing", Boolean(next))
-    if (!next) return
-    // set as text, so a name from OSM is never parsed as HTML
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    pairBar.querySelector(".pair-bar-text")!.textContent = barText(next)
+    if (next) {
+        // set as text, so a name from OSM is never parsed as HTML
+        byId("pick-banner-what", HTMLElement).textContent = `Pick a ${KIND_NAMES[wantedKind(next)]} on the map`
+        byId("pick-banner-for", HTMLElement).textContent = purposeOf(next)
+    }
+    setPicking(next ? wantedKind(next) : null)
+    draw()
+    for (const listener of pickListeners) listener(currentPick())
 }
 
+export const cancelPick = (): void => setPending(null)
+
 document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && pending) setPending(null)
+    if (e.key === "Escape") setPending(null)
 })
 
 // Waits for a click on the element that takes the place of the member, with
@@ -240,6 +266,12 @@ const pair = (platform: StopElement, stop: StopElement | null): void => {
     session.commit(pairEntry(label, elementKey(platform), stop ? elementKey(stop) : null, session))
 }
 
+// Waits for the partner of a collection's platform, or of its stop position when it has no platform.
+export const startPairing = (collection: StopCollection): void => {
+    const element = stopElement(collection)
+    if (element) setPending({ mode: "pair", key: elementKey(element), name: elementName(element), kind: collection.platform ? "platform" : "stop" })
+}
+
 // What the menu of a collection offers for pairing, after the design's stop and
 // platform menu.
 const pairingActions = (collection: StopCollection): StopAction[] => {
@@ -250,13 +282,13 @@ const pairingActions = (collection: StopCollection): StopAction[] => {
                 icon: "link",
                 label: "Pair with stop",
                 ...(stop ? { done: "Paired" } : {}),
-                run: () => setPending({ mode: "pair", key: elementKey(platform), name: elementName(platform), kind: "platform" }),
+                run: () => startPairing(collection),
             },
         ]
         if (stop) actions.push({ icon: "link_off", label: "Unpair stop position", run: () => pair(platform, null) })
         return actions
     }
-    if (stop) return [{ icon: "link", label: "Pair with platform", run: () => setPending({ mode: "pair", key: elementKey(stop), name: elementName(stop), kind: "stop" }) }]
+    if (stop) return [{ icon: "link", label: "Pair with platform", run: () => startPairing(collection) }]
     return []
 }
 

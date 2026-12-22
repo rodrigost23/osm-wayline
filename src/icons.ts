@@ -50,6 +50,7 @@ import expand_less from "@material-symbols/svg-500/outlined/keyboard_arrow_up.sv
 import tag from "@material-symbols/svg-500/outlined/tag.svg?raw"
 import filter_list from "@material-symbols/svg-500/outlined/filter_list.svg?raw"
 import sync_problem from "@material-symbols/svg-500/outlined/sync_problem.svg?raw"
+import ads_click from "@material-symbols/svg-500/outlined/ads_click.svg?raw"
 // the Material bus with a pantograph added (see the file), the same glyph as the trolleybus pins on the map
 import trolleybus from "./trolleybus.svg?raw"
 
@@ -57,7 +58,7 @@ const SOURCES: Record<string, string> = {
     u_turn_left, undo, redo, delete: delete_icon, search, travel_explore, arrow_back, arrow_forward, open_in_new,
     refresh, add, remove, sync, download, edit, error, close, layers, login, logout, check, check_circle, my_location,
     location_disabled, warning, link, link_off, directions_bus, tram, subway, train, commute, help, tune,
-    code, start, resume, sports_score,person, more_horiz, trolleybus,
+    code, start, resume, sports_score,person, more_horiz, trolleybus, ads_click,
     swap_vert, alt_route, call_split, chevron_left, chevron_right, expand_more, expand_less, sync_problem, tag, filter_list,
 }
 

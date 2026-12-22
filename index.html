@@ -72,6 +72,17 @@
          help and settings button. Signing in is only needed to upload. -->
     <div class="top-bar">
       <div class="top-bar-centre">
+        <!-- while a pick on the map waits (busStopsLayer.ts), in the place of the changes -->
+        <div class="pick-banner d-none" id="pick-banner" role="status">
+          <span class="pick-banner-icon"><span class="icon" data-icon="ads_click" aria-hidden="true"></span></span>
+          <div class="pick-banner-text">
+            <p class="pick-banner-what" id="pick-banner-what"></p>
+            <p class="pick-banner-for" id="pick-banner-for"></p>
+          </div>
+          <span class="changes-bar-divider" aria-hidden="true"></span>
+          <button type="button" class="changes-bar-btn" id="pick-banner-cancel" aria-label="Cancel (Esc)" title="Cancel (Esc)"><span
+              class="icon" data-icon="close" aria-hidden="true"></span></button>
+        </div>
         <div class="changes-bar d-none" id="changes-bar" role="toolbar" aria-label="Changes">
           <button type="button" class="changes-bar-btn btn-undo" aria-label="Nothing to undo" title="Nothing to undo" disabled><span
               class="icon" data-icon="undo" aria-hidden="true"></span></button>

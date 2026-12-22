@@ -8,6 +8,7 @@ import type { StopKind } from "./core/stops.ts"
 import { isClosed, pinAt } from "./pinAt.ts"
 import { hatchNormal, offsetRing } from "./core/area.ts"
 import { pillRing } from "./core/pill.ts"
+import { platformEnd } from "./core/visibility.ts"
 import type { LatLng } from "./engine/geo.ts"
 import { addOverlayLayer, isDarkBackground, map, mapReady, onDarkBackgroundChange, openPopup, toLngLat, UNDER_LABELS } from "./map.ts"
 import { createHatch } from "./hatchLayer.ts"
@@ -37,7 +38,12 @@ export type MapStop = {
     line?: [LatLng, LatLng] | null | undefined
     // where the stop position of a pair is drawn, when the pin is not on it
     stopAt?: LatLng | null | undefined
+    // which of its elements a pick on the map started from (see setPicking)
+    source?: PickKind | undefined
 }
+
+// A kind of element that a pick on the map asks for.
+export type PickKind = "platform" | "stop"
 
 // What the clicks on the map are handed to.
 // part: "stop" when the click is on the circle of a pair's stop position, and
@@ -88,7 +94,7 @@ const FAR = 9
 const collection = (features: Feature[] = []): FeatureCollection => ({ type: "FeatureCollection", features })
 
 // What the sources hold; set before the map has loaded, it is drawn once it has.
-const data = { ways: collection(), stops: collection(), platformPills: collection(), platformRings: collection(), platformHalos: collection(),platformAreas: collection(), pairLines: collection(), pairStops: collection(), endpoints: collection(), turns: collection(), gaps: collection(), errorWays: collection() }
+const data = { ways: collection(), stops: collection(), platformPills: collection(), platformRings: collection(), platformHalos: collection(),platformAreas: collection(), pairLines: collection(), pairStops: collection(), endpoints: collection(), turns: collection(), gaps: collection(), errorWays: collection(), pickSource: collection(), pickRings: collection(), pickTether: collection() }
 let ready = false
 
 // (A source is missing for a moment while a new background is put in; it is
@@ -130,6 +136,12 @@ const UNSELECTED_STOPS_MIN_ZOOM = 13
 // shown on hover; checked: checked off in the summary, drawn as a ring round
 // the pin; warned: named by a warning, drawn as a halo under it.
 // kind: the vehicle on the pins, one of STOP_KINDS (see stopKindOf).
+// While a pick waits, whether this part of a stop is neither what it asks for nor what it started from.
+const isFaded = (stop: MapStop, part: PickKind): boolean => picking !== null && picking !== part && stop.source !== part
+const pinKind = (stop: MapStop): PickKind => (stop.platform !== false ? "platform" : "stop")
+// Where a part of a stop is: the circle of a pair's stop position, or the pin.
+const placeOf = (stop: MapStop, part: PickKind | StopPart): LatLng => (part === "stop" ? (stop.stopAt ?? pinAt(stop)) : pinAt(stop))
+
 // a platform mapped as an area (a closed outline, as the PTv2 platform tags give it: area=yes or a
 // closed way) is its footprint; one mapped as a line is an open outline
 export const showStops = (stops: MapStop[], kind: StopKind): void => {
@@ -145,6 +157,7 @@ export const showStops = (stops: MapStop[], kind: StopKind): void => {
                 icon: stopImage(kind, stop.member),
                 checked: Boolean(stop.checked),
                 warned: stop.warned ?? "",
+                faded: isFaded(stop, pinKind(stop)),
             },
             geometry: { type: "Point", coordinates: toLngLat(pinAt(stop)) },
         })),
@@ -154,22 +167,31 @@ export const showStops = (stops: MapStop[], kind: StopKind): void => {
     data.platformAreas = collection(
         stops.flatMap((stop, position): Feature[] =>
             stop.outline && isClosed(stop.outline)
-                ? [{ type: "Feature", properties: { position, member: stop.member }, geometry: { type: "Polygon", coordinates: [stop.outline, ...(stop.holes ?? [])].map((ring) => ring.map(toLngLat)) } }]
+                ? [{ type: "Feature", properties: { position, member: stop.member, faded: isFaded(stop, "platform") }, geometry: { type: "Polygon", coordinates: [stop.outline, ...(stop.holes ?? [])].map((ring) => ring.map(toLngLat)) } }]
                 : [],
         ),
     )
     // the line from each platform to its stop position, and the circle on the stop position
     data.pairLines = collection(
         stops.flatMap((stop, position): Feature[] =>
-            stop.line ? [{ type: "Feature", properties: { position, member: stop.member }, geometry: { type: "LineString", coordinates: stop.line.map(toLngLat) } }] : [],
+            stop.line ? [{ type: "Feature", properties: { position, member: stop.member, faded: picking !== null }, geometry: { type: "LineString", coordinates: stop.line.map(toLngLat) } }] : [],
         ),
     )
     data.pairStops = collection(
         stops.flatMap((stop, position): Feature[] =>
-            stop.stopAt ? [{ type: "Feature", properties: { position, member: stop.member }, geometry: { type: "Point", coordinates: toLngLat(stop.stopAt) } }] : [],
+            stop.stopAt ? [{ type: "Feature", properties: { position, member: stop.member, faded: isFaded(stop, "stop") }, geometry: { type: "Point", coordinates: toLngLat(stop.stopAt) } }] : [],
+        ),
+    )
+    // a dashed ring round what a pick started from; one mapped as a way or an area has its ring in pickRings
+    data.pickSource = collection(
+        stops.flatMap((stop): Feature[] =>
+            stop.source && !(stop.source === "platform" && stop.outline)
+                ? [{ type: "Feature", properties: { size: stop.source === "platform" ? 1.3 : 1 }, geometry: { type: "Point", coordinates: toLngLat(placeOf(stop, stop.source)) } }]
+                : [],
         ),
     )
     setHoveredPair(null)
+    push("pickSource")
     push("stops")
     push("platformAreas")
     push("pairLines")
@@ -186,12 +208,19 @@ const rebuildPills = (): void => {
     const fills: Feature[] = []
     const edges: Feature[] = []
     const halos: Feature[] = []
+    const rings: Feature[] = []
     const hatched: { off: HatchShape[]; on: HatchShape[] } = { off: [], on: [] }
     shownStops.forEach((stop, position) => {
         const outline = stop.outline
         if (!outline || outline.length < 2) return
-        const properties = { position, member: stop.member }
-        const side = hatched[stop.member ? "on" : "off"]
+        const faded = isFaded(stop, "platform")
+        const properties = { position, member: stop.member, faded }
+        // a faded platform goes without its hatch, which would hardly show
+        const side = faded ? [] : hatched[stop.member ? "on" : "off"]
+        if (stop.source === "platform") {
+            const around = isClosed(outline) ? offsetRing(outline, PILL_HALO_M) : pillRing(outline, PILL_HALF_WIDTH_M + PILL_HALO_M)
+            rings.push({ type: "Feature", properties, geometry: { type: "LineString", coordinates: around.map(toLngLat) } })
+        }
         if (isClosed(outline)) {
             side.push({ rings: [outline, ...(stop.holes ?? [])].map((ring) => ring.map(toLngLat)), normal: hatchNormal(outline) })
             // an area: its edge is drawn as a pill's is, round its outline and its holes
@@ -215,6 +244,8 @@ const rebuildPills = (): void => {
     data.platformPills = collection(fills)
     data.platformRings = collection(edges)
     data.platformHalos = collection(halos)
+    data.pickRings = collection(rings)
+    push("pickRings")
     push("platformPills")
     push("platformRings")
     push("platformHalos")
@@ -262,8 +293,60 @@ export const showErrorWays = (lines: LatLng[][]): void => {
 export const showRoute = (latLngs: LatLng[] | null): void => {
     // TODO(ts-migration): cast to LngLat[], not checked
     routePoints = latLngs && latLngs.length > 1 ? (latLngs.map(toLngLat) as LngLat[]) : null
-    flow.setRoute(routePoints)
+    flow.setRoute(picking ? null : routePoints)
     animateRoute()
+}
+
+// --- a pick on the map ---
+
+// While a pick waits, the map fades all but what can be picked and what the pick started from
+// (showStops says which), and only what can be picked answers the pointer (see pick).
+let picking: PickKind | null = null
+export const setPicking = (kind: PickKind | null): void => {
+    picking = kind
+    hideTooltip()
+    setHoveredWay(null)
+    setHoveredPair(null)
+    setHoveredPin(null)
+    showPickTether(null)
+    flow.setRoute(kind ? null : routePoints)
+    applyFading()
+}
+
+// The ends of the line between two stops' elements, drawn as that of a pair is: a platform's end
+// is as platformEnd says, not at its badge.
+const tetherEnds = (from: MapStop, fromPart: PickKind, to: MapStop, toPart: StopPart): [LatLng, LatLng] => {
+    const fromPlace = placeOf(from, fromPart)
+    const toPlace = placeOf(to, toPart)
+    return fromPart === "platform" ? [platformEnd(from.outline, fromPlace, toPlace), toPlace] : [fromPlace, platformEnd(to.outline, toPlace, fromPlace)]
+}
+
+// From what the pick started at to what is under the pointer.
+const showPickTether = (target: Target): void => {
+    const from = shownStops.find((stop) => stop.source)
+    const line = from?.source && target?.stop ? tetherEnds(from, from.source, target.stop, target.part ?? "pin") : null
+    data.pickTether = collection(line ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: line.map(toLngLat) } }] : [])
+    push("pickTether")
+}
+
+const FADED = 0.25
+type OpacityProperty = "line-opacity" | "fill-opacity" | "circle-opacity" | "circle-stroke-opacity" | "icon-opacity"
+const OPACITY_PROPERTIES: Partial<Record<string, OpacityProperty[]>> = { line: ["line-opacity"], fill: ["fill-opacity"], circle: ["circle-opacity", "circle-stroke-opacity"], symbol: ["icon-opacity"] }
+const opacities = new Map<string, number | ExpressionSpecification>() // "layer property" -> its value outside a pick
+
+// Fades every layer of the overlay while a pick waits, but for the features that say they are not faded.
+const applyFading = (): void => {
+    if (!ready) return
+    for (const id of map.getLayersOrder()) {
+        const layer = map.getLayer(id)
+        if (!layer?.source || !(layer.source in data) || layer.source.startsWith("pick")) continue
+        for (const property of OPACITY_PROPERTIES[layer.type] ?? []) {
+            const key = `${id} ${property}`
+            const base = opacities.get(key) ?? (map.getPaintProperty(id, property) as number | ExpressionSpecification | undefined) ?? 1
+            opacities.set(key, base)
+            map.setPaintProperty(id, property, picking ? ["*", base, ["case", ["boolean", ["get", "faded"], true], FADED, 1]] : base)
+        }
+    }
 }
 
 // For tests: how much is on the map, and how many of the pin images loaded.
@@ -306,22 +389,26 @@ const distanceToWay = (point: Point, way: MapWay): number => {
     return best
 }
 
-// What is under a point of the map: { stop } (as given to showStops), { way } or null.
+// Where stops are looked for under a point, and what a click there is on. The circle of a pair's
+// stop position is under the pins: a pin at the same place wins. A platform mapped as a way, or as
+// an area, is the platform by its line, or by its area.
+const STOP_LAYERS: [string[], StopPart][] = [
+    [["stops-on", "stop-positions-on", "stops-off", "stop-positions-off"], "pin"],
+    [["pair-stops-on", "pair-stops-off"], "stop"],
+    [["platform-pills-on", "platform-pills-off", "platform-rings-on", "platform-rings-off", "platform-areas-fill-on", "platform-areas-fill-off"], "pin"],
+]
+
+// What is under a point of the map: { stop } (as given to showStops), { way } or null. While a
+// pick waits, only what it can pick.
 const pick = (point: Point): Target => {
     if (!ready) return null
 
-    const stops = map.queryRenderedFeatures(point, { layers: ["stops-on", "stop-positions-on", "stops-off", "stop-positions-off"] })
-    const [stop] = stops
-    if (stop) return { stop: shownStops[stop.properties["position"]], part: "pin" }
-
-    // the circle of a pair's stop position, under the pins: a pin at the same place wins
-    const pairStops = map.queryRenderedFeatures(point, { layers: ["pair-stops-on", "pair-stops-off"] })
-    const [pairStop] = pairStops
-    if (pairStop) return { stop: shownStops[pairStop.properties["position"]], part: "stop" }
-
-    // a platform mapped as a way, or as an area, is the platform by its line, or by its area
-    const [platformLine] = map.queryRenderedFeatures(point, { layers: ["platform-pills-on", "platform-pills-off", "platform-rings-on", "platform-rings-off", "platform-areas-fill-on", "platform-areas-fill-off"] })
-    if (platformLine) return { stop: shownStops[platformLine.properties["position"]], part: "pin" }
+    for (const [layers, part] of STOP_LAYERS) {
+        const targets = map.queryRenderedFeatures(point, { layers }).map((feature) => ({ stop: shownStops[feature.properties["position"]], part }))
+        const target = targets.find(({ stop }) => stop && (!picking || picking === (part === "stop" ? "stop" : pinKind(stop))))
+        if (target) return target
+    }
+    if (picking) return null
 
     const reach = MEMBER_WIDTH / 2 + FAR
     const nearby = map.queryRenderedFeatures(
@@ -381,12 +468,12 @@ const hideTooltip = () => {
     tooltip = null
     tooltipStop = null
 }
-const showTooltip = (stop: MapStop): void => {
+const showTooltip = (stop: MapStop, at: LatLng = pinAt(stop)): void => {
     if (stop === tooltipStop) return
     hideTooltip()
     tooltipStop = stop
     // TODO(ts-migration): cast to Parameters<typeof openPopup>[2], not checked
-    tooltip = openPopup(pinAt(stop), stop.name, { className: "map-tooltip", closeOnClick: false, offset: 14, anchor: "bottom" } as Parameters<typeof openPopup>[2])
+    tooltip = openPopup(at, stop.name, { className: "map-tooltip", closeOnClick: false, offset: 14, anchor: "bottom" } as Parameters<typeof openPopup>[2])
 }
 
 const latLngOf = (e: MapMouseEvent): LatLng => [e.lngLat.lat, e.lngLat.lng]
@@ -396,8 +483,10 @@ map.on("mousemove", (e) => {
     setHoveredWay(target?.way ? target.way.id : null)
     setHoveredPair(target?.stop ? shownStops.indexOf(target.stop) : null)
     setHoveredPin(target?.stop ? shownStops.indexOf(target.stop) : null)
-    if (target?.stop) showTooltip(target.stop)
+    // a pick is of one element, so its name is by that element rather than by the stop's pin
+    if (target?.stop) showTooltip(target.stop, picking ? placeOf(target.stop, target.part ?? "pin") : undefined)
     else hideTooltip()
+    if (picking) showPickTether(target)
     map.getCanvas().style.cursor = target ? "pointer" : ""
 })
 
@@ -415,6 +504,7 @@ map.on("click", (e) => {
 })
 
 map.on("contextmenu", (e) => {
+    if (picking) return
     const target = pick(e.point)
     if (target?.stop) handlers.stopContextMenu?.(target.stop.index, latLngOf(e), target.part ?? "pin")
     else if (target?.way) handlers.wayContextMenu?.(target.way.id, latLngOf(e))
@@ -547,6 +637,21 @@ const arrowImage = (color: string, density: number, size: number = 12): [ImageDa
     return [context.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: scale }]
 }
 
+// The dashed ring round what a pick on the map started from.
+const ringImage = (color: string, density: number, size: number = 28): [ImageData, { pixelRatio: number }] => {
+    const [canvas, scale] = imageCanvas(size, density)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+    const context = canvas.getContext("2d")!
+    context.scale(scale, scale)
+    context.strokeStyle = color
+    context.lineWidth = 2
+    context.setLineDash([4, 3])
+    context.beginPath()
+    context.arc(size / 2, size / 2, size / 2 - 1, 0, 2 * Math.PI)
+    context.stroke()
+    return [context.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: scale }]
+}
+
 // An SVG file, ready to be drawn.
 const fetchSvgText = async (url: string): Promise<string> => {
     const response = await fetch(url)
@@ -648,6 +753,7 @@ const drawImages = () => {
     const density = window.devicePixelRatio || 1
     const images: MapImage[] = [
         ...arrows().map(([name, color]): MapImage => [name, ...arrowImage(color, density)]),
+        ["pick-source", ...ringImage(routeColour(), density)],
         ...loadedPins.map(([name, image, size, dark]): MapImage => [name, ...svgImage((isDarkBackground() && dark) || image, size, density)]),
     ]
     for (const [name, data, options] of images) {
@@ -728,6 +834,9 @@ const addOverlay = () => {
     map.addSource("turns", { type: "geojson", data: data.turns })
     map.addSource("gaps", { type: "geojson", data: data.gaps })
     map.addSource("errorWays", { type: "geojson", data: data.errorWays })
+    map.addSource("pickSource", { type: "geojson", data: data.pickSource })
+    map.addSource("pickRings", { type: "geojson", data: data.pickRings })
+    map.addSource("pickTether", { type: "geojson", data: data.pickTether })
 
     const line: LineLayerSpecification["layout"] = { "line-cap": "round", "line-join": "round" }
     const icon: SymbolLayerSpecification["layout"] = { "icon-allow-overlap": true, "icon-ignore-placement": true }
@@ -984,7 +1093,11 @@ const addOverlay = () => {
         filter: isChecked,
         paint: { "circle-opacity": 0, "circle-stroke-width": 3, "circle-stroke-color": palette().checkedRing, "circle-radius": 14.5 },
     })
+    addOverlayLayer({ id: "pick-tether", type: "line", source: "pickTether", paint: { "line-color": routeColour(), "line-width": 2.5, "line-dasharray": [2, 1.6] } })
+    addOverlayLayer({ id: "pick-ring", type: "line", source: "pickRings", paint: { "line-color": routeColour(), "line-width": 2, "line-dasharray": [2, 1.5] } })
+    addOverlayLayer({ id: "pick-source", type: "symbol", source: "pickSource", layout: { ...icon, "icon-image": "pick-source", "icon-size": ["get", "size"] } })
     addHatchLayers()
+    if (picking) applyFading()
 }
 
 // a way the route does not use goes black under the pointer (white over a dark background); one
@@ -1008,6 +1121,8 @@ const applyPalette = () => {
     map.setPaintProperty("ways-other-halo", "line-color", otherColor())
     map.setPaintProperty("ways-member-halo", "line-color", memberColor())
     map.setPaintProperty("stops-checked", "circle-stroke-color", palette().checkedRing)
+    map.setPaintProperty("pick-tether", "line-color", routeColour())
+    map.setPaintProperty("pick-ring", "line-color", routeColour())
     for (const side of ["off", "on"]) {
         map.setPaintProperty(`pair-lines-${side}`, "line-color", pairColor())
         map.setPaintProperty(`platform-rings-${side}`, "line-color", platformWayColor())
