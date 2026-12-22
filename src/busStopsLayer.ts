@@ -34,7 +34,7 @@ const indexSurroundings = () => {
 }
 
 // The stops checked off in the summary, while it is shown: the keys of their
-// elements, as stopKeys gives them (see submitView.ts).
+// elements, as stopKeys gives them (see stopList.tsx).
 let checkedKeys: Set<string> = new Set()
 
 export const showCheckedStops = (keys: Set<string>): void => {
@@ -217,7 +217,7 @@ const purposeOf = (waiting: Pending): string => {
     return `To replace ${name || `Unnamed ${KIND_NAMES[wantedKind(waiting)]}`} (${key})`
 }
 
-// The stop list marks the row a pick started from, and locks the rest of the panel (see submitView.ts):
+// The stop list marks the row a pick started from, and locks the rest of the panel (see stopList.tsx):
 // the kind wanted, and the key of the element or of the member it started from.
 export type Picking = { wanted: PickKind; element: string } | { wanted: PickKind; member: string }
 const pickListeners: ((picking: Picking | null) => void)[] = []
@@ -347,7 +347,7 @@ export const openStopMenu = (index: number, latLng: LatLng): void => {
     showContextMenu(latLng, parts.stop, parts.entryExit, parts.position, parts.actions)
 }
 
-// The same menu for the stop list, which shows it where its row was right-clicked (see submitView.ts).
+// The same menu for the stop list, which shows it where its row was right-clicked (see stopList.tsx).
 export const stopMenuFor = (index: number): StopMenu | null => {
     setPending(null)
     const parts = stopMenuParts(index)

@@ -1,10 +1,13 @@
 // The load view: the form that opens a relation, and the list of unsaved changes.
+import { render } from "preact"
 import { call, describeError, onEngineStatus } from "./engineClient.ts"
 import { listDrafts, loadDraft, relationIdOfDraftKey, removeDraft } from "./core/drafts.ts"
-import type { Draft } from "./core/drafts.ts"
+import type { Draft, DraftListing } from "./core/drafts.ts"
 import type { QueryResult } from "./core/session.ts"
 import type { DownloadHistory } from "./engine/overpass.ts"
-import { iconSvg } from "./icons.ts"
+import { Icon } from "./ui/Icon.tsx"
+import { ListRow } from "./ui/ListRow.tsx"
+import { rowAction } from "./ui/rowAction.ts"
 import { escapeHtml, formatSavedAt, unsupportedWaysHtml } from "./core/text.ts"
 import { confirmDialog } from "./confirmBox.ts"
 import { showMessage } from "./messageBox.ts"
@@ -50,21 +53,25 @@ const entryLists = byId("entry-lists", HTMLElement)
 // what the line under the heading says while no relation is being opened: what the view opens,
 // then how much of what a search found is listed (see showListed)
 let idleSub = openingSub.textContent
-let isOpening = false
-// the row of a list that was clicked, while its relation opens: in the colour of the action, with
-// a spinner, and "Opening…" where it said what else there is to say
-let openingRows: Element[] = []
+// The relation that is being opened, or null. Its rows in the lists are in the colour of the
+// action, with a spinner, and say "Opening…" where they said what else there is to say.
+let openingId: number | null = null
+const openingListeners: (() => void)[] = []
+export const openingRelation = (): number | null => openingId
+export const onOpeningChange = (listener: () => void): void => {
+    openingListeners.push(listener)
+}
 
 // Says under the heading how much of what a search found is listed. It waits there while a
 // relation is being opened, and comes back after.
 export const showListed = (text: string): void => {
     idleSub = text
-    if (!isOpening) openingSub.textContent = text
+    if (openingId === null) openingSub.textContent = text
 }
 
-const showOpening = (openingId: number | null = null): void => {
-    const opening = openingId !== null
-    isOpening = opening
+const showOpening = (id: number | null = null): void => {
+    const opening = id !== null
+    openingId = id
     openingSub.textContent = opening ? `Opening relation ${openingId}…` : idleSub
     openingSub.classList.toggle("title-sub-busy", opening)
     openingProgress.setAttribute("aria-hidden", opening ? "false" : "true")
@@ -76,28 +83,8 @@ const showOpening = (openingId: number | null = null): void => {
         element.classList.toggle("is-waiting", opening)
     }
 
-    for (const row of openingRows) {
-        row.classList.remove("is-opening")
-        const sub = row.querySelector<HTMLElement>(".route-row-sub")
-        const was = sub?.dataset["was"]
-        if (sub && was !== undefined) {
-            if (was === "") sub.remove()
-            else sub.textContent = was
-            delete sub.dataset["was"]
-        }
-    }
-    openingRows = opening ? [...document.querySelectorAll(`.route-row[data-relation="${openingId}"]`)] : []
-    for (const row of openingRows) {
-        row.classList.add("is-opening")
-        let sub = row.querySelector<HTMLElement>(".route-row-sub")
-        if (!sub) {
-            sub = document.createElement("span")
-            sub.className = "route-row-sub"
-            row.querySelector(".route-row-text")?.appendChild(sub)
-        }
-        sub.dataset["was"] = sub.textContent
-        sub.textContent = "Opening…"
-    }
+    renderDraftsList()
+    for (const listener of openingListeners) listener()
 }
 
 // Loads the relation; with restoreDraft, unsaved changes to it are restored.
@@ -195,59 +182,62 @@ const showRestoreFailed = (id: number, draft: Draft, error: unknown): void =>
         },
     )
 
+const discardDraft = async (relationId: number): Promise<void> => {
+    const go = await confirmDialog({
+        title: "Discard your changes?",
+        body: `Your unsaved changes to relation ${relationId} will be lost.`,
+        confirmLabel: "Discard changes",
+    })
+    if (!go) return
+    removeDraft(relationId)
+    renderDraftsList()
+}
+
+// An unsaved change: "#id · name" and when it was saved, which opens it, and a button that
+// discards it. While it opens, the spinner takes that button's place.
+const DraftRow = ({ draft }: { draft: DraftListing }) => {
+    const opening = openingId === draft.relationId
+    return (
+        <ListRow
+            class={opening ? "route-row draft-row is-opening" : "route-row draft-row"}
+            title="Continue editing"
+            end={
+                !opening && (
+                    <button
+                        type="button"
+                        class="btn-round draft-discard"
+                        title="Discard these changes"
+                        aria-label={`Discard your unsaved changes to relation ${draft.relationId}`}
+                        onClick={() => discardDraft(draft.relationId)}
+                    >
+                        <Icon name="close" />
+                    </button>
+                )
+            }
+            {...rowAction(() => loadRelation(draft.relationId, { restoreDraft: true }))}
+        >
+            <span class="list-row-title">
+                <span class="draft-id">#{draft.relationId}</span>
+                {draft.nameOrRef && ` · ${draft.nameOrRef}`}
+            </span>
+            <span class="list-row-sub">{opening ? "Opening…" : `saved ${formatSavedAt(draft.savedAt)}`}</span>
+        </ListRow>
+    )
+}
+
 // Lists the drafts on the load view, so changes can be found again after a
 // crash or a power cut without remembering the relation ID.
 const renderDraftsList = (): void => {
     const drafts = listDrafts()
-    draftsList.innerHTML = ""
     draftsElement.classList.toggle("d-none", drafts.length === 0)
-
-    for (const draft of drafts) {
-        const item = document.createElement("div")
-        item.className = "draft-row"
-
-        const open = document.createElement("button")
-        open.type = "button"
-        open.className = "route-row draft-open"
-        open.dataset["relation"] = String(draft.relationId)
-        open.title = "Continue editing"
-        const text = document.createElement("span")
-        text.className = "route-row-text"
-        // "#id · name": the relation's id in the code font, in the colour of a link
-        const name = document.createElement("span")
-        name.className = "route-row-title"
-        const id = document.createElement("span")
-        id.className = "draft-id"
-        id.textContent = `#${draft.relationId}`
-        name.appendChild(id)
-        if (draft.nameOrRef) name.append(` · ${draft.nameOrRef}`)
-        const savedAt = document.createElement("span")
-        savedAt.className = "route-row-sub"
-        savedAt.textContent = `saved ${formatSavedAt(draft.savedAt)}`
-        text.append(name, savedAt)
-        open.appendChild(text)
-        open.onclick = () => loadRelation(draft.relationId, { restoreDraft: true })
-
-        const discard = document.createElement("button")
-        discard.type = "button"
-        discard.className = "btn-round draft-discard"
-        discard.title = "Discard these changes"
-        discard.setAttribute("aria-label", `Discard your unsaved changes to relation ${draft.relationId}`)
-        discard.innerHTML = `<span class="icon" aria-hidden="true">${iconSvg("close")}</span>`
-        discard.onclick = async () => {
-            const go = await confirmDialog({
-                title: "Discard your changes?",
-                body: `Your unsaved changes to relation ${draft.relationId} will be lost.`,
-                confirmLabel: "Discard changes",
-            })
-            if (!go) return
-            removeDraft(draft.relationId)
-            renderDraftsList()
-        }
-
-        item.append(open, discard)
-        draftsList.appendChild(item)
-    }
+    render(
+        <>
+            {drafts.map((draft) => (
+                <DraftRow key={draft.relationId} draft={draft} />
+            ))}
+        </>,
+        draftsList,
+    )
 }
 
 renderDraftsList()

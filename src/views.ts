@@ -1,6 +1,6 @@
 // The panel over the map shows one of three views: load (pick a relation),
 // edit (the editor's notices and warnings) and submit (the summary and the
-// upload). Which one is shown is kept here; what is in them is in loadView.ts,
+// upload). Which one is shown is kept here; what is in them is in loadView.tsx,
 // editView.tsx and submitView.ts.
 import { colourBadge } from "./core/lineColour.ts"
 import { session } from "./session.ts"

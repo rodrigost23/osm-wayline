@@ -20,6 +20,7 @@ import { session } from "./session.ts"
 import { Icon } from "./ui/Icon.tsx"
 import { rowAction } from "./ui/rowAction.ts"
 import { RowButton } from "./ui/RowButton.tsx"
+import { ListRow } from "./ui/ListRow.tsx"
 
 const container = byId("edit-ways", HTMLElement)
 const count = byId("edit-tab-ways-count", HTMLElement)
@@ -42,7 +43,6 @@ const piecesOf = (row: WayRow): WayPiece[] => {
 const Way = ({ row, stale }: { row: WayRow; stale: boolean }) => {
     const notes: Pick<Mark, "tone" | "note">[] = [...(row.unused ? [{ tone: "error" as const, note: "Not used by the route" }] : []), ...row.marks]
     const inError = hasError(row)
-    const classes = ["way-row", inError ? "way-row-problem" : notes.length > 0 ? "way-row-warning" : ""].filter(Boolean).join(" ")
     const beyond = row.marks.find((mark) => mark.setThere)
     const atEnd = beyond?.setThere === "end"
     // A way the route should not have can be taken off with a button, any other from its menu.
@@ -67,37 +67,45 @@ const Way = ({ row, stale }: { row: WayRow; stale: boolean }) => {
         if (middle) slideTo(middle.midpoint, 17)
     }
     return (
-        <div class={classes} data-codes={row.marks.map((mark) => mark.code).join(" ")} onContextMenu={openMenu} {...rowAction(show)}>
-            <div class="way-row-text">
-                <span class={row.name ? "way-row-name" : "way-row-name way-row-unnamed"}>{row.name || "Unnamed"}</span>
-                <span class="way-row-id">{row.id}</span>
-                {notes.map((mark) => (
-                    <span class={`row-note row-note-${mark.tone}`} key={mark.note}>
-                        <Icon name={mark.tone} />
-                        {mark.note}
-                    </span>
-                ))}
-            </div>
-            {beyond && (
-                <button type="button" class={`way-row-set ${atEnd ? "way-row-set-end" : "way-row-set-start"}`} disabled={stale} onClick={setThere}>
-                    <Icon name={atEnd ? "sports_score" : "resume"} />
-                    Set as {atEnd ? "End" : "Start"}
-                </button>
-            )}
-            {row.start && (
-                <span class="way-row-end way-row-start">
-                    <Icon name="resume" />
-                    Start
+        <ListRow
+            class="way-row"
+            tone={inError ? "error" : notes.length > 0 ? "warning" : undefined}
+            data-codes={row.marks.map((mark) => mark.code).join(" ")}
+            onContextMenu={openMenu}
+            end={
+                <>
+                    {beyond && (
+                        <button type="button" class={`way-row-set ${atEnd ? "way-row-set-end" : "way-row-set-start"}`} disabled={stale} onClick={setThere}>
+                            <Icon name={atEnd ? "sports_score" : "resume"} />
+                            Set as {atEnd ? "End" : "Start"}
+                        </button>
+                    )}
+                    {row.start && (
+                        <span class="way-row-end way-row-start">
+                            <Icon name="resume" />
+                            Start
+                        </span>
+                    )}
+                    {row.end && (
+                        <span class="way-row-end way-row-finish">
+                            <Icon name="sports_score" />
+                            End
+                        </span>
+                    )}
+                    {removable && <RowButton label={`Remove way ${row.id}`} disabled={stale} onClick={() => session.commit(waysEntry("Remove way", piecesOf(row), false))} />}
+                </>
+            }
+            {...rowAction(show)}
+        >
+            <span class={row.name ? "list-row-title" : "list-row-title way-row-unnamed"}>{row.name || "Unnamed"}</span>
+            <span class="list-row-sub way-row-id">{row.id}</span>
+            {notes.map((mark) => (
+                <span class={`row-note row-note-${mark.tone}`} key={mark.note}>
+                    <Icon name={mark.tone} />
+                    {mark.note}
                 </span>
-            )}
-            {row.end && (
-                <span class="way-row-end way-row-finish">
-                    <Icon name="sports_score" />
-                    End
-                </span>
-            )}
-            {removable && <RowButton label={`Remove way ${row.id}`} disabled={stale} onClick={() => session.commit(waysEntry("Remove way", piecesOf(row), false))} />}
-        </div>
+            ))}
+        </ListRow>
     )
 }
 
@@ -154,7 +162,7 @@ export const revealGapRow = (pieces: readonly unknown[]): void => {
 // Scrolls marked rows to the middle of the view: all of them together when they fit in it,
 // else the first. code: those of that warning; without it, the ways the route leaves out.
 export const revealWayRows = (code?: string): void => {
-    const rows = container.querySelectorAll<HTMLElement>(code === undefined ? ".way-row-problem" : `.way-row[data-codes~="${code}"]`)
+    const rows = container.querySelectorAll<HTMLElement>(code === undefined ? ".way-row.list-row-error" :`.way-row[data-codes~="${code}"]`)
     const first = rows[0]
     const scroller = container.closest<HTMLElement>(".view-scroll")
     if (!first || !scroller) return

@@ -475,47 +475,95 @@
   border-bottom: 1px solid var(--wl-outline-variant);
 }
 
-.way-row,
-.way-gap {
+/* A row of a list of the panel (ui/ListRow.tsx): something at its start, its text, and something
+   at its end. What a list adds to it is with that list. */
+.list-row {
   display: flex;
   align-items: center;
-  gap: var(--wl-gutter-sm);
+  gap: var(--wl-gutter-md);
+  width: 100%;
+  min-height: 48px;
   padding: var(--wl-gutter-sm) 16px;
-  border-bottom: 1px solid var(--wl-outline-variant);
-}
-
-.way-row {
-  align-items: flex-start;
   cursor: pointer;
 }
 
-.way-row:focus-visible {
+.list-row:focus-visible {
   outline: 2px solid var(--wl-primary);
   outline-offset: -2px;
+}
+
+.list-row-lead {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  min-width: 32px;
+}
+
+.list-row-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.list-row-title,
+.list-row-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list-row-title {
+  font-size: .8125rem;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.list-row-sub {
+  color: var(--wl-on-surface-variant);
+  font-size: .75rem;
+  line-height: 16px;
+}
+
+.list-row-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--wl-gutter-xs);
+}
+
+/* a row with nothing at its end gives its text the room */
+.list-row-end:empty {
+  display: none;
+}
+
+/* a row with an error is tinted red, and one only to look at amber; what is wrong is said under
+   its name */
+.list-row.list-row-error,
+.list-row.list-row-error:hover {
+  background: color-mix(in srgb, var(--wl-error-container) 25%, transparent);
+}
+
+.list-row.list-row-warning,
+.list-row.list-row-warning:hover {
+  background: color-mix(in srgb, var(--wl-warning-container) 25%, transparent);
+}
+
+.way-row,
+.way-gap {
+  border-bottom: 1px solid var(--wl-outline-variant);
 }
 
 .way-row:hover {
   background: var(--wl-surface-low);
 }
 
-/* a row with an error is tinted red, its name as any other; what is wrong is said under it */
-.way-row-problem,
-.way-row-problem:hover {
-  background: color-mix(in srgb, var(--wl-error-container) 25%, transparent);
-}
-
-.way-row-problem:hover {
+.way-row.list-row-error:hover {
   background: color-mix(in srgb, var(--wl-error-container) 40%, transparent);
 }
 
-.way-row-name {
-  display: block;
-  overflow: hidden;
-  font-size: .8125rem;
-  font-weight: 600;
-  line-height: 20px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.way-row.list-row-warning:hover {
+  background: color-mix(in srgb, var(--wl-warning-container) 40%, transparent);
 }
 
 .way-row-unnamed {
@@ -537,16 +585,6 @@
 
 .other-member .way-row-id {
   color: inherit;
-}
-
-/* a way to look at, which does not stop the upload: amber */
-.way-row-warning,
-.way-row-warning:hover {
-  background: color-mix(in srgb, var(--wl-warning-container) 25%, transparent);
-}
-
-.way-row-warning:hover {
-  background: color-mix(in srgb, var(--wl-warning-container) 40%, transparent);
 }
 
 /* why a row of the ways or the stops is marked, a line for each reason */
@@ -572,20 +610,6 @@
 
 .row-note-warning .icon {
   color: var(--wl-warning);
-}
-
-.way-row-text {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.way-row-id,
-.way-row-detail {
-  display: block;
-  margin-top: 2px;
-  color: var(--wl-on-surface-variant);
-  font-size: .75rem;
-  line-height: 16px;
 }
 
 .way-row-id {
@@ -671,7 +695,11 @@
 }
 
 .way-gap {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
+  gap: var(--wl-gutter-sm);
+  padding: var(--wl-gutter-sm) 16px;
   background: color-mix(in srgb, var(--wl-error-container) 60%, transparent);
   color: var(--wl-on-error-container);
 }
@@ -1607,32 +1635,9 @@ button.problem-summary-head:hover {
   padding: var(--wl-gutter-sm) var(--wl-gutter-sm) var(--wl-gutter-xs);
 }
 
-/* an unsaved change: "#id · name" and when it was saved, which opens it, and a round button at its
-   end that discards it */
-.draft-row {
-  display: flex;
-  align-items: center;
-  gap: var(--wl-gutter-xs);
-  padding-right: var(--wl-gutter-xs);
-  border-radius: var(--bs-border-radius);
-  transition: background-color var(--wl-dur-state) var(--wl-ease-state);
-}
-
-.draft-row:hover {
-  background: color-mix(in srgb, var(--wl-on-surface) 4%, transparent);
-}
-
-.draft-row .route-row {
-  flex: 1 1 auto;
-  width: auto;
-  min-width: 0;
-  min-height: 48px;
-  padding: var(--wl-gutter-sm);
-  background: transparent;
-}
-
-.draft-row .route-row:hover {
-  background: transparent;
+/* the button that discards an unsaved change, its icon as far in as a row's text is */
+.draft-discard {
+  margin-right: calc(-1 * var(--wl-gutter-sm));
 }
 
 /* the relation's id, in the code font and the colour of a link (the action blue is too dark to
@@ -1661,6 +1666,11 @@ button.problem-summary-head:hover {
   opacity: .5;
 }
 
+/* a button in a dimmed row is not dimmed again */
+.is-waiting .route-row .btn-round {
+  opacity: 1;
+}
+
 /* the row that is opening: tinted, its text in the colour of the action, a spinner at its end in
    place of its chevron */
 .route-row.is-opening {
@@ -1668,26 +1678,8 @@ button.problem-summary-head:hover {
   cursor: progress;
 }
 
-.route-row.is-opening .route-row-chevron {
-  display: none;
-}
-
-/* an unsaved change that is opening is tinted whole, and its spinner takes the place of the
-   discard button */
-.draft-row:has(> .is-opening) {
-  background: color-mix(in srgb, var(--wl-primary) 6%, transparent);
-}
-
-.draft-row .route-row.is-opening {
-  background: transparent;
-}
-
-.draft-row:has(> .is-opening) > .draft-discard {
-  display: none;
-}
-
-.route-row.is-opening .route-row-title,
-.route-row.is-opening .route-row-sub {
+.route-row.is-opening .list-row-title,
+.route-row.is-opening .list-row-sub {
   color: var(--wl-primary);
 }
 
@@ -2810,19 +2802,17 @@ button.problem-summary-head:hover {
 }
 
 /* The stops, one row each: the number on the spine of the route, the name, then which parts the
-   stop has. The rows are 44px at least, separated by a hairline that starts at the name. */
+   stop has. */
 #route-summary {
   margin: 0 -16px; /* the rows run to the panel's edges */
 }
 
+#route-summary > .list-row + .list-row {
+  border-top: 1px solid var(--wl-outline-variant);
+}
+
 .route-summary-item {
   position: relative;
-  display: flex;
-  align-items: stretch;
-  gap: var(--wl-gutter-sm);
-  min-height: 44px;
-  padding: 0 16px;
-  cursor: pointer;
   transition: background-color var(--wl-dur-state) var(--wl-ease-state);
 }
 
@@ -2830,13 +2820,13 @@ button.problem-summary-head:hover {
   background: var(--wl-surface-low);
 }
 
-/* the spine: a line through the numbers */
+/* the spine: a line through the numbers, over the rule between two rows */
 .route-summary-item::before {
   content: "";
   position: absolute;
-  top: 0;
+  top: -1px;
   bottom: 0;
-  left: calc(16px + 12px - 2px); /* the middle of the 24px number, less half the line */
+  left: calc(16px + 16px - 2px); /* the middle of the row's first slot, less half the line */
   width: 4px;
   background: var(--route-colour, var(--wl-primary));
 }
@@ -2846,26 +2836,14 @@ button.problem-summary-head:hover {
   opacity: .6;
 }
 
-/* a stop a warning names: red where the route does not serve it, amber where it is only far */
-.route-summary-item-error,
-.route-summary-item-error:hover {
-  background: color-mix(in srgb, var(--wl-error-container) 25%, transparent);
+/* one that a warning names as not served is not dimmed */
+.route-summary-item-unreached.list-row-error {
   opacity: 1;
 }
 
-.route-summary-item-warning,
-.route-summary-item-warning:hover {
-  background: color-mix(in srgb, var(--wl-warning-container) 25%, transparent);
-}
-
-/* the reasons go under the name, each on its own line */
-.route-summary-item .stop-name:has(> .row-note) {
-  flex-wrap: wrap;
-  align-content: center;
-}
-
-.stop-name > .row-note {
-  flex: 0 0 100%;
+/* a long name of a stop is shown whole */
+.route-summary-item .stop-name {
+  white-space: normal;
 }
 
 .route-summary-item-unreached::before {
@@ -2936,39 +2914,10 @@ button.problem-summary-head:hover {
   color: var(--wl-warning);
 }
 
-/* the hairline above a row (not above the first): from the name to the right edge of the row's
-   content, so that it runs under the badges too */
-.route-summary-item::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: calc(16px + 24px + var(--wl-gutter-sm));
-  right: 16px;
-  height: 1px;
-  background: var(--wl-outline-variant);
-}
-
-.route-summary-item-first::after {
-  display: none;
-}
-
-.route-summary-item .stop-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  align-self: stretch;
-  display: flex;
-  align-items: center;
-  padding: 8px 0;
-  font-size: .8125rem;
-  font-weight: 600;
-}
-
 /* the number on the spine, a tick once checked off. It is the button that checks the stop. */
 .route-summary-item .stop-icon {
   position: relative;
   z-index: 1;
-  flex: none;
-  align-self: center;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3021,8 +2970,6 @@ button.problem-summary-head:hover {
 
 /* S and P: which parts the stop has, each a link to it on OpenStreetMap */
 .route-summary-item .stop-info {
-  flex: none;
-  align-self: center;
   display: flex;
   gap: 4px;
   font-family: var(--wl-font-code);
@@ -3082,20 +3029,17 @@ button.problem-summary-head:hover {
    design's stop list. */
 .member-row {
   position: relative;
-  display: flex;
-  align-items: stretch;
-  gap: var(--wl-gutter-sm);
-  padding: 0 16px;
   background: color-mix(in srgb, var(--wl-error-container) 40%, transparent);
   color: var(--wl-on-error-container);
+  cursor: default;
 }
 
 .member-row::before {
   content: "";
   position: absolute;
-  top: 0;
+  top: -1px;
   bottom: 0;
-  left: calc(16px + 12px - 2px);
+  left: calc(16px + 16px - 2px);
   width: 4px;
   background: color-mix(in srgb, var(--wl-error) 70%, transparent);
 }
@@ -3103,8 +3047,6 @@ button.problem-summary-head:hover {
 .member-row-mark {
   position: relative;
   z-index: 1;
-  flex: none;
-  align-self: center;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3117,43 +3059,9 @@ button.problem-summary-head:hover {
   font-weight: 600;
 }
 
-.member-row-body {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 8px 0;
-  border-top: 1px solid color-mix(in srgb, var(--wl-error) 15%, transparent);
-}
-
-.member-row-head {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--wl-gutter-sm);
-}
-
-.member-row-text {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.member-row-name,
-.member-row-detail {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.member-row-name {
-  font-size: .875rem;
-  font-weight: 600;
-}
-
-.member-row-detail {
+.member-row .list-row-sub {
+  color: inherit;
   font-family: var(--wl-font-code);
-  font-size: .75rem;
   opacity: .8;
 }
 
@@ -3180,6 +3088,7 @@ button.problem-summary-head:hover {
   display: flex;
   align-items: center;
   gap: var(--wl-gutter-xs, 4px);
+  margin-top: var(--wl-gutter-xs);
 }
 
 .stop-badge {
@@ -3540,54 +3449,16 @@ body.uploading {
 }
 
 .route-row {
-  display: flex;
-  align-items: center;
-  gap: var(--wl-gutter-md);
-  width: 100%;
-  min-height: 56px;
-  padding: var(--wl-gutter-sm) var(--wl-gutter-md);
   border: 0;
   border-radius: var(--bs-border-radius);
   background: transparent;
   color: var(--wl-on-surface);
   text-align: left;
-  cursor: pointer;
   transition: background-color var(--wl-dur-state) var(--wl-ease-state);
 }
 
 .route-row:hover {
   background: color-mix(in srgb, var(--wl-on-surface) 4%, transparent);
-}
-
-.route-row:focus-visible {
-  outline: 2px solid var(--wl-primary);
-  outline-offset: -2px;
-}
-
-.route-row-text {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.route-row-title,
-.route-row-sub {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.route-row-title {
-  font-size: .8125rem;
-  font-weight: 600;
-  line-height: 20px;
-}
-
-.route-row-sub {
-  font-size: .75rem;
-  line-height: 16px;
-  color: var(--wl-on-surface-variant);
 }
 
 .route-row-chevron {
@@ -3614,13 +3485,13 @@ body.uploading {
   padding-bottom: var(--wl-gutter-sm);
 }
 
-/* the bar: the middle of the badge is the row's padding and half the badge's 32px */
+/* the bar: the middle of the badge is the row's padding and half its first slot */
 .route-variants::before {
   content: "";
   position: absolute;
   top: 2px;
   bottom: var(--wl-gutter-md);
-  left: calc(var(--wl-gutter-md) + 16px);
+  left: calc(16px + 16px);
   width: 2px;
   border-radius: 1px;
   background: var(--line-colour, var(--wl-outline));
@@ -3633,11 +3504,11 @@ body.uploading {
 .route-variants .route-row {
   gap: var(--wl-gutter-sm);
   min-height: 0;
-  padding: 6px var(--wl-gutter-md) 6px 56px;
+  padding: 6px 16px 6px calc(16px + 32px + var(--wl-gutter-md)); /* under its line's title */
   border-radius: 0;
 }
 
-.route-variants .route-row-title {
+.route-variants .list-row-title {
   font-size: .75rem;
   font-weight: 500;
   line-height: 16px;
@@ -3849,7 +3720,8 @@ body.uploading {
   filter: grayscale(.55);
 }
 
-.pick-source {
+.list-row.pick-source,
+.list-row.pick-source:hover {
   background: color-mix(in srgb, var(--wl-primary) 5%, transparent);
 }
 
@@ -3885,20 +3757,16 @@ body.uploading {
 .route-summary-item.pick-source {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  row-gap: 0;
+  row-gap: var(--wl-gutter-xs);
 }
 
-.pick-source > .stop-icon {
+.route-summary-item.pick-source > .list-row-lead {
   grid-row: span 2;
+  align-self: center;
 }
 
-.pick-source > .stop-name {
-  padding-bottom: 4px;
-}
-
-.pick-source > .row-pick {
+.route-summary-item.pick-source > .row-pick {
   grid-column: 2 / -1;
-  padding-bottom: 8px;
 }
 
 .stop-badge-picking {

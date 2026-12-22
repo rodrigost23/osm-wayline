@@ -38,18 +38,19 @@ import {
 import { bestOf, typedId } from "./engine/stops.ts"
 import type { Warning } from "./engine/warnings.ts"
 import { onDraftChangedElsewhere, onDraftSaveFailure, saveCurrentDraft } from "./draftSaver.ts"
-import { loadRelation } from "./loadView.ts"
+import { loadRelation } from "./loadView.tsx"
 import { showAllOnMap, showOnMap } from "./map.ts"
 import { showMessage } from "./messageBox.ts"
 import { refreshMapData, routeQueue } from "./queues.ts"
 import { session } from "./session.ts"
-import { focusMemberRow, revealNextStop, revealStopRow } from "./submitView.ts"
+import { focusMemberRow, revealNextStop, revealStopRow } from "./stopList.tsx"
 import { Alert } from "./ui/Alert.tsx"
 import type { Tone } from "./ui/Alert.tsx"
 import { Icon } from "./ui/Icon.tsx"
 import { ProblemSummary } from "./ui/ProblemSummary.tsx"
 import type { Problem } from "./ui/ProblemSummary.tsx"
 import { RowButton } from "./ui/RowButton.tsx"
+import { ListRow } from "./ui/ListRow.tsx"
 import { currentView, switchView, takeSubmitWish } from "./views.ts"
 import { byId } from "./elements.ts"
 import { revealGapRow, revealWayRows } from "./waysList.tsx"
@@ -293,15 +294,16 @@ const OtherMembers = ({ members, stale }: { members: Warning["members"]; stale: 
         <>
             <div class="section-label way-list-head">Other members</div>
             {listed.map(({ name, role }) => (
-                <div class="way-row other-member" key={name}>
-                    <div class="way-row-text">
-                        <a class="way-row-id" href={`https://www.openstreetmap.org/${name}`} target="_blank" rel="noopener">
-                            {name}
-                        </a>
-                        <span class="way-row-detail">{role}</span>
-                    </div>
-                    <RowButton label={`Remove ${name}`}disabled={stale} onClick={() => session.commit(removeMemberEntry(`Remove ${name}`, name, session))} />
-                </div>
+                <ListRow
+                    class="way-row other-member"
+                    key={name}
+                    end={<RowButton label={`Remove ${name}`} disabled={stale} onClick={() => session.commit(removeMemberEntry(`Remove ${name}`, name, session))} />}
+                >
+                    <a class="list-row-sub way-row-id" href={`https://www.openstreetmap.org/${name}`} target="_blank" rel="noopener">
+                        {name}
+                    </a>
+                    <span class="list-row-sub">{role}</span>
+                </ListRow>
             ))}
         </>
     )

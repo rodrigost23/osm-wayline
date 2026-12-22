@@ -1,5 +1,7 @@
 // The load view's search: the routes in the part of the map that is shown, to
 // open one without knowing its relation id.
+import { render } from "preact"
+import { useId, useState } from "preact/hooks"
 import { call, describeError } from "./engineClient.ts"
 import { describeFoundNote, describeLine, describeListed, describeSection, filterGroups, filterModes, groupRoutes, OTHER_MODE, ROUTE_MODES, routeTitle, sectionGroups, showsSections } from "./core/routeList.ts"
 import type { FoundRoute, RouteGroup, RouteSection } from "./core/routeList.ts"
@@ -7,7 +9,9 @@ import { colourBadge, lineColour } from "./core/lineColour.ts"
 import { iconSvg } from "./icons.ts"
 import { escapeHtml } from "./core/text.ts"
 import { ROUTES_IN_BOX_MAX_SIDE } from "./engine/config.ts"
-import { loadRelation, showListed } from "./loadView.ts"
+import { loadRelation, onOpeningChange, openingRelation, showListed } from "./loadView.tsx"
+import { Icon } from "./ui/Icon.tsx"
+import { ListRow } from "./ui/ListRow.tsx"
 import { map } from "./map.ts"
 import { showMessage } from "./messageBox.ts"
 import { byId } from "./elements.ts"
@@ -61,99 +65,75 @@ const updateButton = () => {
     reloadBtn.setAttribute("aria-busy", String(searching))
 }
 
-// A chevron at the end of a row: the way it goes, to the right for a row that opens a route, down
-// or up for a line that opens to show its variants.
-const chevron = (name: string): HTMLElement => {
-    const icon = document.createElement("span")
-    icon.className = "icon route-row-chevron"
-    icon.setAttribute("aria-hidden", "true")
-    icon.innerHTML = iconSvg(name)
-    return icon
+// The number of a line, in its colour.
+const LineBadge = ({ group }: { group: RouteGroup }) => (
+    <span
+        class="line-badge"
+        ref={(badge) => {
+            if (badge) colourBadge(badge, group.colour)
+        }}
+    >
+        {group.ref || "–"}
+    </span>
+)
+
+// A row that opens a route: the line's badge (none for a variant, which sits under its line), the
+// title and a line under it of what else there is to say.
+const RouteRow = ({ route, group, title, about, class: className }: { route: FoundRoute; group?: RouteGroup; title: string; about: string; class: string }) => {
+    const opening = openingRelation() === route.id
+    const sub = opening ? "Opening…" : about
+    return (
+        <ListRow
+            as="button"
+            class={`route-row ${className}${opening ? " is-opening" : ""}`}
+            title={`Open relation ${route.id}`}
+            lead={group && <LineBadge group={group} />}
+            end={!opening && <Icon name="chevron_right" class="route-row-chevron" />}
+            onClick={() => loadRelation(route.id, { restoreDraft: true })}
+        >
+            <span class="list-row-title">{title}</span>
+            {sub && <span class="list-row-sub">{sub}</span>}
+        </ListRow>
+    )
 }
-
-// A row of the list, as in the design: the line's badge (none for a variant, which sits under
-// its line), the title and a line under it of what else there is to say.
-const rowContent = (group: RouteGroup | null, title: string, about: string): HTMLElement[] => {
-    const parts: HTMLElement[] = []
-    if (group) {
-        const badge = document.createElement("span")
-        badge.className = "line-badge"
-        badge.innerText = group.ref || "–"
-        colourBadge(badge, group.colour)
-        parts.push(badge)
-    }
-
-    const text = document.createElement("span")
-    text.className = "route-row-text"
-    const titleElement = document.createElement("span")
-    titleElement.className = "route-row-title"
-    titleElement.innerText = title
-    text.appendChild(titleElement)
-    if (about) {
-        const aboutElement = document.createElement("span")
-        aboutElement.className = "route-row-sub"
-        aboutElement.innerText = about
-        text.appendChild(aboutElement)
-    }
-    parts.push(text)
-    return parts
-}
-
-const routeButton = (route: FoundRoute, content: HTMLElement[], className: string): HTMLButtonElement => {
-    const button = document.createElement("button")
-    button.type = "button"
-    button.className = `route-row ${className}`
-    button.title = `Open relation ${route.id}`
-    button.dataset["relation"] = String(route.id)
-    button.append(...content, chevron("chevron_right"))
-    button.onclick = () => loadRelation(route.id, { restoreDraft: true })
-    return button
-}
-
-// the variants of each line get an id, for the aria-controls of the row that opens them
-let linesMade = 0
 
 // A line of the list, as a card: the route itself when the line has one, else a row that opens to
 // show its variants. Open, the card takes a wash of the line's colour and its variants hang from a
-// thin bar of that colour under the badge (see .route-card in style.css). open: whether it starts
-// open.
-const lineElement = (group: RouteGroup, about: string[], open: boolean): HTMLElement | null => {
+// thin bar of that colour under the badge (see .route-card in style.css). startOpen: whether it
+// starts open.
+const Line = ({ group, about, startOpen }: { group: RouteGroup; about: string[]; startOpen: boolean }) => {
+    const [open, setOpen] = useState(startOpen)
+    const variantsId = useId()
     const [first] = group.routes
     if (!first) return null
 
     // a line with one route: the route itself
-    if (group.masterId === null) return routeButton(first, rowContent(group, routeTitle(first), about.join(" · ")), "route-line route-card")
+    if (group.masterId === null) return <RouteRow route={first} group={group} title={routeTitle(first)} about={about.join(" · ")} class="route-line route-card" />
 
-    // a line with variants: opens to show them
-    const card = document.createElement("div")
-    card.className = "route-card"
-    // the wash and the bar are of the line's colour; without one, they are neutral
+    // a line with variants: opens to show them. The wash and the bar are of the line's colour;
+    // without one, they are neutral.
     const colour = lineColour(group.colour)
-    if (colour !== null) card.style.setProperty("--line-colour", colour)
-
-    const variants = document.createElement("div")
-    variants.className = "route-variants"
-    variants.id = `route-variants-${++linesMade}`
-    for (const route of group.routes) variants.appendChild(routeButton(route, rowContent(null, routeTitle(route), ""), "route-variant"))
-
-    const toggle = document.createElement("button")
-    toggle.type = "button"
-    toggle.className = "route-row route-line"
-    toggle.setAttribute("aria-controls", variants.id)
-    const toggleChevron = chevron("expand_more")
-    toggle.append(...rowContent(group, group.name || routeTitle(first), describeLine(group, about)), toggleChevron)
-
-    const setOpen = (isOpen: boolean): void => {
-        card.classList.toggle("is-open", isOpen)
-        toggle.setAttribute("aria-expanded", String(isOpen))
-        toggleChevron.innerHTML = iconSvg(isOpen ? "expand_less" : "expand_more")
-        variants.hidden = !isOpen
-    }
-    setOpen(open)
-    toggle.onclick = () => setOpen(!card.classList.contains("is-open"))
-
-    card.append(toggle, variants)
-    return card
+    return (
+        <div class={open ? "route-card is-open" : "route-card"} style={colour === null ? "" : `--line-colour: ${colour}`}>
+            <ListRow
+                as="button"
+                class="route-row route-line"
+                aria-controls={variantsId}
+                aria-expanded={open}
+                lead={<LineBadge group={group} />}
+                end={<Icon name={open ? "expand_less" : "expand_more"} class="route-row-chevron" />}
+                onClick={() => setOpen(!open)}
+            >
+                <span class="list-row-title">{group.name || routeTitle(first)}</span>
+                <span class="list-row-sub">{describeLine(group, about)}</span>
+            </ListRow>
+            <div class="route-variants" id={variantsId} hidden={!open}>
+                {group.routes.map((route) => (
+                    <RouteRow key={route.id} route={route} title={routeTitle(route)} about="" class="route-variant" />
+                ))}
+            </div>
+        </div>
+    )
 }
 
 // What the row of a line says under its title: its network, and for the lines of a kind that has
@@ -161,26 +141,39 @@ const lineElement = (group: RouteGroup, about: string[], open: boolean): HTMLEle
 const aboutLine = (group: RouteGroup, section: RouteSection): string[] =>
     [group.network, section.mode === OTHER_MODE.key ? group.vehicle : ""].filter(Boolean)
 
-// A section of the list, as in the design: a plain heading with the name of its kind of vehicle
-// and its number of lines, which stays at the top while its lines scroll under it, then the lines.
-const sectionElement = (section: RouteSection, open: boolean): HTMLElement => {
-    const element = document.createElement("section")
-    element.className = "route-section"
-    element.dataset["mode"] = section.mode
+const linesOf = (section: RouteSection, startOpen: boolean) =>
+    section.groups.map((group) => <Line key={group.masterId ?? `route-${group.routes[0]?.id}`} group={group} about={aboutLine(group, section)} startOpen={startOpen} />)
 
-    const head = document.createElement("div")
-    head.className = "route-section-head"
-    head.textContent = describeSection(section)
-    element.appendChild(head)
+// The lines shown. With more than one kind of vehicle switched on, each kind is a section, as in
+// the design: a plain heading with its name and number of lines, which stays at the top while its
+// lines scroll under it, then the lines. With one, the lines are without a heading, and a line of
+// a kind that has no switch still says what it is.
+const renderLines = () => {
+    if (groups === null) return
+    const shown = filterGroups(filterModes(groups, enabledModes), filterInput.value)
+    // while filtering, what matched is in view at once
+    const open = filterInput.value.trim() !== "" && shown.length <= 5
+    const headed = showsSections(enabledModes)
 
-    for (const group of section.groups) {
-        const line = lineElement(group, aboutLine(group, section), open)
-        if (line) element.appendChild(line)
-    }
-    return element
+    render(
+        <>
+            {sectionGroups(shown).map((section) =>
+                headed ? (
+                    <section class="route-section" data-mode={section.mode} key={section.mode}>
+                        <div class="route-section-head">{describeSection(section)}</div>
+                        {linesOf(section, open)}
+                    </section>
+                ) : (
+                    linesOf(section, open)
+                ),
+            )}
+        </>,
+        listElement,
+    )
 }
 
-const render = () => {
+// after a search, a change of the switches or of the filter
+const update = () => {
     if (groups === null) return
     const shown = filterGroups(filterModes(groups, enabledModes), filterInput.value)
 
@@ -194,23 +187,12 @@ const render = () => {
     for (const chip of modesElement.querySelectorAll<HTMLElement>(".mode-chip")) chip.hidden = !found.has(chip.dataset["mode"]!)
     updateModeArrows()
     listElement.classList.toggle("d-none", shown.length === 0)
-    listElement.innerHTML = ""
-
-    // while filtering, what matched is in view at once
-    const open = filterInput.value.trim() !== "" && shown.length <= 5
-    if (showsSections(enabledModes)) {
-        for (const section of sectionGroups(shown)) listElement.appendChild(sectionElement(section, open))
-        return
-    }
-
-    // one kind of vehicle switched on: its lines without a heading, as in the design; a line of a
-    // kind that has no switch still says what it is
-    for (const section of sectionGroups(shown))
-        for (const group of section.groups) {
-            const line = lineElement(group, aboutLine(group, section), open)
-            if (line) listElement.appendChild(line)
-        }
+    // built anew, so that no line stays open from before
+    render(null, listElement)
+    renderLines()
 }
+
+onOpeningChange(renderLines)
 
 // The switches of the kinds of vehicle, as in the design: a pill of text for each, pressed while
 // its lines are shown. They narrow the list down together with what is typed.
@@ -235,7 +217,7 @@ for (const mode of ROUTE_MODES) {
         if (enabledModes.has(mode.key)) enabledModes.delete(mode.key)
         else enabledModes.add(mode.key)
         chip.setAttribute("aria-pressed", String(enabledModes.has(mode.key)))
-        render()
+        update()
     }
     modesElement.appendChild(chip)
 }
@@ -269,7 +251,7 @@ const setFilterOpen = (open: boolean): void => {
     }
     if (filterInput.value !== "") {
         filterInput.value = ""
-        render()
+        update()
     }
 }
 
@@ -298,7 +280,7 @@ const search = () => {
             truncated = found.truncated
             reloadBtn.classList.remove("d-none")
             filterInput.value = ""
-            render()
+            update()
         })
         .catch((error) => {
             console.error(error)
@@ -314,7 +296,7 @@ const search = () => {
 findBtn.onclick = search
 reloadBtn.onclick = search
 
-filterInput.addEventListener("input", render)
+filterInput.addEventListener("input", update)
 
 map.on("moveend", updateButton)
 updateButton()

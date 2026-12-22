@@ -184,30 +184,15 @@ export const describeDataAge = (data: { overpassTimestamp?: string | null; dataS
     return { text, stale }
 }
 
-// A member of the relation that the route cannot use as it is (see
-// engine/stops.ts, UnmatchedMember), as a row among the stops, after the
-// design's stop list: a red "!" on the spine, its name (or its typed id), a
-// line on what is wrong, a button to zoom to where it was when that is known,
-// and Replace and Remove. reason: "not_found" or "wrong_role". Returns HTML.
-export const memberRowHtml = (member: { key: string; role: string; reason: string; name?: string; description?: string; latLng?: [number, number] | null }): string => {
+// What the row of a member that the route cannot use as it is says (see
+// engine/stops.ts, UnmatchedMember): its name, and a line on what is wrong.
+// reason: "not_found" or "wrong_role". Plain text.
+export const memberRowText = (member: { key: string; role: string; reason: string; name?: string; description?: string; latLng?: [number, number] | null }): { name: string; detail: string } => {
     const kind = /^stop(_|$)/.test(member.role) ? "stop position" : "platform"
     const problem = member.reason === "wrong_role" ? `is ${member.description ? `a ${member.description}` : "the other kind"}` : "not in map data"
-    const zoom = member.latLng
-        ? '<button type="button" class="btn member-row-zoom" aria-label="Zoom to last known position" title="Zoom to last known position"><span class="icon" data-icon="my_location" aria-hidden="true"></span></button>'
-        : ""
     // what it is, its name when it has one, and where it is when that is known
     const where = member.latLng ? ` · ${member.latLng[0].toFixed(5)}, ${member.latLng[1].toFixed(5)}` : ""
     // (a wrong role's problem already says what it is)
     const what = [kind, member.reason === "not_found" ? member.description : "", member.key, problem].filter(Boolean).join(" · ")
-    return (
-        `<div class="member-row" data-member="${escapeHtml(member.key)}">` +
-        '<span class="member-row-mark" title="Member the route cannot use">!</span>' +
-        '<div class="member-row-body"><div class="member-row-head"><div class="member-row-text">' +
-        `<span class="member-row-name">${escapeHtml(member.name || `Unnamed ${kind}`)}</span>` +
-        `<span class="member-row-detail">${escapeHtml(`${what}${where}`)}</span>` +
-        `</div>${zoom}</div>` +
-        '<div class="member-row-actions"><button type="button" class="btn btn-sm btn-outline-secondary member-row-replace">Replace</button>' +
-        '<button type="button" class="btn btn-sm btn-danger member-row-remove">Remove</button></div>' +
-        "</div></div>"
-    )
+    return { name: member.name || `Unnamed ${kind}`, detail: `${what}${where}` }
 }
