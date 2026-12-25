@@ -1,6 +1,7 @@
 // Builds the input of calc_route from what query returned and what the user
 // chose since. The page, the tests and scripts all use this one function.
 import { baseWayId } from "./elementId.ts"
+import type { NewNode } from "./newNodes.ts"
 import { typedId } from "./stops.ts"
 import type { TagChanges, Tags } from "./tags.ts"
 import type { TurnRestriction } from "./turnRestrictions.ts"
@@ -57,6 +58,7 @@ export const buildCalcInput = <Way extends InputWay, C extends InputCollection>(
     turnNodes = [],
     tagChanges = {},
     memberFixes = {},
+    newNodes = [],
 }: {
     relationId: number | null
     ways: Record<string, Way>
@@ -68,6 +70,8 @@ export const buildCalcInput = <Way extends InputWay, C extends InputCollection>(
     turnNodes?: number[] | undefined
     tagChanges?: TagChanges | undefined
     memberFixes?: Record<string, string | null> | undefined
+    // the stop positions the user added that are among the stops (see newNodes.ts)
+    newNodes?: NewNode[] | undefined
 }) => {
     const selected: Record<string, Way> = {}
     const memberBases = new Set<string>()
@@ -110,5 +114,6 @@ export const buildCalcInput = <Way extends InputWay, C extends InputCollection>(
         turnNodes: [...turnNodes],
         ...(Object.keys(tagChanges).length > 0 ? { tagChanges } : {}),
         ...(Object.keys(memberFixes).length > 0 ? { memberFixes } : {}),
+        ...(newNodes.length > 0 ? { newNodes } : {}),
     }
 }

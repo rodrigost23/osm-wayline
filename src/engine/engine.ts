@@ -29,6 +29,7 @@ import type { Cell, LatLng } from "./geo.ts"
 import { fetchMemberPlaces, fetchMemberStops } from "./memberStops.ts"
 import type { MemberPlace, MemberStop } from "./memberStops.ts"
 import { fetchTransport, makeRequest } from "./net.ts"
+import type { NewNode } from "./newNodes.ts"
 import type { Transport } from "./net.ts"
 import { OpenStreetMap } from "./openstreetmap.ts"
 import type { OsmMember } from "./osm.ts"
@@ -92,6 +93,8 @@ export type CalcModel = {
     // (see stops.UnmatchedMember): typed id -> null to remove it, or the
     // typed id of the stop or platform that takes its place
     memberFixes?: Record<string, string | null> | undefined
+    // the stop positions the user added (see newNodes.ts)
+    newNodes?: NewNode[] | undefined
 }
 
 // The members that findUnmatchedMembers could not place, with a place and a
@@ -570,8 +573,9 @@ export const createEngine = ({
         // the page gives the relation's tags; the tag changes, members and
         // warnings are added below
         // TODO(ts-migration): the session's route type is looser than the engine's CalcRoute, so it is cast
-        const route = finalizeRoute(found, members, collections, model.tags as Tags) as CalcRoute
+        const route = finalizeRoute(found, members, collections, model.tags as Tags, model.newNodes) as CalcRoute
         if (Object.keys(tagChanges).length > 0) route.tagChanges = tagChanges
+        if (model.newNodes?.length) route.newNodes = model.newNodes
 
         // the relation's stops that the route does not reach, in the relation's order
         const reachedKeys = new Set(route.busStops.flatMap((c) => [c.platform, c.stop]).flatMap((element) => (element ? [typedId(element)] : [])))

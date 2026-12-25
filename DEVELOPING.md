@@ -136,6 +136,7 @@ What the engine does in each case is described in the code, next to the code tha
 | Project | Used for | Licence |
 |---|---|---|
 | [OSM Relatify](https://github.com/Zaczero/osm-relatify) | The application this one is derived from | [AGPL-3.0](https://github.com/Zaczero/osm-relatify/blob/main/LICENSE) |
+| [Ryan Bush's fork of OSM Relatify](https://github.com/ryan-bush/osm-relatify) | Where a new stop position goes on a road, and its tags (`src/core/newStops.ts`, `src/engine/newNodes.ts`) | [AGPL-3.0](https://github.com/ryan-bush/osm-relatify/blob/main/LICENSE) |
 | [Bootstrap](https://getbootstrap.com/) | Page layout and controls | [MIT](https://github.com/twbs/bootstrap/blob/main/LICENSE) |
 | [country-coder](https://github.com/rapideditor/country-coder) | The outlines of the places that drive on the left | [ISC](https://github.com/rapideditor/country-coder/blob/main/LICENSE.md) |
 | [MapLibre GL JS](https://maplibre.org/) | The map | [BSD 3-Clause](https://github.com/maplibre/maplibre-gl-js/blob/main/LICENSE.txt) |

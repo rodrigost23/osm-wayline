@@ -274,8 +274,18 @@ const routeBlock = (summary: Summary): HTMLElement => {
         ),
         textButton("Show me", () => switchView("edit")),
     )
-    const sections = [memberSection(summary), tagSection(summary)].filter((section) => section !== null)
+    const sections = [memberSection(summary), newNodeSection(summary), tagSection(summary)].filter((section) => section !== null)
     return element("section", "review-block", head, ...warningCards(), ...sections)
+}
+
+// The stop positions that are created: each with the road it goes into and its tags.
+const newNodeSection = (summary: Summary): HTMLElement | null => {
+    const rows = summary.newNodes.map((node) => {
+        const road = `in way ${node.wayId}${node.wayName ? ` (${node.wayName})` : ""}`
+        const tags = Object.entries(node.tags).map(([key, value]) => reviewChip(`${key}=${value}`, "value"))
+        return memberRow("add", { type: "node", ref: node.id, name: node.tags["name"] }, summary.splits, [element("span", "review-code", road), element("span", "review-new-tags", ...tags)])
+    })
+    return rows.length > 0 ? reviewSection("New stop positions", rows.length, rows) : null
 }
 
 // the split ways and the relations the user opened or closed, and whether all relations are listed
@@ -372,8 +382,13 @@ const relationBlock = (relations: Summary["relations"]): HTMLElement => {
     return block
 }
 
-// the number of objects the upload changes: the route, the pieces of split ways and the other relations
-const changeCount = (summary: Summary): number => 1 + summary.splits.reduce((sum, split) => sum + split.pieces.length, 0) + summary.relations.length
+// the number of objects the upload changes: the route, the pieces of split ways, the other relations,
+// and the new stop positions, each with its way when that is not split
+const changeCount = (summary: Summary): number => {
+    const split = new Set(summary.splits.map((split) => split.wayId))
+    const ways = new Set(summary.newNodes.map((node) => node.wayId).filter((wayId) => !split.has(wayId)))
+    return 1 + summary.splits.reduce((sum, split) => sum + split.pieces.length, 0) + summary.relations.length + summary.newNodes.length + ways.size
+}
 
 const uploadText = (): string => {
     if (summary === null) return "Upload changes"

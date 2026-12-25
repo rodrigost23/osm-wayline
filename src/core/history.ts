@@ -28,10 +28,11 @@
 //
 // Ways are kept with their nodes, as the pieces of a way can be cut differently
 // by the time the entry is undone (see wayPieces.ts).
+import type { NewNode } from "../engine/newNodes.ts"
 import { tagValue } from "../engine/tags.ts"
 import { typedId } from "../engine/stops.ts"
 import type { EntryExitChoice, Pairs, StopCollection, StopElement } from "./stops.ts"
-import { applyPairs, carryStopChoices, collectionKey, findCollection, findEntryExitCollections, isEntryExitChoice, isStopMember as isMember, looseElement, stopKeys } from "./stops.ts"
+import { applyPairs, carryStopChoices, collectionKey, findCollection, findEntryExitCollections, isEntryExitChoice, isStopMember as isMember, looseElement, newNodeKey, stopKeys } from "./stops.ts"
 import type { LatLng, WayPiece, Ways } from "./wayPieces.ts"
 import { findPiece, findPieces, nodeLatLng } from "./wayPieces.ts"
 
@@ -68,6 +69,9 @@ export type HistoryEntry = {
     tags?: ({ key: string } & Change<TagChange>)[]
     pairs?: ({ platform: string } & Change<PairChange>)[]
     memberFixes?: ({ key: string } & Change<MemberFixChange>)[]
+    // the stop positions the change adds (see newStops.ts): what they are is
+    // kept for redo, and whether one exists is up to the pairs
+    newNodes?: NewNode[]
 }
 
 // The stacks as a draft keeps them.
@@ -87,6 +91,7 @@ export type HistoryState = {
     // (see stops.ts); without these, stops are taken as the engine's
     pairs?: Pairs | null | undefined
     baseStops?: StopCollection[] | null | undefined
+    newNodes?: NewNode[] | undefined
     // the user's fixes of the relation's members, and where those members
     // are, for showing a fix on the map (see engine/stops.ts)
     memberFixes?: MemberFixes | null | undefined
@@ -216,11 +221,13 @@ export const pairEntry = (
     label: string,
     platformKey: string,
     stopKey: string | null,
-    { pairs, baseStops, stops }: { pairs: Pairs; baseStops: StopCollection[] | null; stops: StopCollection[] | null },
+    { pairs, baseStops, stops, newNodes = [] }: { pairs: Pairs; baseStops: StopCollection[] | null; stops: StopCollection[] | null; newNodes?: NewNode[] },
 ): HistoryEntry => {
     const before = stops ?? []
     if (!before.some((collection) => platformKeyOf(collection) === platformKey)) return { label }
-    if (stopKey !== null && !before.some((collection) => collection.stop && collectionKey({ platform: null, stop: collection.stop }) === stopKey)) return { label }
+    const known = (): boolean =>
+        newNodes.some((node) => newNodeKey(node) === stopKey) || before.some((collection) => collection.stop && collectionKey({ platform: null, stop: collection.stop }) === stopKey)
+    if (stopKey !== null && !known()) return { label }
 
     const changes: [string, PairChange][] = [[platformKey, { stop: stopKey }]]
     if (stopKey !== null)
@@ -231,7 +238,7 @@ export const pairEntry = (
         .filter((item) => !samePairChange(item.before, item.after))
     if (items.length === 0) return { label }
 
-    const after = applyPairs(baseStops ?? before, withPairChanges(pairs, changes))
+    const after = applyPairs(baseStops ?? before, withPairChanges(pairs, changes), newNodes)
 
     const beforeByKey = new Map(before.map((collection) => [collectionKey(collection), collection]))
     const ofPlatform = (key: string | null) => before.filter((collection) => platformKeyOf(collection) === key)
@@ -277,6 +284,12 @@ export const pairEntry = (
             .filter((key) => (choicesBefore.get(key) ?? null) !== (choicesAfter.get(key) ?? null))
             .map((key) => ({ key, before: choicesBefore.get(key) ?? null, after: choicesAfter.get(key) ?? null })),
     }
+}
+
+// The platform gets a stop position that is added on a road (see newStops.ts).
+export const newStopEntry = (label: string, platformKey: string, node: NewNode, state: Parameters<typeof pairEntry>[3]): HistoryEntry => {
+    const entry = pairEntry(label, platformKey, newNodeKey(node), { ...state, newNodes: [...(state.newNodes ?? []), node] })
+    return isEmptyEntry(entry) ? entry : { ...entry, newNodes: [node] }
 }
 
 // --- members of the relation ---
@@ -391,7 +404,7 @@ export const resolveEntry = (entry: HistoryEntry, direction: Direction, state: H
         const pairs = state.pairs ?? {}
         result.pairs = (entry.pairs ?? []).filter((item) => !samePairChange(pairChange(pairs, item.platform), item[side])).map((item) => [item.platform, item[side]])
         if (result.pairs.length > 0) {
-            stops = carryStopChoices(state.stops, applyPairs(state.baseStops ?? state.stops, withPairChanges(pairs, result.pairs)))
+            stops = carryStopChoices(state.stops, applyPairs(state.baseStops ?? state.stops, withPairChanges(pairs, result.pairs), state.newNodes))
             result.rebuiltStops = stops
 
             // where the collections changed

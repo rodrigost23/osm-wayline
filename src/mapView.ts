@@ -3,15 +3,18 @@
 // show; nothing here decides anything about the route.
 import type { AddLayerObject, ExpressionSpecification, GeoJSONSource, LineLayerSpecification, MapMouseEvent, Point, SymbolLayerSpecification } from "maplibre-gl"
 import type { FeatureCollection, Feature } from "geojson"
+import { Marker } from "maplibre-gl"
 import { STOP_KINDS } from "./core/stops.ts"
 import type { StopKind } from "./core/stops.ts"
 import { isClosed, pinAt } from "./pinAt.ts"
 import { hatchNormal, offsetRing } from "./core/area.ts"
 import { pillRing } from "./core/pill.ts"
+import { metresBetween } from "./core/newStops.ts"
 import { platformEnd } from "./core/visibility.ts"
 import type { LatLng } from "./engine/geo.ts"
 import { addOverlayLayer, isDarkBackground, map, mapReady, onDarkBackgroundChange, openPopup, toLngLat, UNDER_LABELS } from "./map.ts"
 import { createHatch } from "./hatchLayer.ts"
+import { iconSvg } from "./icons.ts"
 import type { HatchShape } from "./hatchLayer.ts"
 import { channelsOf, darken, MAP, platformColour, readableOnColour, routeColour, setRouteColourTag } from "./mapStyle.ts"
 import { createRouteFlow } from "./routeFlowLayer.ts"
@@ -299,11 +302,21 @@ export const showRoute = (latLngs: LatLng[] | null): void => {
 
 // --- a pick on the map ---
 
+// A stop position that a click here would add: where, and what adds it.
+export type NewStop = { latLng: LatLng; create: () => void }
+// The one for the pointer, when it is at most `within` metres from a road that
+// takes one, or null.
+export type NewStopAt = (pointer: LatLng, within: number) => NewStop | null
+
 // While a pick waits, the map fades all but what can be picked and what the pick started from
-// (showStops says which), and only what can be picked answers the pointer (see pick).
+// (showStops says which), and only what can be picked answers the pointer (see pick), and where
+// newStopAt allows, a road, which shows the stop position a click there would add.
 let picking: PickKind | null = null
-export const setPicking = (kind: PickKind | null): void => {
+let newStopAt: NewStopAt | null = null
+export const setPicking = (kind: PickKind | null, offer: NewStopAt | null = null): void => {
     picking = kind
+    newStopAt = offer
+    showNewStop(null)
     hideTooltip()
     setHoveredWay(null)
     setHoveredPair(null)
@@ -322,11 +335,34 @@ const tetherEnds = (from: MapStop, fromPart: PickKind, to: MapStop, toPart: Stop
 }
 
 // From what the pick started at to what is under the pointer.
-const showPickTether = (target: Target): void => {
+const showPickTether = (target: Target, newStop: NewStop | null = null): void => {
     const from = shownStops.find((stop) => stop.source)
-    const line = from?.source && target?.stop ? tetherEnds(from, from.source, target.stop, target.part ?? "pin") : null
+    let line: [LatLng, LatLng] | null = null
+    if (from?.source && target?.stop) line = tetherEnds(from, from.source, target.stop, target.part ?? "pin")
+    else if (from && newStop) line = [platformEnd(from.outline, placeOf(from, "platform"), newStop.latLng), newStop.latLng]
     data.pickTether = collection(line ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: line.map(toLngLat) } }] : [])
     push("pickTether")
+}
+
+// The stop position a click would add, drawn faintly with a "+" in it, and named.
+const newStopElement = document.createElement("div")
+newStopElement.className = "new-stop-preview"
+newStopElement.innerHTML = `<span class="new-stop-preview-dot"><span class="icon" aria-hidden="true">${iconSvg("add")}</span></span><span class="new-stop-preview-label">New stop position</span>`
+const newStopMarker = new Marker({ element: newStopElement })
+const showNewStop = (newStop: NewStop | null): void => {
+    if (!newStop) {
+        newStopMarker.remove()
+        return
+    }
+    newStopElement.style.setProperty("--route-colour", routeColour())
+    newStopMarker.setLngLat(toLngLat(newStop.latLng) as LngLat).addTo(map)
+}
+
+// what a click at the event would add, when nothing to pick is under it
+const newStopUnder = (e: MapMouseEvent, target: Target): NewStop | null => {
+    if (!newStopAt || target) return null
+    const reach = map.unproject([e.point.x + MEMBER_WIDTH / 2 + FAR, e.point.y])
+    return newStopAt(latLngOf(e), metresBetween(latLngOf(e), [e.lngLat.lat, reach.lng]))
 }
 
 const FADED = 0.25
@@ -486,8 +522,10 @@ map.on("mousemove", (e) => {
     // a pick is of one element, so its name is by that element rather than by the stop's pin
     if (target?.stop) showTooltip(target.stop, picking ? placeOf(target.stop, target.part ?? "pin") : undefined)
     else hideTooltip()
-    if (picking) showPickTether(target)
-    map.getCanvas().style.cursor = target ? "pointer" : ""
+    const newStop = newStopUnder(e, target)
+    showNewStop(newStop)
+    if (picking) showPickTether(target, newStop)
+    map.getCanvas().style.cursor = target || newStop ? "pointer" : ""
 })
 
 map.on("mouseout", () => {
@@ -495,12 +533,14 @@ map.on("mouseout", () => {
     setHoveredPair(null)
     setHoveredPin(null)
     hideTooltip()
+    showNewStop(null)
 })
 
 map.on("click", (e) => {
     const target = pick(e.point)
     if (target?.stop) handlers.stopClick?.(target.stop.index, target.part ?? "pin")
     else if (target?.way) handlers.wayClick?.(target.way.id)
+    else newStopUnder(e, target)?.create()
 })
 
 map.on("contextmenu", (e) => {

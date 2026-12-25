@@ -37,14 +37,16 @@ import { buildCalcInput } from "../engine/calcInput.ts"
 import { baseWayId } from "../engine/elementId.ts"
 import { splitsWays } from "../engine/relationBuilder.ts"
 import { applyTagChanges, effectiveTagChanges, nameOrRefOf } from "../engine/tags.ts"
+import type { NewNode } from "../engine/newNodes.ts"
 import type { UnmatchedMember } from "../engine/stops.ts"
 import type { TurnRestriction } from "../engine/turnRestrictions.ts"
 import type { NewDraft } from "./drafts.ts"
 import { memberFixesOf } from "./drafts.ts"
 import type { Direction, HistoryEntry, MemberFixes, ResolvedEntry, SavedHistory } from "./history.ts"
 import { createHistory, isEmptyEntry, resolveEntry } from "./history.ts"
+import { newNodesOf } from "./newStops.ts"
 import type { Pairs, StopCollection } from "./stops.ts"
-import { applyPairs, entryExitChoices, pairsOf, pinnedPlatforms, setEntryExitChoices, setStopMembers, stopMemberKeys } from "./stops.ts"
+import { applyPairs, entryExitChoices, newNodeKey, pairsOf, pinnedPlatforms, setEntryExitChoices, setStopMembers, stopMemberKeys } from "./stops.ts"
 import type { WayPiece, Ways } from "./wayPieces.ts"
 import { carryOverMembership, findPiece, piecesForDraft, piecesFromDraft } from "./wayPieces.ts"
 
@@ -171,6 +173,11 @@ export const createSession = () => {
     // over it.
     let baseStops: StopCollection[] | null = null
     let pairs = new Map<string, string | null>()
+    // the stop positions the user added, by id, among them those no pair
+    // points at (undone, or unpaired), which redo may bring back
+    let newNodes = new Map<number, NewNode>()
+    // those that are among the stops
+    const pairedNodes = () => [...newNodes.values()].filter((node) => [...pairs.values()].includes(newNodeKey(node)))
     let startWay: WayPiece | null = null
     let stopWay: WayPiece | null = null
     // the turn restrictions on the loaded ways (see engine/turnRestrictions.ts)
@@ -224,6 +231,8 @@ export const createSession = () => {
     const apply = (entry: HistoryEntry, direction: Direction): ResolvedEntry | null => {
         if (!ways || !stops) return null
 
+        for (const node of entry.newNodes ?? []) newNodes.set(node.id, node)
+
         const changes = resolveEntry(entry, direction, {
             ways,
             stops,
@@ -233,6 +242,7 @@ export const createSession = () => {
             tagChanges: Object.fromEntries(tagChanges),
             pairs: Object.fromEntries(pairs),
             baseStops,
+            newNodes: [...newNodes.values()],
             memberFixes: Object.fromEntries(memberFixes),
             unmatchedMembers,
         })
@@ -342,6 +352,10 @@ export const createSession = () => {
         // platform alone } (see stops.ts)
         get pairs(): Pairs {
             return Object.fromEntries(pairs)
+        },
+        // the stop positions the user added (see newStops.ts)
+        get newNodes(): NewNode[] {
+            return [...newNodes.values()]
         },
         // the members of the relation that the route cannot use as they are,
         // by the last result (see engine/stops.ts)
@@ -462,8 +476,10 @@ export const createSession = () => {
             const choices = draft ? draft.entryExit : merge ? entryExitChoices(stops) : null
             if (draft) pairs = new Map(Object.entries(pairsOf(draft.pairs)))
             else if (!merge) pairs = new Map()
+            if (draft) newNodes = new Map(newNodesOf(draft.newNodes).map((node) => [node.id, node]))
+            else if (!merge) newNodes = new Map()
             baseStops = data.busStops
-            stops = applyPairs(baseStops, Object.fromEntries(pairs))
+            stops = applyPairs(baseStops, Object.fromEntries(pairs), [...newNodes.values()])
             const pinned = pinnedPlatforms(stops, Object.fromEntries(pairs))
             if (members) setStopMembers(stops, members, pinned)
             if (choices) setEntryExitChoices(stops, choices, members ?? [], pinned)
@@ -516,6 +532,7 @@ export const createSession = () => {
             stops = null
             baseStops = null
             pairs = new Map()
+            newNodes = new Map()
             startWay = null
             stopWay = null
             restrictions = []
@@ -571,7 +588,7 @@ export const createSession = () => {
         // when there is nothing to calculate from.
         calcInput() {
             if (!startWay || !stopWay || !ways || !stops) return null
-            return buildCalcInput({ relationId, ways, busStops: stops, startWay: startWay.id, stopWay: stopWay.id, tags, restrictions, turnNodes: [...turnNodes], tagChanges: currentTagChanges(), memberFixes: Object.fromEntries(memberFixes) })
+            return buildCalcInput({ relationId, ways, busStops: stops, startWay: startWay.id, stopWay: stopWay.id, tags, restrictions, turnNodes: [...turnNodes], tagChanges: currentTagChanges(), memberFixes: Object.fromEntries(memberFixes), newNodes: pairedNodes() })
         },
 
         // The result of a calculation asked for at the given revision: the
@@ -634,6 +651,8 @@ export const createSession = () => {
                     ...(Object.keys(changes).length > 0 ? { tagChanges: changes } : {}),
                     // likewise the pairs
                     ...(pairs.size > 0 ? { pairs: Object.fromEntries(pairs) } : {}),
+                    // all of them: an undo can pair one again
+                    ...(newNodes.size > 0 ? { newNodes: [...newNodes.values()] } : {}),
                     // and the fixes of the relation's members
                     ...(memberFixes.size > 0 ? { memberFixes: Object.fromEntries(memberFixes) } : {}),
                     startWay: startWay?.id ?? null,

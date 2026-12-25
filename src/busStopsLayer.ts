@@ -3,7 +3,8 @@
 import RBush from "rbush"
 import { clearBusStopsPopup, entryExitText, markEntryExit, showContextMenu, stopMenu } from "./stopPopup.ts"
 import type { StopAction, StopMenu } from "./stopPopup.ts"
-import { entryExitEntry, pairEntry, replaceMemberEntry, stopEntry } from "./core/history.ts"
+import { entryExitEntry, newStopEntry, pairEntry, replaceMemberEntry, stopEntry } from "./core/history.ts"
+import { newStopNode, offersNewStop, placementAt } from "./core/newStops.ts"
 import { collectionKey, entryExitInEffect, isStopMember, stopElement, stopKeys, stopKindOf } from "./core/stops.ts"
 import { routeRefsHtml, stopLabel } from "./core/text.ts"
 import { memberSegmentBoxes, pairDrawing, visibleStops } from "./core/visibility.ts"
@@ -12,7 +13,7 @@ import { PLATFORM, typedId } from "./engine/stops.ts"
 import type { UnmatchedMember } from "./engine/stops.ts"
 import { map, showOnMap } from "./map.ts"
 import { setMapHandlers, setPicking, showStops } from "./mapView.ts"
-import type { PickKind, StopPart } from "./mapView.ts"
+import type { NewStopAt, PickKind, StopPart } from "./mapView.ts"
 import { session } from "./session.ts"
 import { byId } from "./elements.ts"
 import type { Box, ShownStop } from "./core/visibility.ts"
@@ -186,6 +187,9 @@ session.on("route", () => {
 // or by its own circle when it stands alone; a platform by its pin, line or
 // area. The pair replaces whatever either was paired with, and is on the route
 // when either of the two was (see pairEntry in history.ts).
+//
+// A platform with no stop position near it can also be given a new one, by a
+// click on the road of the route beside it (see core/newStops.ts).
 
 // A member of the relation that the route cannot use as it is (see
 // engine/stops.ts) is replaced the same way: its warning's Replace button
@@ -229,17 +233,38 @@ export const currentPick = (): Picking | null => {
     return pending.mode === "pair" ? { wanted, element: pending.key } : { wanted, member: pending.member.key }
 }
 
+// The platform that waits for a stop position, when it can be given a new one.
+const platformForNewStop = (waiting: Pending): StopElement | null => {
+    if (waiting.mode !== "pair" || waiting.kind !== "platform" || !session.stops || !session.ways) return null
+    const platform = session.stops.flatMap((c) => c.platform ?? []).find((element) => elementKey(element) === waiting.key)
+    return platform && offersNewStop(platform, session.stops, session.ways, session.tags) ? platform : null
+}
+
+const newStopFor =
+    (platform: StopElement): NewStopAt =>
+    (pointer, within) => {
+        const placement = session.ways && platform.latLng && placementAt(pointer, platform.latLng, session.ways, within)
+        if (!placement) return null
+        const create = () => {
+            setPending(null)
+            const node = newStopNode(placement, platform, session.newNodes, stopKindOf(session.tags))
+            session.commit(newStopEntry(`Add a stop position for ${elementName(platform)}`, elementKey(platform), node, session))
+        }
+        return { latLng: placement.latLng, create }
+    }
+
 function setPending(next: Pending | null): void {
     if (!next && !pending) return
     pending = next
     pickBanner.classList.toggle("d-none", !next)
     map.getCanvas().classList.toggle("pairing", Boolean(next))
+    const platform = next && platformForNewStop(next)
     if (next) {
         // set as text, so a name from OSM is never parsed as HTML
-        byId("pick-banner-what", HTMLElement).textContent = `Pick a ${KIND_NAMES[wantedKind(next)]} on the map`
+        byId("pick-banner-what", HTMLElement).textContent = platform ? "Pick a stop position, or click the road to add one" : `Pick a ${KIND_NAMES[wantedKind(next)]} on the map`
         byId("pick-banner-for", HTMLElement).textContent = purposeOf(next)
     }
-    setPicking(next ? wantedKind(next) : null)
+    setPicking(next ? wantedKind(next) : null, platform ? newStopFor(platform) : null)
     draw()
     for (const listener of pickListeners) listener(currentPick())
 }
@@ -259,7 +284,7 @@ export const startReplacingMember = (member: UnmatchedMember): void => {
 
 // The key of an element, as stopKeys gives it.
 const elementKey = (element: StopElement): string => `${element.type},${element.id}`
-const elementName = (element: StopElement): string => element.name || typedId(element)
+const elementName = (element: StopElement): string => element.name || (element.id < 0 ? "new stop position" : typedId(element))
 
 const pair = (platform: StopElement, stop: StopElement | null): void => {
     const label = stop ? `Pair ${elementName(platform)} with ${elementName(stop)}` : `Unpair ${elementName(platform)}`
@@ -280,7 +305,7 @@ const pairingActions = (collection: StopCollection): StopAction[] => {
         const actions: StopAction[] = [
             {
                 icon: "link",
-                label: "Pair with stop",
+                label: "Pair with stop position",
                 ...(stop ? { done: "Paired" } : {}),
                 run: () => startPairing(collection),
             },

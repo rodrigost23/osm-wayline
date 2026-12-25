@@ -125,6 +125,13 @@ const RowPick = ({ wanted }: { wanted: Picking["wanted"] }) => (
 // lacks is shown dimmed, so that the columns line up. onPick: starts a pairing
 // for the missing element. waiting: that pairing is under way.
 const Badge = ({ element, letter, kind, title, missing, onPick, waiting }: { element: StopElement | null | undefined; letter: string; kind: string; title: string; missing: string; onPick?: () => void; waiting?: boolean }) => {
+    // a stop position the user added is not on OpenStreetMap yet (its id is negative)
+    if (element && Number(element.id) < 0)
+        return (
+            <span class={`stop-badge stop-info-${kind}`} title="New stop position, added when you upload">
+                {letter}
+            </span>
+        )
     if (element)
         return (
             <a class={`stop-badge stop-info-${kind}`} title={title} href={`https://www.openstreetmap.org/${encodeURIComponent(element.type)}/${encodeURIComponent(element.id)}`} target="_blank" rel="noopener">

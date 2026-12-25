@@ -10,6 +10,8 @@ import type { Cut } from "./cutWays.ts"
 import { haversineDistance, latLngKey } from "./geo.ts"
 import type { LatLng } from "./geo.ts"
 import { fetchMemberPlaces } from "./memberStops.ts"
+import { insertNewNodes, travelDirection } from "./newNodes.ts"
+import type { NewNode } from "./newNodes.ts"
 import type { OpenStreetMap } from "./openstreetmap.ts"
 import type { OsmMember } from "./osm.ts"
 import { KIND_ALL_PIECES, relationKind, relationLabel, relationTags, updateMembers } from "./parentRelations.ts"
@@ -31,13 +33,18 @@ export type RelationMember = { id: string | number; type: string; role: string }
 export type RouteStop = Collection & { entryExit?: string | undefined }
 
 // A route as finalizeRoute gives it, and what the engine adds to it: the
-// member list, the other editor pieces of its ways and the user's tag changes.
+// member list, the other editor pieces of its ways, the user's tag changes
+// and the stop positions the user added.
 export type BuiltRoute = Omit<Route, "busStops"> & {
     busStops: RouteStop[]
     members?: RelationMember[]
     extraWaysToUpdate?: { id: string | number; nodes: number[] }[] | null
     tagChanges?: TagChanges
+    newNodes?: NewNode[]
 }
+
+// A node the change creates, with the way it goes into and the tags it gets.
+export type CreatedNode = { id: string; wayId: string; wayName: string; tags: Record<string, string> }
 
 // Elements as XML gives them (see xml.ts): attributes under "@" keys.
 type XmlNd = { "@ref": number | string }
@@ -560,6 +567,8 @@ export type ChangeSummary = {
     splits: SplitWay[]
     // other relations that hold a way that is cut, and are changed to hold its pieces
     relations: UpdatedRelation[]
+    // the stop positions created, each in its way
+    newNodes: CreatedNode[]
 }
 
 // A way that is cut. The first piece keeps the way's id, the others are new ways (negative ids).
@@ -635,11 +644,12 @@ export const memberKind = (tags: Record<string, string>): string => {
 
 // The changes with the name and the kind of each member, as OpenStreetMap has it now: a member taken
 // off the route may not be loaded, so its tags are read from the API.
-const nameMembers = async (osm: OpenStreetMap, members: ChangeSummary["members"]): Promise<ChangeSummary["members"]> => {
-    // a way made by the cut is not on OpenStreetMap yet
+const nameMembers = async (osm: OpenStreetMap, members: ChangeSummary["members"], created: CreatedNode[]): Promise<ChangeSummary["members"]> => {
+    // a way made by the cut, or a node the user added, is not on OpenStreetMap yet
     const keys = members.changes.filter((change) => !change.ref.startsWith("-")).map(memberKey)
-    if (keys.length === 0) return members
-    const places = await fetchMemberPlaces(osm, [...new Set(keys)])
+    if (keys.length === 0 && created.length === 0) return members
+    const places = new Map<string, { tags: Record<string, string> }>(keys.length > 0 ? await fetchMemberPlaces(osm, [...new Set(keys)]) : [])
+    for (const node of created) places.set(`node/${node.id}`, node)
     const changes = members.changes.map((change): MemberChange => {
         const place = places.get(memberKey(change))
         if (!place) return change
@@ -781,16 +791,51 @@ export const buildOsmChangeWithSummary = async (
         osmChange: {
             "@version": string
             "@generator": string
-            create: { way: XmlWay[] }
+            create: { node: Record<string, unknown>[]; way: XmlWay[] }
             modify: { way: XmlWay[]; relation: Record<string, unknown>[] }
         }
     } = {
         osmChange: {
             "@version": "0.6",
             "@generator": CREATED_BY,
-            create: { way: [] },
+            // the nodes first: the ways below refer to them
+            create: { node: [], way: [] },
             modify: { way: [], relation: [] },
         },
+    }
+
+    // The stop positions the user added that are members of the relation.
+    const memberNodes = new Set(route.members.filter((member) => member.type === "node").map((member) => Number(member.id)))
+    const newNodes = (route.newNodes ?? []).filter((node) => memberNodes.has(node.id))
+    const created: CreatedNode[] = []
+    // Puts the new nodes of a way into its node list as it is on OpenStreetMap
+    // now. place: a node list of the way or of a piece of it.
+    const placeNodes = (wayData: XmlWay, nodeLists: number[][]): number[][] => {
+        const wayId = Number(wayData["@id"])
+        const own = newNodes.filter((node) => node.wayId === wayId)
+        const placed = new Set<NewNode>()
+        const result = nodeLists.map((refs) => {
+            const inserted = insertNewNodes(refs, own)
+            for (const node of inserted.placed) placed.add(node)
+            return inserted.refs
+        })
+        if (placed.size !== own.length)
+            throw new ApiError(409, `Conflict: Way ${wayId} was modified on OpenStreetMap after it was downloaded.`, ERROR_WAY_CONFLICT, { type: "way", id: wayId })
+
+        for (const node of own) {
+            const direction = travelDirection(node, route.ways)
+            const tags = { ...node.tags, ...(direction ? { direction } : {}) }
+            created.push({ id: String(node.id), wayId: String(wayId), wayName: relationTags(wayData as unknown as XmlRelation)["name"] ?? "", tags })
+            change.osmChange.create.node.push({
+                "@id": node.id,
+                ...(forUpload ? { "@changeset": CHANGESET_ID_PLACEHOLDER } : {}),
+                // the precision OpenStreetMap stores
+                "@lat": node.latLng[0].toFixed(7),
+                "@lon": node.latLng[1].toFixed(7),
+                tag: Object.entries(tags).map(([k, v]) => ({ "@k": k, "@v": v })),
+            })
+        }
+        return result
     }
 
     const splits: SplitWay[] = []
@@ -836,9 +881,10 @@ export const buildOsmChangeWithSummary = async (
                     })),
             })
 
-            for (const [extraNum, pieceId] of numbered) {
-                const piece = pieceOfWay(pieceId)
-                const newData = { ...wayData, nd: piece.nodes.map((nodeId) => ({ "@ref": nodeId })) }
+            const entries = [...numbered]
+            const nodeLists = placeNodes(wayData, entries.map(([, pieceId]) => pieceOfWay(pieceId).nodes))
+            for (const [i, [extraNum, pieceId]] of entries.entries()) {
+                const newData = { ...wayData, nd: nodeLists[i]!.map((nodeId) => ({ "@ref": nodeId })) }
 
                 if (extraNum === 1) {
                     // the first piece keeps the way's id
@@ -875,6 +921,15 @@ export const buildOsmChangeWithSummary = async (
         }
     }
 
+    // the other ways that get a new node
+    const unsplit = [...new Set(newNodes.map((node) => node.wayId))].filter((wayId) => !splitWays.has(wayId)).sort((a, b) => a - b)
+    if (unsplit.length > 0)
+        for (const wayData of await osm.getWaysXml(unsplit)) {
+            stripMetadata(wayData, forUpload)
+            const [refs] = placeNodes(wayData, [[wayData.nd ?? []].flat().map((nd: XmlNd) => Number(nd["@ref"]))])
+            change.osmChange.modify.way.push({ ...wayData, nd: refs!.map((nodeId) => ({ "@ref": nodeId })) })
+        }
+
     const relationData = await relationPromise
     const currentVersion = Number(relationData["@version"])
     if (baseVersion != null && currentVersion !== Number(baseVersion))
@@ -904,9 +959,10 @@ export const buildOsmChangeWithSummary = async (
         tags: [...new Set([...Object.keys(tagsBefore), ...Object.keys(tags)])]
             .filter((key) => tagsBefore[key] !== tags[key])
             .map((key) => ({ key, before: tagsBefore[key] ?? null, after: tags[key] ?? null })),
-        members: await nameMembers(osm, summarizeMembers(membersBefore, relationData.member)),
+        members: await nameMembers(osm, summarizeMembers(membersBefore, relationData.member), created),
         splits,
         relations,
+        newNodes: created,
     }
     return { xml: buildXml(change, { pretty: !forUpload }), summary }
 }

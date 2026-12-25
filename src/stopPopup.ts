@@ -85,21 +85,24 @@ export function stopMenu(
           ).join("") + menuDivider
         : ""
 
+    // a stop position the user added is not on OpenStreetMap yet (its id is negative)
+    const isNew = Number(stop.id) < 0
+
     // the position on the route, when it is on one, and the name, as the design's "05 · Denfert-Rochereau"
-    const heading = [position ? String(position).padStart(2, "0") : "", stop.name || typedId(stop)].filter(Boolean).join(" · ")
+    const heading = [position ? String(position).padStart(2, "0") : "", stop.name || (isNew ? "New stop position" : typedId(stop))].filter(Boolean).join(" · ")
 
     return {
-        html: menuHtml("Stop actions", `${choices}${actionRows}${menuItem({ id: "bs-open-osm", icon: "open_in_new", label: "Inspect in OpenStreetMap" })}`),
+        html: menuHtml("Stop actions", `${choices}${actionRows}${isNew ? "" : menuItem({ id: "bs-open-osm", icon: "open_in_new", label: "Inspect in OpenStreetMap" })}`),
         heading,
         wire: (root, close) => {
             setMenuHeading(root, heading)
 
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const openOsmButton = root.querySelector<HTMLButtonElement>("#bs-open-osm")!
-            openOsmButton.onclick = () => {
-                openInOpenStreetMap(typedId(stop))
-                close()
-            }
+            const openOsmButton = root.querySelector<HTMLButtonElement>("#bs-open-osm")
+            if (openOsmButton)
+                openOsmButton.onclick = () => {
+                    openInOpenStreetMap(typedId(stop))
+                    close()
+                }
 
             for (const button of root.querySelectorAll<HTMLButtonElement>("button[data-action]")) {
                 button.onclick = () => {

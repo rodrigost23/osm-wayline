@@ -3806,3 +3806,44 @@ button.stop-badge-missing:hover {
 .maplibregl-canvas.pairing {
   cursor: crosshair;
 }
+
+/* the stop position a click on the road would add (see mapView.ts): the marker is the dot, its
+   name stands over it, and the pointer goes through both to the map */
+.new-stop-preview {
+  pointer-events: none;
+}
+
+.new-stop-preview-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 3px solid var(--route-colour);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--route-colour);
+  font-size: 14px;
+  opacity: 0.75;
+}
+
+.new-stop-preview-label {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  margin-bottom: 8px;
+  translate: -50% 0;
+  padding: 2px 8px;
+  border-radius: var(--bs-border-radius-sm);
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.review-new-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}

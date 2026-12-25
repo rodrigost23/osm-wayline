@@ -37,6 +37,8 @@ import { beforeLastPoint, degrees, haversineDistance, lastPoint, latLngKey, reve
 import type { LatLng, Line } from "./geo.ts"
 import { bestOf, typedId } from "./stops.ts"
 import type { Collection } from "./stops.ts"
+import { travelDirection } from "./newNodes.ts"
+import type { NewNode } from "./newNodes.ts"
 import { sortStopsOnPath } from "./stopsOnPath.ts"
 import type { PathWay, StopOnPath } from "./stopsOnPath.ts"
 import type { Tags } from "./tags.ts"
@@ -684,7 +686,9 @@ const search = (
 // The route of a path that searchRoute found.
 // ways: Map of id -> way, the members only.
 // -> { ways: [{ way, reversed_latLngs }], latLngs, busStops, tags }
-export const finalizeRoute = (found: Pick<FoundRoute, "path" | "visitedStops">, ways: Map<string, RouteWay>, collections: Collection[], tags: Tags): Route => {
+// newNodes: the stop positions that the change will create; the ways do not
+// list them yet, and one is passed over when the path drives its segment.
+export const finalizeRoute = (found: Pick<FoundRoute, "path" | "visitedStops">, ways: Map<string, RouteWay>, collections: Collection[], tags: Tags, newNodes: NewNode[] = []): Route => {
     const routeWays = found.path.map(([wayId, forward]) => {
         const way = ways.get(wayId)
         if (!way) throw new Error(`Way ${wayId} of the path is not a member`)
@@ -697,6 +701,7 @@ export const finalizeRoute = (found: Pick<FoundRoute, "path" | "visitedStops">, 
         latLngs.push(...(i === 0 ? wayLatLngs : wayLatLngs.slice(1)))
     }
     const onRoute = new Set(latLngs.map(latLngKey))
+    const created = new Set(newNodes.filter((node) => travelDirection(node, routeWays) !== null).map((node) => node.id))
 
     const collectionById = new Map(collections.map((c) => [typedId(bestOf(c)), c]))
     const routeStops: Collection[] = []
@@ -708,7 +713,7 @@ export const finalizeRoute = (found: Pick<FoundRoute, "path" | "visitedStops">, 
         let collection = reached
         // a stop position that the route does not pass over is left out, and
         // with it a collection that has no platform
-        if (collection.stop && !onRoute.has(latLngKey(collection.stop.latLng))) {
+        if (collection.stop && !onRoute.has(latLngKey(collection.stop.latLng)) && !created.has(Number(collection.stop.id))) {
             if (!collection.platform) continue
             collection = { ...collection, stop: null }
         }
