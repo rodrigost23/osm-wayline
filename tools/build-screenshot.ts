@@ -22,7 +22,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
 const OUT = resolve(process.argv[2] ?? join(ROOT, "docs/editor.webp"))
 
 const RELATION = 19653067 // bus 5 in Le Mans
-const VIEW = { center: [48.0005, 0.217], zoom: 16 } // where the route goes round the panel
+const VIEW = { center: [48.00085, 0.2211], zoom: 16 } // where the route goes round the panel
 // The size of the window. README.md gives the same size; the picture has twice
 // the pixels.
 const WIDTH = 1147
@@ -36,10 +36,10 @@ const DEBUG_PORT = 9334
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const work = mkdtempSync(join(tmpdir(), "humpty-screenshot-"))
 const browserPath = findBrowser()
-const server = spawn(process.execPath, [join(ROOT, "node_modules/vite/bin/vite.js"), "--port", String(SERVER_PORT), "--strictPort"], { cwd: ROOT, stdio: "ignore" })
+const server = spawn(process.execPath, [join(ROOT, "node_modules/vite/bin/vite.js"), "--port", String(SERVER_PORT), "--strictPort", "--bypass-lock"],{ cwd: ROOT, stdio: "ignore" })
 const browser = spawn(
     browserPath,
-    ["--headless=new", `--remote-debugging-port=${DEBUG_PORT}`, `--user-data-dir=${work}`, "--no-first-run", "about:blank"],
+    ["--headless=new", `--remote-debugging-port=${DEBUG_PORT}`, `--user-data-dir=${work}`, "--no-first-run", "--enable-gpu", "--ignore-gpu-blocklist","about:blank"],
     { stdio: "ignore" },
 )
 
@@ -97,6 +97,13 @@ const take = async () => {
 
     await send("Page.enable")
     await send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: SCALE, mobile: false })
+    // the default map, picked: otherwise a new visitor gets the aerial imagery of the place
+    await send("Page.addScriptToEvaluateOnNewDocument", { source: `localStorage.setItem("baseLayer", "VersaTiles Colorful")` })
+    // the server may still be starting, and a page it refuses does not try again
+    for (let attempt = 0; !(await fetch(`http://127.0.0.1:${SERVER_PORT}/`).then((r) => r.ok, () => false)); attempt++) {
+        if (attempt === 150) throw new Error("the development server did not start")
+        await sleep(200)
+    }
     await send("Page.navigate", { url: `http://127.0.0.1:${SERVER_PORT}/?relation=${RELATION}&load=1` })
     await waitFor("loading the relation", `document.getElementById("view-edit")?.classList.contains("d-none") === false`)
     await waitFor(

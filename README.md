@@ -9,7 +9,7 @@ and the stops. We work out the path, the order and the roles.
 
 ## How to use it
 
-<img width="1147" alt="A bus route open in the editor: its tags and warnings in a panel, its roads and stops on the map" src="docs/editor.webp" />
+<img width="1147" alt="A bus route open in the editor: its stops and an error in a panel, its roads and stops on the map" src="docs/editor.webp" />
 
 Enter the ID of a route relation and press **Load**. Don't know the ID? Zoom in on the map, press **Find in view** and pick one from the list.
 
@@ -35,7 +35,18 @@ bugs here, not to the original. Here is a non-exhaustive list of features and ar
 
 ## Credits
 
-Map by [MapLibre GL JS](https://maplibre.org/). Pins and icons from
+This editor stands on other people's work:
+
+* [OSM Relatify](https://github.com/Zaczero/osm-relatify) by Kamil Monicz, the original editor
+  and its route analysis.
+* [HumPTy-osm](https://github.com/watmildon/humPTy-osm) by Matt Whilden
+  ([watmildon](https://github.com/watmildon)), which brought it into the browser.
+* [Ryan Bush's fork of OSM Relatify](https://github.com/ryan-bush/osm-relatify), for where a new
+  stop position goes on a road, and its tags.
+* Everyone else who has contributed to either.
+
+Aerial imagery is listed by the [Editor Layer Index](https://github.com/osmlab/editor-layer-index),
+and each layer's own credit is shown on the map. Map by [MapLibre GL JS](https://maplibre.org/). Pins and icons from
 [Material Symbols](https://fonts.google.com/icons), the egg in the logo from
 [Pinhead](https://pinhead.ink/). Map data ©
 [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
