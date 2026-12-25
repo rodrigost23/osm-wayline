@@ -128,7 +128,7 @@ const Badge = ({ element, letter, kind, title, missing, onPick, waiting }: { ele
     // a stop position the user added is not on OpenStreetMap yet (its id is negative)
     if (element && Number(element.id) < 0)
         return (
-            <span class={`stop-badge stop-info-${kind}`} title="New stop position, added when you upload">
+            <span class={`stop-badge stop-info-${kind} stop-badge-new`} title="New stop position, added when you upload">
                 {letter}
             </span>
         )

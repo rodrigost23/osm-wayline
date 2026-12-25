@@ -3,7 +3,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { newStopEntry, pairEntry } from "../src/core/history.ts"
+import { newStopEntry, pairEntry, stopEntry } from "../src/core/history.ts"
 import { NEW_STOP_REACH, nearestOnRoute, newStopNode, offersNewStop, placementAt } from "../src/core/newStops.ts"
 import { createSession } from "../src/core/session.ts"
 import type { Session } from "../src/core/session.ts"
@@ -50,20 +50,57 @@ test("a new stop position goes on the nearest segment of the route", () => {
 
 test("the pointer snaps to the point beside the platform", () => {
     const ways = opened().ways!
-    const at = (lat: number) => placementAt([lat, -122.4], BESIDE, ways, 3)?.latLng[0]
+    const at = (lat: number) => placementAt([lat, -122.4], platform.platform!, ways, 3)?.latLng[0]
     assert.ok(Math.abs(at(47.60252)! - 47.6025) < 1e-9, "2 m from it")
     assert.ok(Math.abs(at(47.6026)! - 47.6026) < 1e-9, "11 m from it")
     assert.equal(at(47.603), undefined, "out of the platform's reach")
 })
 
-test("one is offered only where no stop position is near, on a bus or trolleybus route", () => {
+test("a platform mapped as a way counts from its closest point", () => {
+    const ways = opened().ways!
+    const snapped = (outline: LatLng[], middle: LatLng) => placementAt([47.6025, -122.4], { type: "way", id: 9, latLng: middle, outline }, ways, 200)!.latLng[0]
+    // beside the road all along: beside its middle
+    assert.ok(Math.abs(snapped([[47.6021, -122.39987], [47.6029, -122.39987]], BESIDE) - 47.6025) < 1e-6)
+    // at an angle: at the end that is closest
+    assert.ok(Math.abs(snapped([[47.6024, -122.39995], [47.6027, -122.3998]], [47.60255, -122.39988]) - 47.6024) < 1e-6)
+    // its middle out of reach, one end not
+    const long = { type: "way", id: 9, member: true, latLng: [47.6025, -122.3993] as LatLng, outline: [[47.6025, -122.39987], [47.6025, -122.3987]] as LatLng[] }
+    assert.ok(offersNewStop(long, ways, { route: "bus" }))
+})
+
+test("one is offered on a bus or trolleybus route", () => {
     const { ways } = opened()
-    const offered = (stops: StopCollection[], route: string) => offersNewStop(platform.platform!, stops, ways!, { route })
-    assert.ok(offered([platform], "bus"))
-    assert.ok(offered([platform], "trolleybus"))
-    assert.ok(!offered([platform], "tram"))
-    assert.ok(!offered([platform, { platform: null, stop: { type: "node", id: 201, latLng: BESIDE } }], "bus"))
-    assert.ok(!offersNewStop({ ...platform.platform!, member: false }, [platform], ways!, { route: "bus" }))
+    const offered = (route: string) => offersNewStop(platform.platform!, ways!, { route })
+    assert.ok(offered("bus"))
+    assert.ok(offered("trolleybus"))
+    assert.ok(!offered("tram"))
+    assert.ok(offersNewStop({ ...platform.platform!, member: false }, ways!, { route: "bus" }))
+})
+
+test("adding one for a platform off the route puts both on it", () => {
+    const session = opened(data([{ platform: { ...platform.platform!, member: false }, stop: null }]))
+    const members = () => [session.stops![0]!.platform!.member, session.stops![0]!.stop?.member]
+    add(session)
+    assert.deepEqual(members(), [true, true])
+    session.undo()
+    assert.deepEqual(members(), [false, undefined])
+})
+
+test("taking the stop off the route takes the added stop position away", () => {
+    const session = opened()
+    add(session)
+    const [collection] = session.stops!
+    session.commit(stopEntry("Remove", collection!, false, session))
+    assert.deepEqual(pairsShown(session), [[101, null]])
+    assert.equal(session.stops![0]!.platform!.member, false)
+    assert.equal(session.calcInput()!["newNodes"], undefined)
+
+    session.undo()
+    assert.deepEqual(pairsShown(session), [[101, -1]])
+    assert.deepEqual([session.stops![0]!.platform!.member, session.stops![0]!.stop!.member], [true, true])
+    session.redo()
+    assert.deepEqual(pairsShown(session), [[101, null]])
+    assert.equal(session.stops![0]!.platform!.member, false)
 })
 
 test("adding one pairs it with the platform, and undo, redo and unpair follow", () => {

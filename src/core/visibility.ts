@@ -128,6 +128,8 @@ export type PairDrawing = {
     line: [LatLng, LatLng] | null
     // where the stop position of a pair is drawn, when the pin is not on it
     stopAt: LatLng | null
+    // the stop position of the pair is one the user added
+    added?: true
 }
 
 const sameLatLng = (a: LatLng, b: LatLng): boolean => a[0] === b[0] && a[1] === b[1]
@@ -145,5 +147,5 @@ export const pairDrawing = (collection: StopCollection, placedAt: LatLng): PairD
 
     const to = at(stop)
     const from = platformEnd(outline, at(platform), to)
-    return { platform: true, ...drawn, line: sameLatLng(from, to) ? null : [from, to], stopAt: sameLatLng(placedAt, to) ? null : to }
+    return { platform: true, ...drawn, line: sameLatLng(from, to) ? null : [from, to], stopAt: sameLatLng(placedAt, to) ? null : to, ...(Number(stop.id) < 0 && { added: true }) }
 }

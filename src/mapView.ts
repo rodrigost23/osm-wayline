@@ -41,6 +41,7 @@ export type MapStop = {
     line?: [LatLng, LatLng] | null | undefined
     // where the stop position of a pair is drawn, when the pin is not on it
     stopAt?: LatLng | null | undefined
+    added?: boolean | undefined
     // which of its elements a pick on the map started from (see setPicking)
     source?: PickKind | undefined
 }
@@ -182,7 +183,7 @@ export const showStops = (stops: MapStop[], kind: StopKind): void => {
     )
     data.pairStops = collection(
         stops.flatMap((stop, position): Feature[] =>
-            stop.stopAt ? [{ type: "Feature", properties: { position, member: stop.member, faded: isFaded(stop, "stop") }, geometry: { type: "Point", coordinates: toLngLat(stop.stopAt) } }] : [],
+            stop.stopAt ? [{ type: "Feature", properties: { position, member: stop.member, faded: isFaded(stop, "stop"), added: Boolean(stop.added) }, geometry: { type: "Point", coordinates: toLngLat(stop.stopAt) } }] : [],
         ),
     )
     // a dashed ring round what a pick started from; one mapped as a way or an area has its ring in pickRings
@@ -692,6 +693,30 @@ const ringImage = (color: string, density: number, size: number = 28): [ImageDat
     return [context.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: scale }]
 }
 
+// A stop position the user added: its circle with a plus in it, as the preview shows it.
+const newStopImage = (color: string, density: number, size: number = 22): [ImageData, { pixelRatio: number }] => {
+    const [canvas, scale] = imageCanvas(size, density)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+    const context = canvas.getContext("2d")!
+    context.scale(scale, scale)
+    const middle = size / 2
+    context.fillStyle = "#fff"
+    context.strokeStyle = color
+    context.lineWidth = 3
+    context.beginPath()
+    context.arc(middle, middle, middle - 1.5, 0, 2 * Math.PI)
+    context.fill()
+    context.stroke()
+    context.lineWidth = 2
+    context.beginPath()
+    context.moveTo(middle - 4, middle)
+    context.lineTo(middle + 4, middle)
+    context.moveTo(middle, middle - 4)
+    context.lineTo(middle, middle + 4)
+    context.stroke()
+    return [context.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: scale }]
+}
+
 // An SVG file, ready to be drawn.
 const fetchSvgText = async (url: string): Promise<string> => {
     const response = await fetch(url)
@@ -794,6 +819,7 @@ const drawImages = () => {
     const images: MapImage[] = [
         ...arrows().map(([name, color]): MapImage => [name, ...arrowImage(color, density)]),
         ["pick-source", ...ringImage(routeColour(), density)],
+        ["new-stop", ...newStopImage(routeColour(), density)],
         ...loadedPins.map(([name, image, size, dark]): MapImage => [name, ...svgImage((isDarkBackground() && dark) || image, size, density)]),
     ]
     for (const [name, data, options] of images) {
@@ -1067,6 +1093,15 @@ const addOverlay = () => {
             filter: onSide,
             ...zoom,
             paint: { "circle-radius": side === "on" ? 6.5 : 5, "circle-stroke-width": side === "on" ? 3 : 2, "circle-color": "#fff", "circle-stroke-color": pairColor() },
+        })
+        // over the circle of a stop position the user added
+        addOverlayLayer({
+            id: `pair-stops-new-${side}`,
+            type: "symbol",
+            source: "pairStops",
+            filter: ["all", onSide, ["get", "added"]],
+            ...zoom,
+            layout: { ...icon, "icon-image": "new-stop" },
         })
         addOverlayLayer({
             id: `stop-positions-halo-${side}`,

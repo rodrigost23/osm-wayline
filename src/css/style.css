@@ -3785,6 +3785,11 @@ body.uploading {
   grid-column: 2 / -1;
 }
 
+/* a stop position the user added */
+.stop-badge-new {
+  border: 1.5px dashed currentColor;
+}
+
 .stop-badge-picking {
   background: color-mix(in srgb, var(--wl-primary) 15%, transparent);
   color: var(--wl-primary);

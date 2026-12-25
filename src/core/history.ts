@@ -142,11 +142,16 @@ export const waysEntry = (label: string, pieces: WayPiece[], member: boolean): H
 })
 
 // The user only changes a stop that has an element, so it has a key.
-export const stopEntry = (label: string, collection: StopCollection, member: boolean): HistoryEntry => ({
-    label,
+export const stopEntry = (label: string, collection: StopCollection, member: boolean, state?: Parameters<typeof pairEntry>[3]): HistoryEntry => {
     // TODO(ts-migration): cast to string, not checked
-    stops: isMember(collection) === member ? [] : [{ key: collectionKey(collection) as string, before: !member, after: member }],
-})
+    const entry: HistoryEntry = { label, stops: isMember(collection) === member ? [] : [{ key: collectionKey(collection) as string, before: !member, after: member }] }
+    const { platform, stop } = collection
+    // a stop position that was added for the stop goes with it
+    if (member || !state?.stops || !platform || !stop || Number(stop.id) >= 0) return entry
+    const off = { platform: { ...platform, member: false }, stop: { ...stop, member: false } }
+    const unpair = pairEntry(label, platformKeyOf(collection)!, null, { ...state, stops: state.stops.map((other) => (other === collection ? { ...other, ...off } : other)) })
+    return { ...unpair, stops: [...(entry.stops ?? []), ...(unpair.stops ?? [])] }
+}
 
 // The stop gets the given entry and exit choice (see stops.ts).
 export const entryExitEntry = (label: string, collection: StopCollection, choice: EntryExitChoice | null): HistoryEntry => {
@@ -256,8 +261,10 @@ export const pairEntry = (
         // new pair the stop position's
         const joined = platform === platformKey ? [...own, ...ofStop] : own
         const onRoute = own.some(isMember) ? own : joined.filter(isMember)
+        // a stop position is added to be on the route, and its platform with it
+        const added = platform === platformKey && newNodes.some((node) => newNodeKey(node) === stopKey)
         const choice = same?.entryExit ?? [...own, ...onRoute].find((c) => isEntryExitChoice(c.entryExit))?.entryExit ?? null
-        return { member: joined.some(isMember), choice }
+        return { member: added || joined.some(isMember), choice }
     }
 
     // TODO(ts-migration): cast to string, not checked

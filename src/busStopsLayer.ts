@@ -237,13 +237,13 @@ export const currentPick = (): Picking | null => {
 const platformForNewStop = (waiting: Pending): StopElement | null => {
     if (waiting.mode !== "pair" || waiting.kind !== "platform" || !session.stops || !session.ways) return null
     const platform = session.stops.flatMap((c) => c.platform ?? []).find((element) => elementKey(element) === waiting.key)
-    return platform && offersNewStop(platform, session.stops, session.ways, session.tags) ? platform : null
+    return platform && offersNewStop(platform, session.ways, session.tags) ? platform : null
 }
 
 const newStopFor =
     (platform: StopElement): NewStopAt =>
     (pointer, within) => {
-        const placement = session.ways && platform.latLng && placementAt(pointer, platform.latLng, session.ways, within)
+        const placement = session.ways && placementAt(pointer, platform, session.ways, within)
         if (!placement) return null
         const create = () => {
             setPending(null)
@@ -389,7 +389,7 @@ setMapHandlers({
         if (!stop || !clicked) return
 
         const member = !stop.member
-        session.commit(stopEntry(`${member ? "Add" : "Remove"} ${stopLabel(clicked)}`, clicked, member))
+        session.commit(stopEntry(`${member ? "Add" : "Remove"} ${stopLabel(clicked)}`, clicked, member, session))
     },
     stopContextMenu: (index: number, latLng: LatLng) => openStopMenu(index, latLng),
 })
