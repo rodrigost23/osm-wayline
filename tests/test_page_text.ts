@@ -13,6 +13,7 @@ import {
     hiddenMembers,
     routeRefsHtml,
     stopLabel,
+    stopTitle,
     styleStopName,
     unsupportedWaysHtml,
 } from "../src/core/text.ts"
@@ -106,6 +107,26 @@ test("the route's ways that cannot be loaded are listed as links, with what they
     )
     assert.equal(unsupportedWaysHtml([]), "")
     assert.equal(unsupportedWaysHtml(undefined), "")
+})
+
+const tagged = (platform: Record<string, string> | null, stop: Record<string, string> | null) => ({
+    platform: platform && { public_transport: "platform", tags: platform },
+    stop: stop && { public_transport: "stop_position", tags: stop },
+})
+
+test("a stop's title: the name apart from the ref, which is the local_ref before the ref", () => {
+    assert.deepEqual(stopTitle(tagged({ name: "Nation", local_ref: "B", ref: "14207" }, null)), { name: "Nation", unnamed: "Unnamed platform", ref: "B", differences: [] })
+    assert.equal(stopTitle(tagged({ name: "Nation", ref: "3" }, null)).ref, "3")
+    assert.equal(stopTitle(tagged({ "name": "Nation", "ref:RATP": "88" }, null)).ref, "RATP:88")
+    assert.equal(stopTitle(tagged({ name: "Plataforma 2", local_ref: "2" }, null)).ref, "", "already in the name")
+    assert.deepEqual(stopTitle(tagged(null, { local_ref: "B" })), { name: "", unnamed: "Unnamed stop position", ref: "B", differences: [] })
+})
+
+test("a stop's title says what its two parts disagree on", () => {
+    assert.deepEqual(stopTitle(tagged({ name: "Gare de Lyon - Diderot" }, { name: "Gare de Lyon" })).differences, ["Stop position: Gare de Lyon"])
+    assert.deepEqual(stopTitle(tagged({ name: "Nation", local_ref: "B" }, { name: "Nation", ref: "2" })).differences, [], "a ref gives way to a local_ref")
+    assert.deepEqual(stopTitle(tagged({ name: "Nation", ref: "B" }, { name: "Nation", ref: "2" })).differences, ["Stop position: 2"])
+    assert.deepEqual(stopTitle(tagged({ name: "Nation", local_ref: "B" }, {})).differences, [], "nothing is not a disagreement")
 })
 
 const served = (platformRefs: string | null | undefined, stopRefs: string | null | undefined) => ({

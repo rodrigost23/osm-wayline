@@ -8,7 +8,7 @@ import { entryExitText } from "./stopPopup.ts"
 import { openListMenu } from "./listMenu.ts"
 import { collectionKey, stopKeys, stopKindOf } from "./core/stops.ts"
 import { removeMemberEntry } from "./core/history.ts"
-import { memberRowText, stopNameHtml, styleStopName } from "./core/text.ts"
+import { escapeHtml, memberRowText, stopTitle, styleStopName } from "./core/text.ts"
 import { stopMarks } from "./core/problems.ts"
 import type { Mark } from "./core/problems.ts"
 import { bestOf, typedId } from "./engine/stops.ts"
@@ -178,6 +178,7 @@ const Stop = ({ shown, index, picking }: { shown: Shown; index: number; picking:
     const isChecked = checked.has(key)
     const source = picking !== null && "element" in picking && stopKeys(collection).includes(picking.element)
     const locked = picking !== null && !source
+    const { name, unnamed, ref, differences } = stopTitle(collection)
 
     // the stop area, as a relation to link to: the platform's, else the stop position's
     const area = collection.platform?.stopArea ?? collection.stop?.stopArea ?? null
@@ -267,9 +268,15 @@ const Stop = ({ shown, index, picking }: { shown: Shown; index: number; picking:
             below={source && <RowPick wanted={picking.wanted} />}
         >
             <span class="list-row-title stop-name">
-                <span dangerouslySetInnerHTML={{ __html: styleStopName(stopNameHtml(collection)) }} />
+                {name ? <span dangerouslySetInnerHTML={{ __html: styleStopName(escapeHtml(name)) }} /> : <span class="stop-unnamed">{unnamed}</span>}
+                {ref && <span class="stop-ref">{ref}</span>}
                 <EntryExitMark collection={collection} />
             </span>
+            {differences.map((difference) => (
+                <span class="list-row-sub stop-difference" key={difference}>
+                    {difference}
+                </span>
+            ))}
             {why.map((mark) => (
                 <span class={`row-note row-note-${mark.tone}`} key={mark.note}>
                     <Icon name={mark.tone} />

@@ -2841,9 +2841,30 @@ button.problem-summary-head:hover {
   opacity: 1;
 }
 
-/* a long name of a stop is shown whole */
-.route-summary-item .stop-name {
+/* a long name of a stop is shown whole, as is what its two parts disagree on */
+.route-summary-item .stop-name,
+.route-summary-item .stop-difference {
   white-space: normal;
+}
+
+.stop-unnamed {
+  color: var(--wl-on-surface-variant);
+  font-style: italic;
+  font-weight: 400;
+}
+
+/* the stop's ref, in a box after its name */
+.stop-ref {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--wl-outline-variant);
+  border-radius: var(--bs-border-radius-sm);
+  font-family: var(--wl-font-code);
+  font-size: .6875rem;
+  font-weight: 500;
+  line-height: 16px;
+  vertical-align: 1px;
 }
 
 .route-summary-item-unreached::before {

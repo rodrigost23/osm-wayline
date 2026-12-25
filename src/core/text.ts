@@ -44,6 +44,50 @@ export const stopNameHtml = (collection: NamedCollection): string => {
     return `<i>${Object.hasOwn(UNNAMED, kind as PropertyKey) ? UNNAMED[kind as string] : "Unnamed"}</i>`
 }
 
+const tagOf = (element: NamedElement | null | undefined, key: string): string => (element?.tags?.[key] ?? "").replace(/\s+/g, " ").trim()
+
+// The "ref:*" tags of an element, as "operator:45 · RATP:88".
+const otherRefs = (element: NamedElement | null | undefined): string =>
+    Object.entries(element?.tags ?? {})
+        .filter(([key]) => key.startsWith("ref:"))
+        .map(([key, value]) => `${key.slice(4)}:${value.trim()}`)
+        .sort()
+        .join(" · ")
+
+// How a row of the stop list titles a stop, from the tags of its platform and
+// stop position. Plain text.
+// name: the longer of the two names, the platform's on a tie; "" without one,
+// and unnamed is then what to call it.
+// ref: one value for the box after the name: a local_ref, else a ref, else what
+// the ref:* tags say; the platform's before the stop position's. "" without one,
+// or where the name already ends with the local_ref.
+// differences: what the other element says instead, as "Stop position: Main St".
+export const stopTitle = (collection: NamedCollection): { name: string; unnamed: string; ref: string; differences: string[] } => {
+    const parts = [
+        { label: "Platform", element: collection.platform },
+        { label: "Stop position", element: collection.stop },
+    ]
+    const names = parts.map(({ element }) => tagOf(element, "name"))
+    const name = names.reduce((longest, other) => (other.length > longest.length ? other : longest), "")
+
+    const key = ["local_ref", "ref"].find((key) => parts.some(({ element }) => tagOf(element, key)))
+    const refs = parts.map(({ element }) => (key ? tagOf(element, key) : otherRefs(element)))
+    const ref = refs.find((value) => value) ?? ""
+
+    const differences = parts.flatMap(({ label }, index) => {
+        const said = [names[index] !== name && names[index], refs[index] !== ref && refs[index]].filter(Boolean)
+        return said.length > 0 ? [`${label}: ${said.join(" · ")}`] : []
+    })
+
+    const kind = (collection.platform ?? collection.stop)?.public_transport
+    return {
+        name,
+        unnamed: (kind && UNNAMED[kind]) || "Unnamed",
+        ref: key === "local_ref" && name.endsWith(ref) ? "" : ref,
+        differences,
+    }
+}
+
 // The lines that serve a stop, from the route_ref tags of its platform and its
 // stop position, for under its name when it is pointed at: "Routes 8, 43, 48",
 // in the order the tags give them, each once. ownRef: the ref of the route
