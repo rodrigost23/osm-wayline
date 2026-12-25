@@ -29,12 +29,14 @@
     "polylabel": "2.1.0",
     "preact": "11.3.0",
     "rbush": "4.0.1",
-    "simple-icons": "16.41.0"
+    "simple-icons": "16.41.0",
+    "which-polygon": "2.2.1"
   },
   "devDependencies": {
     "@types/bootstrap": "^5.2.11",
     "@types/node": "^26.6.12",
     "@types/rbush": "^4.0.0",
+    "@types/which-polygon": "^2.2.5",
     "dependency-cruiser": "^18.9.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.4"

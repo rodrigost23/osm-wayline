@@ -72,6 +72,8 @@ export type HistoryEntry = {
     // the stop positions the change adds (see newStops.ts): what they are is
     // kept for redo, and whether one exists is up to the pairs
     newNodes?: NewNode[]
+    // the aerial imagery on the map when the change was made
+    imagery?: string
 }
 
 // The stacks as a draft keeps them.
@@ -513,7 +515,8 @@ const isEntry = (entry: any): boolean =>
     (entry.pairs ?? []).every?.((p: any) => typeof p?.platform === "string" && isPairChange(p.before) && isPairChange(p.after)) &&
     (entry.memberFixes ?? []).every?.((m: any) => typeof m?.key === "string" && isMemberFixChange(m.before) && isMemberFixChange(m.after)) &&
     isChange(entry.start) &&
-    isChange(entry.stop)
+    isChange(entry.stop) &&
+    (entry.imagery === undefined || typeof entry.imagery === "string")
 
 // onChange is called whenever what can be undone or redone changes.
 export const createHistory = ({ limit = HISTORY_LIMIT, onChange = () => {} }: { limit?: number; onChange?: () => void } = {}) => {
@@ -549,6 +552,10 @@ export const createHistory = ({ limit = HISTORY_LIMIT, onChange = () => {} }: { 
         // the labels of the changes that can be undone, the oldest first
         get undoLabels(): string[] {
             return undoStack.map((entry) => entry.label)
+        },
+        // the imagery the changes that can be undone were made over, each once
+        get imageryUsed(): string[] {
+            return [...new Set(undoStack.flatMap((entry) => entry.imagery ?? []))]
         },
         // how many changes can be undone: up to the limit
         get undoCount() {

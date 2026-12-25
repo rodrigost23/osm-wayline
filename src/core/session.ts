@@ -554,8 +554,14 @@ export const createSession = () => {
         // changed (see resolveEntry), or null when nothing was done.
         commit(entry: HistoryEntry) {
             if (isEmptyEntry(entry)) return null
-            history.push(entry)
+            history.push(this.imageryShown === null ? entry : { ...entry, imagery: this.imageryShown })
             return apply(entry, "redo")
+        },
+
+        // The name of the aerial imagery on the map, which the page keeps here: null for none.
+        imageryShown: null as string | null,
+        get imageryUsed() {
+            return history.imageryUsed
         },
 
         undo() {

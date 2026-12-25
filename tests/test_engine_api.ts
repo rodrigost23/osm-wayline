@@ -285,12 +285,13 @@ test("the changeset has the comment, the source and the review request the user 
         route: ROUTE,
         tags: ROUTE.tags,
         accessToken: "good-token",
-        changeset: { comment: "  Fix the stops of Bus 1  ", source: "survey", reviewRequested: true },
+        changeset: { comment: "  Fix the stops of Bus 1  ", source: "survey", reviewRequested: true, imageryUsed: ["Rio 2019", "Esri World Imagery"] },
     } as never)
     assert.equal(result.ok, true)
 
     const changeset = requests.find((r) => r.url.endsWith("/0.6/changeset/create"))?.body
     assert.ok(typeof changeset === "string")
+    assert.ok(changeset.includes('k="imagery_used" v="Rio 2019;Esri World Imagery"'), changeset)
     assert.ok(changeset.includes('k="comment" v="Fix the stops of Bus 1"'), changeset)
     assert.ok(changeset.includes('k="source" v="survey"'), changeset)
     assert.ok(changeset.includes('k="review_requested" v="yes"'), changeset)
@@ -302,7 +303,7 @@ test("a changeset without them has the made comment, and no source or review req
     const changeset = requests.find((r) => r.url.endsWith("/0.6/changeset/create"))?.body
     assert.ok(typeof changeset === "string")
     assert.ok(changeset.includes('k="comment" v="Updated route: Bus 1, #1"'), changeset)
-    assert.ok(!changeset.includes('k="source"') && !changeset.includes("review_requested"), changeset)
+    assert.ok(!changeset.includes('k="source"') && !changeset.includes("review_requested") && !changeset.includes("imagery_used"), changeset)
 })
 
 test("upload sequence", async () => {

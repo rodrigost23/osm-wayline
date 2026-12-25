@@ -18,6 +18,18 @@ const opened = (data: QueryResult = result()) => {
     return { session, events, names: () => events.map(([event]) => event) }
 }
 
+test("a change keeps the imagery it was made over, and an undone one no longer counts", () => {
+    const { session } = opened()
+    session.imageryShown = "Rio 2019"
+    session.commit(waysEntry("Add way", [wayOf(session, "4")], true))
+    session.imageryShown = null
+    session.commit(waysEntry("Remove way", [wayOf(session, "2")], false))
+    assert.deepEqual(session.imageryUsed, ["Rio 2019"])
+    session.undo()
+    session.undo()
+    assert.deepEqual(session.imageryUsed, [])
+})
+
 // What a test reads of the session and goes on to use. Each one fails the
 // test, saying what is missing, where the session does not have it.
 const loadedOf = (session: Session) => {

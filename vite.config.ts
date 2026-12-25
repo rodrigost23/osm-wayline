@@ -5,8 +5,27 @@ import { cpSync, existsSync, mkdirSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { defineConfig } from "vite"
+import { imageryFrom } from "./src/core/imagery.ts"
+import type { ImageryIndex } from "./src/core/imagery.ts"
 
 const root = dirname(fileURLToPath(import.meta.url))
+
+// The list of aerial imagery, "virtual:imagery" in the page: the Editor Layer Index,
+// downloaded when it is built (or first asked for, while developing), and cut down to
+// what the map can show (see src/core/imagery.ts).
+const IMAGERY_INDEX_URL = "https://osmlab.github.io/editor-layer-index/imagery.geojson"
+
+const imageryList = {
+    name: "imagery-list",
+    resolveId: (id: string) => (id === "virtual:imagery" ? "\0virtual:imagery" : null),
+    async load(id: string) {
+        if (id !== "\0virtual:imagery") return null
+        const response = await fetch(IMAGERY_INDEX_URL)
+        if (!response.ok) throw new Error(`The imagery index could not be downloaded (HTTP ${response.status})`)
+        // TODO: the file is taken to be as the index's schema says, not checked
+        return `export default ${JSON.stringify(imageryFrom((await response.json()) as ImageryIndex))}`
+    },
+}
 
 // Local development convenience: private Overpass endpoints are put in front of
 // the defaults in the served copy of src/config.ts. The file on disk is not
@@ -58,6 +77,7 @@ const copiedFiles = {
             ["node_modules/bootstrap/LICENSE", "licenses/bootstrap.txt"],
             ["node_modules/rbush/LICENSE", "licenses/rbush.txt"],
             ["node_modules/preact/LICENSE", "licenses/preact.txt"],
+            ["node_modules/which-polygon/LICENSE.txt","licenses/which-polygon.txt"],
         // TODO(ts-migration): cast to [from: string, to: string][], not checked
         ] as [from: string, to: string][])
             if (existsSync(join(root, from))) cpSync(join(root, from), join(out, to))
@@ -68,11 +88,11 @@ export default defineConfig({
     root,
     // relative, so the site works from any folder: GitHub Pages serves it from /humPTy-osm/
     base: "./",
-    plugins: [privateEndpoints, copiedFiles],
+    plugins: [privateEndpoints, imageryList, copiedFiles],
     // the workers import each other's modules, which needs the module format
     worker: { format: "es" },
     // prepared when the server starts, so that the page does not reload when it first finds them
-    optimizeDeps: { include: ["bootstrap", "maplibre-gl", "preact", "preact/jsx-runtime", "preact/jsx-dev-runtime", "rbush"] },
+    optimizeDeps: { include: ["bootstrap", "maplibre-gl", "preact", "preact/jsx-runtime", "preact/jsx-dev-runtime", "rbush", "which-polygon"] },
     server: { host: "127.0.0.1", port: 8000, strictPort: false },
     preview: { host: "127.0.0.1", port: 8000 },
     build: {

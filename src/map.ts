@@ -9,10 +9,15 @@ import { initialMapView, readMapHash } from "./core/mapHash.ts"
 import { KEY_PREFIX } from "./core/storageKeys.ts"
 import { escapeHtml } from "./core/text.ts"
 import { versatilesStyle } from "./core/versatilesStyle.ts"
+import { imageryLabel } from "./core/imagery.ts"
+import { IMAGERY_SOURCE, imageryStyle, loadImagery } from "./imagery.ts"
 import { showMessage } from "./messageBox.ts"
 import { iconSvg } from "./icons.ts"
 import { showStartupProblems } from "./preflight.ts"
+import { session } from "./session.ts"
 import { createElementFromHTML } from "./utils.ts"
+import type { Imagery, Screen } from "./core/imagery.ts"
+import type { Catalogue } from "./imagery.ts"
 import type { AddLayerObject, IControl, Map as MapLibreMap, MapOptions, PopupOptions, PositionAnchor } from "maplibre-gl"
 import type { MapView } from "./core/mapHash.ts"
 import type { Bbox, LatLng } from "./engine/geo.ts"
@@ -113,9 +118,20 @@ const baseLayers: Record<BaseLayerName, BaseLayer> = {
 }
 const DEFAULT_BASE_LAYER: BaseLayerName = "VersaTiles Colorful"
 
+// A background is one of baseLayers, or aerial imagery, saved as this and its id.
+const IMAGERY_PREFIX = "imagery:"
+const isImagery = (name: string): boolean => name.startsWith(IMAGERY_PREFIX)
+
+// Only a background picked by hand is saved. Until there is one, the imagery of
+// where the map is gets picked for the user (see followView).
 const savedBaseLayer = localStorage.getItem("baseLayer")
-// TODO(ts-migration): cast to BaseLayerName, not checked; a value is asserted not to be null or undefined, not checked
-let selectedBaseLayer: BaseLayerName = savedBaseLayer! in baseLayers ? (savedBaseLayer as BaseLayerName) : DEFAULT_BASE_LAYER
+let handPicked = savedBaseLayer !== null
+let selectedBaseLayer: string = savedBaseLayer !== null && (savedBaseLayer in baseLayers || isImagery(savedBaseLayer)) ? savedBaseLayer : DEFAULT_BASE_LAYER
+
+// The list of imagery, once it has been needed.
+let catalogue: Catalogue | null = null
+const imageryList = async (): Promise<Catalogue> => (catalogue ??= await loadImagery())
+const imageryNamed = (name: string): Imagery | null => catalogue?.get(name.slice(IMAGERY_PREFIX.length)) ?? null
 
 // The sources and layers of the background carry this in front of their ids,
 // so that they cannot clash with what the page draws over it, and are told
@@ -187,10 +203,24 @@ const fetchStyle = (url: string): Promise<StyleJson> => {
     return style
 }
 
-const baseStyle = async (name: BaseLayerName) => {
-    const { tiles, style, build, attribution } = baseLayers[name]
+const baseStyle = async (name: string) => {
+    if (isImagery(name)) {
+        await imageryList()
+        const imagery = imageryNamed(name)
+        if (!imagery) throw new Error("It is no longer listed.")
+        return asBaseStyle(imageryStyle(imagery) as unknown as StyleJson)
+    }
+    // TODO(ts-migration): cast to BaseLayerName, not checked
+    const { tiles, style, build, attribution } = baseLayers[name as BaseLayerName]
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     return asBaseStyle(tiles ? rasterStyle(tiles) : build ? build() : await fetchStyle(style!), attribution)
+}
+
+const layerLabel = (name: string): string => {
+    // TODO(ts-migration): cast to BaseLayerName, not checked
+    if (!isImagery(name)) return baseLayers[name as BaseLayerName].label
+    const imagery = imageryNamed(name)
+    return imagery ? imageryLabel(imagery) : "Aerial imagery"
 }
 
 // Whether the background shown is dark, and who to tell when that changes.
@@ -203,7 +233,7 @@ export const onDarkBackgroundChange = (listener: (dark: boolean) => void): numbe
 // when another was asked for while this one was being fetched; rejects when
 // its style cannot be fetched.
 let baseRequest = 0
-const showBaseLayer = async (name: BaseLayerName): Promise<boolean> => {
+const showBaseLayer = async (name: string): Promise<boolean> => {
     const request = ++baseRequest
     const [style] = await Promise.all([baseStyle(name), emptyStyleLoaded])
     if (request !== baseRequest) return false
@@ -229,7 +259,11 @@ const showBaseLayer = async (name: BaseLayerName): Promise<boolean> => {
             }
         },
     })
-    const dark = Boolean(baseLayers[name].dark)
+    // what the changes made from now on are made over
+    session.imageryShown = imageryNamed(name)?.name ?? null
+    tilesArrived = tileFailed = false
+    // TODO(ts-migration): cast to BaseLayerName, not checked
+    const dark = !isImagery(name) && Boolean(baseLayers[name as BaseLayerName].dark)
     if (dark !== darkBackground) {
         darkBackground = dark
         for (const listener of darkBackgroundListeners) listener(dark)
@@ -443,8 +477,11 @@ const layerControl = createElementFromHTML(`
             <span class="icon" aria-hidden="true">${iconSvg("layers")}</span>
         </button>
         <div id="layer-panel" class="layer-panel d-none">
-            <fieldset>
+            <fieldset class="layer-backgrounds">
                 <legend>Background</legend>
+            </fieldset>
+            <fieldset class="layer-imagery d-none">
+                <legend>Imagery</legend>
             </fieldset>
         </div>
     </div>`) as HTMLElement // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked; a value is asserted not to be null or undefined, not checked
@@ -452,9 +489,11 @@ const layerButton = layerControl.querySelector("button")!
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const layerPanel = layerControl.querySelector(".layer-panel") as HTMLElement
 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const backgroundList = layerPanel.querySelector("fieldset")!
+const backgroundList = layerPanel.querySelector(".layer-backgrounds")!
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+const imageryFieldset = layerPanel.querySelector(".layer-imagery") as HTMLElement
 
-for (const [name, { label }] of Object.entries(baseLayers)) {
+const layerChoice = (name: string, label: string): HTMLElement => {
     const choice = createElementFromHTML(`
         <label class="form-check">
             <input class="form-check-input" type="radio" name="base-layer">
@@ -465,11 +504,36 @@ for (const [name, { label }] of Object.entries(baseLayers)) {
     input.checked = name === selectedBaseLayer
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     choice.querySelector("span")!.textContent = label
-    backgroundList.appendChild(choice)
+    return choice
 }
 
+for (const [name, { label }] of Object.entries(baseLayers)) backgroundList.appendChild(layerChoice(name, label))
+
 const checkBackground = (name: string): void => {
-    for (const input of backgroundList.querySelectorAll("input")) input.checked = input.value === name
+    for (const input of layerPanel.querySelectorAll("input")) input.checked = input.value === name
+}
+
+const screen = (): Screen => {
+    const bounds = map.getBounds()
+    return [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()]
+}
+
+// The imagery group, for where the map is now. The one shown stays in it when the map has moved away.
+let listedImagery = ""
+const listImagery = (): void => {
+    if (!catalogue) return
+    const items = catalogue.listed(screen(), getOsmZoom())
+    const shown = imageryNamed(selectedBaseLayer)
+    if (shown && !items.includes(shown)) items.push(shown)
+    // made again only when it differs, so that the focus stays in it
+    const ids = items.map((imagery) => imagery.id).join()
+    if (ids !== listedImagery) {
+        listedImagery = ids
+        for (const choice of imageryFieldset.querySelectorAll(".form-check")) choice.remove()
+        for (const imagery of items) imageryFieldset.appendChild(layerChoice(IMAGERY_PREFIX + imagery.id, imageryLabel(imagery)))
+    }
+    imageryFieldset.classList.toggle("d-none", items.length === 0)
+    checkBackground(selectedBaseLayer)
 }
 
 const saveBackground = (name: string): void => {
@@ -480,23 +544,27 @@ const saveBackground = (name: string): void => {
     }
 }
 
-const backgroundFailed = (name: BaseLayerName, error: unknown) =>
+const backgroundFailed = (name: string, error: unknown) =>
     showMessage(
         "warning",
         "The background map could not be loaded",
         // TODO(ts-migration): the thrown value is assumed to have this shape, not checked
-        `<p>${escapeHtml(baseLayers[name].label)}: ${escapeHtml(String((error as Error | null)?.message ?? error))}</p>` +
-            `<p class="mb-0">${escapeHtml(baseLayers[selectedBaseLayer].label)} is shown instead.</p>`,
+        `<p>${escapeHtml(layerLabel(name))}: ${escapeHtml(String((error as Error | null)?.message ?? error))}</p>` +
+            `<p class="mb-0">${escapeHtml(layerLabel(selectedBaseLayer))} is shown instead.</p>`,
     )
 
 // The background changes once its style has arrived. One that cannot be
 // fetched leaves the one before.
-backgroundList.onchange = async (e) => {
+layerPanel.onchange = async (e) => {
     // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
-    const name = (e.target as HTMLInputElement).value as BaseLayerName
+    const name = (e.target as HTMLInputElement).value
+    // before the wait, so that no move of the map picks another one meanwhile
+    const pickedBefore = handPicked
+    handPicked = true
     try {
         if (!(await showBaseLayer(name))) return
     } catch (error) {
+        handPicked = pickedBefore
         checkBackground(selectedBaseLayer)
         backgroundFailed(name, error)
         return
@@ -505,13 +573,59 @@ backgroundList.onchange = async (e) => {
     saveBackground(name)
 }
 
-// The background chosen last time, or the default when that cannot be fetched now.
-showBaseLayer(selectedBaseLayer).catch((error) => {
-    const failed = selectedBaseLayer
+// The default, when the background asked for cannot be had.
+const showDefaultInstead = (failed: string, error: unknown): void => {
     selectedBaseLayer = DEFAULT_BASE_LAYER
     checkBackground(selectedBaseLayer)
     showBaseLayer(selectedBaseLayer)
     backgroundFailed(failed, error)
+}
+
+// The background chosen last time. Imagery that is no longer listed is let go of without a word.
+const showFirstBackground = async (): Promise<void> => {
+    if (isImagery(selectedBaseLayer)) {
+        await imageryList()
+        if (!imageryNamed(selectedBaseLayer)) selectedBaseLayer = DEFAULT_BASE_LAYER
+    }
+    await showBaseLayer(selectedBaseLayer)
+}
+showFirstBackground().catch((error) => showDefaultInstead(selectedBaseLayer, error))
+
+// Without a background picked by hand, the imagery that covers all of the screen is shown,
+// and the default again where none does.
+const followView = (): void => {
+    if (!handPicked && catalogue) {
+        const local = catalogue.preferred(screen(), getOsmZoom())
+        const name = local ? IMAGERY_PREFIX + local.id : DEFAULT_BASE_LAYER
+        if (name !== selectedBaseLayer) {
+            selectedBaseLayer = name
+            checkBackground(name)
+            showBaseLayer(name).catch((error) => showDefaultInstead(name, error))
+        }
+    }
+    if (isLayerPanelOpen()) listImagery()
+}
+
+const imageryUnavailable = (): void => showMessage("warning", "Aerial imagery could not be loaded", '<p class="mb-0">Its list could not be downloaded.</p>')
+
+// Imagery none of whose tiles arrive leaves an empty map: say why, once for each.
+let tilesArrived = false
+let tileFailed = false
+const warnedOf = new Set<string>()
+const IMAGERY_TILES = BASE_PREFIX + IMAGERY_SOURCE
+// listening for errors stops MapLibre logging them itself
+map.on("error", (e) => {
+    console.error(e.error)
+    if ((e as { sourceId?: string }).sourceId === IMAGERY_TILES) tileFailed = true
+})
+map.on("data", (e) => {
+    const { sourceId, tile } = e as { sourceId?: string; tile?: { state?: string } }
+    if (sourceId === IMAGERY_TILES && tile?.state === "loaded") tilesArrived = true
+})
+map.on("idle", () => {
+    if (!tileFailed || tilesArrived || !isImagery(selectedBaseLayer) || warnedOf.has(selectedBaseLayer)) return
+    warnedOf.add(selectedBaseLayer)
+    showMessage("warning", "The imagery could not be loaded", `<p class="mb-0">${escapeHtml(layerLabel(selectedBaseLayer))}: its server did not send the pictures.</p>`)
 })
 
 const setLayerPanelOpen = (open: boolean): void => {
@@ -521,9 +635,21 @@ const setLayerPanelOpen = (open: boolean): void => {
 }
 const isLayerPanelOpen = () => !layerPanel.classList.contains("d-none")
 
+// Down here, as followView needs all of the above, and the map already moves
+// while this module is loading (see followPanel).
+map.on("moveend", followView)
+// The list of imagery is only needed before the panel is opened when the map is to pick one.
+mapReady.then(() => {
+    if (handPicked) return
+    imageryList().then(followView, (error: unknown) => console.error(error))
+})
+
 layerButton.onclick = () => {
     setLayerPanelOpen(!isLayerPanelOpen())
-    if (isLayerPanelOpen()) backgroundList.querySelector<HTMLInputElement>("input:checked")?.focus()
+    if (!isLayerPanelOpen()) return
+    listImagery()
+    layerPanel.querySelector<HTMLInputElement>("input:checked")?.focus()
+    if (!catalogue) imageryList().then(listImagery, imageryUnavailable)
 }
 document.addEventListener("pointerdown", (e) => {
     // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked

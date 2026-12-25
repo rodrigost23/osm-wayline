@@ -678,7 +678,12 @@ submitUploadBtn.onclick = () => {
         tags: loaded.tags,
         relationVersion: session.baseVersion,
         accessToken: getAccessToken(),
-        changeset: { comment: commentInput.value, source: sourceInput.value, reviewRequested: reviewRequestedInput.checked },
+        changeset: {
+            comment: commentInput.value,
+            source: sourceInput.value,
+            reviewRequested: reviewRequestedInput.checked,
+            imageryUsed: session.imageryUsed,
+        },
     })
         .then((data) => {
             const changesetId = Number(data.changeset_id)

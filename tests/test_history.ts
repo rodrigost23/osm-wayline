@@ -300,6 +300,20 @@ test("history is saved and loaded with the draft", () => {
     assert.deepEqual(restored.snapshot(), simpleEditor().snapshot())
 })
 
+test("the imagery of the changes that can be undone is listed once each, and saved with them", () => {
+    const history = createHistory()
+    for (const imagery of ["Rio 2019", undefined, "Rio 2019", "Esri"]) history.push({ label: "a", ways: [], ...(imagery !== undefined && { imagery }) })
+    assert.deepEqual(history.imageryUsed, ["Rio 2019", "Esri"])
+    history.undo()
+    assert.deepEqual(history.imageryUsed, ["Rio 2019"])
+
+    const restored = createHistory()
+    restored.load(JSON.parse(JSON.stringify(history.save())))
+    assert.deepEqual(restored.imageryUsed, ["Rio 2019"])
+    restored.redo()
+    assert.deepEqual(restored.imageryUsed, ["Rio 2019", "Esri"])
+})
+
 test("saved history that cannot be read is dropped as a whole", () => {
     const good = { label: "Add way", ways: [{ id: "1", nodes: [1, 2], before: false, after: true }] }
     for (const saved of [

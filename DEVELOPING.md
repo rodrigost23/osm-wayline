@@ -146,3 +146,5 @@ What the engine does in each case is described in the code, next to the code tha
 | [Simple Icons](https://simpleicons.org/) (`simple-icons`) | The one-colour OpenStreetMap logo, a trademark of the OpenStreetMap Foundation | [CC0 1.0](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md) |
 | [Preact](https://preactjs.com/) | The page's shared components (`src/ui/`) | [MIT](https://github.com/preactjs/preact/blob/main/LICENSE) |
 | [RBush](https://github.com/mourner/rbush) | Finding the ways near a stop | [MIT](https://github.com/mourner/rbush/blob/master/LICENSE) |
+| [Editor Layer Index](https://github.com/osmlab/editor-layer-index) | The list of aerial imagery, downloaded when the site is built; each layer keeps its own credit, shown on the map | [CC BY-SA 3.0](https://github.com/osmlab/editor-layer-index/blob/gh-pages/LICENSE) |
+| [which-polygon](https://github.com/mapbox/which-polygon) | Finding the imagery that covers the map | [ISC](https://github.com/mapbox/which-polygon/blob/master/LICENSE.txt) |

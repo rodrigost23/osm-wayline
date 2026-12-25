@@ -680,8 +680,9 @@ export const createEngine = ({
         accessToken?: string | null
         relationVersion?: number | string | null
         // what the user wrote for the changeset: a comment (else one is made from the
-        // relation's name), the source, and whether a review is asked for
-        changeset?: { comment?: string; source?: string; reviewRequested?: boolean }
+        // relation's name), the source, whether a review is asked for, and the
+        // aerial imagery the changes were made over
+        changeset?: { comment?: string; source?: string; reviewRequested?: boolean; imageryUsed?: string[] }
     }) => {
         const relationId = Number(model.relationId)
         if (!model.accessToken) throw new ApiError(401, "You need to sign in with OpenStreetMap to upload")
@@ -710,6 +711,8 @@ export const createEngine = ({
                 comment: model.changeset?.comment?.trim() || makeComment(relationId, model.tags),
                 source: model.changeset?.source?.trim() || null,
                 review_requested: model.changeset?.reviewRequested ? "yes" : null,
+                // a tag holds 255 characters at most
+                imagery_used: model.changeset?.imageryUsed?.join(";").slice(0, 255) || null,
                 created_by: CREATED_BY,
                 host: settings.website,
             })
