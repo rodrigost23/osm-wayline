@@ -142,6 +142,6 @@ What the engine does in each case is described in the code, next to the code tha
 | [Material Symbols](https://fonts.google.com/icons) (`@material-symbols/svg-500`) | The icons of the page | [Apache 2.0](https://github.com/google/material-design-icons/blob/master/LICENSE) |
 | [Inter](https://rsms.me/inter/), [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), [Spline Sans Mono](https://github.com/SorkinType/SplineSansMono) (`@fontsource-variable/*`) | The type | [SIL OFL 1.1](https://openfontlicense.org/) |
 | [Pinhead](https://pinhead.ink/) | The egg in the logo and the turn-round pin's style | [CC0 1.0](https://github.com/waysidemapping/pinhead/blob/main/LICENSE) |
-| [Rapid](https://github.com/meta/Rapid) | The one-colour OpenStreetMap logo | [ISC](https://github.com/meta/Rapid/blob/main/LICENSE.md) |
+| [Simple Icons](https://simpleicons.org/) (`simple-icons`) | The one-colour OpenStreetMap logo, a trademark of the OpenStreetMap Foundation | [CC0 1.0](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md) |
 | [Preact](https://preactjs.com/) | The page's shared components (`src/ui/`) | [MIT](https://github.com/preactjs/preact/blob/main/LICENSE) |
 | [RBush](https://github.com/mourner/rbush) | Finding the ways near a stop | [MIT](https://github.com/mourner/rbush/blob/master/LICENSE) |

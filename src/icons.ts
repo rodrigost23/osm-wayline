@@ -1,5 +1,7 @@
 // The icons of the page: the Material Symbols (Outlined, weight 500), each as its SVG from the
 // @material-symbols/svg-500 package, so they take the colour of the text around them.
+// The OpenStreetMap logo, a trademark of the OpenStreetMap Foundation, is from simple-icons.
+import openstreetmap from "simple-icons/icons/openstreetmap.svg?raw"
 import u_turn_left from "@material-symbols/svg-500/outlined/u_turn_left.svg?raw"
 import undo from "@material-symbols/svg-500/outlined/undo.svg?raw"
 import redo from "@material-symbols/svg-500/outlined/redo.svg?raw"
@@ -60,13 +62,15 @@ const SOURCES: Record<string, string> = {
     location_disabled, warning, link, link_off, directions_bus, tram, subway, train, commute, help, tune,
     code, start, resume, sports_score,person, more_horiz, trolleybus, ads_click,
     swap_vert, alt_route, call_split, chevron_left, chevron_right, expand_more, expand_less, sync_problem, tag, filter_list,
+    openstreetmap,
 }
 
 // The SVG of the icon with that name, to put in the HTML.
 export const iconSvg = (name: string): string => {
     const source = SOURCES[name]
     if (source === undefined) throw new Error(`there is no icon named ${name}`)
-    return source.trim().replace("<svg ", '<svg class="icon-svg" aria-hidden="true" focusable="false" ')
+    // without its <title>, which the browser would show as a tooltip over the button's own
+    return source.trim().replace(/<title>.*?<\/title>/, "").replace("<svg ",'<svg class="icon-svg" aria-hidden="true" focusable="false" ')
 }
 
 // Puts the icon named in each element's data-icon into it, for the icons written into the HTML.
