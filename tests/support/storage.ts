@@ -1,4 +1,4 @@
-// A Storage (localStorage, sessionStorage) backed by a Map, for page code
+// A Storage (localStorage) backed by a Map, for page code
 // run in Node. map is the Map itself, to read what was stored.
 export const fakeStorage = (entries: Record<string, string> = {}) => {
     const map = new Map<string, string>(Object.entries(entries))

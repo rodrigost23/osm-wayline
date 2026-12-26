@@ -170,9 +170,13 @@ renderHelp()
 // Signed out, "Log in" needs no request. Signed in, the chip waits until
 // OpenStreetMap says who it is, so that it does not show "Log in" for a moment
 // first.
+let accountAsked = 0
 const renderAccount = async (): Promise<void> => {
+    const asked = ++accountAsked
     renderChip({ checking: getAccessToken() !== null })
-    renderChip({ user: await fetchUser() })
+    const user = await fetchUser()
+    // the account changed again while this was asked: the newer answer is shown
+    if (asked === accountAsked) renderChip({ user })
 }
 
 // drawn before the editor is loaded below, which takes a while on a first visit

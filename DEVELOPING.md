@@ -3,7 +3,7 @@
 Wayline is a static site: plain HTML, CSS and ES modules, built with [Vite](https://vite.dev)
 into a folder of files for any static host. The engine that works out a route runs in the visitor's browser, in a worker. Overpass, Postpass and the OpenStreetMap API are
 called directly from the browser, so there is no server to operate. The engine and the tests have no dependencies; the page's
-libraries (MapLibre GL JS, Bootstrap, Preact, RBush) and Vite come from npm.
+libraries (MapLibre GL JS, Bootstrap, Preact, RBush, osm-auth) and Vite come from npm.
 
 More is in [docs/](docs/):
 
@@ -127,7 +127,7 @@ What the engine does in each case is described in the code, next to the code tha
 | `src/engine/` | The engine. `engine.ts` is the entry point |
 | `tests/` | Tests |
 | `docs/` | More for developers: testing, the engine, routes to try. Also the README's picture of the editor |
-| `vite.config.ts` | The build and the development server. `public/` is copied into `dist/` as it is, because the page names those files in strings (the images, which scripts reach with `import.meta.env.BASE_URL`); everything else is found from the imports |
+| `vite.config.ts` | The build and the development server. `public/` is copied into `dist/` as it is, because the page names those files in strings (the images, which scripts reach with `import.meta.env.BASE_URL`, and `oauth-callback.html`, where the sign-in popup comes back); everything else is found from the imports |
 | `src/css/main.css` | The one stylesheet the page links: Bootstrap, `theme.css`, MapLibre's, then `style.css` |
 | `.dependency-cruiser.json` | The rules of `npm run check`: which parts of `src/` may import which, and no import cycles (see [docs/TESTING.md](docs/TESTING.md#the-check)) |
 | `tools/build-after-maps.ts` | Writes the `*-after.osm` files of the test maps (see [docs/TESTING.md](docs/TESTING.md#test-maps)) |

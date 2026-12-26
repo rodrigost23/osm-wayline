@@ -6,7 +6,6 @@
 export type CapabilityWindow = {
     document: { createElement(tagName: "canvas"): { getContext(contextId: "webgl2"): unknown } }
     localStorage: Pick<Storage, "getItem">
-    sessionStorage: Pick<Storage, "getItem">
 }
 
 // The map (MapLibre GL JS) draws with WebGL 2. A browser may lack it, or have
@@ -26,7 +25,6 @@ export const hasWebGl2 = (win: CapabilityWindow): boolean => {
 export const hasStorage = (win: CapabilityWindow): boolean => {
     try {
         win.localStorage.getItem("")
-        win.sessionStorage.getItem("")
         return true
     } catch {
         return false

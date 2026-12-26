@@ -15,7 +15,7 @@ const OLD_KEY_PREFIXES = ["humpty.", "relatify."]
 export type KeyedStorage = Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">
 
 // Moves every value under an old key to the matching new key. A value already
-// under the new key wins. storage: a Storage (localStorage, sessionStorage).
+// under the new key wins. storage: a Storage (localStorage).
 export const moveOldKeys = (storage: KeyedStorage): void => {
     // listed before any is moved, as moving changes what key(i) gives
     const keys: string[] = []
@@ -38,10 +38,8 @@ export const moveOldKeys = (storage: KeyedStorage): void => {
     }
 }
 
-for (const name of ["localStorage", "sessionStorage"] as const) {
-    try {
-        if (globalThis[name]) moveOldKeys(globalThis[name])
-    } catch {
-        // storage is turned off in this browser
-    }
+try {
+    if (globalThis.localStorage) moveOldKeys(globalThis.localStorage)
+} catch {
+    // storage is turned off in this browser
 }

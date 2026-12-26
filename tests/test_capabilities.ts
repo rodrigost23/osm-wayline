@@ -10,10 +10,10 @@ const blocked = () => {
     throw new DOMException("The operation is insecure.", "SecurityError")
 }
 
-// a window: context is what getContext("webgl2") gives, or a function that throws; local and
-// session are a storage, or a function that gives one or throws
-type Fake = { context?: unknown; local?: unknown; session?: unknown }
-const fakeWindow = ({ context = {}, local = storage, session = storage }: Fake = {}): CapabilityWindow =>
+// a window: context is what getContext("webgl2") gives, or a function that throws; local is a
+// storage, or a function that gives one or throws
+type Fake = { context?: unknown; local?: unknown }
+const fakeWindow = ({ context = {}, local = storage }: Fake = {}): CapabilityWindow =>
     ({
         document: {
             createElement: (name: string) => {
@@ -23,9 +23,6 @@ const fakeWindow = ({ context = {}, local = storage, session = storage }: Fake =
         },
         get localStorage() {
             return typeof local === "function" ? local() : local
-        },
-        get sessionStorage() {
-            return typeof session === "function" ? session() : session
         },
     // TODO(ts-migration): cast to unknown as CapabilityWindow, not checked
     }) as unknown as CapabilityWindow
@@ -42,7 +39,6 @@ test("WebGL 2 missing, turned off, or failing", () => {
 
 test("storage blocked: some browsers throw on naming it, others on reading it", () => {
     assert.equal(hasStorage(fakeWindow({ local: blocked })), false)
-    assert.equal(hasStorage(fakeWindow({ session: blocked })), false)
     assert.equal(hasStorage(fakeWindow({ local: { getItem: blocked } })), false)
     assert.equal(hasStorage(fakeWindow({ local: null })), false)
     assert.deepEqual(missingCapabilities(fakeWindow({ context: null, local: blocked })), ["webgl2", "storage"])

@@ -657,6 +657,9 @@ updateUploadButton()
 
 // a sign-in or sign-out leaves the review as it is, with what was typed into it
 onAuthChange(() => {
+    // what was offered was written by the account before
+    recent = { comments: [], sources: [] }
+    recentFor = null
     updateUploadButton()
     if (currentView() === "submit") loadRecent()
 })

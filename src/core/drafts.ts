@@ -1,7 +1,6 @@
-// Unsaved changes, kept in localStorage, so that they survive a login
-// redirect, a page reload, a crash or a power cut. There is a draft for each
-// relation with changes, so that relations edited in different tabs keep
-// theirs. A draft is removed when its changes are uploaded or the user
+// Unsaved changes, kept in localStorage, so that they survive a page reload,
+// a crash or a power cut. There is a draft for each relation with changes, so
+// that relations edited in different tabs keep theirs. A draft is removed when its changes are uploaded or the user
 // discards them.
 //
 // A draft holds only what the user decided, not the map data: that is fetched
