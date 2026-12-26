@@ -390,12 +390,16 @@
                   <div class="tutorial-panel-title-sub">Bus, trolleybus, tram, subway or train (PTv2)</div>
                 </div>
                 <div class="tutorial-panel-body">
-                  <span class="d-block small mb-1">Relation ID</span>
-                  <span class="form-control mb-2">1234567</span>
-                  <span class="btn btn-primary w-100">Load</span>
-                </div>
-                <div class="tutorial-panel-body pt-0">
-                  <span class="btn btn-outline-primary btn-sm w-100">Find in view</span>
+                  <div class="entry-search">
+                    <div class="entry-field">
+                      <span class="icon entry-field-icon" data-icon="tag"></span>
+                      <span class="form-control">1234567</span>
+                    </div>
+                    <span class="btn btn-load btn-primary">Load</span>
+                  </div>
+                  <div class="entry-actions">
+                    <span class="btn-tonal"><span class="icon" data-icon="travel_explore"></span>Find in view</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -405,30 +409,18 @@
 
           <section class="tutorial-step" aria-labelledby="tutorial-step-3" hidden>
             <div class="tutorial-illustration" aria-hidden="true">
-              <div class="tutorial-popup popup-sm">
-                <div class="btn-group text-center">
-                  <span class="btn btn-sm btn-light d-flex flex-column align-items-center">
-                    <img class="mb-1" src="/img/pins/start.svg" width="24" height="24" alt="">
-                    <div>Set <b>START</b></div>
-                  </span>
-                  <span class="btn btn-sm btn-light d-flex flex-column align-items-center">
-                    <img class="mb-1" src="/img/pins/finish.svg" width="24" height="24" alt="">
-                    <div>Set <b>END</b></div>
-                  </span>
-                  <span class="btn btn-sm btn-light d-flex flex-column align-items-center">
-                    <img class="mb-1" src="/img/pins/turn.svg" width="24" height="24" alt="">
-                    <div>Add <b>U-TURN</b></div>
-                  </span>
-                  <span class="btn btn-sm btn-light d-flex flex-column align-items-center">
-                    <span class="icon fs-4 mb-1" data-icon="openstreetmap"></span>
-                    <div>Inspect</div>
-                  </span>
-                </div>
+              <div class="tutorial-popup map-menu">
+                <div class="map-menu-heading">way 1234567</div>
+                <span class="map-menu-item is-start"><span class="map-menu-label"><span class="map-menu-icon" data-icon="resume"></span>Set as start of route</span></span>
+                <span class="map-menu-item is-end"><span class="map-menu-label"><span class="map-menu-icon" data-icon="sports_score"></span>Set as end of route</span></span>
+                <span class="map-menu-item"><span class="map-menu-label"><span class="map-menu-icon" data-icon="u_turn_left"></span>Add U-turn</span></span>
+                <div class="map-menu-divider"></div>
+                <span class="map-menu-item"><span class="map-menu-label"><span class="map-menu-icon" data-icon="open_in_new"></span>Inspect in OpenStreetMap</span></span>
               </div>
             </div>
             <h6 class="fw-bold" id="tutorial-step-3">Set the start and the end</h6>
-            <p>Right click to adjust Start and End. These help us determine the route, make suggestions, and detect
-              issues.</p>
+            <p>Right-click a road on the route to set the start or the end. These help us determine the route, make
+              suggestions, and detect issues.</p>
             <p>Add a U-turn where the route doubles back on the same road.</p>
           </section>
 
@@ -438,8 +430,8 @@
                 <span class="tutorial-swatch tutorial-swatch-member"></span><span>A road on the route</span>
                 <span class="tutorial-swatch tutorial-swatch-other"></span><span>A road that is not</span>
                 <span class="tutorial-swatch tutorial-swatch-member tutorial-swatch-route"></span><span>The path we worked out</span>
-                <span class="tutorial-swatch"><img src="/img/pins/stop_bus_on.svg" width="26" height="26" alt=""></span><span>A stop on the route</span>
-                <span class="tutorial-swatch"><img src="/img/pins/stop_off.svg" width="22" height="22" alt=""></span><span>A stop that is not</span>
+                <span class="tutorial-swatch"><span class="tutorial-pin"><span class="icon" data-icon="directions_bus" aria-hidden="true"></span></span></span><span>A stop on the route</span>
+                <span class="tutorial-swatch"><img src="/img/pins/platform_bus_off.svg" width="24" height="24" alt=""></span><span>A stop that is not</span>
               </div>
             </div>
             <h6 class="fw-bold" id="tutorial-step-4">Pick the roads and the stops</h6>
@@ -450,18 +442,21 @@
           <section class="tutorial-step" aria-labelledby="tutorial-step-5" hidden>
             <div class="tutorial-illustration" aria-hidden="true">
               <div class="tutorial-buttons">
-                <span class="btn btn-sm btn-outline-secondary w-100 mb-2"><span class="icon" data-icon="edit"></span> Edit tags</span>
+                <div class="view-tabs">
+                  <span class="view-tab">Stops</span>
+                  <span class="view-tab">Ways</span>
+                  <span class="view-tab" aria-selected="true">Details</span>
+                </div>
                 <span class="btn btn-primary w-100">Review &amp; upload</span>
                 <span class="icon tutorial-then" data-icon="arrow_back"></span>
-                <span class="btn btn-primary w-100 mb-1">
-                  <span class="icon" data-icon="openstreetmap"></span>
-                  Upload to OSM
-                </span>
-                <span class="btn btn-sm btn-secondary w-100"><span class="icon" data-icon="download"></span> Download .osc</span>
+                <div class="tutorial-send">
+                  <span class="btn btn-light"><span class="icon" data-icon="download"></span> Download .osc</span>
+                  <span class="btn btn-primary">Upload to OSM</span>
+                </div>
               </div>
             </div>
             <h6 class="fw-bold" id="tutorial-step-5">Review and upload</h6>
-            <p>Check the name, number and other tags with <b>Edit tags</b>.</p>
+            <p>Check the name, number and other tags in <b>Details</b>.</p>
             <p>When it's ready, sign in using your OpenStreetMap account and begin final review and upload.</p>
             <p>Or take your changes into another editor via an .osc file.</p>
           </section>

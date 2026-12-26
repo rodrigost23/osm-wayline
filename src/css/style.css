@@ -24,11 +24,6 @@
   height: 100%;
 }
 
-.popup-sm .maplibregl-popup-content {
-  padding: 0;
-  border-radius: 12px;
-}
-
 /* the name of a stop, shown while the pointer is over it */
 .map-tooltip {
   pointer-events: none;
@@ -216,18 +211,6 @@
 .maplibregl-ctrl-scale {
   border-color: var(--wl-outline);
   color: var(--wl-on-surface-variant);
-}
-
-.popup-sm .btn {
-  border-radius: 12px;
-}
-
-.popup-sm .btn div {
-  line-height: 1;
-}
-
-.popup-sm .btn:not(:first-child) {
-  border-left: 1px solid var(--wl-outline-variant);
 }
 
 /* the stop list's right-click menu: the map's menu, in a box at the pointer (see openListMenu) */
@@ -3289,7 +3272,7 @@ body.uploading {
 
 /* the panel over the map, as in #menu */
 .tutorial-panel {
-  width: 17rem;
+  width: 19rem;
   background: var(--wl-surface);
   border: 1px solid var(--wl-outline-variant);
   border-radius: 3px;
@@ -3318,7 +3301,9 @@ body.uploading {
 /* a map popup, as MapLibre draws it, with its tip below */
 .tutorial-popup {
   position: relative;
+  min-width: 224px;
   margin-bottom: 8px;
+  padding: 6px;
   background: var(--wl-surface);
   border-radius: 12px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, .1);
@@ -3389,9 +3374,32 @@ body.uploading {
   width: 15rem;
 }
 
-/* white as on the panel, not the grey of the picture */
-.tutorial-buttons .btn-outline-secondary {
-  background: var(--wl-surface);
+/* the tabs of a route, on the white of the panel */
+.tutorial-buttons .view-tabs {
+  align-self: stretch;
+  margin: 0 0 .5rem;
+}
+
+/* the two ways out of the review, side by side as there */
+.tutorial-send {
+  display: flex;
+  justify-content: center;
+  gap: .5rem;
+  white-space: nowrap;
+}
+
+/* the pin of a stop on a route with no colour of its own */
+.tutorial-pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #1d4ed8; /* MAP.selected in mapStyle.ts */
+  color: #fff;
+  font-size: 15px;
 }
 
 .tutorial-then {
