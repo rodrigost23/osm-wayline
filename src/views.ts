@@ -88,18 +88,3 @@ session.on("clear", () => {
     switchView("load")
     scrollTops.clear()
 })
-
-// After signing in to upload, the page comes back and goes straight on to the
-// summary, once there is a route that can be finished. The wish is made when
-// the page loads and is used up by the first route (see editView.tsx).
-let submitWanted = false
-
-export const wantSubmit = (wanted: boolean): void => {
-    submitWanted = wanted
-}
-
-export const takeSubmitWish = (): boolean => {
-    const wanted = submitWanted
-    submitWanted = false
-    return wanted
-}

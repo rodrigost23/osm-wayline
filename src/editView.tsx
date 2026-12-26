@@ -51,7 +51,7 @@ import { ProblemSummary } from "./ui/ProblemSummary.tsx"
 import type { Problem } from "./ui/ProblemSummary.tsx"
 import { RowButton } from "./ui/RowButton.tsx"
 import { ListRow } from "./ui/ListRow.tsx"
-import { currentView, switchView, takeSubmitWish } from "./views.ts"
+import { currentView, switchView } from "./views.ts"
 import { byId } from "./elements.ts"
 import { revealGapRow, revealWayRows } from "./waysList.tsx"
 
@@ -476,13 +476,6 @@ const processRouteWarnings = (data: RouteWarnings) => {
     // keeps it from being finished. While the other relations of split ways
     // are being checked, the summary waits for the result.
     if (currentView() === "submit" && !canFinish && data.relationCheck !== "pending") switchView("edit")
-
-    // after signing in to upload: straight on to the summary, if the route
-    // allows (kept while the relations of split ways are being checked)
-    if (data.relationCheck !== "pending") {
-        const submitWanted = takeSubmitWish()
-        if (canFinish && submitWanted) switchView("submit")
-    }
 }
 
 // What a list of warnings is drawn from: a route's, or one made here when

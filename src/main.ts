@@ -1,15 +1,14 @@
 // Page entry point.
 import "./preflight.ts" // first: it stops the page in a browser that cannot run it
 import { config } from "./config.ts"
-import { completeLogin, fetchUser, getAccessToken, isLoginReturn, loginAvailable, logout } from "./auth.ts"
-import { showMessage } from "./messageBox.ts"
+import { fetchUser, getAccessToken, loginAvailable, logout, onAuthChange } from "./auth.ts"
 import "./tooltips.ts"
 import { applySettings } from "./settings.ts"
 import { showTutorialOnLoad } from "./tutorial.ts"
 import { readStartParams } from "./core/startParams.ts"
-import { escapeHtml } from "./core/text.ts"
 import { byId } from "./elements.ts"
 import { hydrateIcons, iconSvg } from "./icons.ts"
+import { signIn } from "./signIn.ts"
 
 // the icons written into the HTML, as their SVGs
 hydrateIcons()
@@ -20,16 +19,8 @@ type User = {
     img?: { href?: string } | null
 }
 
-// Whether the page comes back from signing in, asked before completeLogin
-// takes the answer out of the address.
-const loginReturn = isLoginReturn()
-
-// Finish a login first: it restores the address (including ?relation=), which
-// is read below, and by the map when it loads.
-const loginError = await completeLogin()
-
 // What the address asks for (see core/startParams.ts): that is how a link
-// opens a relation, and how the page comes back from signing in.
+// opens a relation.
 const start = readStartParams(window.location.search)
 
 applySettings().catch((error: unknown) => console.error(error))
@@ -122,8 +113,7 @@ const renderChip = ({ user = null, checking = false }: { user?: User | null; che
         loginMark.innerHTML = iconSvg("login")
         login.append(loginMark, "Log in")
         login.title = "Signing in is only needed to upload"
-        // imported here, not at the top: it needs the editor, which loads below
-        login.onclick = async () => (await import("./loginReturn.ts")).loginAndReturn()
+        login.onclick = signIn
         userBox.appendChild(login)
         return
     }
@@ -140,19 +130,9 @@ const renderChip = ({ user = null, checking = false }: { user?: User | null; che
 
     const menu = element("ul", "dropdown-menu dropdown-menu-end account-chip-menu")
     menuItem(menu, { text: "OSM profile", href: `https://www.openstreetmap.org/user/${encodeURIComponent(user.display_name)}` })
-    menuItem(menu, {
-        text: "Sign out",
-        onClick: async () => {
-            logout()
-            renderChip()
-            const { updateUploadButton } = await import("./submitView.ts")
-            updateUploadButton()
-        },
-    })
+    menuItem(menu, { text: "Sign out", onClick: logout })
     userBox.appendChild(menu)
 }
-
-const renderUser = (user: User | null): void => renderChip({ user })
 
 // The round button beside it: what the old top bar held. The app's own name
 // and tagline, the help, the settings and the source code of this deployment.
@@ -187,21 +167,21 @@ const renderHelp = (): void => {
 
 renderHelp()
 
-// Signed in, until OpenStreetMap says who it is: the chip waits, so that it
-// does not show a signed-out menu for a moment first.
-const renderChecking = (): void => renderChip({ checking: true })
+// Signed out, "Log in" needs no request. Signed in, the chip waits until
+// OpenStreetMap says who it is, so that it does not show "Log in" for a moment
+// first.
+const renderAccount = async (): Promise<void> => {
+    renderChip({ checking: getAccessToken() !== null })
+    renderChip({ user: await fetchUser() })
+}
 
-// The chip is drawn before the editor is loaded below, which takes a while
-// on a first visit. Signed out, "Sign In" needs no request; signed in, the
-// account is asked for now and shown when it comes.
-if (getAccessToken()) renderChecking()
-else renderUser(null)
-const userRequest = fetchUser()
-userRequest.then(renderUser)
+// drawn before the editor is loaded below, which takes a while on a first visit
+renderAccount()
+onAuthChange(renderAccount)
 
 // A visitor who has not been shown the tutorial gets it now, to read while
 // the editor loads below.
-showTutorialOnLoad({ start, loginReturn })
+showTutorialOnLoad({ start })
 
 // The parts of the editor. Each listens to the session (session.ts), so they
 // are all loaded here: what is on the map, the two queues, and the panel over
@@ -211,30 +191,16 @@ await import("./busStopsLayer.ts")
 await import("./waysEndpoint.ts")
 await import("./queues.ts")
 await import("./undoButtons.ts")
-const { wantSubmit } = await import("./views.ts")
 const { loadRelation, prefillRelationId } = await import("./loadView.tsx")
 await import("./routeFinder.tsx")
 await import("./tagEditor.ts")
 await import("./editView.tsx")
-const { updateUploadButton } = await import("./submitView.ts")
+await import("./submitView.ts")
 
 // Now the editor is there, what the address asks for (read above).
 if (start.relationId !== null) prefillRelationId(start.relationId)
 
-if (start.hasUploadFlag) {
-    const url = new URL(window.location.href)
-    url.searchParams.delete("upload")
-    window.history.replaceState(null, "", url)
-}
-
 if (start.load) {
-    wantSubmit(start.submit)
     // TODO(ts-migration): the address asks to load only with a relation id, which the type does not say
     loadRelation(start.relationId as number, { restoreDraft: true })
 }
-
-if (loginError) showMessage("danger", "Sign-in failed", escapeHtml(loginError))
-
-// fetchUser clears a token that OpenStreetMap no longer accepts
-await userRequest
-updateUploadButton()

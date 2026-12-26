@@ -1,17 +1,17 @@
 // The submit view: the review, where the route is uploaded or downloaded as a
 // file.
 import { call, describeErrorHtml } from "./engineClient.ts"
-import { getAccessToken, loginAvailable } from "./auth.ts"
+import { getAccessToken, loginAvailable, onAuthChange } from "./auth.ts"
 import { removeDraft } from "./core/drafts.ts"
 import { iconSvg } from "./icons.ts"
 import { escapeHtml } from "./core/text.ts"
 import { ERROR_RELATION_CONFLICT, ERROR_WAY_CONFLICT, SEVERITY_HIGH, SEVERITY_UNCHANGED } from "./engine/codes.ts"
 import { makeComment } from "./engine/changeset.ts"
-import { loginAndReturn } from "./loginReturn.ts"
 import { showAllOnMap, showOnMap } from "./map.ts"
 import { showMessage } from "./messageBox.ts"
 import { downloadOsmChange } from "./oscDownload.ts"
 import { session } from "./session.ts"
+import { signIn } from "./signIn.ts"
 import { attachSuggestions } from "./suggestions.ts"
 import { currentView, onViewShown, switchView } from "./views.ts"
 import type { CalcRoute, MethodResult } from "./engine/engine.ts"
@@ -629,7 +629,7 @@ const routeReady = () => {
 }
 
 // Uploading needs an OpenStreetMap login; everything else works without one.
-export const updateUploadButton = (): void => {
+const updateUploadButton = (): void => {
     // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
     const label = submitUploadBtn.querySelector(".upload-label") as HTMLElement
     if (uploading) {
@@ -655,9 +655,15 @@ export const updateUploadButton = (): void => {
 
 updateUploadButton()
 
+// a sign-in or sign-out leaves the review as it is, with what was typed into it
+onAuthChange(() => {
+    updateUploadButton()
+    if (currentView() === "submit") loadRecent()
+})
+
 submitUploadBtn.onclick = () => {
     if (!getAccessToken()) {
-        loginAndReturn({ toSummary: true })
+        signIn()
         return
     }
 

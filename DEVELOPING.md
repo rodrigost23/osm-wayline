@@ -53,8 +53,9 @@ In `src/config.ts`:
 
 1. **`osmClientId`**: register an application at
    <https://www.openstreetmap.org/oauth2/applications>.
-   - Redirect URI: the exact URL the page is served from, for example
-     `https://example.org/wayline/`. For local use add `http://127.0.0.1:8000/`.
+   - Redirect URI: `oauth-callback.html` beside the page, for example
+     `https://example.org/wayline/oauth-callback.html`. For local use add
+     `http://127.0.0.1:8000/oauth-callback.html`.
    - Confidential application: no.
    - Permissions: `read_prefs` and `write_api`.
 2. **`repositoryUrl`**: where the source of your deployment lives. The licence (AGPL-3.0)
@@ -69,7 +70,8 @@ where someone shares a link to the site, and has to be a full address.
 A custom Overpass or Postpass endpoint must send CORS headers, be served over https when the site
 is, and be kept up to date with OpenStreetMap.
 
-Login uses OAuth 2 with PKCE, so there is no client secret. The login token lives in
+Login uses OAuth 2 with PKCE, so there is no client secret. It happens in a popup, with
+[osm-auth](https://github.com/osmlab/osm-auth), so the page is not left. The login token lives in
 `localStorage`, which is why OSM text is escaped before it goes on the page and a content
 security policy restricts scripts to the site itself.
 
@@ -144,6 +146,7 @@ What the engine does in each case is described in the code, next to the code tha
 | [Ryan Bush's fork of OSM Relatify](https://github.com/ryan-bush/osm-relatify) | Where a new stop position goes on a road, and its tags (`src/core/newStops.ts`, `src/engine/newNodes.ts`) | [AGPL-3.0](https://github.com/ryan-bush/osm-relatify/blob/main/LICENSE) |
 | [Bootstrap](https://getbootstrap.com/) | Page layout and controls | [MIT](https://github.com/twbs/bootstrap/blob/main/LICENSE) |
 | [country-coder](https://github.com/rapideditor/country-coder) | The outlines of the places that drive on the left | [ISC](https://github.com/rapideditor/country-coder/blob/main/LICENSE.md) |
+| [osm-auth](https://github.com/osmlab/osm-auth) | Signing in to OpenStreetMap, and `public/oauth-callback.html` | [ISC](https://github.com/osmlab/osm-auth/blob/main/LICENSE.md) |
 | [MapLibre GL JS](https://maplibre.org/) | The map | [BSD 3-Clause](https://github.com/maplibre/maplibre-gl-js/blob/main/LICENSE.txt) |
 | [Material Symbols](https://fonts.google.com/icons) (`@material-symbols/svg-500`) | The icons of the page | [Apache 2.0](https://github.com/google/material-design-icons/blob/master/LICENSE) |
 | [Inter](https://rsms.me/inter/), [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), [Spline Sans Mono](https://github.com/SorkinType/SplineSansMono) (`@fontsource-variable/*`) | The type | [SIL OFL 1.1](https://openfontlicense.org/) |

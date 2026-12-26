@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<!-- Where OpenStreetMap sends the sign-in popup back to (see src/auth.ts). It hands the address,
+     which holds the answer, to the page that opened it, and closes. After osm-auth's land.html. -->
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wayline sign-in</title>
+</head>
+
+<body>
+  <p>You can close this window.</p>
+  <script>
+    const params = new URLSearchParams(location.search)
+    if (params.has("code") || params.has("error")) {
+      new BroadcastChannel("osm-api-auth-complete").postMessage(location.href)
+      window.close()
+    }
+  </script>
+</body>
+
+</html>

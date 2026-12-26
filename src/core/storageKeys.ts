@@ -2,8 +2,8 @@
 // KEY_PREFIX, except the chosen background of the map, which is kept under
 // "baseLayer" (see map.ts). Before the site was renamed the keys started
 // with "humpty.", and before that with "relatify.". Loading this module moves
-// values kept under the old names to the new ones, so that a login, a draft
-// and the settings survive a rename. Modules that read storage import
+// values kept under the old names to the new ones, so that drafts and the
+// settings survive a rename. Modules that read storage import
 // KEY_PREFIX from here, which also makes sure the move has happened before
 // they read. No DOM, so it also runs under Node.
 

@@ -12,7 +12,6 @@ import { escapeHtml, formatSavedAt, unsupportedWaysHtml } from "./core/text.ts"
 import { confirmDialog } from "./confirmBox.ts"
 import { showMessage } from "./messageBox.ts"
 import { session } from "./session.ts"
-import { wantSubmit } from "./views.ts"
 import { byId } from "./elements.ts"
 
 const loadRelationForm = byId("load-relation-form", HTMLFormElement)
@@ -123,7 +122,6 @@ export const loadRelation = (id: number, { restoreDraft }: { restoreDraft: boole
         })
         .catch((error) => {
             console.error(error)
-            wantSubmit(false)
             // Nothing is open: a draft that was put back in part must not
             // carry over into the next attempt (its base version, its history).
             if (session.epoch === epoch) session.clear()

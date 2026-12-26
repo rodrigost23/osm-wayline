@@ -63,25 +63,19 @@ test("no storage at all: not seen, and nothing can be kept", () => {
 })
 
 test("a first visit opens the tutorial", () => {
-    assert.equal(opensOnLoad({ seen: false, start: readStartParams(""), loginReturn: false }), true)
+    assert.equal(opensOnLoad({ seen: false, start: readStartParams("") }), true)
     // naming a relation without loading it, or a map view, is still a first visit
-    assert.equal(opensOnLoad({ seen: false, start: readStartParams("?relation=5"), loginReturn: false }), true)
-    assert.equal(opensOnLoad({ seen: false, start: readStartParams("?map=12"), loginReturn: false }), true)
+    assert.equal(opensOnLoad({ seen: false, start: readStartParams("?relation=5") }), true)
+    assert.equal(opensOnLoad({ seen: false, start: readStartParams("?map=12") }), true)
 })
 
 test("it does not open for a visitor who has been shown it", () => {
-    assert.equal(opensOnLoad({ seen: true, start: readStartParams(""), loginReturn: false }), false)
+    assert.equal(opensOnLoad({ seen: true, start: readStartParams("") }), false)
 })
 
 test("it does not open when the address asks to load a relation", () => {
     // a link to a relation
-    assert.equal(opensOnLoad({ seen: false, start: readStartParams("?relation=4748655&load=1"), loginReturn: false }), false)
-    // back from signing in to upload
-    assert.equal(opensOnLoad({ seen: false, start: readStartParams("?relation=5&load=1&upload=1"), loginReturn: false }), false)
-})
-
-test("it does not open when the page comes back from signing in", () => {
-    assert.equal(opensOnLoad({ seen: false, start: readStartParams(""), loginReturn: true }), false)
+    assert.equal(opensOnLoad({ seen: false, start: readStartParams("?relation=4748655&load=1") }), false)
 })
 
 test("a step's index stays within the steps", () => {

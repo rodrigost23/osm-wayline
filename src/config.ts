@@ -2,7 +2,7 @@
 export const config = {
     // OAuth 2 client ID of an application registered at
     // https://www.openstreetmap.org/oauth2/applications
-    //   - Redirect URI: the exact URL this page is served from
+    //   - Redirect URI: the URL this page is served from, followed by oauth-callback.html
     //   - Confidential application: no (this is a browser app, it uses PKCE)
     //   - Permissions: read_prefs, write_api
     // A client ID is not a secret. Leave empty to disable login and uploading;

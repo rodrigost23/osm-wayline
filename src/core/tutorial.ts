@@ -31,13 +31,10 @@ export const markSeen = (storage: Pick<Storage, "setItem"> | null | undefined): 
 
 // Whether the tutorial opens by itself as the page loads: once, for a visitor
 // who has not been shown it. It waits for another visit when the address asks
-// to load a relation (a link to one, or the way back from signing in to
-// upload), and when the page comes back from signing in, which may show a
-// dialog of its own.
+// to load a relation.
 // seen: from readSeen. start: from readStartParams.
-// loginReturn: from isLoginReturn in auth.ts.
-export const opensOnLoad = ({ seen, start, loginReturn }: { seen: boolean; start: StartParams | null | undefined; loginReturn: boolean }): boolean =>
-    !seen && !start?.load && !loginReturn
+export const opensOnLoad = ({ seen, start }: { seen: boolean; start: StartParams | null | undefined }): boolean =>
+    !seen && !start?.load
 
 // A step's index kept within the count steps there are: 0..count-1.
 export const clampStep = (index: number, count: number): number => {

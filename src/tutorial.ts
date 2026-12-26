@@ -99,9 +99,9 @@ modalElement.addEventListener("hidden.bs.modal", () => {
 })
 
 // Opens the tutorial as the page loads, unless it should not (see opensOnLoad).
-// start: from readStartParams. loginReturn: from isLoginReturn in auth.ts.
-export const showTutorialOnLoad = ({ start, loginReturn }: { start: StartParams | null | undefined; loginReturn: boolean }): void => {
-    if (!opensOnLoad({ seen: readSeen(localStorage), start, loginReturn })) return
+// start: from readStartParams.
+export const showTutorialOnLoad = ({ start }: { start: StartParams | null | undefined }): void => {
+    if (!opensOnLoad({ seen: readSeen(localStorage), start })) return
     openedOnLoad = true
     modal.show()
 }

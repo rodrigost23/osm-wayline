@@ -1,75 +1,55 @@
-// The OpenStreetMap login (src/auth.ts, page code).
+// The OpenStreetMap login (src/auth.ts, page code): where its popup comes back
+// to, and what the page is told of it. What passes between the two is osm-auth's.
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import { KEY_PREFIX } from "../src/core/storageKeys.ts"
 import { fakeStorage } from "./support/storage.ts"
 
-const storage = fakeStorage()
-// TODO(ts-migration): cast to unknown as Storage, not checked
-globalThis.sessionStorage = storage as unknown as Storage
-// TODO(ts-migration): cast to unknown as Storage, not checked
-globalThis.localStorage = fakeStorage() as unknown as Storage
+const storage = fakeStorage({ [`${KEY_PREFIX}osmAccessToken`]: "old" })
+globalThis.localStorage = storage as unknown as Storage
 
-let assigned: string[] = []
-// TODO(ts-migration): cast to string | URL | null | undefined, not checked
-let replacedUrl = null as string | URL | null | undefined
+// the popup that login opens, and then sends to OpenStreetMap
+const popup = { location: { href: "" } }
+globalThis.window = {
+    location: { href: "https://example.org/wayline/index.html?relation=5" },
+    screen: { width: 1000, height: 800 },
+    open: () => popup,
+} as unknown as Window & typeof globalThis
 
-// Opens the page at href; location.assign pushes its target to assigned.
-const openAt = (href: string): void => {
-    const url = new URL(href)
-    globalThis.window = {
-        location: {
-            origin: url.origin,
-            pathname: url.pathname,
-            search: url.search,
-            hash: url.hash,
-            assign: (target: string) => assigned.push(target),
-        },
-        history: {
-            replaceState: (_state: unknown, _title: string, url?: string | URL | null) => {
-                replacedUrl = url
-            },
-        },
-    // TODO(ts-migration): cast to unknown as Window & typeof globalThis, not checked
-    } as unknown as Window & typeof globalThis
-}
+const { getAccessToken, login, logout, onAuthChange, redirectUri } = await import("../src/auth.ts")
 
-openAt("https://watmildon.github.io/humPTy-osm/index.html")
-const { login, completeLogin } = await import("../src/auth.ts")
-
-test("login sends the directory address as the redirect URI when the page is opened as .../index.html", async () => {
-    await login()
-    const address = assigned.at(-1)
-    assert.ok(address !== undefined, "login goes to an address")
-    const target = new URL(address)
-    assert.equal(target.searchParams.get("redirect_uri"), "https://watmildon.github.io/humPTy-osm/")
+test("the popup comes back to the callback page beside the page", () => {
+    const callback = "https://example.org/wayline/oauth-callback.html"
+    assert.equal(redirectUri("https://example.org/wayline/"), callback)
+    assert.equal(redirectUri("https://example.org/wayline/index.html?relation=5#there"), callback)
 })
 
-test("login sends the directory address as the redirect URI when the page is opened as .../", async () => {
-    openAt("https://watmildon.github.io/humPTy-osm/")
-    await login()
-    const address = assigned.at(-1)
-    assert.ok(address !== undefined, "login goes to an address")
-    const target = new URL(address)
-    assert.equal(target.searchParams.get("redirect_uri"), "https://watmildon.github.io/humPTy-osm/")
+test("the token kept before osm-auth is removed", () => {
+    assert.equal(storage.getItem(`${KEY_PREFIX}osmAccessToken`), null)
 })
 
-test("the token exchange uses the same redirect URI", async () => {
-    storage.setItem(`${KEY_PREFIX}oauthPending`, JSON.stringify({ state: "xyz", verifier: "verifier", search: "?relation=5", hash: "" }))
-    openAt("https://watmildon.github.io/humPTy-osm/?code=abc&state=xyz")
-    // TODO(ts-migration): cast to { url: string | URL | Request; options: any } | null, not checked
-    let tokenRequest = null as { url: string | URL | Request; options: any } | null
-    globalThis.fetch = async (url: string | URL | Request, options?: any): Promise<any> => {
-        tokenRequest = { url, options }
-        return { ok: true, status: 200, json: async () => ({ access_token: "token" }) }
-    }
-    const error = await completeLogin()
-    assert.equal(error, null)
-    assert.ok(tokenRequest, "a token is asked for")
-    assert.equal(tokenRequest.url, "https://www.openstreetmap.org/oauth2/token")
-    assert.equal(tokenRequest.options.body.get("redirect_uri"), "https://watmildon.github.io/humPTy-osm/")
-    assert.equal(tokenRequest.options.body.get("code"), "abc")
-    assert.equal(tokenRequest.options.body.get("code_verifier"), "verifier")
-    assert.equal(replacedUrl, "/humPTy-osm/?relation=5")
+test("login sends a popup to OpenStreetMap, and rejects when the user refuses", async () => {
+    const refused = assert.rejects(login(), { code: "access_denied" })
+    // the popup is sent on once the PKCE challenge is worked out
+    while (!popup.location.href) await new Promise((resolve) => setTimeout(resolve, 5))
+
+    const target = new URL(popup.location.href)
+    assert.equal(target.origin + target.pathname, "https://www.openstreetmap.org/oauth2/authorize")
+    assert.equal(target.searchParams.get("redirect_uri"), "https://example.org/wayline/oauth-callback.html")
+
+    // what oauth-callback.html does with the address it is sent back to
+    const answer = new URLSearchParams({ error: "access_denied", state: target.searchParams.get("state") ?? "" })
+    const channel = new BroadcastChannel("osm-api-auth-complete")
+    channel.postMessage(`https://example.org/wayline/oauth-callback.html?${answer}`)
+    await refused
+    channel.close()
+})
+
+test("logout tells the listeners", () => {
+    let told = 0
+    onAuthChange(() => told++)
+    logout()
+    assert.equal(told, 1)
+    assert.equal(getAccessToken(), null)
 })

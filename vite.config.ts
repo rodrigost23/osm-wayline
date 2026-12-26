@@ -77,6 +77,7 @@ const copiedFiles = {
             ["node_modules/bootstrap/LICENSE", "licenses/bootstrap.txt"],
             ["node_modules/rbush/LICENSE", "licenses/rbush.txt"],
             ["node_modules/preact/LICENSE", "licenses/preact.txt"],
+            ["node_modules/osm-auth/LICENSE.md", "licenses/osm-auth.txt"],
             ["node_modules/which-polygon/LICENSE.txt","licenses/which-polygon.txt"],
         // TODO(ts-migration): cast to [from: string, to: string][], not checked
         ] as [from: string, to: string][])
