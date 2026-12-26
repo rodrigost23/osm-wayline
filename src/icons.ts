@@ -53,8 +53,10 @@ import tag from "@material-symbols/svg-500/outlined/tag.svg?raw"
 import filter_list from "@material-symbols/svg-500/outlined/filter_list.svg?raw"
 import sync_problem from "@material-symbols/svg-500/outlined/sync_problem.svg?raw"
 import ads_click from "@material-symbols/svg-500/outlined/ads_click.svg?raw"
-// the Material bus with a pantograph added (see the file), the same glyph as the trolleybus pins on the map
-import trolleybus from "./trolleybus.svg?raw"
+import { withPantograph } from "./core/pins.ts"
+
+// the same symbol as on the trolleybus pins of the map
+const trolleybus = withPantograph(directions_bus)
 
 const SOURCES: Record<string, string> = {
     u_turn_left, undo, redo, delete: delete_icon, search, travel_explore, arrow_back, arrow_forward, open_in_new,

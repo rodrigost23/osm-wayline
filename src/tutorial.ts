@@ -7,6 +7,8 @@ import { clampStep, markSeen, opensOnLoad, readSeen } from "./core/tutorial.ts"
 import { iconSvg } from "./icons.ts"
 import type { StartParams } from "./core/startParams.ts"
 import { byId } from "./elements.ts"
+import { offRoutePinSvg } from "./core/pins.ts"
+import { VEHICLE_SYMBOLS } from "./pins.ts"
 
 const modalElement = byId("tutorial-modal", HTMLElement)
 const modal = Modal.getOrCreateInstance(modalElement)
@@ -21,6 +23,10 @@ const backButton = modalElement.querySelector<HTMLButtonElement>(".tutorial-back
 const nextButton = modalElement.querySelector<HTMLButtonElement>(".tutorial-next")!
 // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const nextIcon = nextButton.querySelector(".icon")!
+
+// the pin of a stop that is not on the route, as the map draws it
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
+modalElement.querySelector(".tutorial-pin-off")!.innerHTML = offRoutePinSvg(VEHICLE_SYMBOLS.bus, false)
 
 let current = 0
 let openedOnLoad = false

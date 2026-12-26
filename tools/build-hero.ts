@@ -19,8 +19,8 @@
 // system to another: only commit the picture when the drawing was changed.
 //
 // To change it:
-// - Another route type: add it to VEHICLES. Its pin is
-//   public/img/pins/stop_<name>_on.svg. The row has to end before the logo.
+// - Another route type: add it to VEHICLES, with the Material Symbol on its
+//   pin. The row has to end before the logo.
 // - The words: NAME and TAGLINE, with their font-sizes in STYLE.
 // - The logo: public/img/favicon/icon.svg.
 import { spawnSync } from "node:child_process"
@@ -29,6 +29,7 @@ import { tmpdir } from "node:os"
 import { dirname, extname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
+import { routePinSvg, vehicleSymbols } from "../src/core/pins.ts"
 import { findBrowser } from "./browser.ts"
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
@@ -47,16 +48,23 @@ const LOGO_SIZE = 340
 
 // the neutral of a route's number when the route has no colour (--wl-on-surface-variant)
 const SLATE = "#475569"
-const PIN_GREEN = "#0a9a1c" // of the pins of the page
 
 const NAME = "Wayline"
 const TAGLINE = "A public transport editor for OpenStreetMap"
-const VEHICLES: [name: string, label: string][] = [
-    ["bus", "Bus"],
-    ["trolleybus", "Trolleybus"],
-    ["tram", "Tram"],
-    ["subway", "Subway"],
-    ["train", "Train"],
+// a Material Symbol, as the pins of the page have it
+const symbol = (name: string) => readFileSync(join(ROOT, `node_modules/@material-symbols/svg-500/outlined/${name}.svg`), "utf8")
+const SYMBOLS = vehicleSymbols({
+    bus: symbol("directions_bus"),
+    tram: symbol("tram"),
+    subway: symbol("directions_subway"),
+    train: symbol("directions_railway"),
+})
+const VEHICLES: [symbol: string, label: string][] = [
+    [SYMBOLS.bus, "Bus"],
+    [SYMBOLS.trolleybus, "Trolleybus"],
+    [SYMBOLS.tram, "Tram"],
+    [SYMBOLS.subway, "Subway"],
+    [SYMBOLS.train, "Train"],
 ]
 
 const STYLE = `
@@ -68,22 +76,21 @@ const STYLE = `
     font: 600 23px "Segoe UI", system-ui, sans-serif; color: ${SLATE}; white-space: nowrap; }
   .vehicles div { display: flex; align-items: center; gap: 8px; }`
 
-// the shapes of an SVG of the page, and the width of its square view box
-const readArt = (file: string) => {
-    const source = readFileSync(join(ROOT, `public/img/${file}`), "utf8")
+// the shapes of an SVG, and the width of its square view box
+const artOf = (source: string, what: string) => {
     const size = source.match(/viewBox="0 0 (?<size>\d+)/)?.groups?.["size"]
-    if (size === undefined) throw new Error(`public/img/${file} has no viewBox of the form "0 0 <size> ..."`)
+    if (size === undefined) throw new Error(`${what} has no viewBox of the form "0 0 <size> ..."`)
     return {
         size: Number(size),
         shapes: source.replace(/<!--[\s\S]*?-->/g, "").replace(/^[\s\S]*?<svg[^>]*>/, "").replace("</svg>", ""),
     }
 }
 
-const logo = readArt("favicon/icon.svg")
+const logo = artOf(readFileSync(join(ROOT, "public/img/favicon/icon.svg"), "utf8"), "the logo")
 
-const drawVehicle = ([name, label]: [string, string]) => {
-    const pin = readArt(`pins/stop_${name}_on.svg`)
-    return `<div><svg width="38" height="38" viewBox="0 0 ${pin.size} ${pin.size}"><g filter="url(#pin-shadow)">${pin.shapes.replaceAll(PIN_GREEN, SLATE)}</g></svg>${label}</div>`
+const drawVehicle = ([vehicle, label]: [string, string]) => {
+    const pin = artOf(routePinSvg(vehicle, SLATE, "#fff"), `the pin of ${label}`)
+    return `<div><svg width="38" height="38" viewBox="0 0 ${pin.size} ${pin.size}"><g filter="url(#pin-shadow)">${pin.shapes}</g></svg>${label}</div>`
 }
 
 const drawHero = () => `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}">

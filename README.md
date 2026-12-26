@@ -47,8 +47,7 @@ This editor stands on other people's work:
 
 Aerial imagery is listed by the [Editor Layer Index](https://github.com/osmlab/editor-layer-index),
 and each layer's own credit is shown on the map. Map by [MapLibre GL JS](https://maplibre.org/). Pins and icons from
-[Material Symbols](https://fonts.google.com/icons), the style of the turn-round pin from
-[Pinhead](https://pinhead.ink/). Map data ©
+[Material Symbols](https://fonts.google.com/icons). Map data ©
 [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
 Working on the code or running your own copy? See [DEVELOPING.md](DEVELOPING.md).

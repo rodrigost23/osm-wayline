@@ -15,6 +15,8 @@ import type { LatLng } from "./engine/geo.ts"
 import { addOverlayLayer, isDarkBackground, map, mapReady, onDarkBackgroundChange, openPopup, toLngLat, UNDER_LABELS } from "./map.ts"
 import { createHatch } from "./hatchLayer.ts"
 import { iconSvg } from "./icons.ts"
+import { endPinSvg, offRoutePinSvg, routePinSvg, turnPinSvg } from "./core/pins.ts"
+import { FINISH_SYMBOL, START_SYMBOL, TURN_SYMBOL, VEHICLE_SYMBOLS } from "./pins.ts"
 import type { HatchShape } from "./hatchLayer.ts"
 import { channelsOf, darken, MAP, platformColour, readableOnColour, routeColour, setRouteColourTag } from "./mapStyle.ts"
 import { createRouteFlow } from "./routeFlowLayer.ts"
@@ -63,10 +65,10 @@ export type MapHandlers = {
 // What is under a point of the map.
 type Target = { stop?: MapStop | undefined; part?: StopPart; way?: MapWay | undefined } | null
 
-// [image name, file, width in pixels, file over a dark background (if not the same)]
-type Pin = [name: string, url: string, size: number, darkUrl?: string]
+// [image name, its SVG, width in pixels, its SVG over a dark background (if not the same)]
+type Pin = [name: string, svg: string, size: number, darkSvg?: string]
 // [image name, loaded SVG, width in pixels, loaded SVG over a dark background (if not the same)]
-type LoadedPin = [name: string, image: HTMLImageElement, size: number, dark: HTMLImageElement | "" | undefined]
+type LoadedPin = [name: string, image: HTMLImageElement, size: number, dark: HTMLImageElement | undefined]
 type MapImage = [name: string, data: ImageData, options: { pixelRatio: number }]
 
 // The colours that depend on the background: over a dark one, what is drawn
@@ -396,8 +398,8 @@ export const shownCounts = () => ({
     turnPoints: data.turns.features.length,
     gapEnds: data.gaps.features.length,
     ready,
-    pinImages: PINS.filter(([name]) => map.hasImage(name)).length,
-    pinImagesExpected: PINS.length,
+    pinImages: pins().filter(([name]) => map.hasImage(name)).length,
+    pinImagesExpected: pins().length,
 })
 
 // --- clicks ---
@@ -717,16 +719,8 @@ const newStopImage = (color: string, density: number, size: number = 22): [Image
     return [context.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: scale }]
 }
 
-// An SVG file, ready to be drawn.
-const fetchSvgText = async (url: string): Promise<string> => {
-    const response = await fetch(url)
-    if (!response.ok) throw new Error(`Could not load ${url} (${response.status})`)
-    return response.text()
-}
-
-// The text of an SVG file, ready to be drawn. It is handed over as a data: URL that says it is
-// SVG, so that it also works on a server that does not send the SVG content type. (Not a blob:
-// URL, which the page's content security policy blocks.)
+// The text of an SVG, ready to be drawn. It is handed over as a data: URL, not a blob: URL,
+// which the page's content security policy blocks.
 const imageOfSvg = async (text: string, name: string): Promise<HTMLImageElement> => {
     const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`
 
@@ -740,36 +734,7 @@ const imageOfSvg = async (text: string, name: string): Promise<HTMLImageElement>
     return image
 }
 
-const loadSvg = async (url: string): Promise<HTMLImageElement> => imageOfSvg(await fetchSvgText(url), url)
-
-// The pins of the stops on the route are filed in green; they are drawn in the platform colour
-// (the route's colour tag, or blue), with a glyph that reads on it.
-const FILED_PIN_FILL = "#0a9a1c"
-const isRoutePin = (name: string): boolean => STOP_KINDS.some((kind) => name === stopImage(kind, true))
-const colouredPin = (text: string): string => {
-    const fill = platformColour()
-    const glyph = readableOnColour(fill)
-    const coloured = text.replaceAll(`fill="${FILED_PIN_FILL}"`, `fill="${fill}"`)
-    return glyph === "#fff" ? coloured : coloured.replaceAll('<path fill="#fff"', `<path fill="${glyph}"`)
-}
-const pinTexts = new Map<string, string>() // name -> the file's text, of the pins that are coloured
-
-// Draws the pins of the route's stops again in the current colour.
-const recolourPins = async (): Promise<void> => {
-    loadedPins = await Promise.all(
-        loadedPins.map(async (pin) => {
-            const text = pinTexts.get(pin[0])
-            // TODO(ts-migration): cast to LoadedPin, not checked
-            return text !== undefined ? ([pin[0], await imageOfSvg(colouredPin(text), pin[0]), ...pin.slice(2)] as LoadedPin) : pin
-        }),
-    ).catch((error) => {
-        console.error(error)
-        return loadedPins
-    })
-    drawImages()
-}
-
-// A loaded SVG file as a square image, size pixels wide.
+// A loaded SVG as a square image, size pixels wide.
 const svgImage = (image: HTMLImageElement, size: number, density: number): [ImageData, { pixelRatio: number }] => {
     const [canvas, scale] = imageCanvas(size, density)
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
@@ -778,20 +743,24 @@ const svgImage = (image: HTMLImageElement, size: number, density: number): [Imag
     return [context.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: scale }]
 }
 
-// [image name, file, width in pixels, file over a dark background (if not the
-// same)]: a stop that is not part of the route is drawn smaller
-const PINS: Pin[] = [
-    ...STOP_KINDS.map((kind): Pin => [stopImage(kind, true), `${import.meta.env.BASE_URL}img/pins/stop_${kind}_on.svg`, 26]),
-    ...STOP_KINDS.map((kind): Pin => [
-        stopImage(kind, false),
-        `${import.meta.env.BASE_URL}img/pins/platform_${kind}_off.svg`,
-        24,
-        `${import.meta.env.BASE_URL}img/pins/platform_${kind}_off_dark.svg`,
-    ]),
-    ["start", `${import.meta.env.BASE_URL}img/pins/start.svg`, 24],
-    ["finish", `${import.meta.env.BASE_URL}img/pins/finish.svg`, 24],
-    ["turn", `${import.meta.env.BASE_URL}img/pins/turn.svg`, 22],
-]
+// The pins to draw. Those of the route's stops are in the platform colour (the route's colour
+// tag, or blue), with a symbol that reads on it. A stop off the route is drawn smaller.
+const pins = (): Pin[] => {
+    const fill = platformColour()
+    const ink = readableOnColour(fill)
+    return [
+        ...STOP_KINDS.map((kind): Pin => [stopImage(kind, true), routePinSvg(VEHICLE_SYMBOLS[kind], fill, ink), 26]),
+        ...STOP_KINDS.map((kind): Pin => [
+            stopImage(kind, false),
+            offRoutePinSvg(VEHICLE_SYMBOLS[kind], false),
+            24,
+            offRoutePinSvg(VEHICLE_SYMBOLS[kind], true),
+        ]),
+        ["start", endPinSvg(START_SYMBOL, "#17693f"), 24],
+        ["finish", endPinSvg(FINISH_SYMBOL, "#b91c1c"), 24],
+        ["turn", turnPinSvg(TURN_SYMBOL, false), 24, turnPinSvg(TURN_SYMBOL, true)],
+    ]
+}
 
 // [image name, colour]
 const arrows = (): [string, string][] => [
@@ -799,18 +768,18 @@ const arrows = (): [string, string][] => [
     ["arrow-other", palette().otherArrow],
 ]
 
-// [image name, loaded SVG, width in pixels, loaded SVG over a dark background
-// (if not the same)], of the pins that could be loaded
 let loadedPins: LoadedPin[] = []
 
-// Where a pin can be shown from on the page, such as "start": the data: URL it
-// was loaded from, which shows at once; or its file, before it has loaded.
-export const pinSource = (name: string): string => {
-    const loaded = loadedPins.find(([pin]) => pin === name)?.[1].src
-    if (loaded !== undefined) return loaded
-    const known = PINS.find(([pin]) => pin === name)
-    if (known === undefined) throw new Error(`there is no pin named ${name}`)
-    return known[1]
+const loadPins = async (): Promise<void> => {
+    // a pin that cannot be drawn is missing from the map; the rest still works
+    const loaded = await Promise.all(
+        pins().map(([name, svg, size, darkSvg]) =>
+            Promise.all([imageOfSvg(svg, name), darkSvg === undefined ? undefined : imageOfSvg(darkSvg, name)])
+                .then(([image, dark]): LoadedPin => [name, image, size, dark])
+                .catch((error) => console.error(error)),
+        ),
+    )
+    loadedPins = loaded.filter((pin): pin is LoadedPin => Boolean(pin))
 }
 
 // Draws every image for the screen's pixel density now, replacing what there was.
@@ -846,19 +815,7 @@ const pinHovered: ExpressionSpecification = ["boolean", ["feature-state", "pinHo
 const isMember: ExpressionSpecification = ["boolean", ["get", "member"], false]
 
 mapReady.then(async () => {
-    // a pin that cannot be loaded is missing from the map; the rest still works
-    const pins = await Promise.all(
-        PINS.map(([name, url, size, darkUrl]) =>
-            Promise.all([fetchSvgText(url), darkUrl && loadSvg(darkUrl)])
-                .then(async ([text, dark]): Promise<LoadedPin> => {
-                    if (isRoutePin(name)) pinTexts.set(name, text)
-                    return [name, await imageOfSvg(isRoutePin(name) ? colouredPin(text) : text, name), size, dark]
-                })
-                .catch((error) => console.error(error)),
-        ),
-    )
-    // TODO(ts-migration): cast to LoadedPin[], not checked
-    loadedPins = pins.filter(Boolean) as LoadedPin[]
+    await loadPins()
     drawImages()
     redrawOnDensityChange()
     addOverlay()
@@ -1223,5 +1180,8 @@ export const setRouteColour = (value: string | null | undefined): void => {
     // the stop list takes the route's colour too (see --route-colour in style.css)
     document.documentElement.style.setProperty("--route-colour", routeColour())
     if (!changed || !ready) return
-    recolourPins().then(applyPalette)
+    loadPins().then(() => {
+        drawImages()
+        applyPalette()
+    })
 }

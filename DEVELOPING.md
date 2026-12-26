@@ -148,9 +148,8 @@ What the engine does in each case is described in the code, next to the code tha
 | [country-coder](https://github.com/rapideditor/country-coder) | The outlines of the places that drive on the left | [ISC](https://github.com/rapideditor/country-coder/blob/main/LICENSE.md) |
 | [osm-auth](https://github.com/osmlab/osm-auth) | Signing in to OpenStreetMap, and `public/oauth-callback.html` | [ISC](https://github.com/osmlab/osm-auth/blob/main/LICENSE.md) |
 | [MapLibre GL JS](https://maplibre.org/) | The map | [BSD 3-Clause](https://github.com/maplibre/maplibre-gl-js/blob/main/LICENSE.txt) |
-| [Material Symbols](https://fonts.google.com/icons) (`@material-symbols/svg-500`) | The icons of the page | [Apache 2.0](https://github.com/google/material-design-icons/blob/master/LICENSE) |
+| [Material Symbols](https://fonts.google.com/icons) (`@material-symbols/svg-500`) | The icons of the page and the symbols in the map's pins | [Apache 2.0](https://github.com/google/material-design-icons/blob/master/LICENSE) |
 | [Inter](https://rsms.me/inter/), [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), [Spline Sans Mono](https://github.com/SorkinType/SplineSansMono) (`@fontsource-variable/*`) | The type | [SIL OFL 1.1](https://openfontlicense.org/) |
-| [Pinhead](https://pinhead.ink/) | The turn-round pin's style | [CC0 1.0](https://github.com/waysidemapping/pinhead/blob/main/LICENSE) |
 | [Simple Icons](https://simpleicons.org/) (`simple-icons`) | The one-colour OpenStreetMap logo, a trademark of the OpenStreetMap Foundation | [CC0 1.0](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md) |
 | [Preact](https://preactjs.com/) | The page's shared components (`src/ui/`) | [MIT](https://github.com/preactjs/preact/blob/main/LICENSE) |
 | [RBush](https://github.com/mourner/rbush) | Finding the ways near a stop | [MIT](https://github.com/mourner/rbush/blob/master/LICENSE) |
