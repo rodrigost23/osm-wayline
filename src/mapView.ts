@@ -18,7 +18,7 @@ import { iconSvg } from "./icons.ts"
 import { endPinSvg, offRoutePinSvg, routePinSvg, turnPinSvg } from "./core/pins.ts"
 import { FINISH_SYMBOL, START_SYMBOL, TURN_SYMBOL, VEHICLE_SYMBOLS } from "./pins.ts"
 import type { HatchShape } from "./hatchLayer.ts"
-import { channelsOf, darken, MAP, platformColour, readableOnColour, routeColour, setRouteColourTag } from "./mapStyle.ts"
+import { channelsOf, darken, MAP, ownColour, readableOnColour, routeColour, setRouteColourTag, stopColour } from "./mapStyle.ts"
 import { createRouteFlow } from "./routeFlowLayer.ts"
 import type { LngLat } from "./routeFlowLayer.ts"
 
@@ -73,13 +73,15 @@ type MapImage = [name: string, data: ImageData, options: { pixelRatio: number }]
 
 // The colours that depend on the background: over a dark one, what is drawn
 // dark on a light one would be lost, and is drawn light instead. The route's own colour (its
-// colour tag, see mapStyle.ts) is the same on both: it is what a member way, a stop's ring and
-// the arrowheads on the route are drawn in.
+// colour tag, see mapStyle.ts) is the same on both; what a route without one is drawn in is not.
 const PALETTES = {
     light: { other: "#444", otherHover: "#000", otherArrow: "#000", checkedRing: "#1b1b1b", neutral: MAP.neutral, stopFill: "#fff" },
     dark: { other: "#c8c8c8", otherHover: "#fff", otherArrow: "#fff", checkedRing: "#f2f2f2", neutral: "#c8c8c8", stopFill: "#1b1b1b" },
 }
 const palette = () => (isDarkBackground() ? PALETTES.dark : PALETTES.light)
+// the colours of the route's line, and of its stops, over the background there is now
+const pathColour = () => routeColour(isDarkBackground())
+const memberStopColour = () => stopColour(isDarkBackground())
 
 // the route's ways: 6.5px on the route, 5px off it; under the pointer the route's line is 7.5px inside
 // a 15px halo at 24%, and a way off the route is 5px inside a 13px halo at 22%
@@ -357,7 +359,7 @@ const showNewStop = (newStop: NewStop | null): void => {
         newStopMarker.remove()
         return
     }
-    newStopElement.style.setProperty("--route-colour", routeColour())
+    newStopElement.style.setProperty("--route-colour", memberStopColour())
     newStopMarker.setLngLat(toLngLat(newStop.latLng) as LngLat).addTo(map)
 }
 
@@ -638,7 +640,7 @@ const fractions = (colour: string): [number, number, number] => {
 
 const colourHatches = () => {
     hatches.off.setColor(fractions(palette().neutral))
-    hatches.on.setColor(fractions(platformColour()))
+    hatches.on.setColor(fractions(memberStopColour()))
 }
 
 const addHatchLayers = () => {
@@ -743,13 +745,15 @@ const svgImage = (image: HTMLImageElement, size: number, density: number): [Imag
     return [context.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: scale }]
 }
 
-// The pins to draw. Those of the route's stops are in the platform colour (the route's colour
-// tag, or blue), with a symbol that reads on it. A stop off the route is drawn smaller.
+// The pins to draw. Those of the route's stops are in the route's colour (its colour tag, or
+// slate), with a symbol that reads on it. A stop off the route is drawn smaller.
 const pins = (): Pin[] => {
-    const fill = platformColour()
-    const ink = readableOnColour(fill)
+    const onRoute = (kind: (typeof STOP_KINDS)[number], dark: boolean) => {
+        const fill = stopColour(dark)
+        return routePinSvg(VEHICLE_SYMBOLS[kind], fill, readableOnColour(fill))
+    }
     return [
-        ...STOP_KINDS.map((kind): Pin => [stopImage(kind, true), routePinSvg(VEHICLE_SYMBOLS[kind], fill, ink), 26]),
+        ...STOP_KINDS.map((kind): Pin => [stopImage(kind, true), onRoute(kind, false), 26, onRoute(kind, true)]),
         ...STOP_KINDS.map((kind): Pin => [
             stopImage(kind, false),
             offRoutePinSvg(VEHICLE_SYMBOLS[kind], false),
@@ -764,7 +768,7 @@ const pins = (): Pin[] => {
 
 // [image name, colour]
 const arrows = (): [string, string][] => [
-    ["arrow-member", darken(routeColour())],
+    ["arrow-member", darken(pathColour())],
     ["arrow-other", palette().otherArrow],
 ]
 
@@ -787,8 +791,8 @@ const drawImages = () => {
     const density = window.devicePixelRatio || 1
     const images: MapImage[] = [
         ...arrows().map(([name, color]): MapImage => [name, ...arrowImage(color, density)]),
-        ["pick-source", ...ringImage(routeColour(), density)],
-        ["new-stop", ...newStopImage(routeColour(), density)],
+        ["pick-source", ...ringImage(pathColour(), density)],
+        ["new-stop", ...newStopImage(memberStopColour(), density)],
         ...loadedPins.map(([name, image, size, dark]): MapImage => [name, ...svgImage((isDarkBackground() && dark) || image, size, density)]),
     ]
     for (const [name, data, options] of images) {
@@ -1004,7 +1008,7 @@ const addOverlay = () => {
             source: "platformHalos",
             filter: onSide,
             ...zoom,
-            paint: { "fill-color": routeColour(), "fill-opacity": ["case", hover, side === "on" ? 0.24 : 0.22, 0] },
+            paint: { "fill-color": pathColour(), "fill-opacity": ["case", hover, side === "on" ? 0.24 : 0.22, 0] },
         })
         addOverlayLayer({
             id: `platform-pills-${side}`,
@@ -1032,7 +1036,7 @@ const addOverlay = () => {
                 filter: onSide,
                 ...zoom,
                 layout: line,
-                paint: { "line-color": routeColour(), "line-width": PLATFORM_WAY_EDGE, "line-opacity": ["case", hover, 1, 0] },
+                paint: { "line-color": pathColour(), "line-width": PLATFORM_WAY_EDGE, "line-opacity": ["case", hover, 1, 0] },
             })
         // under the pointer, a route-coloured halo under a stop position, under its node
         addOverlayLayer({
@@ -1041,7 +1045,7 @@ const addOverlay = () => {
             source: "pairStops",
             filter: onSide,
             ...zoom,
-            paint: { "circle-radius": side === "on" ? 11.5 : 11, "circle-color": routeColour(), "circle-opacity": ["case", hover, side === "on" ? 0.24 : 0.22, 0] },
+            paint: { "circle-radius": side === "on" ? 11.5 : 11, "circle-color": pathColour(), "circle-opacity": ["case", hover, side === "on" ? 0.24 : 0.22, 0] },
         })
         addOverlayLayer({
             id: `pair-stops-${side}`,
@@ -1066,7 +1070,7 @@ const addOverlay = () => {
             source: "stops",
             filter: ["all", onSide, ["!", isPlatform]],
             ...zoom,
-            paint: { "circle-radius": side === "on" ? 11.5 : 11, "circle-color": routeColour(), "circle-opacity": ["case", hover, side === "on" ? 0.24 : 0.22, 0] },
+            paint: { "circle-radius": side === "on" ? 11.5 : 11, "circle-color": pathColour(), "circle-opacity": ["case", hover, side === "on" ? 0.24 : 0.22, 0] },
         })
         addOverlayLayer({
             id: `stop-positions-${side}`,
@@ -1099,7 +1103,7 @@ const addOverlay = () => {
             source: "stops",
             filter: ["all", onSide, isPlatform],
             ...zoom,
-            paint: { "circle-radius": 14.5, "circle-color": routeColour(), "circle-opacity": ["case", hover, 0.22, 0] },
+            paint: { "circle-radius": 14.5, "circle-color": pathColour(), "circle-opacity": ["case", hover, 0.22, 0] },
         })
         addOverlayLayer({ id: `stops-${side}`, type: "symbol", source: "stops", filter: ["all", onSide, isPlatform], ...zoom, layout: { ...icon, "icon-image": ["get", "icon"] } })
         // off the route, under the pointer, a solid route-coloured outline round a platform's badge, over its dashed one
@@ -1110,7 +1114,7 @@ const addOverlay = () => {
                 source: "stops",
                 filter: ["all", onSide, isPlatform],
                 ...zoom,
-                paint: { "circle-color": "rgba(0, 0, 0, 0)", "circle-radius": 10.5, "circle-stroke-width": 1.8, "circle-stroke-color": routeColour(), "circle-stroke-opacity": ["case", hover, 1, 0] },
+                paint: { "circle-color": "rgba(0, 0, 0, 0)", "circle-radius": 10.5, "circle-stroke-width": 1.8, "circle-stroke-color": pathColour(), "circle-stroke-opacity": ["case", hover, 1, 0] },
             })
     }
     addOverlayLayer({ id: "endpoints", type: "symbol", source: "endpoints", layout: { ...icon, "icon-image": ["get", "icon"] } })
@@ -1125,8 +1129,8 @@ const addOverlay = () => {
         filter: isChecked,
         paint: { "circle-opacity": 0, "circle-stroke-width": 3, "circle-stroke-color": palette().checkedRing, "circle-radius": 14.5 },
     })
-    addOverlayLayer({ id: "pick-tether", type: "line", source: "pickTether", paint: { "line-color": routeColour(), "line-width": 2.5, "line-dasharray": [2, 1.6] } })
-    addOverlayLayer({ id: "pick-ring", type: "line", source: "pickRings", paint: { "line-color": routeColour(), "line-width": 2, "line-dasharray": [2, 1.5] } })
+    addOverlayLayer({ id: "pick-tether", type: "line", source: "pickTether", paint: { "line-color": pathColour(), "line-width": 2.5, "line-dasharray": [2, 1.6] } })
+    addOverlayLayer({ id: "pick-ring", type: "line", source: "pickRings", paint: { "line-color": pathColour(), "line-width": 2, "line-dasharray": [2, 1.5] } })
     addOverlayLayer({ id: "pick-source", type: "symbol", source: "pickSource", layout: { ...icon, "icon-image": "pick-source", "icon-size": ["get", "size"] } })
     addHatchLayers()
     if (picking) applyFading()
@@ -1135,12 +1139,12 @@ const addOverlay = () => {
 // a way the route does not use goes black under the pointer (white over a dark background); one
 // it uses goes deeper
 const otherColor = (): ExpressionSpecification => ["case", hover, palette().otherHover, palette().other]
-const memberColor = (): ExpressionSpecification => ["case", hover, darken(routeColour(), 0.75), routeColour()]
-// The tether and circle of a pair: the route's colour when the route calls there, grey when not,
+const memberColor = (): ExpressionSpecification => ["case", hover, darken(pathColour(), 0.75), pathColour()]
+// The tether and circle of a pair: the stops' colour when the route calls there, grey when not,
 // and the route's colour under the pointer.
-const pairColor = (): ExpressionSpecification => ["case", hover, routeColour(), isMember, routeColour(), palette().neutral]
+const pairColor = (): ExpressionSpecification => ["case", hover, pathColour(), isMember, memberStopColour(), palette().neutral]
 // a platform mapped as a way: in the colour of the platform pins when the route stops there
-const platformWayColor = (): ExpressionSpecification => ["case", hover, routeColour(), isMember, platformColour(), palette().neutral]
+const platformWayColor = (): ExpressionSpecification => ["case", hover, pathColour(), isMember, memberStopColour(), palette().neutral]
 
 // Gives the overlay the colours for the background and the route. (While MapLibre builds a
 // new style its layers are missing, and "style.load" calls this once they are back.)
@@ -1153,18 +1157,18 @@ const applyPalette = () => {
     map.setPaintProperty("ways-other-halo", "line-color", otherColor())
     map.setPaintProperty("ways-member-halo", "line-color", memberColor())
     map.setPaintProperty("stops-checked", "circle-stroke-color", palette().checkedRing)
-    map.setPaintProperty("pick-tether", "line-color", routeColour())
-    map.setPaintProperty("pick-ring", "line-color", routeColour())
+    map.setPaintProperty("pick-tether", "line-color", pathColour())
+    map.setPaintProperty("pick-ring", "line-color", pathColour())
     for (const side of ["off", "on"]) {
         map.setPaintProperty(`pair-lines-${side}`, "line-color", pairColor())
         map.setPaintProperty(`platform-rings-${side}`, "line-color", platformWayColor())
         map.setPaintProperty(`platform-pills-${side}`, "fill-color", platformWayColor())
-        map.setPaintProperty(`platform-halo-${side}`, "fill-color", routeColour())
-        map.setPaintProperty(`stops-halo-${side}`, "circle-color", routeColour())
-        map.setPaintProperty(`stop-positions-halo-${side}`, "circle-color", routeColour())
-        map.setPaintProperty(`pair-stops-halo-${side}`, "circle-color", routeColour())
-        if (side === "off") map.setPaintProperty("stops-hover-ring-off", "circle-stroke-color", routeColour())
-        if (side === "off") map.setPaintProperty("platform-rings-solid-off", "line-color", routeColour())
+        map.setPaintProperty(`platform-halo-${side}`, "fill-color", pathColour())
+        map.setPaintProperty(`stops-halo-${side}`, "circle-color", pathColour())
+        map.setPaintProperty(`stop-positions-halo-${side}`, "circle-color", pathColour())
+        map.setPaintProperty(`pair-stops-halo-${side}`, "circle-color", pathColour())
+        if (side === "off") map.setPaintProperty("stops-hover-ring-off", "circle-stroke-color", pathColour())
+        if (side === "off") map.setPaintProperty("platform-rings-solid-off", "line-color", pathColour())
         map.setPaintProperty(`platform-areas-fill-${side}`, "fill-color", platformWayColor())
         map.setPaintProperty(`pair-stops-${side}`, "circle-stroke-color", pairColor())
         map.setPaintProperty(`stop-positions-${side}`, "circle-stroke-color", pairColor())
@@ -1177,8 +1181,11 @@ onDarkBackgroundChange(applyPalette)
 // drawn again in the new one.
 export const setRouteColour = (value: string | null | undefined): void => {
     const changed = setRouteColourTag(value)
-    // the stop list takes the route's colour too (see --route-colour in style.css)
-    document.documentElement.style.setProperty("--route-colour", routeColour())
+    // the stop list takes the route's colour too; without one it keeps the theme's primary (see
+    // --route-colour in style.css)
+    const own = ownColour()
+    if (own) document.documentElement.style.setProperty("--route-colour", own)
+    else document.documentElement.style.removeProperty("--route-colour")
     if (!changed || !ready) return
     loadPins().then(() => {
         drawImages()

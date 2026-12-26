@@ -3344,9 +3344,10 @@ body.uploading {
   border-radius: 4px;
 }
 
+/* the line and the stop of a route with no colour of its own (see mapStyle.ts) */
 .tutorial-swatch-member::before {
   height: 7px;
-  background: orangered;
+  background: var(--wl-primary);
 }
 
 .tutorial-swatch-other::before {
@@ -3388,7 +3389,6 @@ body.uploading {
   white-space: nowrap;
 }
 
-/* the pin of a stop on a route with no colour of its own */
 .tutorial-pin {
   display: flex;
   align-items: center;
@@ -3397,8 +3397,8 @@ body.uploading {
   height: 26px;
   border: 2px solid #fff;
   border-radius: 50%;
-  background: #1d4ed8; /* MAP.selected in mapStyle.ts */
-  color: #fff;
+  background: var(--wl-on-surface-variant);
+  color: var(--wl-surface);
   font-size: 15px;
 }
 

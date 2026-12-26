@@ -1,38 +1,42 @@
 // The map's colours, after the design's route inspector and stop inspector screens: neutral grey
-// for what is not in the route, the route's own colour for the route, and Wayline blue for what
-// is selected.
+// for what is not in the route, and the route's own colour for what is.
 
 export const MAP = {
     neutral: "#6B7280",
-    selected: "#1D4ED8",
     start: "#17693F",
     end: "#B91C1C",
     error: "#B91C1C", // a blocking error, as a gap in the route
     warning: "#B45309", // a warning that does not block
 }
 
-// The route's colour tag, as OSM carries it. A route without one keeps the orange the map has
-// always drawn it in.
-const FALLBACK_ROUTE_COLOUR = "#ff4500"
+// What a route without a colour of its own is drawn in, on a light and on a dark background: the
+// line in blue, its stops and platforms in slate (the theme's --wl-primary and
+// --wl-on-surface-variant).
+const DEFAULT_LINE = { light: "#1D4ED8", dark: "#2563EB" }
+const DEFAULT_STOPS = { light: "#475569", dark: "#D4D4D8" }
 
 const HEX_COLOUR = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i
 
 let colourTag: string | null = null
 
 // Sets the colour tag the map goes by (the relation's, with the changes made), or null for none.
-// Returns whether it changed what the map is drawn in.
+// A grey like that of the ways off the route counts as none. Returns whether it changed what the
+// map is drawn in.
 export const setRouteColourTag = (value: string | null | undefined): boolean => {
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const next = HEX_COLOUR.test(value?.trim() ?? "") ? value!.trim() : null
+    const tag = value?.trim() ?? ""
+    const next = channelsOf(tag) && !isRoadGrey(tag) ? tag : null
     if (next === colourTag) return false
     colourTag = next
     return true
 }
 
-export const routeColour = (): string => colourTag ?? FALLBACK_ROUTE_COLOUR
+// the colour of the route's own that the map draws it in, or null
+export const ownColour = (): string | null => colourTag
 
-// Platforms in the route follow the route's colour too; without one they keep the accent blue.
-export const platformColour = (): string => colourTag ?? MAP.selected
+export const routeColour = (dark: boolean): string => colourTag ?? DEFAULT_LINE[dark ? "dark" : "light"]
+
+// Stops and platforms in the route follow the route's colour too.
+export const stopColour = (dark: boolean): string => colourTag ?? DEFAULT_STOPS[dark ? "dark" : "light"]
 
 // red, green and blue of a hex colour, each 0 to 255, or null for what is not one
 export function channelsOf(colour: string): [number, number, number] | null {
@@ -44,12 +48,23 @@ export function channelsOf(colour: string): [number, number, number] | null {
     return [0, 2, 4].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
 }
 
+// how light a colour looks, 0 to 255
+const brightnessOf = ([r, g, b]: [number, number, number]): number => (r * 299 + g * 587 + b * 114) / 1000
+
+// A grey that a route would be lost in among the ways off it, on either background: its channels
+// are close to each other, and it is neither dark nor nearly white.
+function isRoadGrey(colour: string): boolean {
+    const channels = channelsOf(colour)
+    if (!channels) return false
+    const brightness = brightnessOf(channels)
+    return Math.max(...channels) - Math.min(...channels) <= 40 && brightness >= 90 && brightness <= 215
+}
+
 // black or white, whichever reads on a fill of this colour
 export function readableOnColour(colour: string): string {
     const channels = channelsOf(colour)
     if (!channels) return "#fff"
-    const [r, g, b] = channels
-    return (r * 299 + g * 587 + b * 114) / 1000 > 160 ? "#0f172a" : "#fff"
+    return brightnessOf(channels) > 160 ? "#0f172a" : "#fff"
 }
 
 // A deeper shade of a hex colour, for the arrowheads along the route and a member way under the pointer.
