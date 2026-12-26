@@ -1,7 +1,12 @@
 # Runs the tests, the source checks and the build on every push and pull request.
+# For main, deploy.yml calls this before it publishes.
 name: CI
 
-on: [push, pull_request]
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_call:
 
 permissions:
   contents: read

@@ -4,6 +4,8 @@
 **Edit OpenStreetMap bus, trolleybus, tram, subway and train routes.** You pick the roads
 and the stops. We work out the path, the order and the roles.
 
+**[Try it: rodrigost23.github.io/osm-wayline](https://rodrigost23.github.io/osm-wayline/)**
+
 ## How to use it
 
 <img width="1147" alt="A bus route open in the editor: its stops and an error in a panel, its roads and stops on the map" src="docs/editor.webp" />

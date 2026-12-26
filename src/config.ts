@@ -7,7 +7,7 @@ export const config = {
     //   - Permissions: read_prefs, write_api
     // A client ID is not a secret. Leave empty to disable login and uploading;
     // loading, editing and downloading .osc files still work.
-    osmClientId: "bDL9SsDUsL-TUsQxvBqbn0hfOdEFF1Ku-3OEeiky2Xg",
+    osmClientId: "y9-pRJ4xyEfCE9W7X-U8aFCc2b0ONuGAfQoUK1BnASo",
 
     // Overpass interpreters, used when the visitor picks Overpass under
     // "Download from" in Settings, until they set their own there. Tried in order.

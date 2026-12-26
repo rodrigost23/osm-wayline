@@ -45,6 +45,10 @@ any static host. The addresses in it are relative, so it works from any folder. 
 `.mjs` files as JavaScript (MapLibre's worker is one); the common ones do. `npm run preview`
 serves `dist/` locally. `src/config.ts` is part of the build, so a change to it needs a new build.
 
+On GitHub, [deploy.yml](.github/workflows/deploy.yml) does this for GitHub Pages: every push to
+`main` that passes the checks is published. In the repository's settings, Pages → Source has to be
+**GitHub Actions**.
+
 In `src/config.ts`:
 
 1. **`osmClientId`**: register an application at
@@ -130,6 +134,7 @@ What the engine does in each case is described in the code, next to the code tha
 | `tools/build-screenshot.ts` | Takes the README's picture of the editor, `docs/editor.webp`. Run it again when the page looks different |
 | `tools/browser.ts` | Finds Chrome or Edge for the two above and for `tests/browser_smoke.ts` |
 | `.github/workflows/ci.yml` | Runs the tests, the checks and the build on GitHub for every push |
+| `.github/workflows/deploy.yml` | Publishes `main` to GitHub Pages, once those pass |
 
 ## Third-party code
 

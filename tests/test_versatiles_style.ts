@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { versatilesStyle } from "../src/core/versatilesStyle.ts"
+import { versatilesStyle } from "../src/versatilesStyle.ts"
 
 const THEMES = ["colorful", "colorful-dark"] as const
 

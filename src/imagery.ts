@@ -2,7 +2,7 @@
 // the layers for a view, and the map style of one.
 import whichPolygon from "which-polygon"
 import { coversScreen, newestFirst, preferredImagery } from "./core/imagery.ts"
-import { versatilesStyle } from "./core/versatilesStyle.ts"
+import { versatilesStyle } from "./versatilesStyle.ts"
 import type { Imagery, Outline, Screen } from "./core/imagery.ts"
 
 // below this, as in iD, only the imagery of the whole world is offered
