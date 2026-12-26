@@ -1,5 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
-  <!-- HumPTy-osm: a cracked egg on brick red. Symbol: "egg_with_crack" from Pinhead (https://pinhead.ink), CC0. -->
-  <rect width="32" height="32" rx="7" fill="#b5462f"/>
-  <path fill="#fff" transform="translate(5 5) scale(1.46667)" d="M2.44 5.9L3.48 5.99L3.41 9.22L7.16 7.7L7.81 10.12L10.72 9.34L12.48 10.91L12.72 11.14C12.13 13.28 10.53 15 7.5 15C3.5 15 2 12 2 9C2 8.14 2.12 7.23 2.33 6.34L2.44 5.9ZM7.5 0C10.5 0 13 5 13 9C13 9.63 12.93 10.26 12.79 10.86L11.12 7.93L8.52 8.89L8.22 5.85L4.96 7.25L4.66 4.21L2.99 4.3C3.99 1.91 5.65 0 7.5 0Z"/>
+  <!-- Wayline: an OSM way and its nodes, on the blue of the page's actions. -->
+  <rect width="32" height="32" rx="7" fill="#1d4ed8"/>
+  <path d="M6 25L12 13L21 19L26 7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/>
+  <g fill="#1d4ed8" stroke="#fff" stroke-width="2">
+    <circle cx="6" cy="25" r="2.6"/>
+    <circle cx="12" cy="13" r="2.6"/>
+    <circle cx="21" cy="19" r="2.6"/>
+    <circle cx="26" cy="7" r="2.6"/>
+  </g>
 </svg>

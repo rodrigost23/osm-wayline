@@ -1,6 +1,6 @@
 // Engine constants.
 export const VERSION = "0.2.0"
-export const CREATED_BY = `HumPTy-osm ${VERSION}`
+export const CREATED_BY = `Wayline ${VERSION}`
 
 export const DEFAULT_OVERPASS_API_INTERPRETER = "https://overpass-api.de/api/interpreter"
 export const DEFAULT_POSTPASS_API_INTERPRETER = "https://postpass.geofabrik.de/api/interpreter"

@@ -107,7 +107,7 @@ test("configure reports the settings in use", async () => {
     const result = await engine.call("configure", { overpassUrls: [" https://a.example/api ", ""] })
     assert.equal(result.overpassEndpoints, 1)
     assert.equal(result.dataSource, "Overpass")
-    assert.match(result.createdBy, /^HumPTy-osm \d/)
+    assert.match(result.createdBy, /^Wayline \d/)
     // none configured: the default endpoint
     assert.equal((await engine.call("configure", {})).overpassEndpoints, 1)
 })
@@ -327,7 +327,7 @@ test("upload sequence", async () => {
     const changeset = writes[0]?.body
     assert.ok(typeof changeset === "string", "the changeset is created with a body")
     assert.ok(changeset.includes('k="comment" v="Updated route: Bus 1, #1"'), changeset)
-    assert.ok(changeset.includes('k="created_by" v="HumPTy-osm '))
+    assert.ok(changeset.includes('k="created_by" v="Wayline '))
     assert.ok(changeset.includes('k="changesets_count" v="42"'))
     assert.ok(changeset.includes('k="host" v="W"'))
 

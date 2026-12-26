@@ -144,7 +144,7 @@ const isBase = (id: string): boolean => id.startsWith(BASE_PREFIX)
 // (https://github.com/watmildon/humPTy-osm/issues/24); its pins go over
 // everything. The labels of a raster background are in its pictures, and stay
 // under both. A layer of the page with this in its metadata is one of the lines.
-export const UNDER_LABELS = "humpty:under-labels"
+export const UNDER_LABELS = "wayline:under-labels"
 // TODO(ts-migration): cast to { metadata?: Record<string, unknown> }, not checked
 const isUnderLabels = (layer: object): boolean => Boolean((layer as { metadata?: Record<string, unknown> }).metadata?.[UNDER_LABELS])
 // the labels of a background: its symbol layers, which also have its icons

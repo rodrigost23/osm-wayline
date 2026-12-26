@@ -40,7 +40,7 @@ const debugPort = Number(process.env["SMOKE_DEBUG_PORT"] ?? 9333)
 const browserPath = findBrowser()
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-const profileDir = mkdtempSync(join(tmpdir(), "humpty-smoke-"))
+const profileDir = mkdtempSync(join(tmpdir(), "wayline-smoke-"))
 
 const server = spawn(process.execPath, [join(root, "node_modules/vite/bin/vite.js"), "--port", String(serverPort), "--strictPort"], { cwd: root, stdio: "ignore" })
 const browser = spawn(
@@ -195,7 +195,7 @@ const clickTutorial = (selector: string) => evaluate(`document.querySelector(${J
 
 await send("Page.navigate", { url: `http://127.0.0.1:${serverPort}/` })
 await waitFor("tutorial opened on a first visit, at step 1 of 5", `${tutorialShown} && ${tutorialAt(1)}`, 30000)
-if ((await evaluate(`localStorage.getItem("humpty.tutorialSeen")`)) !== "1") await fail("that the tutorial was shown is not kept")
+if ((await evaluate(`localStorage.getItem("wayline.tutorialSeen")`)) !== "1") await fail("that the tutorial was shown is not kept")
 if (await evaluate(`document.querySelector("#tutorial-modal .tutorial-back").disabled !== true`)) await fail("the first step has a way back")
 for (let step = 2; step <= 5; step++) {
     await clickTutorial(".tutorial-next")
@@ -237,7 +237,7 @@ if (!usePostpass) {
         if (document.querySelector("#settings-form [data-source=overpass]").classList.contains("d-none")) throw new Error("the Overpass endpoints field is hidden")
         document.querySelector("#settings-form button[type=submit]").click()
     `)
-    await waitFor("Overpass turned on in Settings", `localStorage.getItem("humpty.downloadSource") === "overpass" && !document.querySelector("#settings-modal.show")`, 10000)
+    await waitFor("Overpass turned on in Settings", `localStorage.getItem("wayline.downloadSource") === "overpass" && !document.querySelector("#settings-modal.show")`, 10000)
 }
 
 await send("Page.navigate", { url: `http://127.0.0.1:${serverPort}/?relation=${relationId}&load=1` })
@@ -593,7 +593,7 @@ if (mapAddress.added !== 0) await fail(`moving the map added ${mapAddress.added}
 if (mapAddress.hash !== "#map=15/47.620000/-122.320000") await fail(`the address does not follow the map: ${mapAddress.hash}`)
 if (Math.abs(mapAddress.typed[0] - 47.5) > 1e-6 || Math.abs(mapAddress.typed[1] + 122.2) > 1e-6)
     await fail(`the map did not move to the view put in the address: ${mapAddress.typed}`)
-const savedView = await evaluate(`localStorage.getItem("humpty.mapView")`)
+const savedView = await evaluate(`localStorage.getItem("wayline.mapView")`)
 if (savedView !== "map=12/47.500000/-122.200000") await fail(`the map view is not kept for next time: ${savedView}`)
 
 // The locate button moves the map to where the browser says the user is.

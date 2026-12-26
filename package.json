@@ -1,5 +1,5 @@
 {
-  "name": "humpty-osm",
+  "name": "wayline",
   "version": "0.2.0",
   "private": true,
   "description": "Browser editor for OpenStreetMap public transport route relations",

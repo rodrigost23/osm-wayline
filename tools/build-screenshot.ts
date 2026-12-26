@@ -34,7 +34,7 @@ const SERVER_PORT = 8766
 const DEBUG_PORT = 9334
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-const work = mkdtempSync(join(tmpdir(), "humpty-screenshot-"))
+const work = mkdtempSync(join(tmpdir(), "wayline-screenshot-"))
 const browserPath = findBrowser()
 const server = spawn(process.execPath, [join(ROOT, "node_modules/vite/bin/vite.js"), "--port", String(SERVER_PORT), "--strictPort", "--bypass-lock"],{ cwd: ROOT, stdio: "ignore" })
 const browser = spawn(

@@ -1,6 +1,6 @@
-# Developing HumPTy-osm
+# Developing Wayline
 
-HumPTy-osm is a static site: plain HTML, CSS and ES modules, built with [Vite](https://vite.dev)
+Wayline is a static site: plain HTML, CSS and ES modules, built with [Vite](https://vite.dev)
 into a folder of files for any static host. The engine that works out a route runs in the visitor's browser, in a worker. Overpass, Postpass and the OpenStreetMap API are
 called directly from the browser, so there is no server to operate. The engine and the tests have no dependencies; the page's
 libraries (MapLibre GL JS, Bootstrap, Preact, RBush) and Vite come from npm.
@@ -50,7 +50,7 @@ In `src/config.ts`:
 1. **`osmClientId`**: register an application at
    <https://www.openstreetmap.org/oauth2/applications>.
    - Redirect URI: the exact URL the page is served from, for example
-     `https://example.org/humpty/`. For local use add `http://127.0.0.1:8000/`.
+     `https://example.org/wayline/`. For local use add `http://127.0.0.1:8000/`.
    - Confidential application: no.
    - Permissions: `read_prefs` and `write_api`.
 2. **`repositoryUrl`**: where the source of your deployment lives. The licence (AGPL-3.0)
@@ -126,7 +126,7 @@ What the engine does in each case is described in the code, next to the code tha
 | `.dependency-cruiser.json` | The rules of `npm run check`: which parts of `src/` may import which, and no import cycles (see [docs/TESTING.md](docs/TESTING.md#the-check)) |
 | `tools/build-after-maps.ts` | Writes the `*-after.osm` files of the test maps (see [docs/TESTING.md](docs/TESTING.md#test-maps)) |
 | `tools/build-left-hand-traffic.ts` | Makes the outlines of the places that drive on the left; its comment says how |
-| `tools/build-hero.ts` | Draws the picture at the top of the README and in link previews, `public/img/hero.png`; its comment says how to change it, such as adding a route type. With `--sticker` it draws only the egg, for printing |
+| `tools/build-hero.ts` | Draws the picture at the top of the README and in link previews, `public/img/hero.png`; its comment says how to change it, such as adding a route type. With `--sticker` it draws only the logo, for printing |
 | `tools/build-screenshot.ts` | Takes the README's picture of the editor, `docs/editor.webp`. Run it again when the page looks different |
 | `tools/browser.ts` | Finds Chrome or Edge for the two above and for `tests/browser_smoke.ts` |
 | `.github/workflows/ci.yml` | Runs the tests, the checks and the build on GitHub for every push |
@@ -142,7 +142,7 @@ What the engine does in each case is described in the code, next to the code tha
 | [MapLibre GL JS](https://maplibre.org/) | The map | [BSD 3-Clause](https://github.com/maplibre/maplibre-gl-js/blob/main/LICENSE.txt) |
 | [Material Symbols](https://fonts.google.com/icons) (`@material-symbols/svg-500`) | The icons of the page | [Apache 2.0](https://github.com/google/material-design-icons/blob/master/LICENSE) |
 | [Inter](https://rsms.me/inter/), [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), [Spline Sans Mono](https://github.com/SorkinType/SplineSansMono) (`@fontsource-variable/*`) | The type | [SIL OFL 1.1](https://openfontlicense.org/) |
-| [Pinhead](https://pinhead.ink/) | The egg in the logo and the turn-round pin's style | [CC0 1.0](https://github.com/waysidemapping/pinhead/blob/main/LICENSE) |
+| [Pinhead](https://pinhead.ink/) | The turn-round pin's style | [CC0 1.0](https://github.com/waysidemapping/pinhead/blob/main/LICENSE) |
 | [Simple Icons](https://simpleicons.org/) (`simple-icons`) | The one-colour OpenStreetMap logo, a trademark of the OpenStreetMap Foundation | [CC0 1.0](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md) |
 | [Preact](https://preactjs.com/) | The page's shared components (`src/ui/`) | [MIT](https://github.com/preactjs/preact/blob/main/LICENSE) |
 | [RBush](https://github.com/mourner/rbush) | Finding the ways near a stop | [MIT](https://github.com/mourner/rbush/blob/master/LICENSE) |

@@ -28,7 +28,7 @@ export const downloadOsmChange = (button: HTMLButtonElement): void => {
         .then((osmChange) => {
             const a = document.createElement("a")
             a.href = URL.createObjectURL(new Blob([osmChange], { type: "text/xml; charset=utf-8" }))
-            a.download = `humpty_${relationId}_${new Date().toISOString().replace(/:/g, "_")}.osc`
+            a.download = `wayline_${relationId}_${new Date().toISOString().replace(/:/g, "_")}.osc`
             a.click()
             URL.revokeObjectURL(a.href)
         })

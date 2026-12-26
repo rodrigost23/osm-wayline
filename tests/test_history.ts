@@ -474,7 +474,7 @@ test("the relation of a draft's storage key, as a storage event names it", () =>
     saveDraft(draftOf(7))
     const [key] = storage.keys()
     assert.equal(relationIdOfDraftKey(key), 7)
-    for (const other of [null, "humpty.settings", "humpty.draft.", "humpty.draft.x", "humpty.draft.07", "relatify.draft.7"])
+    for (const other of [null, "wayline.settings", "wayline.draft.", "wayline.draft.x", "wayline.draft.07", "relatify.draft.7"])
         // TODO(ts-migration): cast to string, not checked
         assert.equal(relationIdOfDraftKey(other), null, other as string)
 })

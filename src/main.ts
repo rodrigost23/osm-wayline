@@ -166,7 +166,7 @@ const renderHelp = (): void => {
     toggle.type = "button"
     toggle.dataset["bsToggle"] = "dropdown"
     toggle.setAttribute("aria-expanded", "false")
-    toggle.setAttribute("aria-label", "HumPTy-osm menu")
+    toggle.setAttribute("aria-label", "Wayline menu")
     toggle.title = "Help and settings"
     helpBox.appendChild(toggle)
 
@@ -174,8 +174,8 @@ const renderHelp = (): void => {
 
     // a tonal header with the name and the tagline, as in the design
     const brand = element("li", "account-chip-brand")
-    brand.appendChild(element("div", "account-chip-title", "HumPTy-osm"))
-    brand.appendChild(element("div", "account-chip-sub", "puts Public Transport routes back together"))
+    brand.appendChild(element("div", "account-chip-title", "Wayline"))
+    brand.appendChild(element("div", "account-chip-sub", "A public transport editor for OpenStreetMap"))
     menu.appendChild(brand)
 
     menuItem(menu, { text: "How to use", icon: "help", modal: "#tutorial-modal" })

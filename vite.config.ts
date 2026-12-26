@@ -86,7 +86,7 @@ const copiedFiles = {
 
 export default defineConfig({
     root,
-    // relative, so the site works from any folder: GitHub Pages serves it from /humPTy-osm/
+    // relative, so the site works from any folder: GitHub Pages serves it from /osm-wayline/
     base: "./",
     plugins: [privateEndpoints, imageryList, copiedFiles],
     // the workers import each other's modules, which needs the module format

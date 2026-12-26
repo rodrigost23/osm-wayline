@@ -18,7 +18,7 @@ const brokenStorage = () => {
 }
 
 test("what is kept is under the site's prefix", () => {
-    assert.equal(TUTORIAL_SEEN_KEY, "humpty.tutorialSeen")
+    assert.equal(TUTORIAL_SEEN_KEY, "wayline.tutorialSeen")
 })
 
 test("once shown, the tutorial counts as seen", () => {
@@ -26,7 +26,7 @@ test("once shown, the tutorial counts as seen", () => {
     assert.equal(readSeen(storage), false)
 
     assert.equal(markSeen(storage), true)
-    assert.deepEqual(Object.fromEntries(storage.map), { other: "x", "humpty.tutorialSeen": "1" })
+    assert.deepEqual(Object.fromEntries(storage.map), { other: "x", "wayline.tutorialSeen": "1" })
     assert.equal(readSeen(storage), true)
 
     // shown again, from the help button
@@ -35,8 +35,8 @@ test("once shown, the tutorial counts as seen", () => {
 })
 
 test("only the value the page writes counts as seen", () => {
-    assert.equal(readSeen(fakeStorage({ "humpty.tutorialSeen": "0" })), false)
-    assert.equal(readSeen(fakeStorage({ "humpty.tutorialSeen": "" })), false)
+    assert.equal(readSeen(fakeStorage({ "wayline.tutorialSeen": "0" })), false)
+    assert.equal(readSeen(fakeStorage({ "wayline.tutorialSeen": "" })), false)
     assert.equal(readSeen(fakeStorage({ tutorialSeen: "1" })), false)
 })
 

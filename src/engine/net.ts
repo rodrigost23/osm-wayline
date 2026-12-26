@@ -11,7 +11,7 @@ export type Transport = (method: string, url: string, body: string | null, heade
 // and an extra header there would turn simple cross-origin requests into
 // preflighted ones, which the Postpass server does not answer.
 const IN_BROWSER = typeof navigator !== "undefined" && !/^(Node\.js|Deno|Bun)/.test(navigator.userAgent ?? "")
-const OWN_HEADERS: Record<string, string> = IN_BROWSER ? {} : { "User-Agent": `humpty-osm/${VERSION}` }
+const OWN_HEADERS: Record<string, string> = IN_BROWSER ? {} : { "User-Agent": `wayline/${VERSION}` }
 
 export const fetchTransport: Transport = async (method, url, body, headers, timeout) => {
     const options: RequestInit = { method, headers: { ...OWN_HEADERS, ...headers }, signal: AbortSignal.timeout(Math.round(timeout * 1000)) }

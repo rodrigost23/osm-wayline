@@ -1,11 +1,8 @@
-# HumPTy-osm
-<img width="1280" alt="HumPTy-osm: put Public Transport routes back together. Bus, trolleybus, tram." src="public/img/hero.png" />
+# Wayline
+<img width="1280" alt="Wayline: a public transport editor for OpenStreetMap. Bus, trolleybus, tram, subway, train." src="public/img/hero.png" />
 
-**Put OpenStreetMap bus, trolleybus, tram, subway and train routes together again.** You pick the roads
+**Edit OpenStreetMap bus, trolleybus, tram, subway and train routes.** You pick the roads
 and the stops. We work out the path, the order and the roles.
-
-**[Try it: watmildon.github.io/humPTy-osm](https://watmildon.github.io/humPTy-osm/)**
-
 
 ## How to use it
 
@@ -21,9 +18,10 @@ can also **Download .osc** and open the change in JOSM instead.
 
 ## What's different from OSM Relatify
 
-HumPTy-osm is forked from [OSM Relatify](https://github.com/Zaczero/osm-relatify) by Kamil
-Monicz. It started as a port to the browser and has since gone its own way, so please send 
-bugs here, not to the original. Here is a non-exhaustive list of features and architecture changes:
+Wayline is forked from [HumPTy-osm](https://github.com/watmildon/humPTy-osm), which brought
+[OSM Relatify](https://github.com/Zaczero/osm-relatify) into the browser. It has since gone its
+own way, so please send bugs here, not to either of them. Here is a non-exhaustive list of
+features and architecture changes:
 
 * Runs entirely in your browser.
 * Find routes on the map instead of looking up relation IDs
@@ -47,7 +45,7 @@ This editor stands on other people's work:
 
 Aerial imagery is listed by the [Editor Layer Index](https://github.com/osmlab/editor-layer-index),
 and each layer's own credit is shown on the map. Map by [MapLibre GL JS](https://maplibre.org/). Pins and icons from
-[Material Symbols](https://fonts.google.com/icons), the egg in the logo from
+[Material Symbols](https://fonts.google.com/icons), the style of the turn-round pin from
 [Pinhead](https://pinhead.ink/). Map data ©
 [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
