@@ -93,7 +93,7 @@ export type CalcModel = {
     // (see stops.UnmatchedMember): typed id -> null to remove it, or the
     // typed id of the stop or platform that takes its place
     memberFixes?: Record<string, string | null> | undefined
-    // the stop positions the user added (see newNodes.ts)
+    // the stops the user added (see newNodes.ts)
     newNodes?: NewNode[] | undefined
 }
 

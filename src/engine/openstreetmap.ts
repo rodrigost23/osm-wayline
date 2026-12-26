@@ -71,6 +71,10 @@ export class OpenStreetMap {
         return this._getElements("ways", wayIds, false)
     }
 
+    getNodesXml(nodeIds: (number | string)[]): Promise<any[]> {
+        return this._getElements("nodes", nodeIds, false)
+    }
+
     async _getElements(elementsType: string, elementIds: (number | string)[], json: boolean): Promise<any[]> {
         const load = async () => {
             const r = await this._request("GET", `/0.6/${elementsType}${json ? ".json" : ""}`, {

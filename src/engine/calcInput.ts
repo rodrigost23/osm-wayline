@@ -70,7 +70,7 @@ export const buildCalcInput = <Way extends InputWay, C extends InputCollection>(
     turnNodes?: number[] | undefined
     tagChanges?: TagChanges | undefined
     memberFixes?: Record<string, string | null> | undefined
-    // the stop positions the user added that are among the stops (see newNodes.ts)
+    // the stops the user added that are among the stops (see newNodes.ts)
     newNodes?: NewNode[] | undefined
 }) => {
     const selected: Record<string, Way> = {}

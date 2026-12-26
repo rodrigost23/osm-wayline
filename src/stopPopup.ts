@@ -58,7 +58,7 @@ export type StopMenu = { html: string; heading: string; wire: (root: HTMLElement
 // picks one. null for other stops, which get no choices.
 // actions: the rows for pairing a platform and a stop position (see busStopsLayer.ts).
 export function stopMenu(
-    stop: Pick<StopElement, "type" | "id" | "name">,
+    stop: Pick<StopElement, "type" | "id" | "name" | "public_transport">,
     entryExit: EntryExitMenu | null = null,
     position: number | null = null,
     actions: StopAction[] = [],
@@ -85,11 +85,11 @@ export function stopMenu(
           ).join("") + menuDivider
         : ""
 
-    // a stop position the user added is not on OpenStreetMap yet (its id is negative)
+    // what the user added is not on OpenStreetMap yet (its id is negative)
     const isNew = Number(stop.id) < 0
 
     // the position on the route, when it is on one, and the name, as the design's "05 · Denfert-Rochereau"
-    const heading = [position ? String(position).padStart(2, "0") : "", stop.name || (isNew ? "New stop position" : typedId(stop))].filter(Boolean).join(" · ")
+    const heading = [position ? String(position).padStart(2, "0") : "", stop.name || (isNew ? (stop.public_transport === "platform" ? "New platform" : "New stop position") : typedId(stop))].filter(Boolean).join(" · ")
 
     return {
         html: menuHtml("Stop actions", `${choices}${actionRows}${isNew ? "" : menuItem({ id: "bs-open-osm", icon: "open_in_new", label: "Inspect in OpenStreetMap" })}`),
@@ -131,7 +131,7 @@ export function stopMenu(
 // The stop's menu on the map, in a popup at its place.
 export function showContextMenu(
     latLng: LatLng,
-    stop: Pick<StopElement, "type" | "id" | "name">,
+    stop: Pick<StopElement, "type" | "id" | "name" | "public_transport">,
     entryExit: EntryExitMenu | null = null,
     position: number | null = null,
     actions: StopAction[] = [],

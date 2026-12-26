@@ -137,6 +137,22 @@ export const makeWorld = ({ nodes, nodeTags = {}, ways, relations }: WorldMap): 
         }
     }
 
+    const nodeXml = (id: number | string) => {
+        const [lat, lon] = nodeOf(id)
+        return {
+            "@id": String(id),
+            "@visible": "true",
+            "@version": "2",
+            "@changeset": "4",
+            "@timestamp": "2026-01-01T00:00:00Z",
+            "@user": "u",
+            "@uid": "7",
+            "@lat": String(lat),
+            "@lon": String(lon),
+            tag: Object.entries(nodeTags[id] ?? {}).map(([k, v]) => ({ "@k": k, "@v": v })),
+        }
+    }
+
     const wayXml = (id: number | string) => {
         const way = wayOf(id)
         return {
@@ -309,6 +325,10 @@ export const makeWorld = ({ nodes, nodeTags = {}, ways, relations }: WorldMap): 
             const id = parsed.searchParams.get("relations")
             if (id === null) throw new Error("A request for relations without their ids")
             return { status: 200, text: buildXml({ osm: { "@version": "0.6", relation: [relationXml(id)] } }) }
+        }
+        if (path === "/0.6/nodes") {
+            const ids = idsOf("nodes")
+            return { status: 200, text: buildXml({ osm: { "@version": "0.6", node: ids.map((id) => nodeXml(id)) } }) }
         }
         if (path === "/0.6/ways") {
             const ids = idsOf("ways")

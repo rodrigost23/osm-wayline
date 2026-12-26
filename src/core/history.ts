@@ -28,7 +28,8 @@
 //
 // Ways are kept with their nodes, as the pieces of a way can be cut differently
 // by the time the entry is undone (see wayPieces.ts).
-import type { NewNode } from "../engine/newNodes.ts"
+import { isOnWay } from "../engine/newNodes.ts"
+import type { NewNode, NewPlatform, NewStopPosition } from "../engine/newNodes.ts"
 import { tagValue } from "../engine/tags.ts"
 import { typedId } from "../engine/stops.ts"
 import type { EntryExitChoice, Pairs, StopCollection, StopElement } from "./stops.ts"
@@ -69,8 +70,8 @@ export type HistoryEntry = {
     tags?: ({ key: string } & Change<TagChange>)[]
     pairs?: ({ platform: string } & Change<PairChange>)[]
     memberFixes?: ({ key: string } & Change<MemberFixChange>)[]
-    // the stop positions the change adds (see newStops.ts): what they are is
-    // kept for redo, and whether one exists is up to the pairs
+    // the stops the change adds (see newStops.ts): what they are is kept for
+    // redo, and whether one exists is up to the pairs
     newNodes?: NewNode[]
     // the aerial imagery on the map when the change was made
     imagery?: string
@@ -148,8 +149,8 @@ export const stopEntry = (label: string, collection: StopCollection, member: boo
     // TODO(ts-migration): cast to string, not checked
     const entry: HistoryEntry = { label, stops: isMember(collection) === member ? [] : [{ key: collectionKey(collection) as string, before: !member, after: member }] }
     const { platform, stop } = collection
-    // a stop position that was added for the stop goes with it
-    if (member || !state?.stops || !platform || !stop || Number(stop.id) >= 0) return entry
+    // what was added for the stop, its stop position or its platform, goes with it
+    if (member || !state?.stops || !platform || !stop || (Number(stop.id) >= 0 && Number(platform.id) >= 0)) return entry
     const off = { platform: { ...platform, member: false }, stop: { ...stop, member: false } }
     const unpair = pairEntry(label, platformKeyOf(collection)!, null, { ...state, stops: state.stops.map((other) => (other === collection ? { ...other, ...off } : other)) })
     return { ...unpair, stops: [...(entry.stops ?? []), ...(unpair.stops ?? [])] }
@@ -231,7 +232,9 @@ export const pairEntry = (
     { pairs, baseStops, stops, newNodes = [] }: { pairs: Pairs; baseStops: StopCollection[] | null; stops: StopCollection[] | null; newNodes?: NewNode[] },
 ): HistoryEntry => {
     const before = stops ?? []
-    if (!before.some((collection) => platformKeyOf(collection) === platformKey)) return { label }
+    const newPlatforms = new Set(newNodes.filter((node) => !isOnWay(node)).map(newNodeKey))
+    // a new platform is among the stops only once it is paired
+    if (!newPlatforms.has(platformKey) && !before.some((collection) => platformKeyOf(collection) === platformKey)) return { label }
     const known = (): boolean =>
         newNodes.some((node) => newNodeKey(node) === stopKey) || before.some((collection) => collection.stop && collectionKey({ platform: null, stop: collection.stop }) === stopKey)
     if (stopKey !== null && !known()) return { label }
@@ -250,6 +253,11 @@ export const pairEntry = (
     const beforeByKey = new Map(before.map((collection) => [collectionKey(collection), collection]))
     const ofPlatform = (key: string | null) => before.filter((collection) => platformKeyOf(collection) === key)
     const ofStop = before.filter((collection) => collection.stop && collectionKey({ platform: null, stop: collection.stop }) === stopKey)
+    // the pairs whose new platform the pairing does away with
+    const undone = before.filter((collection) => {
+        const platform = platformKeyOf(collection)
+        return platform !== null && newPlatforms.has(platform) && !after.some((other) => platformKeyOf(other) === platform)
+    })
 
     // what each collection after the pairing should have
     const wanted = (collection: StopCollection): { member: boolean; choice: EntryExitChoice | null } => {
@@ -257,14 +265,18 @@ export const pairEntry = (
         const platform = platformKeyOf(collection)
         const same = beforeByKey.get(key)
         if (same && platform !== platformKey) return { member: isMember(same), choice: same.entryExit ?? null }
-        if (!platform) return { member: false, choice: null }
+        if (!platform) {
+            // the stop position of a new platform that is done away with stays as the pair was
+            const left = undone.find((other) => other.stop && collectionKey({ platform: null, stop: other.stop }) === key)
+            return left ? { member: isMember(left), choice: left.entryExit ?? null } : { member: false, choice: null }
+        }
         const own = ofPlatform(platform)
         // the collections that are one stop now: the platform's, and for the
         // new pair the stop position's
         const joined = platform === platformKey ? [...own, ...ofStop] : own
         const onRoute = own.some(isMember) ? own : joined.filter(isMember)
-        // a stop position is added to be on the route, and its platform with it
-        const added = platform === platformKey && newNodes.some((node) => newNodeKey(node) === stopKey)
+        // a stop is added to be on the route, and the other half of it with it
+        const added = platform === platformKey && (newPlatforms.has(platformKey) || newNodes.some((node) => newNodeKey(node) === stopKey))
         const choice = same?.entryExit ?? [...own, ...onRoute].find((c) => isEntryExitChoice(c.entryExit))?.entryExit ?? null
         return { member: added || joined.some(isMember), choice }
     }
@@ -295,11 +307,19 @@ export const pairEntry = (
     }
 }
 
-// The platform gets a stop position that is added on a road (see newStops.ts).
-export const newStopEntry = (label: string, platformKey: string, node: NewNode, state: Parameters<typeof pairEntry>[3]): HistoryEntry => {
-    const entry = pairEntry(label, platformKey, newNodeKey(node), { ...state, newNodes: [...(state.newNodes ?? []), node] })
+// The pairing of a stop that is added with the node (see newStops.ts).
+const addingEntry = (label: string, platformKey: string, stopKey: string, node: NewNode, state: Parameters<typeof pairEntry>[3]): HistoryEntry => {
+    const entry = pairEntry(label, platformKey, stopKey, { ...state, newNodes: [...(state.newNodes ?? []), node] })
     return isEmptyEntry(entry) ? entry : { ...entry, newNodes: [node] }
 }
+
+// The platform gets a stop position that is added on a road.
+export const newStopEntry = (label: string, platformKey: string, node: NewStopPosition, state: Parameters<typeof pairEntry>[3]): HistoryEntry =>
+    addingEntry(label, platformKey, newNodeKey(node), node, state)
+
+// The stop position gets a platform that is added beside its road.
+export const newPlatformEntry = (label: string, stopKey: string, node: NewPlatform, state: Parameters<typeof pairEntry>[3]): HistoryEntry =>
+    addingEntry(label, newNodeKey(node), stopKey, node, state)
 
 // --- members of the relation ---
 

@@ -107,6 +107,8 @@ The editor and its engine follow these lines:
   their stops loaded named or not, as a bus route's are.
 - **Stops as they are mapped.** For a bus route, stops and platforms are loaded with or without a name, and whatever
   their `highway` tag is. Those tagged only for another kind of transport, such as ferries, are not.
+  On a bus or trolleybus route a missing stop position or platform can be added: pairing comes
+  first, and a new platform takes `highway=bus_stop` over from a stop position that has it.
 - **Help while editing.** Routes can be [found on the map](docs/ENGINE.md#finding-routes-in-view),
   changes are kept as a draft in the browser, there is undo and redo, a warning says when
   the map data is old, a stop can be made entry only or exit only, the relation's tags can be

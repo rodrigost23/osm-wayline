@@ -3,8 +3,8 @@
 import RBush from "rbush"
 import { clearBusStopsPopup, entryExitText, markEntryExit, showContextMenu, stopMenu } from "./stopPopup.ts"
 import type { StopAction, StopMenu } from "./stopPopup.ts"
-import { entryExitEntry, newStopEntry, pairEntry, replaceMemberEntry, stopEntry } from "./core/history.ts"
-import { newStopNode, offersNewStop, placementAt } from "./core/newStops.ts"
+import { entryExitEntry, newPlatformEntry, newStopEntry, pairEntry, replaceMemberEntry, stopEntry } from "./core/history.ts"
+import { newPlatformNode, newStopNode, offersNewPlatform, offersNewStop, placementAt, platformPlacementAt } from "./core/newStops.ts"
 import { collectionKey, entryExitInEffect, isStopMember, stopElement, stopKeys, stopKindOf } from "./core/stops.ts"
 import { routeRefsHtml, stopLabel } from "./core/text.ts"
 import { memberSegmentBoxes, pairDrawing, visibleStops } from "./core/visibility.ts"
@@ -189,7 +189,8 @@ session.on("route", () => {
 // when either of the two was (see pairEntry in history.ts).
 //
 // A platform with no stop position near it can also be given a new one, by a
-// click on the road of the route beside it (see core/newStops.ts).
+// click on the road of the route beside it, and a stop position with no
+// platform a new platform, by a click beside its road (see core/newStops.ts).
 
 // A member of the relation that the route cannot use as it is (see
 // engine/stops.ts) is replaced the same way: its warning's Replace button
@@ -253,18 +254,44 @@ const newStopFor =
         return { latLng: placement.latLng, create }
     }
 
+// The stop position that waits for a platform, when it can be given a new one.
+const stopForNewPlatform = (waiting: Pending): StopElement | null => {
+    if (waiting.mode !== "pair" || waiting.kind !== "stop" || !session.stops || !session.ways) return null
+    const stop = session.stops.flatMap((c) => (c.platform ? [] : c.stop)).find((element) => elementKey(element) === waiting.key)
+    return stop && offersNewPlatform(stop, session.ways, session.tags) ? stop : null
+}
+
+const newPlatformFor =
+    (stop: StopElement): NewStopAt =>
+    (pointer) => {
+        const latLng = session.ways && platformPlacementAt(pointer, stop, session.ways)
+        if (!latLng) return null
+        const create = () => {
+            setPending(null)
+            const node = newPlatformNode(latLng, stop, session.newNodes, stopKindOf(session.tags))
+            session.commit(newPlatformEntry(`Add a platform for ${elementName(stop)}`, elementKey(stop), node, session))
+        }
+        return { latLng, create, platform: true }
+    }
+
 function setPending(next: Pending | null): void {
     if (!next && !pending) return
     pending = next
     pickBanner.classList.toggle("d-none", !next)
     map.getCanvas().classList.toggle("pairing", Boolean(next))
     const platform = next && platformForNewStop(next)
+    const stop = next && stopForNewPlatform(next)
     if (next) {
+        const what = platform
+            ? "Pick a stop position, or click the road to add one"
+            : stop
+              ? "Pick a platform, or click beside the road to add one"
+              : `Pick a ${KIND_NAMES[wantedKind(next)]} on the map`
         // set as text, so a name from OSM is never parsed as HTML
-        byId("pick-banner-what", HTMLElement).textContent = platform ? "Pick a stop position, or click the road to add one" : `Pick a ${KIND_NAMES[wantedKind(next)]} on the map`
+        byId("pick-banner-what", HTMLElement).textContent = what
         byId("pick-banner-for", HTMLElement).textContent = purposeOf(next)
     }
-    setPicking(next ? wantedKind(next) : null, platform ? newStopFor(platform) : null)
+    setPicking(next ? wantedKind(next) : null, platform ? newStopFor(platform) : stop ? newPlatformFor(stop) : null)
     draw()
     for (const listener of pickListeners) listener(currentPick())
 }
@@ -284,7 +311,8 @@ export const startReplacingMember = (member: UnmatchedMember): void => {
 
 // The key of an element, as stopKeys gives it.
 const elementKey = (element: StopElement): string => `${element.type},${element.id}`
-const elementName = (element: StopElement): string => element.name || (element.id < 0 ? "new stop position" : typedId(element))
+const elementName = (element: StopElement): string =>
+    element.name || (element.id < 0 ? (element.public_transport === PLATFORM ? "new platform" : "new stop position") : typedId(element))
 
 const pair = (platform: StopElement, stop: StopElement | null): void => {
     const label = stop ? `Pair ${elementName(platform)} with ${elementName(stop)}` : `Unpair ${elementName(platform)}`

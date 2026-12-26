@@ -3822,7 +3822,7 @@ button.stop-badge-missing:hover {
   cursor: crosshair;
 }
 
-/* the stop position a click on the road would add (see mapView.ts): the marker is the dot, its
+/* the stop position or platform a click would add (see mapView.ts): the marker is the dot, its
    name stands over it, and the pointer goes through both to the map */
 .new-stop-preview {
   pointer-events: none;
@@ -3840,6 +3840,16 @@ button.stop-badge-missing:hover {
   color: var(--route-colour);
   font-size: 14px;
   opacity: 0.75;
+}
+
+/* a platform is drawn as its pin is */
+.new-stop-preview-platform .new-stop-preview-dot {
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid #fff;
+  background: var(--route-colour);
+  color: var(--route-ink);
+  font-size: 16px;
 }
 
 .new-stop-preview-label {

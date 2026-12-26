@@ -35,6 +35,15 @@ const pin = (size: number, ...shapes: string[]): string =>
 export const routePinSvg = (symbol: string, fill: string, ink: string): string =>
     pin(26, `<circle cx="13" cy="13" r="11.5" fill="${fill}" stroke="#fff" stroke-width="1.5"/>`, placed(symbol, 5.5, 15, ink))
 
+// A platform the user added, on the route: the same disc, in a dashed ring of its colour.
+export const addedPinSvg = (symbol: string, fill: string, ink: string): string =>
+    pin(
+        30,
+        `<circle cx="15" cy="15" r="14" fill="none" stroke="${fill}" stroke-width="1.5" stroke-dasharray="4 3.3"/>`,
+        `<circle cx="15" cy="15" r="11.5" fill="${fill}" stroke="#fff" stroke-width="1.5"/>`,
+        placed(symbol, 7.5, 15, ink),
+    )
+
 // A white disc with a grey edge and symbol over a light map. Over a dark one the grey would be
 // lost: a dark disc with a white edge and symbol. edge: more attributes of the circle.
 const greyPin = (symbol: string, dark: boolean, edge: string): string => {

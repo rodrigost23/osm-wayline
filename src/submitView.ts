@@ -274,18 +274,26 @@ const routeBlock = (summary: Summary): HTMLElement => {
         ),
         textButton("Show me", () => switchView("edit")),
     )
-    const sections = [memberSection(summary), newNodeSection(summary), tagSection(summary)].filter((section) => section !== null)
+    const sections = [memberSection(summary), newNodeSection(summary), untaggedSection(summary), tagSection(summary)].filter((section) => section !== null)
     return element("section", "review-block", head, ...warningCards(), ...sections)
 }
 
-// The stop positions that are created: each with the road it goes into and its tags.
+// The stops that are created: each with its tags, and a stop position with the road it goes into.
 const newNodeSection = (summary: Summary): HTMLElement | null => {
     const rows = summary.newNodes.map((node) => {
-        const road = `in way ${node.wayId}${node.wayName ? ` (${node.wayName})` : ""}`
+        const road = node.wayId === undefined ? [] : [element("span", "review-code", `in way ${node.wayId}${node.wayName ? ` (${node.wayName})` : ""}`)]
         const tags = Object.entries(node.tags).map(([key, value]) => reviewChip(`${key}=${value}`, "value"))
-        return memberRow("add", { type: "node", ref: node.id, name: node.tags["name"] }, summary.splits, [element("span", "review-code", road), element("span", "review-new-tags", ...tags)])
+        return memberRow("add", { type: "node", ref: node.id, name: node.tags["name"] }, summary.splits, [...road, element("span", "review-new-tags", ...tags)])
     })
-    return rows.length > 0 ? reviewSection("New stop positions", rows.length, rows) : null
+    return rows.length > 0 ? reviewSection("New stops", rows.length, rows) : null
+}
+
+// The stop positions that lose highway=bus_stop to the new platform beside them.
+const untaggedSection = (summary: Summary): HTMLElement | null => {
+    const rows = summary.untaggedStops.map((node) =>
+        memberRow("change", { type: "node", ref: node.id, name: node.name }, summary.splits, [element("span", "review-new-tags", reviewChip("highway=bus_stop removed", "value"))]),
+    )
+    return rows.length > 0 ? reviewSection("Tag moved to the new platform", rows.length, rows) : null
 }
 
 // the split ways and the relations the user opened or closed, and whether all relations are listed
@@ -383,11 +391,12 @@ const relationBlock = (relations: Summary["relations"]): HTMLElement => {
 }
 
 // the number of objects the upload changes: the route, the pieces of split ways, the other relations,
-// and the new stop positions, each with its way when that is not split
+// the new stops, each stop position with its way when that is not split, and the stop positions
+// that lose a tag
 const changeCount = (summary: Summary): number => {
     const split = new Set(summary.splits.map((split) => split.wayId))
-    const ways = new Set(summary.newNodes.map((node) => node.wayId).filter((wayId) => !split.has(wayId)))
-    return 1 + summary.splits.reduce((sum, split) => sum + split.pieces.length, 0) + summary.relations.length + summary.newNodes.length + ways.size
+    const ways = new Set(summary.newNodes.flatMap((node) => (node.wayId === undefined || split.has(node.wayId) ? [] : [node.wayId])))
+    return 1 + summary.splits.reduce((sum, split) => sum + split.pieces.length, 0) + summary.relations.length + summary.newNodes.length + ways.size + summary.untaggedStops.length
 }
 
 const uploadText = (): string => {

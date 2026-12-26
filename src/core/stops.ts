@@ -19,7 +19,9 @@
 // (a platform's key for a pair) are found the same way.
 
 import { ENTRY_EXIT_CHOICES } from "../engine/calcInput.ts"
+import { isOnWay } from "../engine/newNodes.ts"
 import type { NewNode } from "../engine/newNodes.ts"
+import { stopFromData } from "../engine/stops.ts"
 
 // A stop position or a platform, as the engine gives it (see stopFromData in engine/stops.ts).
 export type StopElement = {
@@ -202,14 +204,15 @@ export const entryExitInEffect = (collection: StopCollection, routeMembers: Rout
     return choices.size === 1 ? ([...choices][0] ?? null) : null
 }
 
-// --- stop positions the user added (see newStops.ts) ---
+// --- stops the user added (see newStops.ts) ---
 
 export const newNodeKey = (node: NewNode): string => `node,${node.id}`
 
 // The node as a stop element, as the engine gives those it downloads.
 export const newStopElement = (node: NewNode): StopElement => {
-    const name = node.tags["name"] ?? ""
-    return { type: "node", id: node.id, latLng: node.latLng, tags: node.tags, name, groupName: name.toLowerCase(), highway: null, public_transport: "stop_position" }
+    const [lat, lon] = node.latLng
+    const { name, groupName, highway, public_transport } = stopFromData({ type: "node", id: node.id, lat, lon, tags: node.tags })
+    return { type: "node", id: node.id, latLng: node.latLng, tags: node.tags, name, groupName, highway, public_transport }
 }
 
 // --- pairs made by hand ---
@@ -283,12 +286,16 @@ const applyPair = (stops: StopCollection[], platformKey: string, stopKey: string
 // own come last. Every collection and element is a copy, as each collection
 // is on the route or not by itself; the engine's collections are left as they
 // were. Pairs are laid in the order of their platforms' keys, so the result
-// is the same however they were made. newNodes: the stop positions the user
-// added (see newStops.ts); those a pair points at are among the stops.
+// is the same however they were made. newNodes: the stops the user added (see
+// newStops.ts). A stop position is among the stops when a pair points at it,
+// a platform when its pair names a stop position that is there.
 export const applyPairs = (collections: StopCollection[], pairs: Pairs | null | undefined, newNodes: NewNode[] = []): StopCollection[] => {
     const stops = collections.map(copyCollection)
     const paired = new Set(Object.values(pairs ?? {}))
-    for (const node of newNodes) if (paired.has(newNodeKey(node))) stops.push({ platform: null, stop: newStopElement(node) })
+    for (const node of newNodes.filter(isOnWay)) if (paired.has(newNodeKey(node))) stops.push({ platform: null, stop: newStopElement(node) })
+    // after the stop positions: a new platform may be paired with a new one
+    for (const node of newNodes.filter((node) => !isOnWay(node)))
+        if (stops.some((collection) => collection.stop && keyOf(collection.stop) === pairs?.[newNodeKey(node)])) stops.push({ platform: newStopElement(node), stop: null })
     for (const [platformKey, stopKey] of Object.entries(pairs ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) applyPair(stops, platformKey, stopKey)
     return stops
 }

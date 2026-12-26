@@ -1,18 +1,20 @@
-// Adding a stop position on a road for a platform: where it goes, the change in
+// Adding a stop position on a road for a platform, or a platform beside one for
+// a stop position: where it goes, the change in
 // the session, and what the engine makes of it.
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { newStopEntry, pairEntry, stopEntry } from "../src/core/history.ts"
-import { NEW_STOP_REACH, nearestOnRoute, newStopNode, offersNewStop, placementAt } from "../src/core/newStops.ts"
+import { newPlatformEntry, newStopEntry, pairEntry, stopEntry } from "../src/core/history.ts"
+import { NEW_STOP_REACH, nearestOnRoute, newPlatformNode, newStopNode, offersNewPlatform, offersNewStop, placementAt, platformPlacementAt } from "../src/core/newStops.ts"
 import { createSession } from "../src/core/session.ts"
 import type { Session } from "../src/core/session.ts"
 import type { StopCollection } from "../src/core/stops.ts"
 import type { LatLng } from "../src/core/wayPieces.ts"
 import { createEngine } from "../src/engine/engine.ts"
 import { insertNewNodes, travelDirection } from "../src/engine/newNodes.ts"
-import type { NewNode } from "../src/engine/newNodes.ts"
+import type { NewNode, NewStopPosition } from "../src/engine/newNodes.ts"
 import { latLngOf, result } from "./support/session_data.ts"
+import { makeWorld } from "./support/world.ts"
 
 // beside way 2 (nodes 2 to 3, going north along longitude -122.4), about 10 m east of its middle
 const BESIDE: LatLng = [47.6025, -122.39987]
@@ -146,13 +148,13 @@ test("more map and a draft keep it, a relation loaded afresh does not", () => {
 })
 
 test("the node goes between its two neighbours, in order along the way", () => {
-    const node = (id: number, at: number): NewNode => ({ id, wayId: 2, afterNode: 2, beforeNode: 3, at, latLng: [0, 0], tags: {} })
+    const node = (id: number, at: number): NewStopPosition => ({ id, wayId: 2,afterNode: 2, beforeNode: 3, at, latLng: [0, 0], tags: {} })
     assert.deepEqual(insertNewNodes([1, 2, 3], [node(-1, 0.8), node(-2, 0.2)]).refs, [1, 2, -2, -1, 3])
     assert.deepEqual(insertNewNodes([2, 5, 3], [node(-1, 0.5)]).placed, [])
 })
 
 test("the direction is told on a two-way road only", () => {
-    const node: NewNode = { id: -1, wayId: 2, afterNode: 2, beforeNode: 3, at: 0.5, latLng: [0, 0], tags: {} }
+    const node: NewStopPosition = { id: -1, wayId: 2, afterNode: 2, beforeNode: 3, at: 0.5, latLng: [0, 0], tags: {} }
     const over = (reversed: boolean, oneway = 0) => ({ way: { id: "2", nodes: [2, 3], oneway }, reversed_latLngs: reversed })
     assert.equal(travelDirection(node, [over(false)]), "forward")
     assert.equal(travelDirection(node, [over(true)]), "backward")
@@ -238,4 +240,179 @@ test("on a way that the route splits, the node goes into the piece that has its 
     assert.equal(osc.match(/<nd ref="-1">/g)!.length, 1)
     // the road is one-way
     assert.ok(!osc.includes('k="direction"'))
+})
+
+// --- a new platform for a stop position ---
+
+// node 3, where way 2 meets way 3, both going north
+const AT_NODE = latLngOf(3)
+// the point so many metres north and east of it
+const fromStop = (north: number, east: number): LatLng => [AT_NODE[0] + north / 110_540, AT_NODE[1] + east / (111_320 * Math.cos((AT_NODE[0] * Math.PI) / 180))]
+const metresFromStop = ([lat, lon]: LatLng) => [(lat - AT_NODE[0]) * 110_540, (lon - AT_NODE[1]) * 111_320 * Math.cos((AT_NODE[0] * Math.PI) / 180)]
+
+const position = (member = true): StopCollection => ({
+    platform: null,
+    stop: { type: "node", id: 201, member, latLng: AT_NODE, name: "Central (5)", tags: { name: "Central", ref: "5", highway: "bus_stop" }, highway: "bus_stop" },
+})
+const addPlatform = (session: Session) => {
+    const stop = session.stops![0]!.stop!
+    const node = newPlatformNode(fromStop(0, 8), stop, session.newNodes, "bus")
+    session.commit(newPlatformEntry("Add a platform", "node,201", node, session))
+    return node
+}
+const members = (session: Session) => session.stops!.map((c) => [c.platform?.member ?? null, c.stop?.member ?? null])
+
+test("a new platform goes off the road, within reach of the stop position", () => {
+    const { ways } = opened(data([position()]))
+    const at = (north: number, east: number) => {
+        const found = platformPlacementAt(fromStop(north, east), position().stop!, ways!)
+        return found && metresFromStop(found).map((metres) => Math.round(metres * 10) / 10)
+    }
+    // either side, where the pointer is
+    assert.deepEqual(at(10, 10), [10, 10])
+    assert.deepEqual(at(-10, -10), [-10, -10])
+    // nearly straight across the road: straight across, as far from the stop position
+    assert.deepEqual(at(2, 10), [0, 10.2])
+    assert.deepEqual(at(-2, -10), [0, -10.2])
+    assert.equal(at(0, 1.5), null, "on the road")
+    assert.equal(at(0, 31), null, "out of reach")
+})
+
+test("a new platform is offered for a stop position on a road of the route", () => {
+    const { ways } = opened(data([position()]))
+    const offered = (route: string, latLng = AT_NODE) => offersNewPlatform({ ...position().stop!, latLng }, ways!, { route })
+    assert.ok(offered("bus"))
+    assert.ok(offered("trolleybus"))
+    assert.ok(!offered("tram"))
+    assert.ok(!offered("bus", fromStop(0, 5)), "not a node of a road")
+    assert.ok(!offered("bus", latLngOf(7)), "a node of a way off the route")
+})
+
+test("adding a platform pairs it, and undo, redo, unpair and taking off leave the stop position as it was", () => {
+    for (const onRoute of [true, false]) {
+        const session = opened(data([position(onRoute)]))
+        const node = addPlatform(session)
+        assert.deepEqual(node.tags, { public_transport: "platform", highway: "bus_stop", bus: "yes", name: "Central", ref: "5" })
+        assert.deepEqual(pairsShown(session), [[-1, 201]])
+        assert.deepEqual(members(session), [[true, true]])
+        assert.equal(session.stops![0]!.platform!.name, "Central (5)")
+        assert.deepEqual(session.calcInput()!["newNodes"], [node])
+
+        session.undo()
+        assert.deepEqual(pairsShown(session), [[null, 201]])
+        assert.deepEqual(members(session), [[null, onRoute]])
+        assert.equal(session.calcInput()!["newNodes"], undefined)
+
+        session.redo()
+        assert.deepEqual(pairsShown(session), [[-1, 201]])
+        assert.deepEqual(members(session), [[true, true]])
+    }
+
+    const session = opened(data([position()]))
+    addPlatform(session)
+
+    // unpaired, the stop position stays on the route
+    session.commit(pairEntry("Unpair", "node,-1", null, session))
+    assert.deepEqual(pairsShown(session), [[null, 201]])
+    assert.deepEqual(members(session), [[null, true]])
+    assert.equal(session.calcInput()!["newNodes"], undefined)
+    session.undo()
+    assert.deepEqual(members(session), [[true, true]])
+
+    session.commit(stopEntry("Remove", session.stops![0]!, false, session))
+    assert.deepEqual(pairsShown(session), [[null, 201]])
+    assert.deepEqual(members(session), [[null, false]])
+    assert.equal(session.calcInput()!["newNodes"], undefined)
+    session.undo()
+    assert.deepEqual(pairsShown(session), [[-1, 201]])
+    assert.deepEqual(members(session), [[true, true]])
+})
+
+test("a draft keeps a new platform", () => {
+    const session = opened(data([position()]))
+    addPlatform(session)
+    const { draft, history } = session.toDraft()!
+
+    const restored = createSession()
+    restored.open(5)
+    restored.load(data([position()]), { ...draft, history })
+    assert.deepEqual(pairsShown(restored), [[-1, 201]])
+    assert.deepEqual(members(restored), [[true, true]])
+})
+
+test("the change creates the platform and takes highway=bus_stop off the stop position", async () => {
+    const nodeXml = (tags: string) => `<osm version="0.6"><node id="201" version="2" changeset="5" timestamp="2026-01-01T00:00:00Z" user="u" uid="7" lat="47.603" lon="-122.4">${tags}</node></osm>`
+    const tagged = '<tag k="highway" v="bus_stop"/><tag k="name" v="Central"/><tag k="public_transport" v="stop_position"/>'
+    let tags = tagged
+    const engine = () => createEngine({
+        transport: async (_method, url) => {
+            if (url.includes("/0.6/nodes.json")) return { status: 200, text: JSON.stringify({ elements: [] }) }
+            if (url.includes("/0.6/nodes")) return { status: 200, text: nodeXml(tags) }
+            if (url.includes("/0.6/relations.json"))
+                return { status: 200, text: JSON.stringify({ elements: [{ type: "relation", id: 1, version: 3, members: [], tags: { type: "route" } }] }) }
+            return { status: 200, text: '<osm version="0.6"><relation id="1" version="3"><tag k="type" v="route"/></relation></osm>' }
+        },
+    })
+    const node = newPlatformNode([47.603, -122.3999], position().stop!, [], "bus")
+    const route = (highway: string | null, withPlatform = true) => ({
+        ways: [],
+        latLngs: [],
+        busStops: [{ platform: withPlatform ? { type: "node", id: -1 } : null, stop: { type: "node", id: 201, highway } }],
+        tags: {},
+        extraWaysToUpdate: [],
+        members: [{ id: 201, type: "node", role: "stop" }, ...(withPlatform ? [{ id: -1, type: "node", role: "platform" }] : [])],
+        ...(withPlatform ? { newNodes: [node] } : {}),
+    })
+    const change = (of: unknown) => engine().call("download_osm_change", { relationId: 1, route: of } as never)
+
+    const osc = await change(route("bus_stop"))
+    assert.match(osc, /<create>\s*<node id="-1" lat="47.6030000" lon="-122.3999000">/)
+    const modified = osc.slice(osc.indexOf("<modify>"))
+    assert.match(modified, /<node id="201" version="2" lat="47.603" lon="-122.4">/)
+    assert.ok(!modified.includes('v="bus_stop"'))
+    assert.ok(modified.includes('v="stop_position"'))
+
+    const summary = await engine().call("review_osm_change", { relationId: 1, route: route("bus_stop") } as never)
+    assert.deepEqual(summary.newNodes, [{ id: "-1", tags: node.tags }])
+    assert.deepEqual(summary.untaggedStops, [{ id: "201", name: "Central" }])
+
+    // a stop position without the tag, or one that has lost it since, is left alone
+    assert.ok(!(await change(route(null))).includes('<node id="201"'))
+    tags = '<tag k="public_transport" v="stop_position"/>'
+    assert.ok(!(await change(route("bus_stop"))).includes('<node id="201"'))
+    // and so is every stop position when no platform is created
+    tags = tagged
+    assert.ok(!(await change(route("bus_stop", false))).includes("<node "))
+})
+
+test("a calculated route takes a new platform as a member and uploads it with the moved tag", async () => {
+    // one road going north, a stop position in its middle
+    const world = makeWorld({
+        nodes: { 1: [47.6, -122.4], 2: [47.601, -122.4], 3: [47.602, -122.4] },
+        nodeTags: { 2: { public_transport: "stop_position", highway: "bus_stop", bus: "yes", name: "Central" } },
+        ways: { 10: { nodes: [1, 2, 3], tags: { highway: "residential" } } },
+        relations: {
+            1: { tags: { type: "route", route: "bus", "public_transport:version": "2" }, members: [["node", 2, "stop"], ["way", 10, ""]] },
+        },
+    })
+    const engine = createEngine({ transport: world.transport })
+    const query = await engine.call("query", { relationId: 1 })
+
+    const session = createSession()
+    session.open(1)
+    session.load(query as never)
+    const stop = session.stops![0]!.stop!
+    assert.ok(offersNewPlatform(stop, session.ways!, session.tags))
+    const node = newPlatformNode(platformPlacementAt([47.601, -122.3999], stop, session.ways!)!, stop, session.newNodes, "bus")
+    session.commit(newPlatformEntry("Add a platform", "node,2", node, session))
+
+    const route = await engine.call("calc_route", session.calcInput() as never)
+    assert.deepEqual(
+        route.members.map((member) => [member.type, Number(member.id), member.role]),
+        // the only stop, at the start of the route
+        [["node", 2, "stop_entry_only"], ["node", -1, "platform_entry_only"], ["way", 10, ""]],
+    )
+    const summary = await engine.call("review_osm_change", { relationId: 1, route } as never)
+    assert.deepEqual(summary.newNodes.map((created) => created.id), ["-1"])
+    assert.deepEqual(summary.untaggedStops, [{ id: "2", name: "Central" }])
 })

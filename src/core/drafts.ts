@@ -35,7 +35,8 @@
 //                                    // or taken out (null), by typed id (see history.ts); absent
 //                                    // when there are none, and in drafts saved before it was added
 //   newNodes: [{ id: -1, wayId: 123, afterNode: 1, beforeNode: 2, at: 0.5, latLng: [...], tags: {...} }],
-//                                    // the stop positions the user added (see newStops.ts)
+//                                    // the stops the user added (see newStops.ts); a
+//                                    // platform has only id, latLng and tags
 //   startWay: "123", stopWay: "789",
 //   history: { undo: [...], redo: [...] },  // what can be undone (see history.ts); may be absent
 // }
@@ -61,7 +62,7 @@ export type Draft = {
     tagChanges?: Record<string, string | null>
     pairs?: Record<string, string | null>
     memberFixes?: Record<string, string | null>
-    // the stop positions the user added, paired or not (see newStops.ts)
+    // the stops the user added, paired or not (see newStops.ts)
     newNodes?: NewNode[]
     startWay?: string | null
     stopWay?: string | null

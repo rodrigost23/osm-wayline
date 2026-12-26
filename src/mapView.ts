@@ -15,7 +15,7 @@ import type { LatLng } from "./engine/geo.ts"
 import { addOverlayLayer, isDarkBackground, map, mapReady, onDarkBackgroundChange, openPopup, toLngLat, UNDER_LABELS } from "./map.ts"
 import { createHatch } from "./hatchLayer.ts"
 import { iconSvg } from "./icons.ts"
-import { endPinSvg, offRoutePinSvg, routePinSvg, turnPinSvg } from "./core/pins.ts"
+import { addedPinSvg, endPinSvg, offRoutePinSvg, routePinSvg, turnPinSvg } from "./core/pins.ts"
 import { FINISH_SYMBOL, START_SYMBOL, TURN_SYMBOL, VEHICLE_SYMBOLS } from "./pins.ts"
 import type { HatchShape } from "./hatchLayer.ts"
 import { channelsOf, darken, MAP, ownColour, readableOnColour, routeColour, setRouteColourTag, stopColour } from "./mapStyle.ts"
@@ -44,6 +44,8 @@ export type MapStop = {
     // where the stop position of a pair is drawn, when the pin is not on it
     stopAt?: LatLng | null | undefined
     added?: boolean | undefined
+    // the platform of the pin is one the user added
+    addedPlatform?: boolean | undefined
     // which of its elements a pick on the map started from (see setPicking)
     source?: PickKind | undefined
 }
@@ -135,6 +137,8 @@ export const showWays = (ways: MapWay[]): void => {
 // position on its own has no pin: it is a small white circle on the road, ringed in the route's
 // colour when the route stops there and in grey when not (see addOverlay).
 const stopImage = (kind: StopKind, member: boolean | null | undefined): string => (member ? `stop-${kind}-on` : `platform-${kind}-off`)
+// that of a platform the user added, which is on the route
+const addedImage = (kind: StopKind): string => `platform-${kind}-new`
 
 // Stops off the route are drawn from this zoom on, where they stop being clutter.
 // (Leaflet's zoom 14, which is MapLibre's plus one.)
@@ -162,7 +166,7 @@ export const showStops = (stops: MapStop[], kind: StopKind): void => {
                 position,
                 member: stop.member,
                 platform: stop.platform !== false,
-                icon: stopImage(kind, stop.member),
+                icon: stop.addedPlatform ? addedImage(kind) : stopImage(kind, stop.member),
                 checked: Boolean(stop.checked),
                 warned: stop.warned ?? "",
                 faded: isFaded(stop, pinKind(stop)),
@@ -307,15 +311,15 @@ export const showRoute = (latLngs: LatLng[] | null): void => {
 
 // --- a pick on the map ---
 
-// A stop position that a click here would add: where, and what adds it.
-export type NewStop = { latLng: LatLng; create: () => void }
-// The one for the pointer, when it is at most `within` metres from a road that
-// takes one, or null.
+// A stop position or a platform that a click here would add: where, and what adds it.
+export type NewStop = { latLng: LatLng; create: () => void; platform?: boolean }
+// The one for the pointer, or null. within: how many metres from a road still
+// counts as on it, for a stop position.
 export type NewStopAt = (pointer: LatLng, within: number) => NewStop | null
 
 // While a pick waits, the map fades all but what can be picked and what the pick started from
 // (showStops says which), and only what can be picked answers the pointer (see pick), and where
-// newStopAt allows, a road, which shows the stop position a click there would add.
+// newStopAt allows, the map, which shows the stop a click there would add.
 let picking: PickKind | null = null
 let newStopAt: NewStopAt | null = null
 export const setPicking = (kind: PickKind | null, offer: NewStopAt | null = null): void => {
@@ -344,22 +348,28 @@ const showPickTether = (target: Target, newStop: NewStop | null = null): void =>
     const from = shownStops.find((stop) => stop.source)
     let line: [LatLng, LatLng] | null = null
     if (from?.source && target?.stop) line = tetherEnds(from, from.source, target.stop, target.part ?? "pin")
-    else if (from && newStop) line = [platformEnd(from.outline, placeOf(from, "platform"), newStop.latLng), newStop.latLng]
+    // a new platform is for a stop position, a new stop position for a platform
+    else if (from && newStop) line = [newStop.platform ? placeOf(from, "stop") : platformEnd(from.outline, placeOf(from, "platform"), newStop.latLng), newStop.latLng]
     data.pickTether = collection(line ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: line.map(toLngLat) } }] : [])
     push("pickTether")
 }
 
-// The stop position a click would add, drawn faintly with a "+" in it, and named.
+// The stop a click would add, drawn faintly with a "+" in it, and named.
 const newStopElement = document.createElement("div")
 newStopElement.className = "new-stop-preview"
-newStopElement.innerHTML = `<span class="new-stop-preview-dot"><span class="icon" aria-hidden="true">${iconSvg("add")}</span></span><span class="new-stop-preview-label">New stop position</span>`
+newStopElement.innerHTML = `<span class="new-stop-preview-dot"><span class="icon" aria-hidden="true">${iconSvg("add")}</span></span><span class="new-stop-preview-label"></span>`
+const newStopLabel = newStopElement.querySelector(".new-stop-preview-label")!
 const newStopMarker = new Marker({ element: newStopElement })
 const showNewStop = (newStop: NewStop | null): void => {
     if (!newStop) {
         newStopMarker.remove()
         return
     }
-    newStopElement.style.setProperty("--route-colour", memberStopColour())
+    const colour = memberStopColour()
+    newStopElement.style.setProperty("--route-colour", colour)
+    newStopElement.style.setProperty("--route-ink", readableOnColour(colour))
+    newStopElement.classList.toggle("new-stop-preview-platform", Boolean(newStop.platform))
+    newStopLabel.textContent = newStop.platform ? "New platform" : "New stop position"
     newStopMarker.setLngLat(toLngLat(newStop.latLng) as LngLat).addTo(map)
 }
 
@@ -748,12 +758,13 @@ const svgImage = (image: HTMLImageElement, size: number, density: number): [Imag
 // The pins to draw. Those of the route's stops are in the route's colour (its colour tag, or
 // slate), with a symbol that reads on it. A stop off the route is drawn smaller.
 const pins = (): Pin[] => {
-    const onRoute = (kind: (typeof STOP_KINDS)[number], dark: boolean) => {
+    const onRoute = (kind: (typeof STOP_KINDS)[number], dark: boolean, draw = routePinSvg) => {
         const fill = stopColour(dark)
-        return routePinSvg(VEHICLE_SYMBOLS[kind], fill, readableOnColour(fill))
+        return draw(VEHICLE_SYMBOLS[kind], fill, readableOnColour(fill))
     }
     return [
         ...STOP_KINDS.map((kind): Pin => [stopImage(kind, true), onRoute(kind, false), 26, onRoute(kind, true)]),
+        ...STOP_KINDS.map((kind): Pin => [addedImage(kind), onRoute(kind, false, addedPinSvg), 30, onRoute(kind, true, addedPinSvg)]),
         ...STOP_KINDS.map((kind): Pin => [
             stopImage(kind, false),
             offRoutePinSvg(VEHICLE_SYMBOLS[kind], false),

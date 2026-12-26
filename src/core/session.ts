@@ -173,11 +173,11 @@ export const createSession = () => {
     // over it.
     let baseStops: StopCollection[] | null = null
     let pairs = new Map<string, string | null>()
-    // the stop positions the user added, by id, among them those no pair
-    // points at (undone, or unpaired), which redo may bring back
+    // the stops the user added, by id, among them those no pair says there are
+    // (undone, or unpaired), which redo may bring back
     let newNodes = new Map<number, NewNode>()
     // those that are among the stops
-    const pairedNodes = () => [...newNodes.values()].filter((node) => [...pairs.values()].includes(newNodeKey(node)))
+    const pairedNodes = () => [...newNodes.values()].filter((node) => [...pairs.values()].includes(newNodeKey(node)) || Boolean(pairs.get(newNodeKey(node))))
     let startWay: WayPiece | null = null
     let stopWay: WayPiece | null = null
     // the turn restrictions on the loaded ways (see engine/turnRestrictions.ts)
@@ -353,7 +353,7 @@ export const createSession = () => {
         get pairs(): Pairs {
             return Object.fromEntries(pairs)
         },
-        // the stop positions the user added (see newStops.ts)
+        // the stops the user added (see newStops.ts)
         get newNodes(): NewNode[] {
             return [...newNodes.values()]
         },

@@ -1,11 +1,15 @@
-// Stop positions that the user adds on a road, for a platform that has none.
-// One exists while a pair points at it (see stops.ts): unpairing, pairing with
-// another, or undoing takes it away. No DOM.
+// Stops that the user adds: a stop position on a road, for a platform that has
+// none, and a platform beside a road, for a stop position that has none. One
+// exists while a pair says so (see stops.ts): unpairing, pairing with another,
+// or undoing takes it away. No DOM.
 //
-// The placement is that of the stop creation of OSM Relatify's fork by Ryan
-// Bush (https://github.com/ryan-bush/osm-relatify, AGPL-3.0).
+// The placement of a stop position is that of the stop creation of OSM
+// Relatify's fork by Ryan Bush (https://github.com/ryan-bush/osm-relatify,
+// AGPL-3.0).
 import { baseWayId } from "../engine/elementId.ts"
-import type { NewNode } from "../engine/newNodes.ts"
+import { latLngKey } from "../engine/geo.ts"
+import { isOnWay } from "../engine/newNodes.ts"
+import type { NewNode, NewPlatform, NewStopPosition } from "../engine/newNodes.ts"
 import { nearestOnOutline } from "../engine/stops.ts"
 import type { StopElement } from "./stops.ts"
 import type { LatLng, WayPiece, Ways } from "./wayPieces.ts"
@@ -14,9 +18,13 @@ import type { LatLng, WayPiece, Ways } from "./wayPieces.ts"
 export const NEW_STOP_REACH = 30 // metres
 // never on top of a node the way already has
 const MIN_NODE_GAP = 0.5 // metres
+// how near the road a new platform may be
+const MIN_PLATFORM_OFFSET = 2 // metres
+// how close to straight across the road the pointer is for a new platform to snap there
+const SNAP_ANGLE = 15 // degrees
 
-// where a new stop position goes: all of a NewNode but its id and tags
-export type Placement = Omit<NewNode, "id" | "tags">
+// where a new stop position goes: all of its node but the id and the tags
+export type Placement = Omit<NewStopPosition, "id" | "tags">
 
 // flat enough over the few tens of metres that matter
 const scales = (lat: number): [number, number] => [110_540, 111_320 * Math.cos((lat * Math.PI) / 180)]
@@ -96,33 +104,116 @@ export const placementAt = (pointer: LatLng, platform: StopElement, ways: Ways, 
     return metresFrom(platform, under.latLng) <= NEW_STOP_REACH ? under : null
 }
 
+// Whether new stops are offered on a route with these tags.
+const takesNewStops = (tags: Record<string, string> | null): boolean => ["bus", "trolleybus"].includes(tags?.["route"] ?? "")
+
 // Whether a new stop position is offered for a platform: on a bus or
 // trolleybus route, with a road of the route beside it.
-export const offersNewStop = (platform: StopElement, ways: Ways, tags: Record<string, string> | null): boolean =>
-    ["bus", "trolleybus"].includes(tags?.["route"] ?? "") && besidePlatform(platform, ways) !== null
+export const offersNewStop = (platform: StopElement, ways: Ways, tags: Record<string, string> | null): boolean => takesNewStops(tags) && besidePlatform(platform, ways) !== null
 
-// The node for a new stop position of a platform, with an id no other has.
-export const newStopNode = (placement: Placement, platform: StopElement, existing: NewNode[], routeType: string): NewNode => {
-    const name = platform.tags?.["name"]?.trim()
-    return {
-        id: Math.min(0, ...existing.map((node) => node.id)) - 1,
-        ...placement,
-        tags: { public_transport: "stop_position", [routeType]: "yes", ...(name ? { name } : {}) },
-    }
+// --- platforms ---
+
+// a way there, or a direction, as metres to the north and to the east
+type Offset = [number, number]
+
+const unit = ([north, east]: Offset): Offset => {
+    const length = Math.hypot(north, east) || 1
+    return [north / length, east / length]
 }
+
+const dot = (a: Offset, b: Offset): number => a[0] * b[0] + a[1] * b[1]
+
+const offsetOf = (from: LatLng, to: LatLng): Offset => {
+    const [latScale, lonScale] = scales(from[0])
+    return [(to[0] - from[0]) * latScale, (to[1] - from[1]) * lonScale]
+}
+
+// Which way the route's road runs through a node of it, or null when the point
+// is no node of the route: at a bend the mean of the two segments, and at a
+// junction that of the two that are closest to straight on.
+const roadDirection = (at: LatLng, ways: Ways): Offset | null => {
+    const here = latLngKey(at)
+    const towards = (Object.values(ways) as WayPiece[])
+        .filter((way) => way.member)
+        .flatMap((way) => way.latLngs.flatMap((latLng, i) => (latLngKey(latLng) === here ? [way.latLngs[i - 1], way.latLngs[i + 1]] : [])))
+        .filter((latLng): latLng is LatLng => Boolean(latLng))
+        .map((latLng) => unit(offsetOf(at, latLng)))
+    const [first] = towards
+    if (!first) return null
+
+    const pairs = towards.flatMap((a, i) => towards.slice(i + 1).map((b) => [a, b] as const))
+    const [straightest] = pairs.sort((x, y) => dot(...x) - dot(...y))
+    if (!straightest) return first
+    const [a, b] = straightest
+    // the two can run the same way, where the road doubles back
+    return dot(a, b) > 0.999 ? a : unit([b[0] - a[0], b[1] - a[1]])
+}
+
+// Whether a new platform is offered for a stop position: on a bus or trolleybus
+// route, with the stop position a node of one of its roads.
+export const offersNewPlatform = (stop: StopElement, ways: Ways, tags: Record<string, string> | null): boolean =>
+    takesNewStops(tags) && Boolean(stop.latLng) && roadDirection(stop.latLng!, ways) !== null
+
+// Where a new platform of a stop position goes for a pointer, or null: under
+// the pointer, within reach of the stop position and off the road, but turned
+// onto the line straight across the road when it is close to it, at the same
+// distance. Either side of the road will do.
+export const platformPlacementAt = (pointer: LatLng, stop: StopElement, ways: Ways): LatLng | null => {
+    const from = stop.latLng
+    const along = from && roadDirection(from, ways)
+    if (!from || !along) return null
+
+    let offset = offsetOf(from, pointer)
+    const distance = Math.hypot(...offset)
+    if (distance > NEW_STOP_REACH) return null
+
+    const across: Offset = [-along[1], along[0]]
+    const side = dot(offset, across)
+    if (Math.abs(side) >= distance * Math.cos((SNAP_ANGLE * Math.PI) / 180)) offset = [across[0] * Math.sign(side) * distance, across[1] * Math.sign(side) * distance]
+
+    const [latScale, lonScale] = scales(from[0])
+    const latLng: LatLng = [from[0] + offset[0] / latScale, from[1] + offset[1] / lonScale]
+    return nearestOnRoute(latLng, ways, MIN_PLATFORM_OFFSET) ? null : latLng
+}
+
+// --- the nodes ---
+
+// an id that none of the new nodes has
+const nextId = (existing: NewNode[]): number => Math.min(0, ...existing.map((node) => node.id)) - 1
+
+// the tags of an element that say what the other half of its stop is called
+const namingTags = (element: StopElement, keys: string[]): Record<string, string> =>
+    Object.fromEntries(keys.flatMap((key) => (element.tags?.[key]?.trim() ? [[key, element.tags[key]!.trim()]] : [])))
+
+// The node for a new stop position of a platform.
+export const newStopNode = (placement: Placement, platform: StopElement, existing: NewNode[], routeType: string): NewStopPosition => ({
+    id: nextId(existing),
+    ...placement,
+    tags: { public_transport: "stop_position", [routeType]: "yes", ...namingTags(platform, ["name"]) },
+})
+
+// The node for a new platform of a stop position.
+export const newPlatformNode = (latLng: LatLng, stop: StopElement, existing: NewNode[], routeType: string): NewPlatform => ({
+    id: nextId(existing),
+    latLng,
+    tags: { public_transport: "platform", highway: "bus_stop", [routeType]: "yes", ...namingTags(stop, ["name", "ref", "local_ref"]) },
+})
 
 const isNewNode = (node: unknown): node is NewNode => {
     if (typeof node !== "object" || node === null) return false
     const { id, wayId, afterNode, beforeNode, at, latLng, tags } = node as Record<string, unknown>
+    const way = [wayId, afterNode, beforeNode, at]
     return (
-        [id, wayId, afterNode, beforeNode].every(Number.isSafeInteger) &&
-        typeof at === "number" &&
+        Number.isSafeInteger(id) &&
         Array.isArray(latLng) &&
         latLng.length === 2 &&
         latLng.every(Number.isFinite) &&
         typeof tags === "object" &&
         tags !== null &&
-        Object.values(tags).every((value) => typeof value === "string")
+        Object.values(tags).every((value) => typeof value === "string") &&
+        ["platform", "stop_position"].includes((tags as Record<string, string>)["public_transport"] ?? "") &&
+        // a stop position says where on its way it is; a platform is in none
+        (isOnWay(node as NewNode) ? [wayId, afterNode, beforeNode].every(Number.isSafeInteger) && typeof at === "number" : way.every((value) => value === undefined))
     )
 }
 
