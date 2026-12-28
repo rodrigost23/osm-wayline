@@ -118,6 +118,60 @@ The editor and its engine follow these lines:
 What the engine does in each case is described in the code, next to the code that does it;
 [docs/ENGINE.md](docs/ENGINE.md#where-the-rules-are-written-down) says which file has what.
 
+## TypeScript
+
+Everything is TypeScript, checked by the one [tsconfig.json](tsconfig.json) with `strict`,
+`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` and `noPropertyAccessFromIndexSignature`.
+These settings are on so that the compiler finds a missing value before a visitor does. Code that
+switches the check off for a line defeats them, so new code, by a person or an agent, never adds:
+
+- a `!` non-null assertion;
+- an `as` cast (`as const` is fine), including `as unknown as`, `as never` and `<T>value`;
+- an `any` type, written or taken over from a library (`JSON.parse` returns `any`: give it to a
+  function that takes `unknown` and checks what it reads);
+- `@ts-ignore`, `@ts-expect-error` or `@ts-nocheck`;
+- a looser setting in `tsconfig.json`, or a second config for some files;
+- a helper that only hides the problem, such as a function that asserts a value is there and
+  returns it typed as present.
+
+The lines that still have one are marked `// TODO(ts-migration): <why>` and wait to be removed.
+That comment is not a way to add a new one: a change that adds a `!`, a cast or an `any` is not
+ready, with or without the comment. When you change a marked line, remove what it marks if you
+can, and the comment with it.
+
+Fixing a type must not change what the code does. Where the old code would have crashed on data
+that cannot occur, the new code may throw an `Error` that says what is missing; it never skips the
+value quietly or returns something else instead.
+
+What to write instead, by case:
+
+| Instead of | Write | Example |
+|---|---|---|
+| `list[i]!` in a loop over the list | `for (const item of list)`, or `list.entries()` when the index is needed too | most loops in `src/engine/` |
+| `"access" in tags` then `tags["access"]!` | read the value once and test it: `const access = tags["access"]; if (access !== undefined) ...` | `isRoutable` in `src/engine/overpass.ts` |
+| `map.get(key)!` | get it once and test it; when the map is filled as it goes, add the entry when it is missing | `organizeWays` in `src/engine/overpass.ts` keeps each piece's connections on the piece itself |
+| `list[0]!` and `list.at(-1)!` on a list that is never empty | a type that says so, made once where the data comes in | `Line` in `src/engine/geo.ts`: a way has at least two points, checked by `isLine` where a way is built; `lastPoint` and `beforeLastPoint` read the ends |
+| `(c.platform ?? c.stop)!` | a union that says which fields go together | `StopCollection` in `src/core/stops.ts`: a platform, or a stop position alone |
+| `session.tags!`, `session.stops!` | `session.loaded()`, which gives the loaded relation or `null` | `src/tagEditor.ts` |
+| an index into another list, `stops[index]!` | carry the item itself, not its index; two lists read side by side become one list of pairs | undo and redo in `src/core/history.ts` carry the stops themselves |
+| `let x` set in one branch, then `x!` | give each path its value: split off the first item, return from a small function, or use a `const` and a ternary | `_queryRelationHistory` in `src/engine/overpass.ts` |
+| `document.getElementById("id")!` or `as HTMLInputElement` | `byId("id", HTMLInputElement)` from `src/elements.ts`, which checks the element's kind | `src/loadView.tsx` |
+| `x?.length! > 0` | `(x?.length ?? 0) > 0` | `src/tagEditor.ts` |
+| `text.match(re)![1]` | test the match, and throw a clear `Error` when the text is not what the code expects | `artOf` in `tools/build-hero.ts` |
+| `value as Type` for data from outside (a download, storage, `JSON.parse`) | take it as `unknown` and check each field it reads | |
+
+In the tests, the same rules hold, with the test's own assertions doing the checking:
+
+- When a test goes on with a value that may be missing, check it first with
+  `assert.ok(value, "what is missing")`. That narrows the type, and a failing test then says what
+  is missing instead of failing with a `TypeError`.
+- To check one field of a result, `assert.partialDeepStrictEqual(result, { name: "Area Stop" })`.
+  Use it only for fields that hold one value: it compares a list inside loosely (`[1, 2, 3]`
+  passes for an expected `[1, 2]`), so a field that holds a list keeps its own `assert.deepEqual`.
+- Never write `?.` in an assertion where a missing value would let the check pass, such as
+  `assert.equal(stop?.name, undefined)`.
+- A change to a test's types must not change what the test checks.
+
 ## Layout
 
 | Path | Contents |

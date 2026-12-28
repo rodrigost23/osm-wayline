@@ -42,7 +42,7 @@ import each other in a circle. That both load without a page is a test of its ow
 `npm run typecheck` runs TypeScript on `tsconfig.json`, which covers the page's code, the tests,
 the tools and `vite.config.ts` with strict settings. Any error fails. Each type cast and non-null
 assertion left from the move to TypeScript is marked `TODO(ts-migration)`, to be checked and
-removed.
+removed. New code adds none: [DEVELOPING.md](../DEVELOPING.md#typescript) says what to write instead.
 
 ## The browser smoke test
 
