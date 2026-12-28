@@ -4,8 +4,9 @@ import assert from "node:assert/strict"
 import { beforeEach, test } from "node:test"
 import { CHANGESET_ID_PLACEHOLDER } from "../src/engine/config.ts"
 import { createEngine, makeComment } from "../src/engine/engine.ts"
-import type { CalcRoute, Engine, ErrorDescription } from "../src/engine/engine.ts"
+import type { CalcRoute, Engine, ErrorDescription, MethodModel } from "../src/engine/engine.ts"
 import { getRouteType } from "../src/engine/tags.ts"
+import { piece } from "./support/session_data.ts"
 
 const OSM = "https://api.openstreetmap.org/api"
 
@@ -23,7 +24,7 @@ const RELATION_JSON = JSON.stringify({
 const RELATION_XML =
     '<osm version="0.6"><relation id="1" version="3" changeset="5" timestamp="2026-01-01T00:00:00Z" user="u" uid="7">' +
     '<member type="way" ref="10" role=""/><tag k="type" v="route"/></relation></osm>'
-const ROUTE = {
+const ROUTE: CalcRoute = {
     ways: [],
     latLngs: [],
     busStops: [],
@@ -131,12 +132,16 @@ test("Overpass falls back to the next endpoint", async () => {
 })
 
 // A route that splits way 30 into 30_1_2 (used) and 30_2_2 (left over).
-const SPLITTING_ROUTE = {
-    ways: [{ way: { id: "30_1_2", nodes: [1, 2] } }],
-    members: [{ id: "30_1_2" }],
+// Only the ids and nodes of its ways are read; the rest is empty.
+const SPLITTING_ROUTE: CalcRoute = {
+    ways: [{ way: piece("30_1_2", [1, 2]), reversed_latLngs: false }],
+    latLngs: [],
+    busStops: [],
+    tags: {},
+    members: [{ id: "30_1_2", type: "way", role: "" }],
     extraWaysToUpdate: [{ id: "30_2_2", nodes: [2, 3] }],
-// TODO(ts-migration): the session's route type is looser than the engine's CalcRoute, so it is cast
-} as unknown as CalcRoute
+    warnings: [],
+}
 
 // https://github.com/watmildon/humPTy-osm/issues/33
 test("the relations of split ways: a failed answer is not taken for none", async () => {
@@ -211,16 +216,14 @@ test("relations that cannot be edited are refused", async () => {
 })
 
 test("unknown methods and broken requests are reported, not thrown", async () => {
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
+    // TODO(ts-migration): a method the engine does not have is called on purpose, which its type rules out
     assert.partialDeepStrictEqual((await engine.dispatch("nope" as never, {} as never)).error, { status: 500 })
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
-    const result = await engine.dispatch("calc_route", { relationId: 1, startWay: "1", stopWay: "1", ways: {}, busStops: [], tags: {} } as never)
+    const result = await engine.dispatch("calc_route", { relationId: 1, startWay: "1", stopWay: "1", ways: {}, busStops: [], tags: {}, loaded: { stops: [], ways: [] }, restrictions: [], turnNodes: [] })
     assert.deepEqual(result.error, { status: 400, detail: "Start way not in ways" })
 })
 
 test("download of the change", async () => {
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
-    const osc = await engine.call("download_osm_change", { relationId: 1, route: ROUTE, tags: ROUTE.tags } as never)
+    const osc = await engine.call("download_osm_change", { relationId: 1, route: ROUTE })
     assert.ok(osc.includes('<relation id="1" version="3">'), osc)
     assert.equal(osc.match(/<member /g)?.length, 2)
     assert.ok(osc.indexOf("<member ") < osc.indexOf("<tag "))
@@ -229,27 +232,23 @@ test("download of the change", async () => {
     assert.ok(!osc.includes("user="))
 
     // a second download gives the same document (nothing cached was changed)
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
-    assert.equal(await engine.call("download_osm_change", { relationId: 1, route: ROUTE, tags: ROUTE.tags } as never), osc)
+    assert.equal(await engine.call("download_osm_change", { relationId: 1, route: ROUTE }), osc)
 })
 
 test("upload requires a login", async () => {
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
-    const result = await engine.dispatch("upload_osm", { relationId: 1, route: ROUTE, tags: ROUTE.tags } as never)
+    const result = await engine.dispatch("upload_osm", { relationId: 1, route: ROUTE, tags: ROUTE.tags })
     assert.partialDeepStrictEqual(result.error, { status: 401 })
     assert.ok(!requests.some((r) => r.method === "PUT"))
 })
 
 test("upload with a rejected token", async () => {
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
-    const result = await engine.dispatch("upload_osm", { relationId: 1, route: ROUTE, tags: ROUTE.tags, accessToken: "bad" } as never)
+    const result = await engine.dispatch("upload_osm", { relationId: 1, route: ROUTE, tags: ROUTE.tags, accessToken: "bad" })
     assert.partialDeepStrictEqual(result.error, { status: 401 })
     assert.ok(!requests.some((r) => r.method === "PUT"))
 })
 
 test("the review says what the change does to the relation's members and tags", async () => {
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
-    const summary = await engine.call("review_osm_change", { relationId: 1, route: ROUTE } as never)
+    const summary = await engine.call("review_osm_change", { relationId: 1, route: ROUTE })
     // the relation had way 10; the route lists 10 and 11; no tag changes
     assert.deepEqual(summary.tags, [])
     assert.deepEqual(summary.members.added, [{ type: "way", ref: "11", role: "" }])
@@ -279,15 +278,13 @@ test("the user's changesets are not read without a valid sign-in", async () => {
 })
 
 test("the changeset has the comment, the source and the review request the user wrote", async () => {
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
     const result = await engine.call("upload_osm", {
         relationId: 1,
         route: ROUTE,
         tags: ROUTE.tags,
         accessToken: "good-token",
         changeset: { comment: "  Fix the stops of Bus 1  ", source: "survey", reviewRequested: true, imageryUsed: ["Rio 2019", "Esri World Imagery"] },
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
-    } as never)
+    })
     assert.equal(result.ok, true)
 
     const changeset = requests.find((r) => r.url.endsWith("/0.6/changeset/create"))?.body
@@ -299,8 +296,7 @@ test("the changeset has the comment, the source and the review request the user 
 })
 
 test("a changeset without them has the made comment, and no source or review request", async () => {
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
-    await engine.call("upload_osm", { relationId: 1, route: ROUTE, tags: ROUTE.tags, accessToken: "good-token", changeset: { comment: " ", source: "" } } as never)
+    await engine.call("upload_osm", { relationId: 1, route: ROUTE, tags: ROUTE.tags, accessToken: "good-token", changeset: { comment: " ", source: "" } })
     const changeset = requests.find((r) => r.url.endsWith("/0.6/changeset/create"))?.body
     assert.ok(typeof changeset === "string")
     assert.ok(changeset.includes('k="comment" v="Updated route: Bus 1, #1"'), changeset)
@@ -308,8 +304,7 @@ test("a changeset without them has the made comment, and no source or review req
 })
 
 test("upload sequence", async () => {
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
-    const result = await engine.call("upload_osm", { relationId: 1, route: ROUTE, tags: ROUTE.tags, accessToken: "good-token" } as never)
+    const result = await engine.call("upload_osm", { relationId: 1, route: ROUTE, tags: ROUTE.tags, accessToken: "good-token" })
     assert.deepEqual(result, { ok: true, error_code: null, error_message: null, changeset_id: 123 })
 
     const writes = requests.filter((r) => r.method !== "GET")
@@ -349,8 +344,7 @@ test("a failed upload still closes the changeset", async () => {
             return transport(method, url, body, headers)
         },
     })
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
-    const result = await failing.call("upload_osm", { relationId: 1, route: ROUTE, tags: ROUTE.tags, accessToken: "good-token" } as never)
+    const result = await failing.call("upload_osm", { relationId: 1, route: ROUTE, tags: ROUTE.tags, accessToken: "good-token" })
     assert.deepEqual(result, { ok: false, error_code: 409, error_message: "Version mismatch", changeset_id: 123 })
     assert.ok(requests.some((r) => r.url.endsWith("/0.6/changeset/123/close")))
 })
@@ -367,8 +361,7 @@ const engineWith = (overrides: Record<string, () => { status: number; text: stri
         },
     })
 
-// TODO(ts-migration): types disagree here and the cast hides it; check and remove
-const UPLOAD = { relationId: 1, route: ROUTE, tags: ROUTE.tags, accessToken: "good-token" } as never
+const UPLOAD: MethodModel<"upload_osm"> = { relationId: 1, route: ROUTE, tags: ROUTE.tags, accessToken: "good-token" }
 const SUCCEEDED = { ok: true, error_code: null, error_message: null, changeset_id: 123 }
 const timeout = () => {
     throw new DOMException("The operation timed out.", "TimeoutError")
@@ -417,8 +410,7 @@ test("an upload that gets no answer, and leaves no sign that it went in, is not 
 
 test("an upload reads the relation afresh, and empties the caches for what comes after it", async () => {
     const relationReads = () => requests.filter((r) => r.url.startsWith(`${OSM}/0.6/relations?`)).length
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
-    const download = () => engine.call("download_osm_change", { relationId: 1, route: ROUTE, tags: ROUTE.tags } as never)
+    const download = () => engine.call("download_osm_change", { relationId: 1, route: ROUTE })
 
     await download()
     await download()

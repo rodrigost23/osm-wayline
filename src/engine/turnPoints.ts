@@ -31,7 +31,7 @@ export const WAY_ROLES = ["", "forward", "backward", "route"]
 // in order (see overpass.organizeWays).
 // -> [node id], in the order of the list
 // Every piece in idMap is in ways, and every piece has nodes.
-export const relationTurnNodes = (relation: OsmRelation, ways: Map<string, { nodes: number[] }>, idMap: Map<number, string[]>): number[] => {
+export const relationTurnNodes = (relation: Pick<OsmRelation, "members">, ways: Map<string, { nodes: number[] }>, idMap: Map<number, string[]>): number[] => {
     const refs = relation.members.filter((m) => m.type === "way" && WAY_ROLES.includes(m.role)).map((m) => m.ref)
 
     const nodesOf = (ref: number) =>

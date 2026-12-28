@@ -10,7 +10,7 @@
 import { readFileSync } from "node:fs"
 import { WARNING_RELATION_INVALID, WARNING_RELATION_NOT_UPDATED } from "../../src/engine/codes.ts"
 import { createEngine } from "../../src/engine/engine.ts"
-import type { Engine, MethodModel, MethodResult } from "../../src/engine/engine.ts"
+import type { Engine, MethodResult } from "../../src/engine/engine.ts"
 import type { Tags } from "../../src/engine/tags.ts"
 import { parseXml } from "../../src/engine/xml.ts"
 import { calcInput } from "./calcInput.ts"
@@ -130,8 +130,7 @@ export const runCase = async (map: TestMap, testId: number | string, { change: b
     // the osmChange as parsed
     let change: XmlElement | null = null
     if (buildChange) {
-        // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
-        const osc = await engine.call("download_osm_change", { relationId: Number(routeId), route: calculated, tags: query.tags } as MethodModel<"download_osm_change">)
+        const osc = await engine.call("download_osm_change", { relationId: Number(routeId), route: calculated })
         change = parseXml(osc, { forceList: ["way", "relation", "member", "nd", "tag"] }).osmChange
     }
     return { routeId, engine, query, calculated, warnings, change }

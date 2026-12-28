@@ -11,9 +11,10 @@ import type { Session } from "../src/core/session.ts"
 import type { StopCollection } from "../src/core/stops.ts"
 import type { LatLng } from "../src/core/wayPieces.ts"
 import { createEngine } from "../src/engine/engine.ts"
+import type { CalcRoute } from "../src/engine/engine.ts"
 import { insertNewNodes, travelDirection } from "../src/engine/newNodes.ts"
 import type { NewNode, NewStopPosition } from "../src/engine/newNodes.ts"
-import { engineStop, latLngOf, result } from "./support/session_data.ts"
+import { emptyRoute, engineStop, latLngOf, piece, result } from "./support/session_data.ts"
 import { makeWorld } from "./support/world.ts"
 
 // beside way 2 (nodes 2 to 3, going north along longitude -122.4), about 10 m east of its middle
@@ -205,11 +206,9 @@ test("the change creates the node and puts it in its way", async () => {
         },
     })
     const newNode: NewNode = { id: -1, wayId: 2, afterNode: 2, beforeNode: 3, at: 0.5, latLng: [47.6025, -122.4], tags: { public_transport: "stop_position" } }
-    const route = {
-        ways: [{ way: { id: "2", nodes: [2, 3], oneway: 0 }, reversed_latLngs: true }],
-        latLngs: [],
-        busStops: [],
-        tags: {},
+    const route: CalcRoute = {
+        ...emptyRoute(),
+        ways: [{ way: piece("2", [2, 3]), reversed_latLngs: true }],
         extraWaysToUpdate: [],
         members: [
             { id: -1, type: "node", role: "stop" },
@@ -217,8 +216,7 @@ test("the change creates the node and puts it in its way", async () => {
         ],
         newNodes: [newNode],
     }
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
-    const change = () => engine().call("download_osm_change", { relationId: 1, route } as never)
+    const change = () => engine().call("download_osm_change", { relationId: 1, route })
 
     const osc = await change()
     assert.match(osc, /<node id="-1" lat="47.6025000" lon="-122.4000000">/)
@@ -226,8 +224,7 @@ test("the change creates the node and puts it in its way", async () => {
     assert.match(osc, /<way id="2" version="4">\s*<nd ref="2">\s*<\/nd>\s*<nd ref="-1">\s*<\/nd>\s*<nd ref="3">/)
     assert.ok(osc.indexOf("<create>") < osc.indexOf("<modify>"))
 
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
-    const summary = await engine().call("review_osm_change", { relationId: 1, route } as never)
+    const summary = await engine().call("review_osm_change", { relationId: 1, route })
     assert.deepEqual(summary.newNodes, [{ id: "-1", wayId: "2", wayName: "Main Street", tags: { public_transport: "stop_position", direction: "backward" } }])
 
     // the two nodes are no longer neighbours
@@ -250,11 +247,9 @@ test("on a way that the route splits, the node goes into the piece that has its 
         },
     })
     await engine.call("configure", { overpassUrls: ["https://overpass.example/api"], website: "W" })
-    const route = {
-        ways: [{ way: { id: "2_2_2", nodes: [3, 4], oneway: 1 } }],
-        latLngs: [],
-        busStops: [],
-        tags: {},
+    const route: CalcRoute = {
+        ...emptyRoute(),
+        ways: [{ way: { ...piece("2_2_2", [3, 4]), oneway: 1 }, reversed_latLngs: false }],
         extraWaysToUpdate: [{ id: "2_1_2", nodes: [2, 3] }],
         members: [
             { id: -1, type: "node", role: "stop" },
@@ -263,8 +258,7 @@ test("on a way that the route splits, the node goes into the piece that has its 
         newNodes: [{ id: -1, wayId: 2, afterNode: 3, beforeNode: 4, at: 0.5, latLng: [47.6035, -122.4], tags: {} }],
     }
 
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
-    const osc = await engine.call("download_osm_change", { relationId: 1, route } as never)
+    const osc = await engine.call("download_osm_change", { relationId: 1, route })
     assert.match(osc, /<nd ref="3">\s*<\/nd>\s*<nd ref="-1">\s*<\/nd>\s*<nd ref="4">/)
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(osc.match(/<nd ref="-1">/g)!.length, 1)
@@ -396,17 +390,18 @@ test("the change creates the platform and takes highway=bus_stop off the stop po
     })
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const node = newPlatformNode([47.603, -122.3999], position().stop!, [], "bus")
-    const route = (highway: string | null, withPlatform = true) => ({
-        ways: [],
-        latLngs: [],
-        busStops: [{ platform: withPlatform ? { type: "node", id: -1 } : null, stop: { type: "node", id: 201, highway } }],
-        tags: {},
+    const route = (highway: string | null, withPlatform = true): CalcRoute => ({
+        ...emptyRoute(),
+        busStops: [
+            withPlatform
+                ? { platform: engineStop({ type: "node", id: -1 }), stop: engineStop({ type: "node", id: 201, highway }) }
+                : { platform: null, stop: engineStop({ type: "node", id: 201, highway }) },
+        ],
         extraWaysToUpdate: [],
         members: [{ id: 201, type: "node", role: "stop" }, ...(withPlatform ? [{ id: -1, type: "node", role: "platform" }] : [])],
         ...(withPlatform ? { newNodes: [node] } : {}),
     })
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
-    const change = (of: unknown) => engine().call("download_osm_change", { relationId: 1, route: of } as never)
+    const change = (of: CalcRoute) => engine().call("download_osm_change", { relationId: 1, route: of })
 
     const osc = await change(route("bus_stop"))
     assert.match(osc, /<create>\s*<node id="-1" lat="47.6030000" lon="-122.3999000">/)
@@ -415,8 +410,7 @@ test("the change creates the platform and takes highway=bus_stop off the stop po
     assert.ok(!modified.includes('v="bus_stop"'))
     assert.ok(modified.includes('v="stop_position"'))
 
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
-    const summary = await engine().call("review_osm_change", { relationId: 1, route: route("bus_stop") } as never)
+    const summary = await engine().call("review_osm_change", { relationId: 1, route: route("bus_stop") })
     assert.deepEqual(summary.newNodes, [{ id: "-1", tags: node.tags }])
     assert.deepEqual(summary.untaggedStops, [{ id: "201", name: "Central" }])
 
@@ -444,8 +438,7 @@ test("a calculated route takes a new platform as a member and uploads it with th
 
     const session = createSession()
     session.open(1)
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
-    session.load(query as never)
+    session.load(query)
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const stop = session.stops![0]!.stop!
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
@@ -454,15 +447,15 @@ test("a calculated route takes a new platform as a member and uploads it with th
     const node = newPlatformNode(platformPlacementAt([47.601, -122.3999], stop, session.ways!)!, stop, session.newNodes, "bus")
     session.commit(newPlatformEntry("Add a platform", "node,2", node, session))
 
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
-    const route = await engine.call("calc_route", session.calcInput() as never)
+    const input = session.calcInput()
+    assert.ok(input, "the session has a route to calculate")
+    const route = await engine.call("calc_route", input)
     assert.deepEqual(
         route.members.map((member) => [member.type, Number(member.id), member.role]),
         // the only stop, at the start of the route
         [["node", 2, "stop_entry_only"], ["node", -1, "platform_entry_only"], ["way", 10, ""]],
     )
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
-    const summary = await engine.call("review_osm_change", { relationId: 1, route } as never)
+    const summary = await engine.call("review_osm_change", { relationId: 1, route })
     assert.deepEqual(summary.newNodes.map((created) => created.id), ["-1"])
     assert.deepEqual(summary.untaggedStops, [{ id: "2", name: "Central" }])
 })

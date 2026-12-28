@@ -10,8 +10,6 @@ import { createEngine } from "../src/engine/engine.ts";
 import type {
   CalcRoute,
   Engine,
-  MethodModel,
-  MethodResult,
 } from "../src/engine/engine.ts";
 import { ringStart } from "../src/engine/relationBuilder.ts";
 import type { Tags } from "../src/engine/tags.ts";
@@ -325,19 +323,15 @@ type Change = {
   create: { way?: OscWay[] };
   modify: { way?: OscWay[]; relation: OscRelation[] };
 };
-type Query = MethodResult<"query">;
 
 const changeOf = async (
   engine: Engine,
   route: CalcRoute,
-  query: Query,
 ): Promise<{ osc: string; change: Change }> => {
   const osc = await engine.call("download_osm_change", {
     relationId: 1,
     route,
-    tags: query.tags,
-  // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
-  } as MethodModel<"download_osm_change">);
+  });
   return {
     osc,
     change: parseXml(osc, {
@@ -386,7 +380,7 @@ test("a way of many pieces used at one end is cut once, and joined again beyond"
   assert.deepEqual(wayIds(route), ["20_1_6", "20_2_6"]);
   assert.deepEqual(memberList(route).slice(-1), ["way/20_1_2:"]);
 
-  const { osc, change } = await changeOf(engine, route, query);
+  const { osc, change } = await changeOf(engine, route);
   assert.deepEqual(modifiedWays(change), [["20", [1, 2, 3]]]);
   assert.deepEqual(createdWays(change), [["-1", [3, 4, 5, 6, 7]]]);
   // together they are the way as it was
@@ -406,7 +400,7 @@ test("a way of many pieces used at one end is cut once, and joined again beyond"
     structuredClone(route),
     JSON.parse(JSON.stringify(route)),
   ])
-    assert.equal((await changeOf(engine, copy, query)).osc, osc);
+    assert.equal((await changeOf(engine, copy)).osc, osc);
 });
 
 test("a member list that does not fit the cut is refused, never uploaded", async () => {
@@ -432,9 +426,7 @@ test("a member list that does not fit the cut is refused, never uploaded", async
     const { error } = await engine.dispatch("download_osm_change", {
       relationId: 1,
       route: { ...route, members },
-      tags: query.tags,
-    // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
-    } as MethodModel<"download_osm_change">);
+    });
     assert.ok(error, wrong);
     assert.equal(error.status, 400, wrong);
     assert.ok(
@@ -484,7 +476,7 @@ test("where nothing is joined, new ways are numbered as before", async () => {
     if (k === undefined || before.has(item.id)) continue;
     before.set(item.id, k === "1" ? "20" : String(next--));
   }
-  const { change } = await changeOf(engine, route, query);
+  const { change } = await changeOf(engine, route);
   const pieceNodes = new Map(
     Object.values(query.ways).map((way) => [way.id, way.nodes]),
   );
@@ -542,7 +534,7 @@ test("a way used whole but entered in the middle is cut once, where the route en
     "way/20_1_2:",
   ]);
 
-  const { change } = await changeOf(engine, route, query);
+  const { change } = await changeOf(engine, route);
   assert.deepEqual(modifiedWays(change), [["20", [1, 2, 3, 4]]]);
   assert.deepEqual(createdWays(change), [["-1", [4, 5, 6, 7]]]);
   assert.deepEqual(relationMembers(change, 1).slice(-4), [
@@ -588,7 +580,7 @@ test("a way driven out part-way to a turning circle and back is cut at the turni
     "way/10:",
   ]);
 
-  const { change } = await changeOf(engine, route, query);
+  const { change } = await changeOf(engine, route);
   assert.deepEqual(modifiedWays(change), [["20", [1, 2, 3, 4]]]);
   assert.deepEqual(createdWays(change), [["-1", [4, 5, 6, 7]]]);
   assert.deepEqual(relationMembers(change, 1).slice(-4), [
@@ -652,10 +644,10 @@ const middleRoute = async () => {
 };
 
 test("a way used in the middle gives the other relations its three pieces: the restriction the one at the junction", async () => {
-  const { engine, query, route } = await middleRoute();
+  const { engine, route } = await middleRoute();
   assert.deepEqual(wayIds(route), ["33", "20_3_6", "20_4_6", "35"]);
 
-  const { change } = await changeOf(engine, route, query);
+  const { change } = await changeOf(engine, route);
   assert.deepEqual(modifiedWays(change), [["20", [1, 2, 3]]]);
   assert.deepEqual(createdWays(change), [
     ["-1", [3, 4, 5]],
@@ -675,7 +667,7 @@ test("a way used in the middle gives the other relations its three pieces: the r
 });
 
 test("a member the editor does not load stays in its place beside a way cut for upload", async () => {
-  const { engine, query, route } = await middleRoute();
+  const { engine, route } = await middleRoute();
   assert.deepEqual(memberList(route).slice(-4), [
     "way/33:",
     "way/20_2_3:",
@@ -684,7 +676,7 @@ test("a member the editor does not load stays in its place beside a way cut for 
   ]);
   assert.ok(route.warnings.some((w) => w.code === "members_not_loaded"));
 
-  const { change } = await changeOf(engine, route, query);
+  const { change } = await changeOf(engine, route);
   assert.deepEqual(relationMembers(change, 1).slice(-4), [
     "way/33:",
     "way/-1:",
@@ -744,7 +736,7 @@ test("a route going straight through a crossing of two ways makes no cut there",
   });
   assert.deepEqual(memberList(route).slice(-1), ["way/20_1_2:"]);
 
-  const { change } = await changeOf(engine, route, query);
+  const { change } = await changeOf(engine, route);
   assert.deepEqual(modifiedWays(change), [["20", [1, 2, 3, 4]]]);
   assert.deepEqual(createdWays(change), [["-1", [4, 5]]]);
 });
@@ -779,7 +771,7 @@ test("a member list that names the right pieces in the wrong places is refused",
     "way/35:",
     "way/20_3_3:",
   ]);
-  await changeOf(engine, route, query); // as it is: fine
+  await changeOf(engine, route); // as it is: fine
 
   // pieces that exist, but not the ones the route drives there: it would upload way 20 twice
   const members = route.members.map((m) =>
@@ -788,9 +780,7 @@ test("a member list that names the right pieces in the wrong places is refused",
   const { error } = await engine.dispatch("download_osm_change", {
     relationId: 1,
     route: { ...route, members },
-    tags: query.tags,
-  // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
-  } as MethodModel<"download_osm_change">);
+  });
   assert.ok(error);
   assert.equal(error.status, 400);
   assert.ok(
@@ -850,7 +840,7 @@ test("a way that meets itself is cut where the route enters and leaves its loop"
     "way/30:",
   ]);
 
-  const { change } = await changeOf(engine, route, query);
+  const { change } = await changeOf(engine, route);
   assert.deepEqual(modifiedWays(change), [["20", [1, 2]]]);
   // new ways in the order the route lists them
   const nodesOf: Record<string, number[]> = {
@@ -918,7 +908,7 @@ test("a closed way cut at one junction and driven round from it is listed in two
     "way/30:",
   ]);
 
-  const { change } = await changeOf(engine, route, query);
+  const { change } = await changeOf(engine, route);
   assert.deepEqual(modifiedWays(change), [["20", [1, 2, 3]]]);
   assert.deepEqual(createdWays(change), [["-1", [3, 4, 1]]]);
 });
@@ -1002,7 +992,7 @@ test("a selected piece the route does not drive is joined into the pieces like a
     route,
   });
   assert.deepEqual(checked.warnings, []);
-  const { change } = await changeOf(engine, route, query);
+  const { change } = await changeOf(engine, route);
   assert.deepEqual(modifiedWays(change), [["20", [1, 2]]]);
   assert.deepEqual(createdWays(change), [["-1", [2, 3, 4]]]);
 });

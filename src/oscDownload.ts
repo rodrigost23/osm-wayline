@@ -4,7 +4,6 @@
 import { call, describeErrorHtml } from "./engineClient.ts"
 import { showMessage } from "./messageBox.ts"
 import { session } from "./session.ts"
-import type { MethodModel } from "./engine/engine.ts"
 
 // button: disabled while the file is built.
 export const downloadOsmChange = (button: HTMLButtonElement): void => {
@@ -20,10 +19,8 @@ export const downloadOsmChange = (button: HTMLButtonElement): void => {
     call("download_osm_change", {
         relationId: relationId,
         route: session.route,
-        tags: loaded.tags,
         relationVersion: session.baseVersion,
-    // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
-    } as MethodModel<"download_osm_change">)
+    })
         .then((osmChange) => {
             const a = document.createElement("a")
             a.href = URL.createObjectURL(new Blob([osmChange], { type: "text/xml; charset=utf-8" }))

@@ -9,7 +9,7 @@ import { createSession } from "../src/core/session.ts"
 import type { Session } from "../src/core/session.ts"
 import { editRows, summaryRows, tagRows } from "../src/core/tagRows.ts"
 import { createEngine } from "../src/engine/engine.ts"
-import type { CalcModel, CalcRoute, Engine } from "../src/engine/engine.ts"
+import type { CalcRoute, Engine } from "../src/engine/engine.ts"
 import { applyTagChanges, effectiveTagChanges, isNeededTag, newKeyProblem, tagChangeProblem, tagValue } from "../src/engine/tags.ts"
 import type { Tags } from "../src/engine/tags.ts"
 import { parseXml } from "../src/engine/xml.ts"
@@ -291,6 +291,12 @@ const load = async () => {
     session.load(await engine.call("query", { relationId: 1 }))
     return { relation, engine, session }
 }
+// The route that calc_route gives for the session as it is now.
+const calculated = async (engine: Engine, session: Session) => {
+    const input = session.calcInput()
+    assert.ok(input, "the session has a route to calculate")
+    return engine.call("calc_route", input)
+}
 const uploadedRelation = async (engine: Engine, route: CalcRoute) => {
     const osc = parseXml(await engine.call("download_osm_change", { relationId: 1, route, relationVersion: 3 }), { forceList: ["tag", "member"] })
     const { relation } = osc.osmChange.modify
@@ -299,16 +305,14 @@ const uploadedRelation = async (engine: Engine, route: CalcRoute) => {
 
 test("a change of tags alone is a change to upload, with the members as they were", async () => {
     const { engine, session } = await load()
-    // TODO(ts-migration): cast to CalcModel, not checked
-    const before = await engine.call("calc_route", session.calcInput() as unknown as CalcModel)
+    const before = await calculated(engine, session)
     assert.deepEqual(codes(before), ["unchanged"])
     assert.equal("tagChanges" in before, false)
 
     set(session, "to", 'C & "D"')
     set(session, "from", null)
     set(session, "via", "X")
-    // TODO(ts-migration): cast to CalcModel, not checked
-    const route = await engine.call("calc_route", session.calcInput() as unknown as CalcModel)
+    const route = await calculated(engine, session)
     assert.deepEqual(codes(route), ["tags_removed"], "from is a tag that a route should have")
 
     const { tags, members } = await uploadedRelation(engine, route)
@@ -317,22 +321,21 @@ test("a change of tags alone is a change to upload, with the members as they wer
 
     // undone: nothing to upload again
     for (let i = 0; i < 3; i++) session.undo()
-    // TODO(ts-migration): cast to CalcModel, not checked
-    assert.deepEqual(codes(await engine.call("calc_route", session.calcInput() as unknown as CalcModel)), ["unchanged"])
+    assert.deepEqual(codes(await calculated(engine, session)), ["unchanged"])
 })
 
 test("a change that is on OpenStreetMap already is nothing to upload", async () => {
     const { engine, session } = await load()
-    // TODO(ts-migration): cast to CalcModel, not checked
-    const route = await engine.call("calc_route", { ...session.calcInput(), tagChanges: { to: "B", via: null } } as unknown as CalcModel)
+    const input = session.calcInput()
+    assert.ok(input, "the session has a route to calculate")
+    const route = await engine.call("calc_route", { ...input, tagChanges: { to: "B", via: null } })
     assert.deepEqual(codes(route), ["unchanged"])
 })
 
 test("making the route a roundtrip counts in the same calculation", async () => {
     const { engine, session } = await load()
     set(session, "roundtrip", "yes")
-    // TODO(ts-migration): cast to CalcModel, not checked
-    assert.ok(codes(await engine.call("calc_route", session.calcInput() as unknown as CalcModel)).includes("not_roundtrip"))
+    assert.ok(codes(await calculated(engine, session)).includes("not_roundtrip"))
 })
 
 test("a roundtrip that is neither yes nor no gets a warning, also one that the relation has already", async () => {
@@ -340,8 +343,7 @@ test("a roundtrip that is neither yes nor no gets a warning, also one that the r
     // TODO(ts-migration): cast to [string, boolean][], not checked
     for (const [value, warned] of [["yes", false], ["no", false], ["Yes", true], ["maybe", true]] as [string, boolean][]) {
         set(session, "roundtrip", value)
-        // TODO(ts-migration): cast to CalcModel, not checked
-        const { warnings } = await engine.call("calc_route", session.calcInput() as unknown as CalcModel)
+        const { warnings } = await calculated(engine, session)
         const found = warnings.find((w) => w.code === "roundtrip_value")
         assert.equal(Boolean(found), warned, value)
         if (found) {
@@ -354,14 +356,12 @@ test("a roundtrip that is neither yes nor no gets a warning, also one that the r
     engine.clearCaches()
     session.open(1)
     session.load(await engine.call("query", { relationId: 1 }))
-    // TODO(ts-migration): cast to CalcModel, not checked
-    assert.deepEqual(codes(await engine.call("calc_route", session.calcInput() as unknown as CalcModel)), ["unchanged", "roundtrip_value"])
+    assert.deepEqual(codes(await calculated(engine, session)), ["unchanged", "roundtrip_value"])
 })
 
 test("taking off the name, number or an end of the route gets a warning; never having had it does not", async () => {
     const { relation, engine, session } = await load()
-    // TODO(ts-migration): cast to CalcModel, not checked
-    const removed = async () => (await engine.call("calc_route", session.calcInput() as unknown as CalcModel)).warnings.find((w) => w.code === "tags_removed")
+    const removed = async () => (await calculated(engine, session)).warnings.find((w) => w.code === "tags_removed")
 
     set(session, "note", null)
     assert.equal(await removed(), undefined, "any other tag")
@@ -387,8 +387,7 @@ test("taking off the name, number or an end of the route gets a warning; never h
 test("changed tags do not get past a relation that someone else changed", async () => {
     const { relation, engine, session } = await load()
     set(session, "to", "C")
-    // TODO(ts-migration): cast to CalcModel, not checked
-    const route = await engine.call("calc_route", session.calcInput() as unknown as CalcModel)
+    const route = await calculated(engine, session)
     relation.version = 4
     engine.clearCaches()
     const { error } = await engine.dispatch("download_osm_change", { relationId: 1, route, relationVersion: session.baseVersion })

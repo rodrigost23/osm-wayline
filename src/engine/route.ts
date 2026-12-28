@@ -428,7 +428,7 @@ const nodesOnTheWay = (graph: Graph, from: GraphNode[], endWayId: string): Set<G
 // `best` by the first three of RANKING, so is every path it leads to.
 // within: { stops, length }, how many stops and how many metres of way there
 // are for a path to take in.
-export const cannotBeat = (best: Path, within: Within, broken: number, drivenAgain: number): boolean => {
+export const cannotBeat = (best: Pick<Path, "stopsCount" | "almostStopsCount" | "broken" | "completeLength" | "drivenAgain">, within: Within, broken: number, drivenAgain: number): boolean => {
     if (within.stops > best.stopsCount + best.almostStopsCount) return false
     if (broken !== best.broken) return broken > best.broken
     return within.length - drivenAgain < best.completeLength - best.drivenAgain - 0.1

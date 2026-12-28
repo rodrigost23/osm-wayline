@@ -9,13 +9,12 @@ import { angleBetweenWays, buildGraph, cannotBeat, searchRoute, selectBest, sele
 import { sortStopsOnPath } from "../src/engine/stopsOnPath.ts"
 import { relationTurnNodes, withTurnNodes } from "../src/engine/turnPoints.ts"
 import { parseXml } from "../src/engine/xml.ts"
-import type { CalcRoute, MethodModel, MethodResult, RouteSearchInput } from "../src/engine/engine.ts"
+import type { CalcRoute, MethodResult, RouteSearchInput } from "../src/engine/engine.ts"
 import type { LatLng, Line } from "../src/engine/geo.ts"
 import type { BuiltRoute, RelationMember, RouteStop } from "../src/engine/relationBuilder.ts"
 import type { FoundRoute, Path, RouteWay } from "../src/engine/route.ts"
 import type { Collection, Stop } from "../src/engine/stops.ts"
 import type { Tags } from "../src/engine/tags.ts"
-import type { OsmRelation } from "../src/engine/osm.ts"
 import { calcInput } from "./support/calcInput.ts"
 import { LAT, LON, PLATFORM, ROAD, ROUTE_TAGS, STEP, at, makeWorld, memberList, wayIds } from "./support/world.ts"
 import type { WorldMap } from "./support/world.ts"
@@ -23,6 +22,39 @@ import type { XmlElement } from "./support/testMaps.ts"
 
 // A member of a relation on the made-up map: type, ref and role.
 type Member = [type: string, ref: number, role: string]
+
+// A stop element as the engine has it, with what a test leaves out empty: a
+// node with no tags and no name, no membership, in no stop area, at a made-up
+// place (see engineStop in support/session_data.ts).
+const stopElement = (id: string, more: Partial<Stop> = {}): Stop => ({
+    id,
+    type: "node",
+    member: null,
+    latLng: [0, 0],
+    tags: {},
+    name: "",
+    groupName: "",
+    highway: null,
+    public_transport: "",
+    stopArea: null,
+    ...more,
+})
+// A member way as the engine has it, with what a test leaves out empty: no
+// nodes, a made-up line, two-way, not a roundabout, no length, connected to
+// no other way.
+const routeWay = (id: string, more: Partial<RouteWay> = {}): RouteWay => ({
+    id,
+    latLngs: [
+        [0, 0],
+        [0, 0],
+    ],
+    nodes: [],
+    oneway: 0,
+    roundabout: false,
+    length: 0,
+    connectedTo: [],
+    ...more,
+})
 // A made-up map with the route as relation 1, and tags on some of its nodes.
 type RouteMap = WorldMap & { nodeTags: Record<string, Tags>; relations: { 1: WorldMap["relations"][string] } }
 
@@ -159,8 +191,10 @@ test("a long last way is reached", async () => {
 // ---------- searching somewhere else, and stopping the search ----------
 
 // The page searches in another worker: what goes there and comes back is copied.
-// TODO(ts-migration): cast to Parameters<typeof searchRoute>, not checked
-const searchElsewhere = (input: RouteSearchInput) => structuredClone(searchRoute(...(Object.values(structuredClone(input)) as Parameters<typeof searchRoute>)))
+const searchElsewhere = (input: RouteSearchInput) => {
+    const { ways, startWayId, stopWayId, collections, restrictions } = structuredClone(input)
+    return structuredClone(searchRoute(ways, startWayId, stopWayId, collections, restrictions))
+}
 
 test("a search that runs elsewhere gives the same route", async () => {
     const definition = street()
@@ -199,8 +233,12 @@ test("a route calculation that was stopped before it searched does not search", 
     const definition = street()
     const { query } = await load(definition)
     let searches = 0
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
-    const engine = createEngine({ transport: makeWorld(definition).transport, routeSearch: () => searches++ as never })
+    // a search that would find nothing
+    const routeSearch = (): FoundRoute => {
+        searches++
+        return { path: [], visitedStops: [], brokenRestrictions: [], doubledBack: [], stopped: false }
+    }
+    const engine = createEngine({ transport: makeWorld(definition).transport, routeSearch })
     const controller = new AbortController()
     controller.abort()
 
@@ -231,8 +269,8 @@ test("selected ways that do not lead to the end way do not make the search longe
     const steps = async (definition: WorldMap) => {
         const { query } = await load(definition)
         const count = { steps: 0 }
-        // TODO(ts-migration): cast to unknown as { busStopCollections?: Collection[] }, not checked
-        const found = searchRoute(memberWays(query), "10", "12", (query as unknown as { busStopCollections?: Collection[] }).busStopCollections ?? [], [], count)
+        // the ways alone, without the stops
+        const found = searchRoute(memberWays(query), "10", "12", [], [], count)
         assert.deepEqual(found.path, [["10", true], ["11", true], ["12", true]])
         assert.equal(found.stopped, false)
         return count.steps
@@ -254,8 +292,7 @@ test("selected ways that do not lead to the end way do not make the search longe
 test("a path is not followed when nothing it leads to can be better than the best one", () => {
     // the best path so far: both stops, no restriction broken, 900 m of the
     // 1000 m of ways covered, 50 m of them driven twice
-    // TODO(ts-migration): cast to Path, not checked
-    const best = { stopsCount: 1, almostStopsCount: 1, broken: 0, completeLength: 900, drivenAgain: 50 } as Path
+    const best = { stopsCount: 1, almostStopsCount: 1, broken: 0, completeLength: 900, drivenAgain: 50 }
     const within = { stops: 2, length: 1000 }
 
     // it can still cover the 100 m that the best path leaves out
@@ -783,8 +820,10 @@ test("existing roles are kept where they fit, and new members get the standard o
     // the user adds the third stop
     const input = calcInput(1, {
         ...query,
-        // TODO(ts-migration): cast to Stop, not checked
-        busStops: query.busStops.map((c) => ({ platform: { ...c.platform, member: true } as Stop, stop: c.stop })),
+        busStops: query.busStops.map((c) => {
+            assert.ok(c.platform, "every stop of the street is a platform")
+            return { platform: { ...c.platform, member: true }, stop: c.stop }
+        }),
     })
     const route = await engine.call("calc_route", input)
 
@@ -831,8 +870,7 @@ test("a way used whole is one member, whatever it is cut into", async () => {
     assert.deepEqual(wayIds(route), ["20_1_3", "20_2_3", "20_3_3"])
     assert.deepEqual(memberList(route), ["node/101:platform_entry_only", "node/102:platform", "node/103:platform_exit_only", "way/20:"])
 
-    // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
-    const osc = await engine.call("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">)
+    const osc = await engine.call("download_osm_change", { relationId: 1, route })
     const change = parseXml(osc, { forceList: ["way", "relation", "member"] }).osmChange
     assert.deepEqual(change.create, {})
     assert.equal(change.modify.way, undefined)
@@ -857,8 +895,7 @@ test("using part of a way splits it, in every relation it belongs to", async () 
     )
     assert.deepEqual(memberList(route).slice(-1), ["way/20_1_2:"])
 
-    // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
-    const osc = await engine.call("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">)
+    const osc = await engine.call("download_osm_change", { relationId: 1, route })
     const change = parseXml(osc, { forceList: ["way", "relation", "member", "nd", "tag"] }).osmChange
     const refs = (way: XmlElement) => way.nd.map((nd: XmlElement) => nd["@ref"])
     const members = (relation: XmlElement) => relation.member.map((m: XmlElement) => `${m["@type"]}/${m["@ref"]}:${m["@role"]}`)
@@ -896,8 +933,7 @@ test("using part of a way splits it, in every relation it belongs to", async () 
     assert.ok(parentsQuery.includes("way(20);(rel(bw);.r;)->.r;"), parentsQuery)
 
     // the review says which way is cut into what, and what each other relation gets
-    // TODO(ts-migration): cast to MethodModel<"review_osm_change">, not checked
-    const summary = await engine.call("review_osm_change", { relationId: 1, route } as MethodModel<"review_osm_change">)
+    const summary = await engine.call("review_osm_change", { relationId: 1, route })
     assert.deepEqual(summary.splits, [
         {
             wayId: "20",
@@ -919,8 +955,7 @@ test("using part of a way splits it, in every relation it belongs to", async () 
     )
 
     // Building the change again gives the same document.
-    // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
-    assert.equal(await engine.call("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">), osc)
+    assert.equal(await engine.call("download_osm_change", { relationId: 1, route }), osc)
 })
 
 test("a split way that changed on OpenStreetMap is a conflict", async () => {
@@ -933,8 +968,7 @@ test("a split way that changed on OpenStreetMap is a conflict", async () => {
     assert.ok(way20, "way 20 is on the map")
     way20.nodes = [1, 2, 3]
     engine.clearCaches()
-    // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
-    const { error } = await engine.dispatch("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">)
+    const { error } = await engine.dispatch("download_osm_change", { relationId: 1, route })
     assert.ok(error, "the change is refused")
     assert.equal(error.status, 409)
     assert.ok(error.detail.includes("Way 20 was modified"), error.detail)
@@ -958,8 +992,7 @@ test("a split way that got a node on OpenStreetMap is a conflict, wherever the n
         way20.nodes = nodes
         way20.version = 3
         engine.clearCaches()
-        // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
-        const { error } = await engine.dispatch("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">)
+            const { error } = await engine.dispatch("download_osm_change", { relationId: 1, route })
 
         assert.equal(error?.code, "way_conflict", nodes.join())
         assert.partialDeepStrictEqual(error, { status: 409 })
@@ -977,8 +1010,7 @@ test("a split way whose tags changed on OpenStreetMap is split with its new tags
     way20.tags = { ...ROAD, name: "Renamed", maxspeed: "30" }
     way20.version = 3
     engine.clearCaches()
-    // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
-    const osc = await engine.call("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">)
+    const osc = await engine.call("download_osm_change", { relationId: 1, route })
     const change = parseXml(osc, { forceList: ["way", "relation", "member", "nd", "tag"] }).osmChange
 
     assert.equal(change.modify.way[0]["@version"], "3")
@@ -1004,9 +1036,8 @@ test("a relation that changed on OpenStreetMap since it was loaded is a conflict
     definition.relations[1].version = 4
     engine.clearCaches()
 
-    for (const method of ["download_osm_change", "upload_osm"]) {
-        // TODO(ts-migration): cast to "download_osm_change" | "upload_osm", not checked
-        const { error } = await engine.dispatch(method as "download_osm_change" | "upload_osm", { ...change, accessToken: "token" })
+    for (const method of ["download_osm_change", "upload_osm"] as const) {
+        const { error } = await engine.dispatch(method, { ...change, accessToken: "token" })
         assert.equal(error?.code, "relation_conflict", method)
         assert.ok(error, method)
         assert.equal(error.status, 409)
@@ -1016,8 +1047,7 @@ test("a relation that changed on OpenStreetMap since it was loaded is a conflict
     }
 
     // without a version to compare with, the relation is taken as it is now
-    // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
-    assert.match(await engine.call("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">), /<relation id="1"[^>]* version="4"/)
+    assert.match(await engine.call("download_osm_change", { relationId: 1, route }), /<relation id="1"[^>]* version="4"/)
 })
 
 test("incomplete pieces of a split way are refused", async () => {
@@ -1026,8 +1056,7 @@ test("incomplete pieces of a split way are refused", async () => {
     const extraWays = route.extraWaysToUpdate
     assert.ok(extraWays, "the route splits way 20")
     route.extraWaysToUpdate = extraWays.slice(0, 1)
-    // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
-    const { error } = await engine.dispatch("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">)
+    const { error } = await engine.dispatch("download_osm_change", { relationId: 1, route })
     assert.ok(error, "the change is refused")
     assert.equal(error.status, 400)
     assert.ok(error.detail.startsWith("Split ways are not complete"), error.detail)
@@ -1247,10 +1276,8 @@ test("which roundtrip stop is listed at both ends, from the member list and the 
         const latLngs: LatLng[] = ways.map((_, i): LatLng => [0, i])
         latLngs.push(closed ? [0, 0] : [0, ways.length])
         return {
-            // TODO(ts-migration): cast to Stop, not checked
-            busStops: stops.map((id) => ({ platform: { id, type: "node" } as Stop, stop: null })),
-            // TODO(ts-migration): cast to RouteWay, not checked
-            ways: ways.map(([id, reversed]) => ({ way: { id } as RouteWay, reversed_latLngs: reversed })),
+            busStops: stops.map((id) => ({ platform: stopElement(id), stop: null })),
+            ways: ways.map(([id, reversed]) => ({ way: routeWay(id), reversed_latLngs: reversed })),
             latLngs: latLngs,
             tags: { roundtrip: "yes" },
         }
@@ -1285,8 +1312,7 @@ test("which roundtrip stop is listed at both ends, from the member list and the 
     const paired = route(open, ["1", "2"], { closed: true })
     const [, second] = paired.busStops
     assert.ok(second, "the route has a second stop")
-    // TODO(ts-migration): cast to Stop, not checked
-    second.stop = { id: "9", type: "node" } as Stop
+    second.stop = stopElement("9")
     const pair: [RelationMember, RelationMember] = [
         { id: "9", type: "node", role: "stop" },
         { id: "2", type: "node", role: "platform" },
@@ -1300,8 +1326,7 @@ test("which roundtrip stop is listed at both ends, from the member list and the 
     assert.deepEqual(stops(buildMembers(ring, [...listed("3", "1", "2", "3"), { id: "10", type: "way", role: "" }])), ["3", "1", "2", "3"])
     // the stop position the route left out of its pair, as it was given
     const reduced = route(open, ["1", "2", "3"], { closed: true })
-    // TODO(ts-migration): cast to Stop, not checked
-    const given = reduced.busStops.map((c, i) => (i === 0 ? { ...c, stop: { id: "9", type: "node" } as Stop } : c))
+    const given = reduced.busStops.map((c, i) => (i === 0 ? { ...c, stop: stopElement("9") } : c))
     const listedByStop = [{ id: "9", type: "node", role: "stop" }, ...listed("2", "3"), { id: "9", type: "node", role: "stop" }]
     assert.deepEqual(stops(buildMembers(reduced, listedByStop)), ["1", "2", "3"])
     assert.deepEqual(stops(buildMembers(reduced, listedByStop, { collections: given })), ["1", "2", "3", "1"])
@@ -1411,13 +1436,13 @@ test("a way does not take the role of a node with the same number", async () => 
 })
 
 test("a node does not take the role of a way with the same number", () => {
-    const route = {
-        busStops: ["1", "7", "3"].map((id) => ({ platform: { id, type: "node" }, stop: null })),
-        ways: [{ way: { id: "7" } }],
+    const route: BuiltRoute = {
+        busStops: ["1", "7", "3"].map((id) => ({ platform: stopElement(id), stop: null })),
+        ways: [{ way: routeWay("7"), reversed_latLngs: false }],
+        latLngs: [],
         tags: {},
     }
-    // TODO(ts-migration): cast to unknown as BuiltRoute, not checked
-    const members = buildMembers(route as unknown as BuiltRoute, [
+    const members = buildMembers(route, [
         { id: "7", type: "node", role: "platform" },
         { id: "7", type: "way", role: "platform_exit_only" },
     ])
@@ -1435,17 +1460,15 @@ test("the relation's first and last stop include the stop position and platform 
         let east = 0
         const collections = stops.map(([type, id, near]) => {
             east += near ? 0.00027 : 0.0012
-            // TODO(ts-migration): cast to Stop, not checked
-            const element = { id, type: "node", latLng: [47.6, -122.4 + east] } as Stop
+            const element = stopElement(id, { latLng: [47.6, -122.4 + east] })
             return type === "stop" ? { platform: null, stop: element } : { platform: element, stop: null }
         })
-        // TODO(ts-migration): cast to BuiltRoute["ways"], not checked
-        return { route: { busStops: collections, ways: [{ way: { id: "10" } }] as BuiltRoute["ways"], tags: {} }, collections }
+        const built: BuiltRoute = { busStops: collections, ways: [{ way: routeWay("10"), reversed_latLngs: false }], latLngs: [], tags: {} }
+        return { route: built, collections }
     }
     const listed = (...members: [id: string, role: string][]) => members.map(([id, role]) => ({ id, type: "node", role }))
-    const roles = ({ route, collections }: { route: Omit<BuiltRoute, "latLngs">; collections: RouteStop[] }, relation: RelationMember[]) =>
-        // TODO(ts-migration): cast to BuiltRoute, not checked
-        buildMembers(route as BuiltRoute, relation, { collections })
+    const roles = ({ route, collections }: { route: BuiltRoute; collections: RouteStop[] }, relation: RelationMember[]) =>
+        buildMembers(route, relation, { collections })
             .filter((m) => m.type === "node")
             .map((m) => `${m.id}:${m.role}`)
 
@@ -1610,14 +1633,11 @@ test("entry only and exit only on a roundtrip: kept where the relation has them,
         { ways = ["10", "11"], closed = true, pairs = {}, choices = {} }: { ways?: string[]; closed?: boolean; pairs?: Record<string, string>; choices?: Record<string, string> } = {},
     ): BuiltRoute => ({
         busStops: stops.map((id) => ({
-            // TODO(ts-migration): cast to Stop, not checked
-            platform: { id, type: "node" } as Stop,
-            // TODO(ts-migration): cast to Stop, not checked
-            stop: pairs[id] ? ({ id: pairs[id], type: "node" } as Stop) : null,
+            platform: stopElement(id),
+            stop: pairs[id] ? stopElement(pairs[id]) : null,
             ...(choices[id] ? { entryExit: choices[id] } : {}),
         })),
-        // TODO(ts-migration): cast to RouteWay, not checked
-        ways: ways.map((id) => ({ way: { id } as RouteWay, reversed_latLngs: false })),
+        ways: ways.map((id) => ({ way: routeWay(id), reversed_latLngs: false })),
         latLngs: [...ways.map((_, i): LatLng => [0, i]), closed ? [0, 0] : [0, ways.length]],
         tags: { roundtrip: "yes" },
     })
@@ -1713,10 +1733,8 @@ test("entry only and exit only on a roundtrip: kept where the relation has them,
 
 test("a route that is not a roundtrip reads a stop the relation lists twice as before", () => {
     const route = (stops: string[]): BuiltRoute => ({
-        // TODO(ts-migration): cast to Stop, not checked
-        busStops: stops.map((id) => ({ platform: { id, type: "node" } as Stop, stop: null })),
-        // TODO(ts-migration): cast to RouteWay, not checked
-        ways: [{ way: { id: "10" } as RouteWay, reversed_latLngs: false }],
+        busStops: stops.map((id) => ({ platform: stopElement(id), stop: null })),
+        ways: [{ way: routeWay("10"), reversed_latLngs: false }],
         latLngs: [
             [0, 0],
             [0, 1],
@@ -1836,8 +1854,7 @@ test("a split way out to a turning circle is listed out and back", async () => {
 test("pieces a route drives on in one go are one member, the way itself when that is all of it", () => {
     // "<": the piece is driven backwards
     const members = (...ids: string[]) =>
-        // TODO(ts-migration): cast to RouteWay, not checked
-        buildMembers({ busStops: [], ways: ids.map((id) => ({ way: { id: id.replace("<", "") } as RouteWay, reversed_latLngs: id.endsWith("<") })), tags: {} } as unknown as BuiltRoute, []).map((m) => m.id)
+        buildMembers({ busStops: [], ways: ids.map((id) => ({ way: routeWay(id.replace("<", "")), reversed_latLngs: id.endsWith("<") })), latLngs: [], tags: {} }, []).map((m) => m.id)
     // all the pieces, forwards or backwards: the way
     assert.deepEqual(members("10", "20_1_2", "20_2_2", "10"), ["10", "20", "10"])
     assert.deepEqual(members("10", "20_2_2<", "20_1_2<", "10"), ["10", "20", "10"])
@@ -1972,8 +1989,7 @@ test("the turn-round points a member list says", () => {
         [40, ["40"]],
         [50, ["50"]],
     ])
-    // TODO(ts-migration): cast to OsmRelation, not checked
-    const turns = (refs: number[], role = "") => relationTurnNodes({ members: refs.map((ref) => ({ type: "way", ref, role })) } as OsmRelation, ways, idMap)
+    const turns = (refs: number[], role = "") => relationTurnNodes({ members: refs.map((ref) => ({ type: "way", ref, role })) }, ways, idMap)
 
     // out along 10 and 20 and back: at the end of the whole way 20, not of a piece
     assert.deepEqual(turns([10, 20, 20, 10]), [4])
@@ -2151,8 +2167,7 @@ test("a stop is also next to the ways through its stop position that it is besid
     const west = way("1", [metres(-100, 0), metres(-5, 0), metres(0, 0)])
     const north = way("2", [metres(0, 0), metres(0, 100)])
     const east = way("3", [metres(0, 0), metres(100, 0)])
-    // TODO(ts-migration): cast to Stop, not checked
-    const stopAt = (platform: LatLng, stop = metres(0, 0)): { platform: Stop; stop: Stop } => ({ platform: { id: "p", type: "node", latLng: platform } as Stop, stop: { id: "s", type: "node", latLng: stop } as Stop })
+    const stopAt = (platform: LatLng, stop = metres(0, 0)): { platform: Stop; stop: Stop } => ({ platform: stopElement("p", { latLng: platform }), stop: stopElement("s", { latLng: stop }) })
     const nextTo = (collection: Collection, options: { alongStopPosition?: boolean } = { alongStopPosition: true }) =>
         sortStopsOnPath([collection], [west, north, east], options).map((entry) => `${entry.neighborId}${entry.also ? " also" : ""}`)
 
@@ -2170,8 +2185,22 @@ test("a stop is also next to the ways through its stop position that it is besid
 })
 
 test("choosing between two paths", () => {
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
-    const path = (overrides: Partial<Path>) => ({ path: [1] as never, visitedStops: new Map(), stopsCount: 0, almostStopsCount: 0, length: 100, completeLength: 100, angleSum: 0, ...overrides }) as Path
+    // a path of one way, with what a test leaves out empty
+    const ends = buildGraph(new Map([["1", routeWay("1")]])).get("1")
+    assert.ok(ends, "way 1 is in the graph")
+    const path = (overrides: Partial<Path>): Path => ({
+        path: [ends.start],
+        visitedStops: new Map(),
+        almostVisitedStops: new Map(),
+        stopsCount: 0,
+        almostStopsCount: 0,
+        length: 100,
+        completeLength: 100,
+        angleSum: 0,
+        broken: 0,
+        drivenAgain: 0,
+        ...overrides,
+    })
     const base = path({})
 
     // covering more of the ways wins over a shorter, straighter path
@@ -2224,23 +2253,22 @@ test("how much the path turns into each way that can follow, in the direction of
     // Way 1 is driven east to at(1). From there way 2 goes straight on, way 3
     // turns north and way 4 goes nearly straight back. Way 5 goes west from
     // at(0), the other end of way 1.
-    const turnsFrom = (first: LatLng[] & { extra?: Partial<RouteWay> }, firstNode: "start" | "end") => {
+    const turnsFrom = (first: Line & { extra?: Partial<RouteWay> }, firstNode: "start" | "end") => {
+        const lines: [string, Line][] = [
+            ["1", first],
+            ["2", [at(1), at(2)]],
+            ["3", [at(1, 1), at(1)]],
+            ["4", [at(1), at(0, 0.2)]],
+            ["5", [at(0), at(-1)]],
+        ]
         const ways = new Map(
-            [
-                [1, first],
-                [2, [at(1), at(2)]],
-                [3, [at(1, 1), at(1)]],
-                [4, [at(1), at(0, 0.2)]],
-                [5, [at(0), at(-1)]],
-            ].map(([id, latLngs]) => [id, { id, latLngs, oneway: 0, connectedTo: [1, 2, 3, 4, 5].filter((other) => other !== id) }]),
+            lines.map(([id, latLngs]): [string, RouteWay] => [id, routeWay(id, { latLngs, connectedTo: ["1", "2", "3", "4", "5"].filter((other) => other !== id) })]),
         )
-        const firstWay = ways.get(1)
+        const firstWay = ways.get("1")
         assert.ok(firstWay, "way 1 is among the ways")
         Object.assign(firstWay, first.extra)
-        // TODO(ts-migration): types disagree here and the cast hides it; check and remove
-        const graph = buildGraph(ways as never)
-        // TODO(ts-migration): types disagree here and the cast hides it; check and remove
-        const firstEnds = graph.get(1 as never)
+        const graph = buildGraph(ways)
+        const firstEnds = graph.get("1")
         assert.ok(firstEnds, "way 1 is in the graph")
         return Object.fromEntries(selectNeighbors(firstEnds[firstNode]).map(([neighbor, turn]) => [neighbor.way.id, Math.round(turn)]))
     }
@@ -2255,7 +2283,7 @@ test("how much the path turns into each way that can follow, in the direction of
 
     // where the bus may turn round at the end of way 1, way 5 is reached by
     // turning round and driving way 1 back west, straight on into way 5
-    const first: LatLng[] & { extra?: Partial<RouteWay> } = [at(0), at(1)]
+    const first: Line & { extra?: Partial<RouteWay> } = [at(0), at(1)]
     first.extra = { turn_in_place_end: true }
     const turns = turnsFrom(first, "start")
     assert.equal(turns[5], 180)
@@ -2296,8 +2324,7 @@ test("a conflict says which error it is, and does not name the page's buttons", 
     assert.ok(way20, "way 20 is on the map")
     way20.nodes = [1, 2, 3]
     engine.clearCaches()
-    // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
-    const { error } = await engine.dispatch("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">)
+    const { error } = await engine.dispatch("download_osm_change", { relationId: 1, route })
 
     assert.ok(error, "the change is refused")
     assert.equal(error.code, "way_conflict")

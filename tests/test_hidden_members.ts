@@ -5,10 +5,10 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createEngine } from "../src/engine/engine.ts"
-import type { MethodModel, MethodResult } from "../src/engine/engine.ts"
+import type { MethodResult } from "../src/engine/engine.ts"
 import type { LatLng } from "../src/engine/geo.ts"
 import type { Transport } from "../src/engine/net.ts"
-import type { RelationMember } from "../src/engine/relationBuilder.ts"
+import type { BuiltRoute, RelationMember } from "../src/engine/relationBuilder.ts"
 import type { Collection } from "../src/engine/stops.ts"
 import type { Tags } from "../src/engine/tags.ts"
 import { memberStopKind } from "../src/engine/memberStops.ts"
@@ -16,6 +16,7 @@ import { buildMembers, keepHiddenMembers } from "../src/engine/relationBuilder.t
 import { buildStopCollections, stopFromData } from "../src/engine/stops.ts"
 import { parseXml } from "../src/engine/xml.ts"
 import { calcInput } from "./support/calcInput.ts"
+import { engineStop, piece } from "./support/session_data.ts"
 import { PLATFORM, ROAD, ROUTE_TAGS, SOURCES, at, codes, makeWorld, memberList } from "./support/world.ts"
 import type { SourceSettings, WorldMap } from "./support/world.ts"
 
@@ -138,8 +139,7 @@ for (const [source, settings] of SOURCES) {
         })
         assert.ok(route.warnings.every((w) => w.severity === 0), "nothing that keeps the route from being finished")
 
-        // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
-        const osc = await engine.call("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">)
+        const osc = await engine.call("download_osm_change", { relationId: 1, route })
         assert.deepEqual(changedMembers(osc), [
             "node/101:platform_entry_only",
             "node/201:platform",
@@ -195,8 +195,7 @@ test("members that are not loaded are kept beside a way that the change splits",
         "way/21:",
     ])
 
-    // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare
-    const osc = await engine.call("download_osm_change", { relationId: 1, route, tags: query.tags } as MethodModel<"download_osm_change">)
+    const osc = await engine.call("download_osm_change", { relationId: 1, route })
     assert.deepEqual(changedMembers(osc), [
         "node/101:platform_entry_only",
         "node/201:platform",
@@ -235,10 +234,9 @@ test("a stop of the relation outside the downloaded area is shown, is said to be
 
 test("a failed read of the relation's stops fails the load", async () => {
     const world = makeWorld(street())
-    const failing = async (method: string, url: string, body: string | null, headers: Record<string, string>) => {
+    const failing: Transport = async (method, url, body, headers, timeout) => {
         if (url.includes("/0.6/nodes.json")) return { status: 503, text: "busy" }
-        // TODO(ts-migration): cast to (...args: unknown[]) =, not checked
-        return (world.transport as (...args: unknown[]) => ReturnType<Transport>)(method, url, body, headers)
+        return world.transport(method, url, body, headers, timeout)
     }
     const engine = createEngine({ transport: failing })
     const answer = await engine.dispatch("query", { relationId: 1 })
@@ -350,9 +348,8 @@ test("an unnamed stop position of the relation is not discarded next to named st
 const relation = (...list: string[]): RelationMember[] => list.map((text) => {
     // split gives at least one part: the text before the first colon
     const [key = "", role = ""] = text.split(":")
-    const [type, id] = key.split("/")
-    // TODO(ts-migration): cast to RelationMember, not checked
-    return { type, id, role } as RelationMember
+    const [type = "", id = ""] = key.split("/")
+    return { type, id, role }
 })
 const listed = (...list: string[]) => relation(...list)
 const show = (members: RelationMember[]) => members.map((m) => `${m.type}/${m.id}${m.role ? `:${m.role}` : ""}`)
@@ -534,12 +531,9 @@ test("a stop position on the route alone and in a pair the user picks is listed 
     assert.ok(!pair.platform.member)
 
     // the user puts the pair on the route
-    const picked = {
-        ...query,
-        busStops: query.busStops.map((c) => (c === pair ? { platform: { ...c.platform, member: true }, stop: { ...c.stop, member: true } } : c)),
-    }
-    // TODO(ts-migration): cast to Query, not checked
-    const route = await engine.call("calc_route", calcInput(1, picked as Query))
+    const pickedPair = { platform: { ...pair.platform, member: true }, stop: { ...pair.stop, member: true } }
+    const picked = { ...query, busStops: query.busStops.map((c) => (c === pair ? pickedPair : c)) }
+    const route = await engine.call("calc_route", calcInput(1, picked))
     assert.deepEqual(memberList(route).slice(0, 4), ["node/101:platform_entry_only", "node/5:stop", "node/102:platform", "node/103:platform_exit_only"])
     assert.ok(!codes(route).includes("stops_not_reached"))
 })
@@ -549,6 +543,7 @@ test("a platform on the route alone and in a pair the user picks is listed once,
     const collection = collectionWith(query, "node/102")
     assert.ok(collection, "platform 102 is shown")
     const { platform } = collection
+    assert.ok(platform, "node/102 is the collection's platform")
     const position = (id: number, member: boolean) => {
         const latLng = NODES[id]
         assert.ok(latLng, `node ${id} is on the map`)
@@ -566,14 +561,12 @@ test("a platform on the route alone and in a pair the user picks is listed once,
         ],
     })
 
-    // TODO(ts-migration): cast to Query, not checked
-    const route = await engine.call("calc_route", calcInput(1, island(true) as Query))
+    const route = await engine.call("calc_route", calcInput(1, island(true)))
     assert.deepEqual(memberList(route).slice(2, 5), ["node/301:", "node/5:stop", "node/102:platform"])
     assert.ok(!codes(route).includes("stops_not_reached"))
 
     // the pair taken off again: the platform alone
-    // TODO(ts-migration): cast to Query, not checked
-    const alone = await engine.call("calc_route", calcInput(1, island(false) as Query))
+    const alone = await engine.call("calc_route", calcInput(1, island(false)))
     assert.deepEqual(memberList(alone).slice(2, 4), ["node/301:", "node/102:platform"])
     assert.ok(!memberList(alone).includes("node/5:stop"))
 })
@@ -636,18 +629,17 @@ test("a platform of the relation beside a bus stop of the same name is loaded an
 
 test("the stops on a roundtrip's first way go by type and id", () => {
     // the path drives its first way, 10, again at its end, the same way round
-    const route = {
-        busStops: ["1", "2", "3"].map((id) => ({ platform: { id, type: "node" }, stop: null })),
-        ways: ["10", "11", "10"].map((id) => ({ way: { id }, reversed_latLngs: false })),
+    // of the stops only the type and id are read, and of the ways only the id
+    const route: BuiltRoute = {
+        busStops: [1, 2, 3].map((id) => ({ platform: engineStop({ id, type: "node" }), stop: null })),
+        ways: ["10", "11", "10"].map((id) => ({ way: piece(id, [1, 2]), reversed_latLngs: false })),
         latLngs: [[0, 0], [0, 1], [0, 2], [0, 3]],
         tags: { roundtrip: "yes" },
     }
     const stops = (members: RelationMember[]) => members.filter((m) => m.type === "node").map((m) => m.id)
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
-    assert.deepEqual(stops(buildMembers(route as never, [], { firstWayStopIds: new Set(["node/1"]) })), ["1", "2", "3", "1"])
+    assert.deepEqual(stops(buildMembers(route, [], { firstWayStopIds: new Set(["node/1"]) })), ["1", "2", "3", "1"])
     // way 1 is not node 1
-    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
-    assert.deepEqual(stops(buildMembers(route as never, [], { firstWayStopIds: new Set(["way/1"]) })), ["1", "2", "3"])
+    assert.deepEqual(stops(buildMembers(route, [], { firstWayStopIds: new Set(["way/1"]) })), ["1", "2", "3"])
 })
 
 // ---------- which stop an unnamed stop position or platform goes with ----------
