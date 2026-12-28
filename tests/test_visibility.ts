@@ -6,6 +6,7 @@ import { test } from "node:test"
 import type { StopCollection, StopElement } from "../src/core/stops.ts"
 import { STOP_NEAR_WAY_METERS, memberSegmentBoxes, pairDrawing, pinPlacer, visibleStops, visibleWayIds } from "../src/core/visibility.ts"
 import type { LatLng, WayPiece, Ways } from "../src/core/wayPieces.ts"
+import { engineStop } from "./support/session_data.ts"
 
 // a test way has only what these functions read: no nodes or midpoint
 // TODO(ts-migration): cast to WayPiece, not checked
@@ -56,7 +57,7 @@ test("the margin can be set", () => {
 })
 
 const collection = (name: string, member: boolean, latLng: LatLng, { stopOnly = false } = {}): StopCollection => {
-    const element: StopElement = { type: "node", id: name.length, name, member, latLng }
+    const element: StopElement = engineStop({ type: "node", id: name.length, name, member, latLng })
     return stopOnly ? { platform: null, stop: element } : { platform: element, stop: null }
 }
 
@@ -85,8 +86,8 @@ test("shown are the stops on the route, and the others near it", () => {
 test("a pair is placed and judged by its platform", () => {
     const stops: StopCollection[] = [
         {
-            platform: { type: "way", id: 1, name: "Main St", member: false, latLng: [5, 5] },
-            stop: { type: "node", id: 2, name: "Main Street & 1st", member: false, latLng: [9, 9] },
+            platform: engineStop({ type: "way", id: 1, name: "Main St", member: false, latLng: [5, 5] }),
+            stop: engineStop({ type: "node", id: 2, name: "Main Street & 1st", member: false, latLng: [9, 9] }),
         },
     ]
 
@@ -94,7 +95,7 @@ test("a pair is placed and judged by its platform", () => {
     assert.deepEqual(visibleStops(stops, (latLng) => latLng[0] === 9), [])
 })
 
-const element = (type: string, id: number, latLng: LatLng): StopElement => ({ type, id, name: "Hub", member: false, latLng })
+const element = (type: string, id: number, latLng: LatLng): StopElement => engineStop({ type, id, name: "Hub", member: false, latLng })
 
 test("a pin goes on the platform, or on the stop position when there is no platform", () => {
     const pair = { platform: element("way", 1, [10, 10]), stop: element("node", 2, [20, 20]) }

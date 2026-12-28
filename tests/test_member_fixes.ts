@@ -28,7 +28,7 @@ const opened = (data: QueryResult = withUnmatched()) => {
 
 // The collection of the stops loaded now with the platform with the given id.
 const stopWith = (stops: StopCollection[] | null, id: number): StopCollection => {
-    const found = (stops ?? []).find((collection) => collection.platform?.id === id)
+    const found = (stops ?? []).find((collection) => collection.platform?.id === String(id))
     assert.ok(found, `stop ${id} is loaded`)
     return found
 }

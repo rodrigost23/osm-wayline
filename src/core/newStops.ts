@@ -71,8 +71,7 @@ export const nearestOnRoute = (at: LatLng, ways: Ways, within: number): Placemen
 
 // How far a point is from a platform: from its nearest point when it is a way
 // or an area (outline), and else from where it is.
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const metresFrom = (platform: StopElement, point: LatLng): number => (platform.outline && nearestOnOutline(point, platform.outline)?.distance) ?? metresBetween(platform.latLng!, point)
+const metresFrom = (platform: StopElement, point: LatLng): number => (platform.outline && nearestOnOutline(point, platform.outline)?.distance) ?? metresBetween(platform.latLng, point)
 
 // points of the route as close to the platform as each other
 const AS_CLOSE = 0.5 // metres
@@ -159,8 +158,7 @@ const roadDirection = (at: LatLng, ways: Ways): Offset | null => {
 // Whether a new platform is offered for a stop position: on a bus or trolleybus
 // route, with the stop position a node of one of its roads.
 export const offersNewPlatform = (stop: StopElement, ways: Ways, tags: Record<string, string> | null): boolean =>
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    takesNewStops(tags) && Boolean(stop.latLng) && roadDirection(stop.latLng!, ways) !== null
+    takesNewStops(tags) && roadDirection(stop.latLng, ways) !== null
 
 // Where a new platform of a stop position goes for a pointer, or null: under
 // the pointer, within reach of the stop position and off the road, but turned

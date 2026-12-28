@@ -8,10 +8,10 @@ import { createSession } from "../src/core/session.ts"
 import type { QueryResult, Session, SessionEvents } from "../src/core/session.ts"
 import type { StopCollection, StopElement } from "../src/core/stops.ts"
 import { applyPairs, collectionKey } from "../src/core/stops.ts"
-import { latLngOf, platform, result } from "./support/session_data.ts"
+import { engineStop, latLngOf, platform, result } from "./support/session_data.ts"
 
-const position = (id: number, member: boolean | null = false): StopElement => ({ type: "node", id, member, latLng: latLngOf(id), name: `Stop ${id}` })
-const bay = (id: number, member: boolean | null = false): StopElement => ({ type: "way", id, member, latLng: latLngOf(id), name: `Bay ${id}` })
+const position = (id: number, member: boolean | null = false): StopElement => engineStop({ type: "node", id, member, latLng: latLngOf(id), name: `Stop ${id}` })
+const bay = (id: number, member: boolean | null = false): StopElement => engineStop({ type: "way", id, member, latLng: latLngOf(id), name: `Bay ${id}` })
 
 const keys = (stops: StopCollection[]) => stops.map(collectionKey)
 // the stops of the session's relation, which is loaded
@@ -221,7 +221,7 @@ test("a platform's entry and exit choice stays with it", () => {
     )
     const input = session.calcInput()
     assert.ok(input, "the route can be calculated")
-    assert.partialDeepStrictEqual(input.busStops.find((c) => c.platform?.id === 301), { entryExit: "exit_only" })
+    assert.partialDeepStrictEqual(input.busStops.find((c) => c.platform?.id === "301"), { entryExit: "exit_only" })
 
     session.undo()
     assert.deepEqual(snapshot(session), before)

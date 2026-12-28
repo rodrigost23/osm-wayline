@@ -277,8 +277,7 @@ const showStops = (keys: (string | number)[], code: string) => {
     if (!loaded) throw new Error("Stops are to be shown, but no relation is loaded")
     // where their pins are
     const placeOf = pinPlacer(loaded.stops)
-    // TODO(ts-migration): core's stop types and the engine's disagree (ids are numbers in one, text in the other), so they are cast
-    const points = loaded.stops.filter((c) => keys.includes(typedId(bestOf(c as never)))).map(placeOf)
+    const points = loaded.stops.filter((c) => keys.includes(typedId(bestOf(c)))).map(placeOf)
     if (points.length > 0) showAllOnMap(points, 18)
     const stopsTab = tabs[0]
     if (stopsTab) selectTab(stopsTab)

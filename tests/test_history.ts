@@ -7,6 +7,7 @@ import type { Direction, HistoryEntry, HistoryState } from "../src/core/history.
 import type { NewDraft } from "../src/core/drafts.ts"
 import type { StopCollection } from "../src/core/stops.ts"
 import type { LatLng, WayPiece, Ways } from "../src/core/wayPieces.ts"
+import { engineStop } from "./support/session_data.ts"
 
 // nodes 1..20 in a north-south line, 0.001° (about 111 m) apart
 const latLngOf = (node: number): LatLng => [47.6 + node * 0.001, -122.4]
@@ -34,7 +35,7 @@ const stopAt = (stops: StopCollection[], index: number): StopCollection => {
 // the element a collection is known by: its platform, or its stop position alone
 const elementOf = (collection: StopCollection) => (collection.platform === null ? collection.stop : collection.platform)
 const collection = (id: number, member: boolean, { platform = true } = {}): StopCollection => {
-    const element = { type: "node", id, member, latLng: latLngOf(id), name: `Stop ${id}` }
+    const element = engineStop({ type: "node", id, member, latLng: latLngOf(id), name: `Stop ${id}` })
     return platform ? { platform: element, stop: null } : { platform: null, stop: element }
 }
 

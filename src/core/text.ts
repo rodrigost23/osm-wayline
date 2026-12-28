@@ -9,10 +9,11 @@ import {
     ERROR_RELATION_CONFLICT,
     ERROR_WAY_CONFLICT,
 } from "../engine/codes.ts"
+import type { StopElement } from "./stops.ts"
 
 // What the text of a stop is made from: the names, kinds and tags of its two elements, as a
 // StopCollection has them (see stops.ts).
-type NamedElement = { name?: string; public_transport?: string; tags?: Record<string, string> }
+type NamedElement = Partial<Pick<StopElement, "name" | "public_transport" | "tags">>
 export type NamedCollection = { platform?: NamedElement | null | undefined; stop?: NamedElement | null | undefined }
 
 // OSM data (names, tags) is written by anyone. Escape it before putting it into HTML.

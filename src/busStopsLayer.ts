@@ -53,8 +53,7 @@ let warnedIds: Map<string, "error" | "warning"> = new Map()
 const withRings = (stops: StopCollection[]) => (shownStop: ShownStop) => {
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const collection = stops[shownStop.index]!
-    // TODO(ts-migration): core's stop types and the engine's disagree (ids are numbers in one, text in the other), so they are cast
-    const elements = [collection.platform, collection.stop].filter(Boolean) as StopElement[]
+    const elements = [collection.platform, collection.stop].filter((element) => element !== null)
     return {
         ...shownStop,
         checked: shownStop.member && stopKeys(collection).some((key) => checkedKeys.has(key)),
@@ -313,7 +312,7 @@ export const startReplacingMember = (member: UnmatchedMember): void => {
 // The key of an element, as stopKeys gives it.
 const elementKey = (element: StopElement): string => `${element.type},${element.id}`
 const elementName = (element: StopElement): string =>
-    element.name || (element.id < 0 ? (element.public_transport === PLATFORM ? "new platform" : "new stop position") : typedId(element))
+    element.name || (Number(element.id) < 0 ? (element.public_transport === PLATFORM ? "new platform" : "new stop position") : typedId(element))
 
 const pair = (platform: StopElement, stop: StopElement | null): void => {
     const label = stop ? `Pair ${elementName(platform)} with ${elementName(stop)}` : `Unpair ${elementName(platform)}`

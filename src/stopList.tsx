@@ -18,7 +18,7 @@ import { isAnyInView, showOnMap, slideTo } from "./map.ts"
 import { session } from "./session.ts"
 import { currentView, onViewShown } from "./views.ts"
 import type { Route, Warning } from "./core/session.ts"
-import type { StopCollection, StopElement } from "./core/stops.ts"
+import type { StopCollection } from "./core/stops.ts"
 import type { UnmatchedMember } from "./engine/stops.ts"
 import { byId } from "./elements.ts"
 import { Icon } from "./ui/Icon.tsx"
@@ -124,7 +124,7 @@ const RowPick = ({ wanted }: { wanted: Picking["wanted"] }) => (
 // Which of the stop's parts it has, stop position first as in the design; one it
 // lacks is shown dimmed, so that the columns line up. onPick: starts a pairing
 // for the missing element. waiting: that pairing is under way.
-const Badge = ({ element, letter, kind, title, missing, onPick, waiting }: { element: StopElement | null | undefined; letter: string; kind: string; title: string; missing: string; onPick?: () => void; waiting?: boolean }) => {
+const Badge = ({ element, letter, kind, title, missing, onPick, waiting }: { element: { type: string; id: string | number } | null | undefined; letter: string; kind: string; title: string; missing: string; onPick?: () => void; waiting?: boolean }) => {
     // what the user added is not on OpenStreetMap yet (its id is negative)
     if (element && Number(element.id) < 0)
         return (
@@ -390,8 +390,7 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
     // what the warnings say of each stop, named by the element it is known by
     // TODO(ts-migration): cast to Parameters<typeof stopMarks>[0], not checked
     const marks = stopMarks(data.warnings as unknown as Parameters<typeof stopMarks>[0])
-    // TODO(ts-migration): core's stop types and the engine's disagree (ids are numbers in one, text in the other), so they are cast
-    const marksOf = listed.map((collection) => marks.get(typedId(bestOf(collection as never))) ?? [])
+    const marksOf = listed.map((collection) => marks.get(typedId(bestOf(collection))) ?? [])
     const markedCodes = marksOf.map((of) => of.map((mark) => mark.code).join(" ")).join(",")
     const signature = `${stopKind}|${blocked}|${keys.join("|")}|${choices}|${markedCodes}|${problems.map((problem) => `${problem.member.key}@${problem.after}`).join("|")}`
     if (signature === shownSignature) return

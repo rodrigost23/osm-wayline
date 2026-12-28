@@ -126,8 +126,7 @@ const pieceRef = (way: PieceRef | null | undefined): PieceRef | null => (way ? {
 
 // Where a stop is: a collection that an entry finds has an element, and the
 // engine gives every element its position.
-// TODO(ts-migration): cast to LatLng, not checked
-const placeOf = (collection: StopCollection): LatLng => (collection.platform ?? collection.stop).latLng as LatLng
+const placeOf = (collection: StopCollection): LatLng => (collection.platform ?? collection.stop).latLng
 
 // The collection at an index that findEntryExitCollections gave for the same list.
 const collectionAt = (stops: StopCollection[], index: number): StopCollection => {

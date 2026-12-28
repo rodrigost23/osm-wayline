@@ -1,13 +1,12 @@
 // Which of the loaded ways and stops are shown on the map. No DOM.
 import type { EmptyCollection, StopCollection, StopElement } from "./stops.ts"
-import { stopElement, stopKeys } from "./stops.ts"
-import { nearestOnOutline } from "../engine/stops.ts"
+import { stopKeys } from "./stops.ts"
+import { bestOf, nearestOnOutline } from "../engine/stops.ts"
 import { stopNameHtml } from "./text.ts"
 import type { LatLng, Ways } from "./wayPieces.ts"
 
 // The engine gives every stop element its position.
-// TODO(ts-migration): cast to LatLng, not checked
-const at = (element: StopElement): LatLng => element.latLng as LatLng
+const at = (element: StopElement): LatLng => element.latLng
 
 // A stop that is not on the route is shown when it is this close to a way
 // that is.
@@ -76,8 +75,7 @@ export const pinPlacer = (stops: (StopCollection | EmptyCollection)[]): ((collec
     return (collection) => {
         const { platform, stop } = collection
         // a collection always has one of the two
-        // TODO(ts-migration): core's stop types and the engine's disagree (ids are numbers in one, text in the other), so they are cast
-        if (!platform || !stop) return at(stopElement(collection) as StopElement)
+        if (!platform || !stop) return at(bestOf(collection))
 
         // TODO(ts-migration): cast to [string, string], not checked
         const [platformKey, stopKey] = stopKeys(collection) as [string, string]

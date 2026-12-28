@@ -21,41 +21,28 @@
 import { ENTRY_EXIT_CHOICES } from "../engine/calcInput.ts"
 import { isOnWay } from "../engine/newNodes.ts"
 import type { NewNode } from "../engine/newNodes.ts"
+import type { RelationMember } from "../engine/relationBuilder.ts"
 import { stopFromData } from "../engine/stops.ts"
+import type { Collection, Stop } from "../engine/stops.ts"
 
-// A stop position or a platform, as the engine gives it (see stopFromData in engine/stops.ts).
-export type StopElement = {
-    type: string
-    id: number
-    member?: boolean | null
-    latLng?: [number, number]
-    tags?: Record<string, string>
-    name?: string
-    groupName?: string
-    highway?: string | null
-    public_transport?: string
-    // the stop area relation it is a member of, if any
-    stopArea?: number | null
-    // a platform mapped as a way: its points (see engine/stops.ts)
-    outline?: [number, number][] | undefined
-    holes?: [number, number][][] | undefined
-}
+// A stop position or a platform, as the engine gives it (see stopFromData in
+// engine/stops.ts). A stop that the user added is made the same way (see
+// newStopElement).
+export type StopElement = Stop
 
 // The user's choice of entry and exit at a stop.
 export type EntryExitChoice = "entry_and_exit" | "entry_only" | "exit_only"
 
 // A platform, with the stop position it is paired with or none, or a stop
 // position alone. entryExit: the user's choice, if any
-export type StopCollection =
-    | { platform: StopElement; stop: StopElement | null; entryExit?: EntryExitChoice | null }
-    | { platform: null; stop: StopElement; entryExit?: EntryExitChoice | null }
+export type StopCollection = Collection & { entryExit?: EntryExitChoice | null }
 
 // A collection with neither element. The engine makes none, but the functions
 // below that only read what a collection has take one as having nothing.
 export type EmptyCollection = { platform: null; stop: null; entryExit?: EntryExitChoice | null }
 
 // A member of a relation, as the engine gives a route's members.
-export type RouteMember = { type: string; id: number; role: string }
+export type RouteMember = RelationMember
 
 // The element a collection is known by.
 export const stopElement = (collection: StopCollection | EmptyCollection): StopElement | null => collection.platform ?? collection.stop ?? null
@@ -208,11 +195,11 @@ export const entryExitInEffect = (collection: StopCollection, routeMembers: Rout
 
 export const newNodeKey = (node: NewNode): string => `node,${node.id}`
 
-// The node as a stop element, as the engine gives those it downloads.
+// The node as a stop element, as the engine gives those it downloads: off the
+// route, in no stop area, and known by its id as text, as every element is.
 export const newStopElement = (node: NewNode): StopElement => {
     const [lat, lon] = node.latLng
-    const { name, groupName, highway, public_transport } = stopFromData({ type: "node", id: node.id, lat, lon, tags: node.tags })
-    return { type: "node", id: node.id, latLng: node.latLng, tags: node.tags, name, groupName, highway, public_transport }
+    return { ...stopFromData({ type: "node", id: node.id, lat, lon, tags: node.tags }), latLng: node.latLng }
 }
 
 // --- pairs made by hand ---
@@ -325,10 +312,9 @@ export const pairsOf = (saved: unknown): Pairs =>
 // `to` are changed in place.
 export const carryStopChoices = (from: StopCollection[], to: StopCollection[]): StopCollection[] => {
     const byKey = new Map(from.map((collection) => [collectionKey(collection), collection]))
-    // as the element had it, also where it had none
+    // as the element had it
     const carry = (element: StopElement, old: StopElement | null | undefined) => {
-        if (old?.member === undefined) delete element.member
-        else element.member = old.member
+        element.member = old?.member ?? null
     }
     for (const collection of to) {
         const old = byKey.get(collectionKey(collection))

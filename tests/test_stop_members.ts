@@ -17,9 +17,10 @@ import {
     stopMemberKeys,
 } from "../src/core/stops.ts"
 import type { EmptyCollection, EntryExitChoice, RouteMember, StopCollection, StopElement } from "../src/core/stops.ts"
+import { engineStop } from "./support/session_data.ts"
 
-const platform = (id: number, member: boolean, type = "node"): StopElement => ({ type, id, member })
-const position = (id: number, member: boolean): StopElement => ({ type: "node", id, member })
+const platform = (id: number, member: boolean, type = "node"): StopElement => engineStop({ type, id, member })
+const position = (id: number, member: boolean): StopElement => engineStop({ type: "node", id, member })
 
 test("a collection is known by its platform, or by its stop position when there is none", () => {
     const pair = { platform: platform(1, true, "way"), stop: position(2, true) }

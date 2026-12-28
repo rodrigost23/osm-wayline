@@ -7,7 +7,7 @@ import { endpointEntry, entryExitEntry, removeMemberEntry, stopEntry, turnEntry,
 import { createSession } from "../src/core/session.ts"
 import type { QueryResult, Route, Session, SessionEvents } from "../src/core/session.ts"
 import type { StopCollection, StopElement } from "../src/core/stops.ts"
-import { piece, platform, result } from "./support/session_data.ts"
+import { engineStop, piece, platform, result } from "./support/session_data.ts"
 
 const opened = (data: QueryResult = result()) => {
     const session = createSession()
@@ -199,7 +199,7 @@ test("more map keeps the user's choices, also where the ways are cut differently
         4: true,
         6: false,
     })
-    assert.deepEqual(loadedOf(session).stops.map((c) => [platformOf(c).id, platformOf(c).member]), [[104, false], [101, true], [102, false], [103, true]])
+    assert.deepEqual(loadedOf(session).stops.map((c) => [platformOf(c).id, platformOf(c).member]), [["104", false], ["101", true], ["102", false], ["103", true]])
 
     // the start is the new object for the same way; the end moved to the
     // piece covering most of the old one
@@ -439,7 +439,7 @@ test("the calculation input is built from the session, or there is none", () => 
     assert.equal(input.startWay, "1")
     assert.equal(input.stopWay, "3")
     assert.deepEqual(Object.keys(input.ways), ["1", "2", "3"])
-    assert.deepEqual(input.busStops.map((c) => platformOf(c).id), [101, 102])
+    assert.deepEqual(input.busStops.map((c) => platformOf(c).id), ["101", "102"])
     assert.deepEqual(input.tags, { type: "route", route: "bus" })
 
     // a relation with no ways has nothing to calculate from
@@ -448,13 +448,13 @@ test("the calculation input is built from the session, or there is none", () => 
 })
 
 test("a stop on the route stays on it when more map groups it differently", () => {
-    const position = (id: number, member: boolean): StopElement => ({ type: "node", id, member, latLng: [47.6, -122.4], name: `Stop ${id}` })
+    const position = (id: number, member: boolean): StopElement => engineStop({ type: "node", id, member, latLng: [47.6, -122.4], name: `Stop ${id}` })
     // stop position 201 stands alone at the edge of the map, and is on the route
     const { session } = opened(result({ stops: [platform(101, true), { platform: null, stop: position(201, true) }] }))
     session.commit(stopEntry("Remove stop", stopAt(session, 0), false))
 
     // more map brings its platform, and the engine pairs the two
-    const paired: StopCollection = { platform: { type: "way", id: 301, member: false, latLng: [47.6, -122.4], name: "Stop 201" }, stop: position(201, true) }
+    const paired: StopCollection = { platform: engineStop({ type: "way", id: 301, member: false, latLng: [47.6, -122.4], name: "Stop 201" }), stop: position(201, true) }
     session.load(result({ stops: [platform(101, true), paired], fetchMerge: true }))
 
     assert.deepEqual(loadedOf(session).stops.map((c) => elementOf(c).member), [false, true])
@@ -463,11 +463,11 @@ test("a stop on the route stays on it when more map groups it differently", () =
 })
 
 test("a change to a stop can be undone after the stop was grouped differently", () => {
-    const position = (id: number, member: boolean): StopElement => ({ type: "node", id, member, latLng: [47.6, -122.4], name: `Stop ${id}` })
+    const position = (id: number, member: boolean): StopElement => engineStop({ type: "node", id, member, latLng: [47.6, -122.4], name: `Stop ${id}` })
     const { session } = opened(result({ stops: [platform(101, true), { platform: null, stop: position(201, false) }] }))
     session.commit(stopEntry("Add stop", stopAt(session, 1), true))
 
-    const paired: StopCollection = { platform: { type: "way", id: 301, member: false, latLng: [47.6, -122.4], name: "Stop 201" }, stop: position(201, false) }
+    const paired: StopCollection = { platform: engineStop({ type: "way", id: 301, member: false, latLng: [47.6, -122.4], name: "Stop 201" }), stop: position(201, false) }
     session.load(result({ stops: [platform(101, true), paired], fetchMerge: true }))
     assert.partialDeepStrictEqual(stopAt(session, 1).platform, { member: true })
 
@@ -481,8 +481,8 @@ test("a change to a stop can be undone after the stop was grouped differently", 
 // Two platforms served from one stop position: the engine returns a
 // collection for each, and both hold the same object for the stop position.
 const sharedStopPosition = (): StopCollection[] => {
-    const position: StopElement = { type: "node", id: 500, member: null, latLng: [47.6, -122.4], name: "Transit Center" }
-    const bay = (id: number): StopCollection => ({ platform: { type: "node", id, member: null, latLng: [47.6, -122.4], name: `Bay ${id}` }, stop: position })
+    const position: StopElement = engineStop({ type: "node", id: 500, member: null, latLng: [47.6, -122.4], name: "Transit Center" })
+    const bay = (id: number): StopCollection => ({ platform: engineStop({ type: "node", id, member: null, latLng: [47.6, -122.4], name: `Bay ${id}` }), stop: position })
     return [platform(101, true), bay(601), bay(602)]
 }
 
@@ -495,11 +495,11 @@ test("adding one of two platforms that share a stop position leaves the other of
 
     // what the calculation gets: whole collections, each wholly on the route
     const input = calcInputOf(session)
-    assert.deepEqual(input.busStops.map((c) => platformOf(c).id), [101, 601])
+    assert.deepEqual(input.busStops.map((c) => platformOf(c).id), ["101", "601"])
     assert.ok(input.busStops.every((c) => (!c.platform || c.platform.member) && (!c.stop || c.stop.member)))
 
     session.undo()
-    assert.deepEqual(calcInputOf(session).busStops.map((c) => platformOf(c).id), [101])
+    assert.deepEqual(calcInputOf(session).busStops.map((c) => platformOf(c).id), ["101"])
 })
 
 test("platforms that share a stop position stay apart through more map and a draft", () => {
@@ -536,8 +536,8 @@ test("the result of the query is left as it was", () => {
 // returns a collection for each, and cannot tell which one the relation means,
 // so neither is on the route.
 const islandPlatform = (): StopCollection[] => {
-    const island: StopElement = { type: "way", id: 700, member: null, latLng: [47.6, -122.4], name: "Hub" }
-    const track = (id: number, lat: number): StopElement => ({ type: "node", id, member: null, latLng: [lat, -122.4], name: "Hub" })
+    const island: StopElement = engineStop({ type: "way", id: 700, member: null, latLng: [47.6, -122.4], name: "Hub" })
+    const track = (id: number, lat: number): StopElement => engineStop({ type: "node", id, member: null, latLng: [lat, -122.4], name: "Hub" })
     return [platform(101, true), { platform: island, stop: track(701, 47.5999) }, { platform: island, stop: track(702, 47.6001) }]
 }
 
@@ -550,7 +550,7 @@ test("of two stops with the same platform, a change is to the one it was made to
     assert.ok(changes, "the change is recorded")
     assert.deepEqual(changes.stops, [[session.stops?.[2], true]])
     assert.deepEqual(members(), [true, false, true])
-    assert.deepEqual(calcInputOf(session).busStops.map((c) => c.stop?.id), [undefined, 702])
+    assert.deepEqual(calcInputOf(session).busStops.map((c) => c.stop?.id), [undefined, "702"])
 
     // and the first
     session.commit(stopEntry("Add stop Hub", stopAt(session, 1), true))
@@ -697,20 +697,20 @@ test("a stop's entry and exit choice is a change: it goes to the calculation, an
     session.commit(stopEntry("Remove stop", stopAt(session, 1), false))
     assert.deepEqual(
         calcInputOf(session).busStops.map((c) => platformOf(c).id),
-        [101],
+        ["101"],
     )
     session.commit(stopEntry("Add stop", stopAt(session, 1), true))
     assert.partialDeepStrictEqual(calcInputOf(session).busStops[1], { entryExit: "exit_only" })
 })
 
 test("entry and exit choices survive more map, also where stops are grouped differently, and undo still finds them", () => {
-    const position = (id: number, member: boolean): StopElement => ({ type: "node", id, member, latLng: [47.6, -122.4], name: `Stop ${id}` })
+    const position = (id: number, member: boolean): StopElement => engineStop({ type: "node", id, member, latLng: [47.6, -122.4], name: `Stop ${id}` })
     const { session } = opened(result({ stops: [platform(101, true), { platform: null, stop: position(201, true) }] }))
     session.commit(entryExitEntry("Set stop to entry only", stopAt(session, 1), "entry_only"))
     session.commit(entryExitEntry("Set stop to exit only", stopAt(session, 0), "exit_only"))
 
     // more map brings stop position 201 its platform, and one more stop first
-    const paired: StopCollection = { platform: { type: "way", id: 301, member: false, latLng: [47.6, -122.4], name: "Stop 201" }, stop: position(201, true) }
+    const paired: StopCollection = { platform: engineStop({ type: "way", id: 301, member: false, latLng: [47.6, -122.4], name: "Stop 201" }), stop: position(201, true) }
     session.load(result({ stops: [platform(104, false), platform(101, true), paired], fetchMerge: true }))
     assert.deepEqual(entryExits(session), [null, "exit_only", "entry_only"])
     assert.deepEqual(
@@ -724,8 +724,8 @@ test("entry and exit choices survive more map, also where stops are grouped diff
 })
 
 test("a choice on a lone stop position goes to both platforms more map pairs it with, and undo takes it from both", () => {
-    const position = (id: number, member: boolean): StopElement => ({ type: "node", id, member, latLng: [47.6, -122.4], name: `Stop ${id}` })
-    const bay = (id: number): StopElement => ({ type: "way", id, member: false, latLng: [47.6, -122.4], name: `Bay ${id}` })
+    const position = (id: number, member: boolean): StopElement => engineStop({ type: "node", id, member, latLng: [47.6, -122.4], name: `Stop ${id}` })
+    const bay = (id: number): StopElement => engineStop({ type: "way", id, member: false, latLng: [47.6, -122.4], name: `Bay ${id}` })
     const { session } = opened(result({ stops: [platform(101, true), { platform: null, stop: position(201, true) }] }))
     session.commit(entryExitEntry("Set stop to exit only", stopAt(session, 1), "exit_only"))
 
@@ -878,8 +878,8 @@ test("a draft keeps the turn-round points the user changed, and otherwise takes 
 // position: the engine gives it a collection of its own, on the route, beside
 // its two pairings, which are not (https://github.com/watmildon/humPTy-osm/issues/19).
 const islandListedAlone = (): StopCollection[] => {
-    const island = (member: boolean | null): StopElement => ({ type: "way", id: 300, member, latLng: [47.6, -122.4], name: "Island", public_transport: "platform" })
-    const position = (id: number): StopElement => ({ type: "node", id, member: null, latLng: [47.6, -122.4], name: "Island", public_transport: "stop_position" })
+    const island = (member: boolean | null): StopElement => engineStop({ type: "way", id: 300, member, latLng: [47.6, -122.4], name: "Island", public_transport: "platform" })
+    const position = (id: number): StopElement => engineStop({ type: "node", id, member: null, latLng: [47.6, -122.4], name: "Island", public_transport: "stop_position" })
     const shared = island(null)
     return [platform(101, true), { platform: shared, stop: position(311) }, { platform: shared, stop: position(312) }, { platform: island(true), stop: null }]
 }
@@ -889,8 +889,8 @@ test("a platform in three collections: only its own collection is on the route, 
     const { session } = opened(result({ stops: islandListedAlone() }))
     assert.deepEqual(onRoute(session), [true, false, false, true])
     assert.deepEqual(calcInputOf(session).busStops.map((c) => [platformOf(c).id, c.stop?.id ?? null]), [
-        [101, null],
-        [300, null],
+        ["101", null],
+        ["300", null],
     ])
 
     session.commit(entryExitEntry("Set stop Island to exit only", stopAt(session, 3), "exit_only"))
@@ -933,7 +933,7 @@ test("a platform's own collection taken off the route stays off through more map
 
     session.load(result({ stops: islandListedAlone(), fetchMerge: true }))
     assert.deepEqual(onRoute(session), [true, false, false, false])
-    assert.deepEqual(calcInputOf(session).busStops.map((c) => platformOf(c).id), [101])
+    assert.deepEqual(calcInputOf(session).busStops.map((c) => platformOf(c).id), ["101"])
     // what was loaded is still told to the calculation, so the platform is removed
     assert.ok(calcInputOf(session).loaded.stops.includes("way/300"))
 })

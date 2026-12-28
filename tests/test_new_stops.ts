@@ -13,13 +13,13 @@ import type { LatLng } from "../src/core/wayPieces.ts"
 import { createEngine } from "../src/engine/engine.ts"
 import { insertNewNodes, travelDirection } from "../src/engine/newNodes.ts"
 import type { NewNode, NewStopPosition } from "../src/engine/newNodes.ts"
-import { latLngOf, result } from "./support/session_data.ts"
+import { engineStop, latLngOf, result } from "./support/session_data.ts"
 import { makeWorld } from "./support/world.ts"
 
 // beside way 2 (nodes 2 to 3, going north along longitude -122.4), about 10 m east of its middle
 const BESIDE: LatLng = [47.6025, -122.39987]
 
-const platform: StopCollection = { platform: { type: "node", id: 101, member: true, latLng: BESIDE, name: "Stop 101", tags: { name: "Stop 101" } }, stop: null }
+const platform: StopCollection = { platform: engineStop({ type: "node", id: 101, member: true, latLng: BESIDE, name: "Stop 101", tags: { name: "Stop 101" } }), stop: null }
 const data = (stops: StopCollection[] = [platform]) => result({ stops: structuredClone(stops) })
 
 const opened = (query = data()) => {
@@ -72,14 +72,13 @@ test("a platform mapped as a way counts from its closest point", () => {
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const ways = opened().ways!
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const snapped = (outline: LatLng[], middle: LatLng) => placementAt([47.6025, -122.4], { type: "way", id: 9, latLng: middle, outline }, ways, 200)!.latLng[0]
+    const snapped = (outline: LatLng[], middle: LatLng) => placementAt([47.6025, -122.4], engineStop({ type: "way", id: 9, latLng: middle, outline }), ways, 200)!.latLng[0]
     // beside the road all along: beside its middle
     assert.ok(Math.abs(snapped([[47.6021, -122.39987], [47.6029, -122.39987]], BESIDE) - 47.6025) < 1e-6)
     // at an angle: at the end that is closest
     assert.ok(Math.abs(snapped([[47.6024, -122.39995], [47.6027, -122.3998]], [47.60255, -122.39988]) - 47.6024) < 1e-6)
     // its middle out of reach, one end not
-    // TODO(ts-migration): cast to LatLng, not checked
-    const long = { type: "way", id: 9, member: true, latLng: [47.6025, -122.3993] as LatLng, outline: [[47.6025, -122.39987], [47.6025, -122.3987]] as LatLng[] }
+    const long = engineStop({ type: "way", id: 9, member: true, latLng: [47.6025, -122.3993], outline: [[47.6025, -122.39987], [47.6025, -122.3987]] })
     assert.ok(offersNewStop(long, ways, { route: "bus" }))
 })
 
@@ -112,18 +111,18 @@ test("taking the stop off the route takes the added stop position away", () => {
     const [collection] = session.stops!
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     session.commit(stopEntry("Remove", collection!, false, session))
-    assert.deepEqual(pairsShown(session), [[101, null]])
+    assert.deepEqual(pairsShown(session), [["101", null]])
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(session.stops![0]!.platform!.member, false)
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(session.calcInput()!["newNodes"], undefined)
 
     session.undo()
-    assert.deepEqual(pairsShown(session), [[101, -1]])
+    assert.deepEqual(pairsShown(session), [["101", "-1"]])
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual([session.stops![0]!.platform!.member, session.stops![0]!.stop!.member], [true, true])
     session.redo()
-    assert.deepEqual(pairsShown(session), [[101, null]])
+    assert.deepEqual(pairsShown(session), [["101", null]])
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(session.stops![0]!.platform!.member, false)
 })
@@ -133,24 +132,24 @@ test("adding one pairs it with the platform, and undo, redo and unpair follow", 
     const node = add(session)
     assert.deepEqual(node.tags, { public_transport: "stop_position", bus: "yes", name: "Stop 101" })
     assert.equal(node.id, -1)
-    assert.deepEqual(pairsShown(session), [[101, -1]])
+    assert.deepEqual(pairsShown(session), [["101", "-1"]])
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(session.stops![0]!.stop!.member, true)
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.deepEqual(session.calcInput()!["newNodes"], [node])
 
     session.undo()
-    assert.deepEqual(pairsShown(session), [[101, null]])
+    assert.deepEqual(pairsShown(session), [["101", null]])
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(session.calcInput()!["newNodes"], undefined)
 
     session.redo()
-    assert.deepEqual(pairsShown(session), [[101, -1]])
+    assert.deepEqual(pairsShown(session), [["101", "-1"]])
 
     session.commit(pairEntry("Unpair", "node,101", null, session))
-    assert.deepEqual(pairsShown(session), [[101, null]])
+    assert.deepEqual(pairsShown(session), [["101", null]])
     session.undo()
-    assert.deepEqual(pairsShown(session), [[101, -1]])
+    assert.deepEqual(pairsShown(session), [["101", "-1"]])
 })
 
 test("more map and a draft keep it, a relation loaded afresh does not", () => {
@@ -160,18 +159,18 @@ test("more map and a draft keep it, a relation loaded afresh does not", () => {
     const { draft, history } = session.toDraft()!
 
     session.load({ ...data(), fetchMerge: true })
-    assert.deepEqual(pairsShown(session), [[101, -1]])
+    assert.deepEqual(pairsShown(session), [["101", "-1"]])
 
     const restored = createSession()
     restored.open(5)
     restored.load(data(), { ...draft, history })
-    assert.deepEqual(pairsShown(restored), [[101, -1]])
+    assert.deepEqual(pairsShown(restored), [["101", "-1"]])
     restored.undo()
     restored.redo()
-    assert.deepEqual(pairsShown(restored), [[101, -1]])
+    assert.deepEqual(pairsShown(restored), [["101", "-1"]])
 
     session.load(data())
-    assert.deepEqual(pairsShown(session), [[101, null]])
+    assert.deepEqual(pairsShown(session), [["101", null]])
 })
 
 test("the node goes between its two neighbours, in order along the way", () => {
@@ -283,7 +282,7 @@ const metresFromStop = ([lat, lon]: LatLng) => [(lat - AT_NODE[0]) * 110_540, (l
 
 const position = (member = true): StopCollection => ({
     platform: null,
-    stop: { type: "node", id: 201, member, latLng: AT_NODE, name: "Central (5)", tags: { name: "Central", ref: "5", highway: "bus_stop" }, highway: "bus_stop" },
+    stop: engineStop({ type: "node", id: 201, member, latLng: AT_NODE, name: "Central (5)", tags: { name: "Central", ref: "5", highway: "bus_stop" }, highway: "bus_stop" }),
 })
 const addPlatform = (session: Session) => {
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
@@ -328,7 +327,7 @@ test("adding a platform pairs it, and undo, redo, unpair and taking off leave th
         const session = opened(data([position(onRoute)]))
         const node = addPlatform(session)
         assert.deepEqual(node.tags, { public_transport: "platform", highway: "bus_stop", bus: "yes", name: "Central", ref: "5" })
-        assert.deepEqual(pairsShown(session), [[-1, 201]])
+        assert.deepEqual(pairsShown(session), [["-1", "201"]])
         assert.deepEqual(members(session), [[true, true]])
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         assert.equal(session.stops![0]!.platform!.name, "Central (5)")
@@ -336,13 +335,13 @@ test("adding a platform pairs it, and undo, redo, unpair and taking off leave th
         assert.deepEqual(session.calcInput()!["newNodes"], [node])
 
         session.undo()
-        assert.deepEqual(pairsShown(session), [[null, 201]])
+        assert.deepEqual(pairsShown(session), [[null, "201"]])
         assert.deepEqual(members(session), [[null, onRoute]])
         // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         assert.equal(session.calcInput()!["newNodes"], undefined)
 
         session.redo()
-        assert.deepEqual(pairsShown(session), [[-1, 201]])
+        assert.deepEqual(pairsShown(session), [["-1", "201"]])
         assert.deepEqual(members(session), [[true, true]])
     }
 
@@ -351,7 +350,7 @@ test("adding a platform pairs it, and undo, redo, unpair and taking off leave th
 
     // unpaired, the stop position stays on the route
     session.commit(pairEntry("Unpair", "node,-1", null, session))
-    assert.deepEqual(pairsShown(session), [[null, 201]])
+    assert.deepEqual(pairsShown(session), [[null, "201"]])
     assert.deepEqual(members(session), [[null, true]])
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(session.calcInput()!["newNodes"], undefined)
@@ -360,12 +359,12 @@ test("adding a platform pairs it, and undo, redo, unpair and taking off leave th
 
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     session.commit(stopEntry("Remove", session.stops![0]!, false, session))
-    assert.deepEqual(pairsShown(session), [[null, 201]])
+    assert.deepEqual(pairsShown(session), [[null, "201"]])
     assert.deepEqual(members(session), [[null, false]])
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     assert.equal(session.calcInput()!["newNodes"], undefined)
     session.undo()
-    assert.deepEqual(pairsShown(session), [[-1, 201]])
+    assert.deepEqual(pairsShown(session), [["-1", "201"]])
     assert.deepEqual(members(session), [[true, true]])
 })
 
@@ -378,7 +377,7 @@ test("a draft keeps a new platform", () => {
     const restored = createSession()
     restored.open(5)
     restored.load(data([position()]), { ...draft, history })
-    assert.deepEqual(pairsShown(restored), [[-1, 201]])
+    assert.deepEqual(pairsShown(restored), [["-1", "201"]])
     assert.deepEqual(members(restored), [[true, true]])
 })
 
