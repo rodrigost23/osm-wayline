@@ -127,6 +127,7 @@ session.on("route", ({ route, pending }) => {
     for (const code of [...STOP_WARNINGS].reverse())
         for (const warning of route?.warnings ?? [])
             if (warning["code"] === code)
+                // TODO(ts-migration): cast to string[], not checked
                 for (const id of warning["extra"] as string[]) ids.set(id, code === WARNING_STOPS_NOT_REACHED ? "error" : "warning")
     if (ids.size === warnedIds.size && [...ids].every(([id, level]) => warnedIds.get(id) === level)) return
     warnedIds = ids

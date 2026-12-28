@@ -23,6 +23,7 @@ const imageryList = {
         const response = await fetch(IMAGERY_INDEX_URL)
         if (!response.ok) throw new Error(`The imagery index could not be downloaded (HTTP ${response.status})`)
         // TODO: the file is taken to be as the index's schema says, not checked
+        // TODO(ts-migration): cast to ImageryIndex, not checked
         return `export default ${JSON.stringify(imageryFrom((await response.json()) as ImageryIndex))}`
     },
 }

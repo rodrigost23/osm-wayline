@@ -22,6 +22,7 @@ const catalogueOf = (list: Imagery[]) => {
                 type: "Feature",
                 properties: { id: imagery.id },
                 // the filter in the line above leaves only those with an outline
+                // TODO(ts-migration): cast to Outline, not checked
                 geometry: { type: "MultiPolygon", coordinates: imagery.outline as Outline },
             })),
     })
@@ -31,6 +32,7 @@ const catalogueOf = (list: Imagery[]) => {
         zoom < MIN_LOCAL_ZOOM
             ? []
             : // its types name the corners in another order than it takes them
+              // TODO(ts-migration): cast to Imagery, not checked
               query.bbox(screen).map(({ id }) => byId.get(id) as Imagery)
 
     return {
@@ -39,6 +41,7 @@ const catalogueOf = (list: Imagery[]) => {
         listed: (screen: Screen, zoom: number): Imagery[] => [...world, ...local(screen, zoom).sort(newestFirst)],
         // the local one to show without being asked, if one covers all of the screen
         preferred: (screen: Screen, zoom: number): Imagery | null =>
+            // TODO(ts-migration): cast to Outline, not checked
             preferredImagery(local(screen, zoom).filter((imagery) => coversScreen(imagery.outline as Outline, screen))),
     }
 }
@@ -50,6 +53,7 @@ let loading: Promise<Catalogue> | null = null
 // Fetched when first asked for; one that failed is fetched again next time.
 export const loadImagery = (): Promise<Catalogue> => {
     loading ??= import("virtual:imagery").then(
+        // TODO(ts-migration): cast to Imagery[], not checked
         (module) => catalogueOf(module.default as Imagery[]),
         (error: unknown) => {
             loading = null

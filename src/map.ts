@@ -90,10 +90,12 @@ const baseLayers: Record<BaseLayerName, BaseLayer> = {
     // VersaTiles cartography, rendered from the OSMF's own Shortbread vector tiles.
     "VersaTiles Colorful": {
         label: "VersaTiles Colorful (OSM vector)",
+        // TODO(ts-migration): cast to StyleJson, not checked
         build: () => versatilesStyle("colorful") as unknown as StyleJson,
     },
     "VersaTiles Colorful Dark": {
         label: "VersaTiles Colorful Dark (OSM vector)",
+        // TODO(ts-migration): cast to StyleJson, not checked
         build: () => versatilesStyle("colorful-dark") as unknown as StyleJson,
         dark: true,
     },
@@ -208,6 +210,7 @@ const baseStyle = async (name: string) => {
         await imageryList()
         const imagery = imageryNamed(name)
         if (!imagery) throw new Error("It is no longer listed.")
+        // TODO(ts-migration): cast to StyleJson, not checked
         return asBaseStyle(imageryStyle(imagery) as unknown as StyleJson)
     }
     // TODO(ts-migration): cast to BaseLayerName, not checked
@@ -485,6 +488,7 @@ const layerControl = createElementFromHTML(`
             </fieldset>
         </div>
     </div>`) as HTMLElement // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked; a value is asserted not to be null or undefined, not checked
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const layerButton = layerControl.querySelector("button")!
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const layerPanel = layerControl.querySelector(".layer-panel") as HTMLElement
@@ -499,6 +503,7 @@ const layerChoice = (name: string, label: string): HTMLElement => {
             <input class="form-check-input" type="radio" name="base-layer">
             <span class="form-check-label"></span>
         </label>`) as HTMLElement // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked; a value is asserted not to be null or undefined, not checked
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const input = choice.querySelector("input")!
     input.value = name
     input.checked = name === selectedBaseLayer
@@ -616,9 +621,11 @@ const IMAGERY_TILES = BASE_PREFIX + IMAGERY_SOURCE
 // listening for errors stops MapLibre logging them itself
 map.on("error", (e) => {
     console.error(e.error)
+    // TODO(ts-migration): cast to { sourceId?: string }, not checked
     if ((e as { sourceId?: string }).sourceId === IMAGERY_TILES) tileFailed = true
 })
 map.on("data", (e) => {
+    // TODO(ts-migration): cast to { sourceId?: string; tile?: { state?: string } }, not checked
     const { sourceId, tile } = e as { sourceId?: string; tile?: { state?: string } }
     if (sourceId === IMAGERY_TILES && tile?.state === "loaded") tilesArrived = true
 })

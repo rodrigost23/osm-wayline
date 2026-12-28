@@ -41,10 +41,13 @@ export const nearestOnRoute = (at: LatLng, ways: Ways, within: number): Placemen
     let best: Placement | null = null
     let bestDistance = within
 
+    // TODO(ts-migration): cast to WayPiece[], not checked
     for (const way of Object.values(ways) as WayPiece[]) {
         if (!way.member || !way.nodes) continue
         for (let i = 0; i < way.latLngs.length - 1; i++) {
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const a = way.latLngs[i]!
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const b = way.latLngs[i + 1]!
             const dLat = (b[0] - a[0]) * latScale
             const dLon = (b[1] - a[1]) * lonScale
@@ -59,6 +62,7 @@ export const nearestOnRoute = (at: LatLng, ways: Ways, within: number): Placemen
             if (distance > bestDistance) continue
 
             bestDistance = distance
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             best = { wayId: Number(baseWayId(way.id)), afterNode: way.nodes[i]!, beforeNode: way.nodes[i + 1]!, at: t, latLng }
         }
     }
@@ -67,6 +71,7 @@ export const nearestOnRoute = (at: LatLng, ways: Ways, within: number): Placemen
 
 // How far a point is from a platform: from its nearest point when it is a way
 // or an area (outline), and else from where it is.
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const metresFrom = (platform: StopElement, point: LatLng): number => (platform.outline && nearestOnOutline(point, platform.outline)?.distance) ?? metresBetween(platform.latLng!, point)
 
 // points of the route as close to the platform as each other
@@ -80,6 +85,7 @@ export const besidePlatform = (platform: StopElement, ways: Ways): Placement | n
     if (!middle) return null
     // Two lines are closest at a corner of one of them: those of the platform,
     // and the nodes of the ways near it.
+    // TODO(ts-migration): cast to WayPiece[], not checked
     const nodes = (Object.values(ways) as WayPiece[]).flatMap((way) => (way.member ? way.latLngs.filter((latLng) => metresFrom(platform, latLng) <= NEW_STOP_REACH) : []))
     const found = [middle, ...(platform.outline ?? []), ...nodes].flatMap((point) => {
         const placement = nearestOnRoute(point, ways, NEW_STOP_REACH)
@@ -133,6 +139,7 @@ const offsetOf = (from: LatLng, to: LatLng): Offset => {
 // junction that of the two that are closest to straight on.
 const roadDirection = (at: LatLng, ways: Ways): Offset | null => {
     const here = latLngKey(at)
+    // TODO(ts-migration): cast to WayPiece[], not checked
     const towards = (Object.values(ways) as WayPiece[])
         .filter((way) => way.member)
         .flatMap((way) => way.latLngs.flatMap((latLng, i) => (latLngKey(latLng) === here ? [way.latLngs[i - 1], way.latLngs[i + 1]] : [])))
@@ -152,6 +159,7 @@ const roadDirection = (at: LatLng, ways: Ways): Offset | null => {
 // Whether a new platform is offered for a stop position: on a bus or trolleybus
 // route, with the stop position a node of one of its roads.
 export const offersNewPlatform = (stop: StopElement, ways: Ways, tags: Record<string, string> | null): boolean =>
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     takesNewStops(tags) && Boolean(stop.latLng) && roadDirection(stop.latLng!, ways) !== null
 
 // Where a new platform of a stop position goes for a pointer, or null: under
@@ -183,6 +191,7 @@ const nextId = (existing: NewNode[]): number => Math.min(0, ...existing.map((nod
 
 // the tags of an element that say what the other half of its stop is called
 const namingTags = (element: StopElement, keys: string[]): Record<string, string> =>
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     Object.fromEntries(keys.flatMap((key) => (element.tags?.[key]?.trim() ? [[key, element.tags[key]!.trim()]] : [])))
 
 // The node for a new stop position of a platform.
@@ -201,6 +210,7 @@ export const newPlatformNode = (latLng: LatLng, stop: StopElement, existing: New
 
 const isNewNode = (node: unknown): node is NewNode => {
     if (typeof node !== "object" || node === null) return false
+    // TODO(ts-migration): cast to Record<string, unknown>, not checked
     const { id, wayId, afterNode, beforeNode, at, latLng, tags } = node as Record<string, unknown>
     const way = [wayId, afterNode, beforeNode, at]
     return (
@@ -211,8 +221,10 @@ const isNewNode = (node: unknown): node is NewNode => {
         typeof tags === "object" &&
         tags !== null &&
         Object.values(tags).every((value) => typeof value === "string") &&
+        // TODO(ts-migration): cast to Record<string, string>, not checked
         ["platform", "stop_position"].includes((tags as Record<string, string>)["public_transport"] ?? "") &&
         // a stop position says where on its way it is; a platform is in none
+        // TODO(ts-migration): cast to NewNode, not checked
         (isOnWay(node as NewNode) ? [wayId, afterNode, beforeNode].every(Number.isSafeInteger) && typeof at === "number" : way.every((value) => value === undefined))
     )
 }

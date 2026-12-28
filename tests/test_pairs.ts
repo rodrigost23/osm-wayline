@@ -124,6 +124,7 @@ const pairedStops = (): StopCollection[] => [
 
 const opened = (data: QueryResult = result({ stops: pairedStops() })) => {
     const session = createSession()
+    // TODO(ts-migration): typed as any, not checked
     const events: [keyof SessionEvents, any][] = []
     for (const event of ["load", "edit"] as const) session.on(event, (detail) => events.push([event, detail]))
     session.open(5)
@@ -357,14 +358,14 @@ test("a draft without pairs is as it was, and an unreadable one is left out", ()
 
     const restored = createSession()
     restored.open(5)
-    // TODO(ts-migration): a draft with unreadable pairs, cast on purpose
+    // TODO(ts-migration): a draft with unreadable pairs, cast on purpose; typed as any, not checked
     const draft = { ...draftOf(session).draft, pairs: { "way,301": 5, "way,302": "node,203" } as any }
     restored.load(result({ stops: pairedStops(), fetchMerge: true }), draft)
     assert.deepEqual(restored.pairs, { "way,302": "node,203" })
 
     const other = createSession()
     other.open(5)
-    // TODO(ts-migration): a draft with unreadable pairs, cast on purpose
+    // TODO(ts-migration): a draft with unreadable pairs, cast on purpose; typed as any, not checked
     other.load(result({ stops: pairedStops(), fetchMerge: true }), { ...draftOf(session).draft, pairs: ["way,301"] as any })
     assert.deepEqual(other.pairs, {})
     assert.deepEqual(keys(stopsOf(other)), keys(pairedStops()))

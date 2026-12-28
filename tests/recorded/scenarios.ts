@@ -49,12 +49,15 @@ const pickMergeTargets = (queryResult: MethodResult<"query">) => {
 // Runs every step for one relation. -> { results: { step: result } }
 export const runRelation = async (engine: Pick<Engine, "dispatch">, relationId: number) => {
     // each step's result, or its error
+    // TODO(ts-migration): typed as any, not checked
     const results: Record<string, any> = {}
+    // TODO(ts-migration): typed as any, not checked
     const call = async (name: string, method: MethodName, model: any) => {
         const envelope = await engine.dispatch(method, model)
         results[name] = envelope.ok ? envelope.result : { error: `${envelope.error.status}: ${envelope.error.detail}` }
         return results[name]
     }
+    // TODO(ts-migration): typed as any, not checked
     const failed = (result: any): boolean => typeof result === "object" && "error" in result
 
     const q = await call("query", "query", { relationId })
@@ -85,6 +88,7 @@ const stopKey = (c: { platform?: { type: string; id: string } | null; stop?: { t
 // Removes the differences that are expected from one run to the next: random
 // ids, and the order of things that have none.
 // value: a step's result, as JSON
+// TODO(ts-migration): typed as any, not checked
 export const normalize = (name: string, value: any): any => {
     if (value === null || value === undefined) return value
     if (typeof value === "object" && "error" in value && Object.keys(value).length === 1) return value
@@ -92,18 +96,23 @@ export const normalize = (name: string, value: any): any => {
         return {
             ...value,
             downloadHistory: { history: value.downloadHistory.history.map((cells: { x: number; y: number }[]) => [...cells].sort(byXY)) },
+            // TODO(ts-migration): typed as any, not checked
             busStops: [...value.busStops].sort((a: any, b: any) => (stopKey(a) < stopKey(b) ? -1 : stopKey(a) > stopKey(b) ? 1 : 0)),
+            // TODO(ts-migration): typed as any, not checked
             ways: Object.fromEntries(Object.entries(value.ways).map(([k, w]: [string, any]) => [k, sortConnected(w)])),
             startWay: sortConnected(value.startWay),
             stopWay: sortConnected(value.stopWay),
+            // TODO(ts-migration): typed as any, not checked
             downloadTriggers: Object.fromEntries(Object.entries(value.downloadTriggers).map(([k, v]: [string, any]) => [k, [...v].sort(byXY)])),
         }
     }
     if (name.startsWith("calc")) {
         return {
             ...value,
+            // TODO(ts-migration): typed as any, not checked
             ways: value.ways.map((w: any) => ({ ...w, way: sortConnected(w.way) })),
             extraWaysToUpdate: value.extraWaysToUpdate.map(sortConnected),
+            // TODO(ts-migration): typed as any, not checked
             warnings: value.warnings.map((w: any) => ({ ...w, extra: [...w.extra].sort() })),
         }
     }
@@ -114,6 +123,7 @@ export const normalize = (name: string, value: any): any => {
 // Describes the first difference between two JSON values, or returns null.
 // floatTolerance is relative.
 // a, b: JSON values
+// TODO(ts-migration): typed as any, not checked
 export const firstDifference = (a: any, b: any, path = "", floatTolerance = 0): string | null => {
     if (typeof a === "number" && typeof b === "number") {
         if (a === b || Math.abs(a - b) <= floatTolerance * Math.max(Math.abs(a), Math.abs(b), 1)) return null

@@ -23,6 +23,7 @@ class ApiError extends Error {
 }
 
 const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })
+// TODO(ts-migration): typed as any, not checked
 const pending = new Map<number, { resolve: (value: any) => void; reject: (error: unknown) => void }>()
 const statusListeners: EngineStatusListener[] = []
 let nextId = 1
@@ -65,6 +66,7 @@ export const call = <M extends MethodName>(method: M, model: MethodModel<M>, { s
     new Promise((resolve, reject) => {
         const id = nextId++
         const cancel = () => worker.postMessage({ type: "cancel", id })
+        // TODO(ts-migration): typed as any, not checked
         const settled = (settle: (value: any) => void) => (value: any) => {
             signal?.removeEventListener("abort", cancel)
             settle(value)

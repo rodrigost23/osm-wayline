@@ -152,6 +152,7 @@ export const stopEntry = (label: string, collection: StopCollection, member: boo
     // what was added for the stop, its stop position or its platform, goes with it
     if (member || !state?.stops || !platform || !stop || (Number(stop.id) >= 0 && Number(platform.id) >= 0)) return entry
     const off = { platform: { ...platform, member: false }, stop: { ...stop, member: false } }
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const unpair = pairEntry(label, platformKeyOf(collection)!, null, { ...state, stops: state.stops.map((other) => (other === collection ? { ...other, ...off } : other)) })
     return { ...unpair, stops: [...(entry.stops ?? []), ...(unpair.stops ?? [])] }
 }
@@ -283,6 +284,7 @@ export const pairEntry = (
 
     // TODO(ts-migration): cast to string, not checked
     const membersBefore = new Map(before.map((collection) => [collectionKey(collection) as string, isMember(collection)]))
+    // TODO(ts-migration): cast to string, not checked
     const choicesBefore = new Map(before.map((collection) => [collectionKey(collection) as string, collection.entryExit ?? null]))
     const membersAfter = new Map<string, boolean>()
     const choicesAfter = new Map<string, EntryExitChoice | null>()
@@ -474,6 +476,7 @@ export const resolveEntry = (entry: HistoryEntry, direction: Direction, state: H
         const collections = pairing ? findPaired(item.key) : findEntryExitCollections(stops, item.key, item[otherSide]).map((index) => collectionAt(stops, index))
         for (const collection of collections) {
             if ((collection.entryExit ?? null) === item[side]) continue
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             result.entryExit!.push([collection, item[side]])
             result.points.push(placeOf(collection))
         }
@@ -515,24 +518,38 @@ export const resolveEntry = (entry: HistoryEntry, direction: Direction, state: H
 // --- the stack ---
 
 // These read what a draft holds, which can be anything, so they take any.
+// TODO(ts-migration): typed as any, not checked
 const isRef = (ref: any): boolean => ref === null || (typeof ref?.id === "string" && (ref.nodes === undefined || Array.isArray(ref.nodes)))
+// TODO(ts-migration): typed as any, not checked
 const isChange = (change: any): boolean => change === undefined || (isRef(change?.before) && isRef(change?.after))
+// TODO(ts-migration): typed as any, not checked
 const isChoice = (choice: any): boolean => choice === null || isEntryExitChoice(choice)
 
+// TODO(ts-migration): typed as any, not checked
 const isTagChange = (change: any): boolean => change === null || (typeof change === "object" && (change.value === null || typeof change.value === "string"))
 
+// TODO(ts-migration): typed as any, not checked
 const isPairChange = (change: any): boolean => change === null || (typeof change === "object" && (change.stop === null || typeof change.stop === "string"))
 
+// TODO(ts-migration): typed as any, not checked
 const isMemberFixChange = (change: any): boolean => change === null || (typeof change === "object" && (change.to === null || typeof change.to === "string"))
 
+// TODO(ts-migration): typed as any, not checked
 const isEntry = (entry: any): boolean =>
     typeof entry?.label === "string" &&
+    // TODO(ts-migration): typed as any, not checked
     (entry.ways ?? []).every?.((w: any) => isRef(w) && w !== null && typeof w.before === "boolean" && typeof w.after === "boolean") &&
+    // TODO(ts-migration): typed as any, not checked
     (entry.stops ?? []).every?.((s: any) => typeof s?.key === "string" && typeof s.before === "boolean" && typeof s.after === "boolean") &&
+    // TODO(ts-migration): typed as any, not checked
     (entry.entryExit ?? []).every?.((s: any) => typeof s?.key === "string" && isChoice(s.before) && isChoice(s.after)) &&
+    // TODO(ts-migration): typed as any, not checked
     (entry.turnNodes ?? []).every?.((t: any) => Number.isSafeInteger(t?.node) && typeof t.before === "boolean" && typeof t.after === "boolean") &&
+    // TODO(ts-migration): typed as any, not checked
     (entry.tags ?? []).every?.((t: any) => typeof t?.key === "string" && isTagChange(t.before) && isTagChange(t.after)) &&
+    // TODO(ts-migration): typed as any, not checked
     (entry.pairs ?? []).every?.((p: any) => typeof p?.platform === "string" && isPairChange(p.before) && isPairChange(p.after)) &&
+    // TODO(ts-migration): typed as any, not checked
     (entry.memberFixes ?? []).every?.((m: any) => typeof m?.key === "string" && isMemberFixChange(m.before) && isMemberFixChange(m.after)) &&
     isChange(entry.start) &&
     isChange(entry.stop) &&
@@ -590,6 +607,7 @@ export const createHistory = ({ limit = HISTORY_LIMIT, onChange = () => {} }: { 
         save: (): SavedHistory => ({ undo: undoStack, redo: redoStack }),
         // Replaces the stacks with saved ones, or with nothing if those cannot be read.
         // A draft can hold anything here, so the stacks are checked.
+        // TODO(ts-migration): typed as any, not checked
         load(saved: any) {
             const readable = [saved?.undo, saved?.redo].every((entries) => Array.isArray(entries) && entries.every(isEntry))
             undoStack = readable ? saved.undo.slice(-limit) : []

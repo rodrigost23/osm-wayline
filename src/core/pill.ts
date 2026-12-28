@@ -7,6 +7,7 @@ import type { LatLng } from "../engine/geo.ts"
 // and bends rounded: a closed ring of points, every one `radius` from the outline. Worked in metres
 // about the outline's first point, which is close enough for a platform's length.
 export const pillRing = (outline: LatLng[], radius: number): LatLng[] => {
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const [lat0, lon0] = outline[0]!
     const metresLat = 110574
     const metresLon = 111320 * Math.cos((lat0 * Math.PI) / 180)
@@ -15,6 +16,7 @@ export const pillRing = (outline: LatLng[], radius: number): LatLng[] => {
 
     // the unit normal to the left of each segment
     const normals = pts.slice(0, -1).map((a, i): [number, number] => {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const b = pts[i + 1]!
         const dx = b[0] - a[0]
         const dy = b[1] - a[1]
@@ -28,8 +30,11 @@ export const pillRing = (outline: LatLng[], radius: number): LatLng[] => {
     const side = (sign: number): [number, number][] => {
         const out: [number, number][] = []
         for (let i = 0; i <= last; i++) {
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const p = pts[i]!
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const before = normals[Math.max(0, i - 1)]!
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const after = normals[Math.min(normals.length - 1, i)]!
             // the turn at the point: positive when the way turns to the left, so the left side is inside
             const turn = (before[1] * after[0] - before[0] * after[1]) * -1
@@ -65,7 +70,9 @@ export const pillRing = (outline: LatLng[], radius: number): LatLng[] => {
         }
         return arc
     }
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const first = normals[0]!
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const lastNormal = normals[normals.length - 1]!
     // the way beyond the last point is forwards, the way beyond the first point is backwards
     const endAhead: [number, number] = [lastNormal[1], -lastNormal[0]]
@@ -73,9 +80,12 @@ export const pillRing = (outline: LatLng[], radius: number): LatLng[] => {
 
     const left = side(1)
     const right = side(-1)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const endCap = cap(pts[last]!, lastNormal, endAhead)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const startCap = cap(pts[0]!, [-first[0], -first[1]], startBehind)
     const ring = [...left, ...endCap, ...right.reverse(), ...startCap]
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     ring.push(ring[0]!)
     return ring.map(([x, y]): LatLng => [lat0 + y / metresLat, lon0 + x / metresLon])
 }

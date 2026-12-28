@@ -22,6 +22,7 @@ export const joinedLines = (lines: LatLng[][]): LatLng[][] => {
     for (let line of lines) {
         // the line may join two that were apart
         for (let i = 0; i < joined.length; i++) {
+            // TODO(ts-migration): cast to LatLng[], not checked
             const both = join(joined[i] as LatLng[], line)
             if (!both) continue
             line = both
@@ -38,7 +39,9 @@ export const joinedLines = (lines: LatLng[][]): LatLng[][] => {
 export const inRing = ([x, y]: [number, number], ring: [number, number][]): boolean => {
     let inside = false
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const [ax, ay] = ring[i]!
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const [bx, by] = ring[j]!
         if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside
     }

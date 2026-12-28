@@ -61,6 +61,7 @@ export const errorPieces = (rows: WayListRow[]): string[] => rows.flatMap((row) 
 
 // The pieces a route's warnings say it should use and does not.
 export const unusedWayIds = (route: { warnings: { [key: string]: unknown }[] } | null): string[] =>
+    // TODO(ts-migration): cast to string[], not checked
     route?.warnings.flatMap((warning) => (warning["code"] === WARNING_WAYS_NOT_USED ? (warning["extra"] as string[]) : [])) ?? []
 
 // The route piece each of the given pieces is closest to: the one it is joined to, through others of
@@ -164,6 +165,7 @@ export const wayList = ({ ways, route, gaps, startWayId, endWayId, unused = [], 
         const found: string[] = []
         const queue = [first]
         while (queue.length > 0) {
+            // TODO(ts-migration): cast to string, not checked
             const id = queue.pop() as string
             if (!left.delete(id)) continue
             found.push(id)

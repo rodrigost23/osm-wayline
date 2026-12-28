@@ -36,6 +36,7 @@ class Response {
     }
 
     // the shape is the server's
+    // TODO(ts-migration): typed as any, not checked
     json(): any {
         return JSON.parse(this.text)
     }

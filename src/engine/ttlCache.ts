@@ -2,6 +2,7 @@
 // the key is built by the caller.
 // Keys are compared as a Map compares them. Until the code that uses it is
 // typed, a value is any by default.
+// TODO(ts-migration): typed as any, not checked
 export class TtlCache<V = any, K = string | number> {
     declare maxsize: number
     declare ttl: number // in seconds

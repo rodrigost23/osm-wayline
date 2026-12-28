@@ -141,6 +141,7 @@ export function showContextMenu(
 
     const menu = stopMenu(stop, entryExit, position, actions)
     closePopup = openPopup(latLng, menu.html, { className: "popup-menu" })
+    // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
     menu.wire(closePopup.element as HTMLElement, clearBusStopsPopup)
 }
 

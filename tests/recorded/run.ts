@@ -28,6 +28,7 @@ import { loadFixture, overpassUrls, recordTransport, replayTransport, requestKey
 import { RELATIONS, firstDifference, normalize, runRelation } from "./scenarios.ts"
 
 // The results of a run: relation id -> step -> its result, as JSON.
+// TODO(ts-migration): typed as any, not checked
 type Results = Record<string, Record<string, any>>
 // What topup added, and the steps that used it, and what it refused.
 type Added = { key: string; steps: Set<number | null> }

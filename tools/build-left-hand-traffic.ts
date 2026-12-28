@@ -26,7 +26,7 @@ if (!bordersPath || !commit) {
 // A ring of [lon, lat] points, a polygon of rings.
 type Ring = [lon: number, lat: number][]
 
-// TODO(ts-migration): the borders file is assumed to have this shape, not checked
+// TODO(ts-migration): the borders file is assumed to have this shape, not checked; typed as any, not checked
 const borders: { features: { properties: { driveSide: string; id: string; nameEn: string }; geometry: { type: string; coordinates: any } | null }[] } = JSON.parse(readFileSync(bordersPath, "utf8"))
 const round = (x: number) => Math.round(x * 1e4) / 1e4
 

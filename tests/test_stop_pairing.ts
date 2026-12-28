@@ -96,6 +96,7 @@ const cidadeAlta = (): Stop[] => {
 }
 
 test("a far platform does not decide by a metre which of two stop positions beside the near one it gets", () => {
+    // TODO(ts-migration): cast to [Stop, Stop, Stop, Stop], not checked
     const [west, east, near, far] = cidadeAlta() as [Stop, Stop, Stop, Stop]
     const distance = (a: Stop, b: Stop) => haversineDistance(a.latLng, b.latLng)
     // the lowest total of distances would give the near platform its further

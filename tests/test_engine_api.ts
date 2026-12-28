@@ -286,6 +286,7 @@ test("the changeset has the comment, the source and the review request the user 
         tags: ROUTE.tags,
         accessToken: "good-token",
         changeset: { comment: "  Fix the stops of Bus 1  ", source: "survey", reviewRequested: true, imageryUsed: ["Rio 2019", "Esri World Imagery"] },
+    // TODO(ts-migration): types disagree here and the cast hides it; check and remove
     } as never)
     assert.equal(result.ok, true)
 

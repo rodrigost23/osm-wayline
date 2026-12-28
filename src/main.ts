@@ -205,6 +205,6 @@ await import("./submitView.ts")
 if (start.relationId !== null) prefillRelationId(start.relationId)
 
 if (start.load) {
-    // TODO(ts-migration): the address asks to load only with a relation id, which the type does not say
+    // TODO(ts-migration): the address asks to load only with a relation id, which the type does not say; cast to number, not checked
     loadRelation(start.relationId as number, { restoreDraft: true })
 }

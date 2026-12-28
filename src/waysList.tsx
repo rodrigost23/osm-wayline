@@ -168,6 +168,7 @@ export const revealWayRows = (code?: string): void => {
     if (!first || !scroller) return
     const view = scroller.getBoundingClientRect()
     const top = first.getBoundingClientRect().top
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const bottom = rows[rows.length - 1]!.getBoundingClientRect().bottom
     const middle = bottom - top <= view.height ? (top + bottom) / 2 : top + first.offsetHeight / 2
     scroller.scrollTop += middle - (view.top + view.height / 2)
@@ -177,9 +178,12 @@ const show = (route: Route | null) => {
     const ways = session.ways
     if (!ways) return
 
+    // TODO(ts-migration): cast to Warning[], not checked
     const gaps: ListGap[] = ((route?.warnings ?? []) as Warning[])
         .filter((warning) => warning.code === WARNING_ROUTE_GAP)
+        // TODO(ts-migration): cast to [string, string], not checked
         .map((warning) => ({ pieces: warning.extra as [string, string], ends: warning.ends, at: warning.at }))
+    // TODO(ts-migration): cast to { way: { id: string }; reversed_latLngs: boolean }[] | undef, not checked
     const routeWays = route?.ways as { way: { id: string }; reversed_latLngs: boolean }[] | undefined
 
     shown = wayList({
@@ -189,12 +193,14 @@ const show = (route: Route | null) => {
         startWayId: session.startWay?.id ?? null,
         endWayId: session.stopWay?.id ?? null,
         unused: unusedWayIds(route),
+        // TODO(ts-migration): cast to Warning[], not checked
         marks: wayMarks((route?.warnings ?? []) as Warning[], session.stopWay?.id ?? null),
     })
     renderList(false)
     showErrorWays(joinedLines(errorPieces(shown.rows).flatMap((id) => (ways[id] ? [ways[id].latLngs] : []))))
     showCount(
         shown,
+        // TODO(ts-migration): cast to Warning[], not checked
         ((route?.warnings ?? []) as Warning[]).some((warning) => problemTabOf(warning.code) === "ways"),
     )
 }

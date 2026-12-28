@@ -16,6 +16,7 @@ type Props = Omit<HTMLAttributes<HTMLDivElement>, "as" | "class" | "children"> &
 }
 
 export const ListRow = ({ as = "div", class: className, tone, lead, end, below, children, ...props }: Props) => {
+    // TODO(ts-migration): cast to "div", not checked
     const Tag = as as "div"
     return (
         <Tag

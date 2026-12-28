@@ -9,6 +9,7 @@ import type { WayPiece, Ways } from "../src/core/wayPieces.ts"
 
 // a test piece has only what the list reads
 const piece = (id: string, connectedTo: string[], name?: string, member = true): WayPiece =>
+    // TODO(ts-migration): cast to WayPiece, not checked
     ({ id, member, connectedTo, ...(name ? { name } : {}) }) as WayPiece
 
 const waysOf = (...pieces: WayPiece[]): Ways => Object.fromEntries(pieces.map((way) => [way.id, way]))
@@ -53,6 +54,7 @@ test("the ways past a gap come after it, chained from where the gap ends", () =>
         piece("30", ["40"]),
     )
     const route = [{ id: "10", reversed: false }]
+    // TODO(ts-migration): cast to [string, string], not checked
     const gaps = [{ pieces: ["20", "30"] as [string, string] }, { pieces: ["50", "60"] as [string, string] }]
     const list = wayList({ ways, route, gaps, startWayId: "10", endWayId: "60" })
 
@@ -86,6 +88,7 @@ test("the ways before the Start and past the End are placed there", () => {
 })
 
 test("a way the route leaves out comes after the way closest to it", () => {
+    // TODO(ts-migration): cast to WayPiece, not checked
     const at = (id: string, connectedTo: string[], lng: number): WayPiece => ({ ...piece(id, connectedTo), latLngs: [[0, lng], [0, lng]] }) as WayPiece
     // 40 and 50 hang off 20; 60 touches nothing and lies by 10
     const ways = waysOf(at("10_1_2", ["10_2_2"], 0), at("10_2_2", ["10_1_2", "20"], 1), at("20", ["10_2_2", "30", "40"], 2), at("30", ["20"], 3), at("40", ["20", "50"], 2), at("50", ["40"], 2), at("60", [], 0))

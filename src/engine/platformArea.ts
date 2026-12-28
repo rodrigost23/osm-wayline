@@ -22,6 +22,7 @@ export const membersWithGeometry = (
         if (type !== "way") return { type, ref, role }
         const geometry = (byKey.get(`way/${ref}`)?.nodes ?? []).map((id) => {
             const node = byKey.get(`node/${id}`)
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             return node ? { lat: node.lat!, lon: node.lon! } : null
         })
         return { type, ref, role, geometry }
@@ -31,6 +32,7 @@ export const membersWithGeometry = (
 // What a ring encloses, in square degrees: to tell the largest of them.
 const sizeOf = (ring: LatLng[]): number =>
     // the shoelace formula, on a ring closed by its last point
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     Math.abs(ring.slice(1).reduce((sum, [lat, lon], i) => sum + ring[i]![1] * lat - lon * ring[i]![0], 0)) / 2
 
 // The area the ways of a multipolygon make; null when its outer ways close no
@@ -41,8 +43,10 @@ export const relationArea = (members: AreaMember[] = []): Area | null => {
             members
                 .filter((member) => member.type === "way" && (member.role === "inner") === inner)
                 .map((member) => (member.geometry ?? []).filter((p): p is Point => p !== null).map((p): LatLng => [p.lat, p.lon])),
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         ).filter((ring) => ring.length >= 4 && ring[0]![0] === ring.at(-1)![0] && ring[0]![1] === ring.at(-1)![1])
     const [outline] = rings(false).sort((a, b) => sizeOf(b) - sizeOf(a))
     if (!outline) return null
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     return { outline, holes: rings(true).filter((hole) => inRing(hole[0]!, outline)) }
 }

@@ -131,7 +131,7 @@ const send = (method: string, params: object = {}) =>
     })
 
 // What a script on the page gives back: any value that JSON can carry.
-// TODO(ts-migration): the value is not typed, so each caller assumes its shape, not checked
+// TODO(ts-migration): the value is not typed, so each caller assumes its shape, not checked; typed as any, not checked
 const evaluate = async (expression: string): Promise<any> => {
     const reply = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })
     if (reply.result?.exceptionDetails) throw new Error(reply.result.exceptionDetails.exception?.description)

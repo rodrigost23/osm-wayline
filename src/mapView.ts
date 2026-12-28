@@ -358,6 +358,7 @@ const showPickTether = (target: Target, newStop: NewStop | null = null): void =>
 const newStopElement = document.createElement("div")
 newStopElement.className = "new-stop-preview"
 newStopElement.innerHTML = `<span class="new-stop-preview-dot"><span class="icon" aria-hidden="true">${iconSvg("add")}</span></span><span class="new-stop-preview-label"></span>`
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const newStopLabel = newStopElement.querySelector(".new-stop-preview-label")!
 const newStopMarker = new Marker({ element: newStopElement })
 const showNewStop = (newStop: NewStop | null): void => {
@@ -370,6 +371,7 @@ const showNewStop = (newStop: NewStop | null): void => {
     newStopElement.style.setProperty("--route-ink", readableOnColour(colour))
     newStopElement.classList.toggle("new-stop-preview-platform", Boolean(newStop.platform))
     newStopLabel.textContent = newStop.platform ? "New platform" : "New stop position"
+    // TODO(ts-migration): cast to LngLat, not checked
     newStopMarker.setLngLat(toLngLat(newStop.latLng) as LngLat).addTo(map)
 }
 
@@ -393,6 +395,7 @@ const applyFading = (): void => {
         if (!layer?.source || !(layer.source in data) || layer.source.startsWith("pick")) continue
         for (const property of OPACITY_PROPERTIES[layer.type] ?? []) {
             const key = `${id} ${property}`
+            // TODO(ts-migration): cast to number | ExpressionSpecification | undefined, not checked
             const base = opacities.get(key) ?? (map.getPaintProperty(id, property) as number | ExpressionSpecification | undefined) ?? 1
             opacities.set(key, base)
             map.setPaintProperty(id, property, picking ? ["*", base, ["case", ["boolean", ["get", "faded"], true], FADED, 1]] : base)

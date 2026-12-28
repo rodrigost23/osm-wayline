@@ -179,6 +179,7 @@ const loadedStops = () => {
 }
 
 const Stop = ({ shown, index, picking }: { shown: Shown; index: number; picking: Picking | null }) => {
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const { key, collection } = shown.places[index]!
     const why = shown.marks[index] ?? []
     const unreached = index >= shown.reachedCount
@@ -377,7 +378,9 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
 
     // While the route has errors the relation's stops that it does not reach are listed too, after
     // those it does, so that a gap does not leave the list empty. They are not on the route.
+    // TODO(ts-migration): cast to StopCollection[], not checked
     const unreached: StopCollection[] = blocked ? ((data["unreachedStops"] ?? []) as StopCollection[]) : []
+    // TODO(ts-migration): cast to StopCollection[], not checked
     const listed = [...(data.busStops as StopCollection[]), ...unreached]
 
     const places = placesOf(listed)
@@ -385,6 +388,7 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
     const problems = memberProblemsOf(data.warnings)
     const choices = listed.map((collection) => entryExitChoiceOf(collection) ?? "").join(",")
     // what the warnings say of each stop, named by the element it is known by
+    // TODO(ts-migration): cast to Parameters<typeof stopMarks>[0], not checked
     const marks = stopMarks(data.warnings as unknown as Parameters<typeof stopMarks>[0])
     // TODO(ts-migration): core's stop types and the engine's disagree (ids are numbers in one, text in the other), so they are cast
     const marksOf = listed.map((collection) => marks.get(typedId(bestOf(collection as never))) ?? [])

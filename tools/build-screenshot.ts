@@ -61,6 +61,7 @@ const take = async () => {
     })
     let nextId = 1
     // What the browser's DevTools protocol answers to a call.
+    // TODO(ts-migration): typed as any, not checked
     type Answer = { id: number; result?: any; error?: { message: string } }
     const waiting = new Map<number, (answer: Answer) => void>()
     socket.onmessage = (event) => {
@@ -70,7 +71,7 @@ const take = async () => {
         waiting.delete(message.id)
     }
     // What a call gives back is not typed, so each caller assumes its shape.
-    // TODO(ts-migration): the result is not typed, not checked
+    // TODO(ts-migration): the result is not typed, not checked; typed as any, not checked
     const send = async (method: string, params: object = {}): Promise<any> => {
         const id = nextId++
         const answer = new Promise<Answer>((resolve) => waiting.set(id, resolve))

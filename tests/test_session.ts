@@ -11,6 +11,7 @@ import { piece, platform, result } from "./support/session_data.ts"
 
 const opened = (data: QueryResult = result()) => {
     const session = createSession()
+    // TODO(ts-migration): typed as any, not checked
     const events: [keyof SessionEvents, any][] = []
     for (const event of ["load", "clear", "edit", "route", "history"] as const) session.on(event, (detail) => events.push([event, detail]))
     session.open(5)

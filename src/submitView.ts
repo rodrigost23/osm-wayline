@@ -23,10 +23,14 @@ const submitBackBtn = document.querySelector("#view-submit .btn-back") as HTMLBu
 const submitUploadBtn = document.querySelector("#view-submit .btn-upload") as HTMLButtonElement
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const submitDownloadBtn = document.querySelector("#view-submit .btn-download") as HTMLButtonElement
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const reviewBody = document.querySelector("#view-submit .review-body") as HTMLElement
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const reviewFooter = document.querySelector("#view-submit .review-footer") as HTMLElement
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const reviewDiscardBtn = document.querySelector("#view-submit .review-discard") as HTMLButtonElement
 // the edit view's refresh button: it is what refreshes the map data, also from the review
+// TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const refreshBtn = document.querySelector("#view-edit .btn-refresh") as HTMLButtonElement
 const commentInput = byId("review-comment", HTMLTextAreaElement)
 const sourceInput = byId("review-source", HTMLInputElement)
@@ -230,6 +234,7 @@ const memberSection = (summary: Summary): HTMLElement | null => {
     })
     if (reordered) {
         const row = reviewRow("change", "Members put in the route's order", [])
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         row.querySelector(".review-row-sign")!.replaceChildren(icon("swap_vert"))
         rows.push(row)
     }
@@ -455,6 +460,7 @@ let summaryConflict: Conflict | null = null
 let uploadConflict: Conflict | null = null
 
 const conflictOf = (error: unknown, refused: boolean): Conflict | null => {
+    // TODO(ts-migration): cast to { code?: string; element?: { type: string; id: number | stri, not checked
     const { code, element } = error as { code?: string; element?: { type: string; id: number | string } }
     return (code === ERROR_WAY_CONFLICT || code === ERROR_RELATION_CONFLICT) && element ? { type: element.type, id: element.id, refused } : null
 }
@@ -570,6 +576,7 @@ const reviewContent = (waiting: boolean, unchanged: boolean): HTMLElement[] => {
 
 const conflictBanner = ({ type, id, refused }: Conflict): HTMLElement => {
     const what = type === "relation" ? "the relation" : `way ${id}`
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const title = refused ? `Upload refused: ${what} was changed by someone else` : `${what[0]!.toUpperCase()}${what.slice(1)} was changed by someone else`
     const text = element(
         "div",

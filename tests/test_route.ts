@@ -896,6 +896,7 @@ test("using part of a way splits it, in every relation it belongs to", async () 
     assert.ok(parentsQuery.includes("way(20);(rel(bw);.r;)->.r;"), parentsQuery)
 
     // the review says which way is cut into what, and what each other relation gets
+    // TODO(ts-migration): cast to MethodModel<"review_osm_change">, not checked
     const summary = await engine.call("review_osm_change", { relationId: 1, route } as MethodModel<"review_osm_change">)
     assert.deepEqual(summary.splits, [
         {

@@ -429,6 +429,7 @@ const routeGaps = (route: BuiltRoute, ways: Map<string, RouteWay>, endWayId: str
             [wayB, endB],
         ]
             .filter(([id]) => id !== startWayId && id !== endWayId)
+            // TODO(ts-migration): cast to LatLng, not checked
             .map(([, end]) => end as LatLng)
         gaps.unshift({ ways: [wayA, wayB], at: [(endA[0] + endB[0]) / 2, (endA[1] + endB[1]) / 2], ends })
         node = cameFrom.node

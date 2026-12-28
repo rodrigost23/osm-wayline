@@ -25,6 +25,7 @@ globalThis.window = {
     addEventListener: (type: string, listener: () => void) => {
         if (type === "storage") storageChanged = listener
     },
+// TODO(ts-migration): cast to Window & typeof globalThis, not checked
 } as unknown as Window & typeof globalThis
 
 const { getAccessToken, login, logout, onAuthChange, redirectUri } = await import("../src/auth.ts")

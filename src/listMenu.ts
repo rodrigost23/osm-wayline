@@ -24,6 +24,7 @@ export const openListMenu = (menu: Pick<StopMenu, "html" | "wire">, x: number, y
 }
 
 document.addEventListener("pointerdown", (e) => {
+    // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
     if (listMenu && !listMenu.contains(e.target as Node)) closeListMenu()
 })
 document.addEventListener("keydown", (e) => {

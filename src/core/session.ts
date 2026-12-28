@@ -54,6 +54,7 @@ import { carryOverMembership, findPiece, piecesForDraft, piecesFromDraft } from 
 // reads or sets, and leave the others open.
 
 // A warning about a route (see engine/issues.js).
+// TODO(ts-migration): typed as any, not checked
 export type Warning = { severity: number; [part: string]: any }
 
 // A route as calc_route gives it (see engine/engine.ts). Its line, ways,
@@ -62,11 +63,16 @@ export type Route = {
     warnings: Warning[]
     relationCheck?: "pending" | "done" | "failed"
     relationCheckError?: CallError
+    // TODO(ts-migration): typed as any, not checked
     latLngs?: any
+    // TODO(ts-migration): typed as any, not checked
     ways?: any
+    // TODO(ts-migration): typed as any, not checked
     busStops?: any
+    // TODO(ts-migration): typed as any, not checked
     members?: any
     tagChanges?: Record<string, string | null>
+    // TODO(ts-migration): typed as any, not checked
     [part: string]: any
 }
 
@@ -95,6 +101,7 @@ export type QueryResult = {
     // the members of the relation with a stop or platform role that the
     // route cannot use as they are (see engine/stops.ts)
     unmatchedMembers?: UnmatchedMember[] | null | undefined
+    // TODO(ts-migration): typed as any, not checked
     [part: string]: any
 }
 
@@ -103,6 +110,7 @@ export type QueryResult = {
 export type CallError = Error & { code?: string | null }
 
 // Runs an engine method (see engineClient.ts). What it gives is not typed yet.
+// TODO(ts-migration): typed as any, not checked
 export type EngineCall = (method: string, model: object, options?: { signal?: AbortSignal | null }) => Promise<any>
 
 // The session's events and what each listener is given (see above).
@@ -148,6 +156,7 @@ const entryExitDraft = (stops: StopCollection[] | null) => {
 }
 
 export const createSession = () => {
+    // TODO(ts-migration): typed as any, not checked
     const listeners = new Map<keyof SessionEvents, Set<Listener<any>>>()
 
     // clear and history come with nothing to tell
@@ -559,6 +568,7 @@ export const createSession = () => {
         },
 
         // The name of the aerial imagery on the map, which the page keeps here: null for none.
+        // TODO(ts-migration): cast to string | null, not checked
         imageryShown: null as string | null,
         get imageryUsed() {
             return history.imageryUsed

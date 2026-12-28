@@ -15,6 +15,7 @@ import { piece, result } from "./support/session_data.ts"
 
 // A call to the engine, waiting for its answer. The model is the engine's,
 // which is not typed yet.
+// TODO(ts-migration): typed as any, not checked
 type Call = { method: string; model: any; signal: AbortSignal | null; resolve: (value: unknown) => void; reject: (error: unknown) => void }
 
 // call() of the engine: every call waits in `calls` until the test answers it.
@@ -368,6 +369,7 @@ const mapData = (cellsLoaded: string[], more = {}) =>
     })
 
 // What the engine answers to a query: the same map with the asked cells added.
+// TODO(ts-migration): typed as any, not checked
 const answerOf = (model: any) => mapData([...model.downloadHistory.history.flat(), ...model.downloadTargets.map((cell: { x: number; y: number }) => `${cell.x},${cell.y}`)], { fetchMerge: true })
 
 const withDownloadQueue = () => {

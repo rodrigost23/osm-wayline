@@ -675,6 +675,7 @@ export const diffMembers = (was: ReadMember[], now: ReadMember[]): MemberChange[
     const common: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0))
     for (let i = n - 1; i >= 0; i--)
         for (let j = m - 1; j >= 0; j--)
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             common[i]![j] = memberKey(was[i]!) === memberKey(now[j]!) ? common[i + 1]![j + 1]! + 1 : Math.max(common[i + 1]![j]!, common[i]![j + 1]!)
 
     const result: MemberChange[] = []
@@ -688,19 +689,25 @@ export const diffMembers = (was: ReadMember[], now: ReadMember[]): MemberChange[
     let i = 0
     let j = 0
     while (i < n || j < m) {
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         if (i < n && j < m && memberKey(was[i]!) === memberKey(now[j]!)) {
             flush()
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const old = was[i]!
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const member = now[j]!
             if (old.role !== member.role)
                 result.push({ op: "role", type: member.type, ref: member.ref, role: member.role, before: old.role, after: member.role })
             i++
             j++
+        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         } else if (j < m && (i >= n || common[i]![j + 1]! >= common[i + 1]![j]!)) {
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const member = now[j]!
             put.push({ op: "add", type: member.type, ref: member.ref, role: member.role })
             j++
         } else {
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const member = was[i]!
             taken.push({ op: "del", type: member.type, ref: member.ref, role: member.role })
             i++
@@ -844,6 +851,7 @@ export const buildOsmChangeWithSummary = async (
         for (const node of own) {
             const direction = travelDirection(node, route.ways)
             const tags = { ...node.tags, ...(direction ? { direction } : {}) }
+            // TODO(ts-migration): cast to XmlRelation, not checked
             created.push({ id: String(node.id), wayId: String(wayId), wayName: relationTags(wayData as unknown as XmlRelation)["name"] ?? "", tags })
             createNode(node, tags)
         }
@@ -881,6 +889,7 @@ export const buildOsmChangeWithSummary = async (
             const onRoute = new Set(route.members.filter((member) => member.type === "way").map((member) => String(member.id)))
             splits.push({
                 wayId: String(wayId),
+                // TODO(ts-migration): cast to XmlRelation, not checked
                 name: relationTags(wayData as unknown as XmlRelation)["name"] ?? "",
                 nodes: current.length,
                 pieces: [...numbered]
@@ -896,6 +905,7 @@ export const buildOsmChangeWithSummary = async (
             const entries = [...numbered]
             const nodeLists = placeNodes(wayData, entries.map(([, pieceId]) => pieceOfWay(pieceId).nodes))
             for (const [i, [extraNum, pieceId]] of entries.entries()) {
+                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
                 const newData = { ...wayData, nd: nodeLists[i]!.map((nodeId) => ({ "@ref": nodeId })) }
 
                 if (extraNum === 1) {
@@ -939,6 +949,7 @@ export const buildOsmChangeWithSummary = async (
         for (const wayData of await osm.getWaysXml(unsplit)) {
             stripMetadata(wayData, forUpload)
             const [refs] = placeNodes(wayData, [[wayData.nd ?? []].flat().map((nd: XmlNd) => Number(nd["@ref"]))])
+            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             change.osmChange.modify.way.push({ ...wayData, nd: refs!.map((nodeId) => ({ "@ref": nodeId })) })
         }
 

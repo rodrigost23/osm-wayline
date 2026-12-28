@@ -115,6 +115,7 @@ const locateUnmatched = (members: UnmatchedMember[], read: MemberStop[], places:
 
 // An engine method, and the options of call().
 type CallOptions = { signal?: AbortSignal | null }
+// TODO(ts-migration): typed as any, not checked
 type Method = (model: any, options?: CallOptions) => Promise<unknown>
 
 // The first and the last way of the relation that were downloaded, as the
@@ -240,6 +241,7 @@ const waysNotLoaded = async (
     memberWays: Set<number>,
     loadedWays: Map<string, unknown>,
     busStops: Collection[],
+    // TODO(ts-migration): typed as any, not checked
     read: Map<number, any>,
 ): Promise<{ id: number; kind: string | null }[]> => {
     const loaded = new Set([...loadedWays.keys()].map(baseWayId))

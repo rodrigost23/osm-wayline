@@ -161,6 +161,7 @@ const render = () => {
     const rows = loaded ? full.filter((row) => showAll || shownByDefault(row)) : full
     // as Relatify: the count is of the tags still hidden; nothing hidden, nothing to show
     const hidden = full.length - rows.length
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     showAllBtn.querySelector<HTMLElement>(".label")!.innerText = showAll ? "Show fewer tags" : `Show all tags (${hidden})`
     showAllBtn.classList.toggle("d-none", !loaded || (!showAll && hidden === 0))
     showAllBtn.setAttribute("aria-pressed", String(showAll))

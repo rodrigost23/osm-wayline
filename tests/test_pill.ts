@@ -7,6 +7,7 @@ import type { LatLng } from "../src/engine/geo.ts"
 
 // the distance in metres from a point to a polyline, both in lat/lon, about the line's first point
 const distanceToLine = (point: LatLng, line: LatLng[]): number => {
+  // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
   const [lat0, lon0] = line[0]!
   const mLat = 110574
   const mLon = 111320 * Math.cos((lat0 * Math.PI) / 180)
@@ -14,7 +15,9 @@ const distanceToLine = (point: LatLng, line: LatLng[]): number => {
   const p = xy(point)
   let best = Infinity
   for (let i = 0; i < line.length - 1; i++) {
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const a = xy(line[i]!)
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const b = xy(line[i + 1]!)
     const dx = b[0] - a[0]
     const dy = b[1] - a[1]
@@ -56,6 +59,7 @@ test("the ring reaches the radius beyond each end", () => {
   ]
   const radius = 20
   const ring = pillRing(line, radius)
+  // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
   const furthest = Math.max(...ring.map(([, lon]) => lon)) - line[1]![1]
   const metresLon = 111320 * Math.cos((38.7 * Math.PI) / 180)
   assert.ok(Math.abs(furthest * metresLon - radius) < 0.5, `the end reaches ${furthest * metresLon} m beyond the line's end`)

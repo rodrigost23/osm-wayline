@@ -184,6 +184,7 @@ const update = () => {
     toolsElement.classList.toggle("d-none", groups.length === 0)
     // a switch only for the kinds of vehicle among what was found
     const found = new Set(groups.map((group) => group.vehicle))
+    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     for (const chip of modesElement.querySelectorAll<HTMLElement>(".mode-chip")) chip.hidden = !found.has(chip.dataset["mode"]!)
     updateModeArrows()
     listElement.classList.toggle("d-none", shown.length === 0)
@@ -224,6 +225,7 @@ for (const mode of ROUTE_MODES) {
 
 // The switches are one row that scrolls sideways: each side with more of them has a fade and an
 // arrow. The observer also covers the row first being shown, when it gets its width.
+// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
 const modesStrip = modesElement.parentElement!
 const modesLeft = byId("find-routes-modes-left", HTMLButtonElement)
 const modesRight = byId("find-routes-modes-right", HTMLButtonElement)

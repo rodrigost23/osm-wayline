@@ -563,6 +563,7 @@ export class Overpass {
     declare urls: string[]
     declare lastTimestamp: string | null
     // the element lists of each download, and the data of each relation
+    // TODO(ts-migration): typed as any, not checked
     declare cellsCache: TtlCache<any[][], string>
     declare relationCache: TtlCache<RelationData, string>
     declare parentsCache: TtlCache<ParentsEntry, number>
@@ -596,6 +597,7 @@ export class Overpass {
     // memory) with status 200 and a "remark", so those are treated like server
     // errors: read as they are, they would look like an answer with nothing in it.
     // the JSON is the server's
+    // TODO(ts-migration): typed as any, not checked
     async _post(query: string, timeout: number): Promise<any> {
         let lastError: Error | null = null
         for (const [i, url] of this.urls.entries()) {
@@ -652,7 +654,9 @@ export class Overpass {
     // It is also given the relation's route ways (see queryRelation), which
     // this query does not need: it gets every road, whatever its tags.
     // postpass.ts also takes the relation's route ways
+    // TODO(ts-migration): typed as any, not checked
     _downloadCells(session: string, cellBbs: Bbox[], cellBbsExpanded: Bbox[], routeType: RouteType, memberWays?: Set<number>): Promise<any[][]>
+    // TODO(ts-migration): typed as any, not checked
     _downloadCells(session: string, cellBbs: Bbox[], cellBbsExpanded: Bbox[], routeType: RouteType): Promise<any[][]> {
         const timeout = 180
         const query = buildQuery(cellBbs, cellBbsExpanded, timeout, routeType)
@@ -661,6 +665,7 @@ export class Overpass {
 
     // Downloads every set of cells in the history (the cache holds all but the
     // newest) and joins the results. -> [the element lists, the downloaded boxes]
+    // TODO(ts-migration): typed as any, not checked
     async _queryRelationHistory(relationId: number | string, downloadHistory: DownloadHistory, routeType: RouteType, memberWays: Set<number>): Promise<[any[][], Bbox[]]> {
         const [first, ...rest] = downloadHistory.history
         if (first === undefined || downloadHistory.history.some((cells) => cells.length === 0)) throw new Error("No grid cells to download")
@@ -669,7 +674,9 @@ export class Overpass {
 
         // More cells than one query can take are downloaded in parts, one after
         // the other, and their lists joined as the downloads of the history are.
+        // TODO(ts-migration): typed as any, not checked
         const download = async (cells: Cell[]): Promise<any[][]> => {
+            // TODO(ts-migration): typed as any, not checked
             let joined: any[][] | null = null
             for (const part of chunkCells(cells, DOWNLOAD_MAX_CELLS)) {
                 const [cellBbs, cellBbsExpanded] = optimizeCellsAndGetBbs(part)

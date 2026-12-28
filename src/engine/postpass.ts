@@ -35,6 +35,7 @@ type ElementType = "node" | "way" | "relation"
 // The OSM API's XML: ids, refs and versions as numbers.
 const NUMERIC_ATTRIBUTES = new Set(["id", "ref", "changeset", "uid", "version"])
 
+// TODO(ts-migration): typed as any, not checked
 const parseParentsXml = (text: string): any =>
     parseXml(text, {
         forceList: ["relation", "way", "member", "tag", "nd"],
@@ -244,6 +245,7 @@ export class Postpass extends Overpass {
     }
 
     // the rows are the server's
+    // TODO(ts-migration): typed as any, not checked
     async _sql(sql: string): Promise<any[]> {
         // A form-encoded POST without extra headers is a "simple" cross-origin
         // request. The server does not answer preflight requests, so keep it so.
@@ -278,6 +280,7 @@ export class Postpass extends Overpass {
         return result
     }
 
+    // TODO(ts-migration): typed as any, not checked
     override _downloadCells(session: string, cellBbs: Bbox[], cellBbsExpanded: Bbox[], routeType: RouteType, memberWays: Set<number> = new Set()): Promise<any[][]> {
         const key = JSON.stringify([session, cellBbs, cellBbsExpanded, routeType, [...memberWays].sort((a, b) => a - b)])
         return this.cellsCache.get(key, () => this._downloadCellsNow(cellBbs, cellBbsExpanded, routeType, memberWays))
@@ -332,6 +335,7 @@ export class Postpass extends Overpass {
     }
 
     // the element lists of buildQuery in overpass.ts
+    // TODO(ts-migration): typed as any, not checked
     async _downloadCellsNow(cellBbs: Bbox[], cellBbsExpanded: Bbox[], routeType: RouteType, memberWays: Set<number>): Promise<any[][]> {
         const osm = this.osm
 
@@ -478,6 +482,7 @@ export class Postpass extends Overpass {
         const wayIdSet = new Set(wayIds)
 
         const texts = await gatherLimited(sortedIds.map((id) => () => osm.getWayRelationsXmlText(id)))
+        // TODO(ts-migration): typed as any, not checked
         const relations = new Map<number, any>()
         for (const text of texts)
             for (const relation of parseParentsXml(text).osm.relation ?? []) {

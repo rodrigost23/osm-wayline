@@ -24,6 +24,7 @@ const ATTRIBUTE = /([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g
 
 // An element as it is built up. What a document holds depends on the
 // document, so parseXml gives it untyped: its readers know its shape.
+// TODO(ts-migration): typed as any, not checked
 type Element = Record<string, any>
 
 // Returns { rootName: element }. convertAttribute(name, value) may turn an
@@ -31,6 +32,7 @@ type Element = Record<string, any>
 export const parseXml = (
     text: string,
     { forceList = [], convertAttribute = null }: { forceList?: string[]; convertAttribute?: ((name: string, value: string) => unknown) | null } = {},
+// TODO(ts-migration): typed as any, not checked
 ): any => {
     const forced = new Set(forceList)
     const document: Element = {}

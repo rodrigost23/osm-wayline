@@ -208,6 +208,7 @@ export const compare = (first: Run, second: Run): string => {
 
     const out: string[] = []
     let changed = 0
+    // TODO(ts-migration): typed as any, not checked
     for (const relationId of [...new Set([...Object.keys(first.results), ...Object.keys(second.results)])].sort((a: any, b: any) => a - b)) {
         const a = first.results[relationId]
         const b = second.results[relationId]

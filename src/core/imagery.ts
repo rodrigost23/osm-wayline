@@ -69,6 +69,7 @@ const tilesOf = (url: string): Pick<Imagery, "tiles" | "tms"> | null => {
         .replaceAll("{width}", WMS_PIXELS)
         .replaceAll("{height}", WMS_PIXELS)
     const names = /\{switch:([^}]*)\}/.exec(filled)
+    // TODO(ts-migration): cast to string, not checked
     const tiles = names ? (names[1] as string).split(",").map((name) => filled.replace(names[0], name)) : [filled]
     const unknown = tiles.some((tile) => /\{(?!(z|x|y|bbox-epsg-3857)\})[^}]*\}/.test(tile))
     return unknown ? null : { tiles, ...(tms && { tms }) }
@@ -81,7 +82,9 @@ const attributionOf = ({ name, attribution }: Source): string => {
 }
 
 const outlineOf = (geometry: ImageryIndex["features"][number]["geometry"]): Outline | null => {
+    // TODO(ts-migration): cast to Point[][], not checked
     if (geometry?.type === "Polygon") return [geometry.coordinates as Point[][]]
+    // TODO(ts-migration): cast to Outline, not checked
     if (geometry?.type === "MultiPolygon") return geometry.coordinates as Outline
     return null
 }
@@ -147,7 +150,9 @@ const isInside = (x: number, y: number, rings: Point[][]): boolean => {
     let inside = false
     for (const ring of rings)
         for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+            // TODO(ts-migration): cast to Point, not checked
             const [ax = 0, ay = 0] = ring[i] as Point
+            // TODO(ts-migration): cast to Point, not checked
             const [bx = 0, by = 0] = ring[j] as Point
             if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside
         }
@@ -158,5 +163,6 @@ const isInside = (x: number, y: number, rings: Point[][]): boolean => {
 // the screen, and a corner of the screen is inside.
 export const coversScreen = (outline: Outline, screen: Screen): boolean =>
     outline.some(
+        // TODO(ts-migration): cast to Point, not checked
         (rings) => isInside(screen[0], screen[1], rings) && !rings.some((ring) => ring.some((point, i) => i > 0 && crosses(ring[i - 1] as Point, point, screen))),
     )

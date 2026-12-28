@@ -26,6 +26,7 @@ const engineStatus = byId("engine-status", HTMLElement)
 relationIdInput.focus()
 
 // the event of the relation ID input, whose target is that input
+// TODO(ts-migration): typed as any, not checked
 relationIdInput.addEventListener("input", (e: Event & { target: any }) => {
     const match = relationIdInput.value.match(/\d+/)
     e.target.value = match !== null ? match[0] : ""

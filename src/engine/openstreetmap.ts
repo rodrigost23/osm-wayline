@@ -58,23 +58,28 @@ export class OpenStreetMap {
     }
 
     // The current version of a relation, as in the API's JSON output.
+    // TODO(ts-migration): typed as any, not checked
     async getRelation(relationId: number): Promise<any> {
         return (await this._getElements("relations", [relationId], true))[0]
     }
 
     // The current version of a relation, as an XML element (see xml.ts).
+    // TODO(ts-migration): typed as any, not checked
     async getRelationXml(relationId: number): Promise<any> {
         return (await this._getElements("relations", [relationId], false))[0]
     }
 
+    // TODO(ts-migration): typed as any, not checked
     getWaysXml(wayIds: (number | string)[]): Promise<any[]> {
         return this._getElements("ways", wayIds, false)
     }
 
+    // TODO(ts-migration): typed as any, not checked
     getNodesXml(nodeIds: (number | string)[]): Promise<any[]> {
         return this._getElements("nodes", nodeIds, false)
     }
 
+    // TODO(ts-migration): typed as any, not checked
     async _getElements(elementsType: string, elementIds: (number | string)[], json: boolean): Promise<any[]> {
         const load = async () => {
             const r = await this._request("GET", `/0.6/${elementsType}${json ? ".json" : ""}`, {
@@ -92,6 +97,7 @@ export class OpenStreetMap {
 
     // --- bulk reads ---
 
+    // TODO(ts-migration): typed as any, not checked
     async _fetchBatch(elementsType: string, elementIds: number[]): Promise<any[]> {
         const r = await this._request("GET", `/0.6/${elementsType}.json`, {
             params: { [elementsType]: elementIds.join(",") },
@@ -111,15 +117,18 @@ export class OpenStreetMap {
     }
 
     // Current versions of many elements, as a Map by id. Deleted and unknown ids are left out.
+    // TODO(ts-migration): typed as any, not checked
     async fetchElements(elementsType: string, elementIds: Iterable<number>): Promise<Map<number, any>> {
         const ids = [...new Set(elementIds)].sort((a, b) => a - b)
         const results = await gatherLimited(batches(ids).map((batch) => () => this._fetchBatch(elementsType, batch)))
+        // TODO(ts-migration): typed as any, not checked
         const byId = new Map<number, any>()
         for (const elements of results) for (const e of elements) if (e.visible ?? true) byId.set(e.id, e)
         return byId
     }
 
     // A relation with its members and the nodes of its member ways; null if it is gone.
+    // TODO(ts-migration): typed as any, not checked
     async getRelationFull(relationId: number | string): Promise<any[] | null> {
         const r = await this._request("GET", `/0.6/relation/${relationId}/full.json`, { timeout: 60 })
         if (r.statusCode === 404 || r.statusCode === 410) return null
@@ -142,6 +151,7 @@ export class OpenStreetMap {
         return r.text
     }
 
+    // TODO(ts-migration): typed as any, not checked
     async getAuthorizedUser(): Promise<any> {
         const r = await this._request("GET", "/0.6/user/details.json")
         r.raiseForStatus()

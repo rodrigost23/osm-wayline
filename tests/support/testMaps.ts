@@ -21,6 +21,7 @@ import type { WorldMap } from "./world.ts"
 export type TestMap = Required<WorldMap>
 type Relation = WorldMap["relations"][string]
 // An element of the .osm file, as parseXml gives it.
+// TODO(ts-migration): typed as any, not checked
 export type XmlElement = any
 type XmlTag = { "@k": string; "@v": string }
 // A map as writeOsm writes it.
