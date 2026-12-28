@@ -110,9 +110,9 @@ type Step = {
     roundaboutEnter: GraphNode | null
     next: number
     drivenBefore: number | undefined
-    turned: GraphNode | null
-    turnedAt?: number
-    turnedBefore?: number | undefined
+    // the node driven back after a U-turn: how many stops the path had passed
+    // by then (at), and what driven had for it before (before)
+    turned: { node: GraphNode; at: number; before: number | undefined } | null
 }
 
 // A step before it is taken: taking it sets next.
@@ -145,9 +145,6 @@ export const MAX_SEARCH_STEPS = 10_000_000
 // How many metres of driving it is worth to pass a member stop on the kerb
 // side and not on the other side of the road.
 const KERB_SIDE_WORTH = 1000
-
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const last = <T>(array: T[]): T => array[array.length - 1]!
 
 const zeroPath = (): Path => ({
     path: [],
@@ -223,7 +220,7 @@ export const buildGraph = (ways: Map<string, RouteWay>): Graph => {
                 if (!connectedNodes) throw new Error(`Way ${connectedId} is not in the graph`)
                 // entered at its first node it is driven forwards, at its last backwards
                 if (sameLatLng(latLng, connected.latLngs[0]) && connected.oneway !== -1) connections.push(connectedNodes.start)
-                else if (sameLatLng(latLng, last(connected.latLngs)) && connected.oneway !== 1) connections.push(connectedNodes.end)
+                else if (sameLatLng(latLng, lastPoint(connected.latLngs)) && connected.oneway !== 1) connections.push(connectedNodes.end)
             }
             return connections
         }
@@ -231,7 +228,7 @@ export const buildGraph = (ways: Map<string, RouteWay>): Graph => {
         const nodes = graph.get(way.id)
         if (!nodes) throw new Error(`Way ${way.id} is not in the graph`)
         const { start, end } = nodes
-        const closed = sameLatLng(way.latLngs[0], last(way.latLngs))
+        const closed = sameLatLng(way.latLngs[0], lastPoint(way.latLngs))
 
         // A way may be turned on at an end where the map has a turning circle,
         // or where a turn-round point was chosen (see turnPoints.ts).
@@ -242,12 +239,12 @@ export const buildGraph = (ways: Map<string, RouteWay>): Graph => {
         start.connectedTo = connectionsAt(way.latLngs[0])
         // U-turn at the start: also connect to ways at the end
         if (way.turn_in_place_start && way.oneway === 0) {
-            const beyond = connectionsAt(last(way.latLngs))
+            const beyond = connectionsAt(lastPoint(way.latLngs))
             start.connectedTo.push(...beyond)
             if (!closed) start.uTurnTo = new Set(beyond)
         }
 
-        end.connectedTo = connectionsAt(last(way.latLngs))
+        end.connectedTo = connectionsAt(lastPoint(way.latLngs))
         // U-turn at the end: also connect to ways at the start
         if (way.turn_in_place_end && way.oneway === 0) {
             const beyond = connectionsAt(way.latLngs[0])
@@ -302,9 +299,9 @@ const inTravelOrder = (node: GraphNode): Line => (node.isStart ? node.way.latLng
 // turn from driving the way back into the neighbor.
 export const selectNeighbors = (node: GraphNode): [neighbor: GraphNode, angle: number][] => {
     const neighbors = node.opposite.connectedTo
-    if (neighbors.length === 0) return []
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    if (neighbors.length === 1) return [[neighbors[0]!, 0]]
+    const [first] = neighbors
+    if (first === undefined) return []
+    if (neighbors.length === 1) return [[first, 0]]
     const driven = inTravelOrder(node)
     const drivenBack = reversedLine(driven)
     return neighbors.map((neighbor): [GraphNode, number] => {
@@ -359,8 +356,13 @@ const turnRules = (graph: Graph, restrictions: Pick<TurnRestriction, "id" | "kin
     for (const { id, kind, from, via, to } of restrictions) {
         const nodes = [from, ...via, to].map(([wayId, forward]) => graph.get(wayId)?.[forward ? "start" : "end"] ?? null)
         if (kind === "no") {
-            // TODO(ts-migration): cast to GraphNode[], not checked; a value is asserted not to be null or undefined, not checked
-            if (nodes.every(Boolean)) add(nodes.at(-2)!, { id, only: false, before: nodes.slice(0, -2) as GraphNode[], next: last(nodes) })
+            const inGraph = nodes.filter((node) => node !== null)
+            if (inGraph.length === nodes.length) {
+                const at = inGraph.at(-2)
+                const next = inGraph.at(-1)
+                if (!at || !next) throw new Error(`Turn restriction ${id} has no from or no to way`)
+                add(at, { id, only: false, before: inGraph.slice(0, -2), next })
+            }
         } else if (kind === "only") {
             for (const [i, node] of nodes.slice(0, -1).entries()) {
                 if (!node) break
@@ -390,9 +392,8 @@ const nodesOnTheWay = (graph: Graph, from: GraphNode[], endWayId: string): Set<G
     const reached = new Set<GraphNode>()
     const before = new Map<GraphNode, GraphNode[]>()
     let todo = [...from]
-    while (todo.length > 0) {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const node = todo.pop()!
+    let node: GraphNode | undefined
+    while ((node = todo.pop()) !== undefined) {
         if (reached.has(node)) continue
         reached.add(node)
         for (const next of node.opposite.connectedTo) {
@@ -408,9 +409,7 @@ const nodesOnTheWay = (graph: Graph, from: GraphNode[], endWayId: string): Set<G
     if (!endNodes) throw new Error(`The end way ${endWayId} is not a member`)
     const { start, end } = endNodes
     todo = [start, end].filter((node) => reached.has(node))
-    while (todo.length > 0) {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const node = todo.pop()!
+    while ((node = todo.pop()) !== undefined) {
         if (onTheWay.has(node)) continue
         onTheWay.add(node)
         todo.push(...(before.get(node) ?? []))
@@ -441,7 +440,7 @@ export const cannotBeat = (best: Pick<Path, "stopsCount" | "almostStopsCount" | 
 //   { node, visitedStops, almostVisitedStops, length, completeLength,
 //     angleSum, broken, drivenAgain, roundaboutEnter,
 //     next: the index of the next neighbor to go on to, from the last one down,
-//     drivenBefore, turned, turnedAt, turnedBefore: for taking the step back }
+//     drivenBefore, turned: for taking the step back }
 //
 // only: the nodes a path may take, or null for all of them.
 // within: see cannotBeat; null to leave no path out for it.
@@ -482,8 +481,7 @@ const searchPaths = (
         }
 
         const node = step.node
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (step.turned) driven.set(step.turned, step.turnedAt!)
+        if (step.turned) driven.set(step.turned.node, step.turned.at)
         driven.set(node, step.visitedStops.size + step.almostVisitedStops.size)
         path.push(node)
         // TODO(ts-migration): cast to Step, not checked
@@ -514,11 +512,11 @@ const searchPaths = (
         else driven.set(node, value)
     }
     const takeBack = () => {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const step = steps.pop()!
+        const step = steps.pop()
+        if (!step) throw new Error("The path has no step to take back")
         path.pop()
         restore(step.node, step.drivenBefore)
-        if (step.turned) restore(step.turned, step.turnedBefore)
+        if (step.turned) restore(step.turned.node, step.turned.before)
     }
 
     // the last node first: the order of a stack
@@ -539,8 +537,8 @@ const searchPaths = (
         }
         if (!take(first)) return { valid, invalid }
 
-        while (steps.length > 0) {
-            const s = last(steps)
+        let s: Step | undefined
+        while ((s = steps.at(-1)) !== undefined) {
             if (s.next < 0) {
                 takeBack()
                 continue
@@ -548,8 +546,9 @@ const searchPaths = (
 
             const current = s.node
             const exit = current.opposite
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const [neighbor, neighborAngle] = neighborsOf(current)[s.next--]!
+            const found = neighborsOf(current)[s.next--]
+            if (!found) throw new Error(`Way ${current.way.id} has no neighbor ${s.next + 1}`)
+            const [neighbor, neighborAngle] = found
             if (only && !only.has(neighbor)) continue
 
             const neighborWay = neighbor.way
@@ -615,10 +614,7 @@ const searchPaths = (
                 drivenAgain: newDrivenAgain,
                 roundaboutEnter: newRoundaboutEnter,
                 drivenBefore: drivenAt,
-                // the node driven back after a U-turn, and how many stops the path had passed by then
-                turned: uTurn ? exit : null,
-                turnedAt: stopsSoFar,
-                turnedBefore: drivenBackAt,
+                turned: uTurn ? { node: exit, at: stopsSoFar, before: drivenBackAt } : null,
             }
             if (!take(step)) return { valid, invalid }
         }

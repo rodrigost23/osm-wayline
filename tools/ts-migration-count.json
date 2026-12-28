@@ -71,7 +71,7 @@
         "cast": 2
     },
     "src/engine/engine.ts": {
-        "non-null assertion": 10,
+        "non-null assertion": 3,
         "cast": 5
     },
     "src/engine/geo.ts": {
@@ -95,9 +95,6 @@
         "non-null assertion": 7,
         "cast": 1
     },
-    "src/engine/platformArea.ts": {
-        "non-null assertion": 9
-    },
     "src/engine/postpass.ts": {
         "non-null assertion": 5,
         "cast": 1
@@ -106,14 +103,12 @@
         "cast": 7
     },
     "src/engine/route.ts": {
-        "non-null assertion": 8,
-        "cast": 6
+        "cast": 5
     },
     "src/engine/routesInBox.ts": {
         "cast": 1
     },
     "src/engine/stops.ts": {
-        "non-null assertion": 12,
         "cast": 3
     },
     "src/engine/stopsOnPath.ts": {
@@ -126,7 +121,6 @@
         "non-null assertion": 4
     },
     "src/engine/turnRestrictions.ts": {
-        "non-null assertion": 13,
         "cast": 2
     },
     "src/engine/warnings.ts": {

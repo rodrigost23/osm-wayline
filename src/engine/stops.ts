@@ -263,45 +263,47 @@ export const pairingCost = (platform: Stop, stop: Stop, hints: PairingHints = {}
 const costOf = (primary: Stop, element: Stop, hints: PairingHints): number =>
     primary.public_transport === PLATFORM ? pairingCost(primary, element, hints) : pairingCost(element, primary, hints)
 
-// For each primary element, the element that goes with it (or null).
-// Every index read is of an element.
-const assign = (primary: Stop[], elements: Stop[], allowElementReuse: boolean, hints: PairingHints): (Stop | null)[] => {
-    const none = () => primary.map(() => null)
+// Each primary element with the element that goes with it (or null), in the
+// order of primary.
+const assign = (primary: Stop[], elements: Stop[], allowElementReuse: boolean, hints: PairingHints): [primary: Stop, element: Stop | null][] => {
+    const none = () => primary.map((p): [Stop, null] => [p, null])
+
+    const [first] = elements
+    if (first === undefined) return none()
 
     if (elements.length >= 2) {
         if (elements.length < primary.length) {
             if (!allowElementReuse) return none()
             // the cheapest element for each primary; of those that cost the
             // same, the first
-            return primary.map((p) => {
-                let best = 0
+            return primary.map((p): [Stop, Stop] => {
+                let best: Stop | undefined
                 let bestCost = Infinity
-                for (const [j, e] of elements.entries()) {
+                for (const e of elements) {
                     const cost = costOf(p, e, hints)
                     if (cost < bestCost) {
-                        best = j
+                        best = e
                         bestCost = cost
                     }
                 }
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                return elements[best]!
+                return [p, best ?? first]
             })
         }
 
         // minimize the total cost of each primary and its element
         const costs = primary.map((p) => elements.map((e) => costOf(p, e, hints)))
         const [, columns] = linearSumAssignment(costs)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        return columns.map((j) => elements[j]!)
+        return primary.map((p, i): [Stop, Stop] => {
+            const column = columns[i]
+            const element = column === undefined ? undefined : elements[column]
+            if (element === undefined) throw new Error(`The assignment gave ${typedId(p)} no element`)
+            return [p, element]
+        })
     }
 
-    if (elements.length === 1) {
-        if (!allowElementReuse && primary.length > 1) return none()
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        return primary.map(() => elements[0]!)
-    }
-
-    return none()
+    // the one element
+    if (!allowElementReuse && primary.length > 1) return none()
+    return primary.map((p): [Stop, Stop] => [p, first])
 }
 
 // 1. group by area
@@ -329,8 +331,8 @@ export const buildStopCollections = (stops: Stop[], memberKeys: Set<string> = ne
         // group by name in area
         const nameGroups = new Map<string, Stop[]>()
         for (const index of component) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const stop = stops[index]!
+            const stop = stops[index]
+            if (stop === undefined) throw new Error(`The stops have no stop ${index}`)
             const group = nameGroups.get(stop.groupName)
             if (group) group.push(stop)
             else nameGroups.set(stop.groupName, [stop])
@@ -506,17 +508,11 @@ export const buildStopCollections = (stops: Stop[], memberKeys: Set<string> = ne
             const stopsImplicit = stopPositions.filter((e) => e.highway !== "bus_stop")
 
             if (platformsExplicit.length > 0) {
-                const assigned = assign(platformsExplicit, stopPositions, true, hints)
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                for (const [i, platform] of platformsExplicit.entries()) collections.push({ platform, stop: assigned[i]! })
+                for (const [platform, stop] of assign(platformsExplicit, stopPositions, true, hints)) collections.push({ platform, stop })
             } else if (stopsExplicit.length > 0) {
-                const assigned = assign(stopsExplicit, platforms, false, hints)
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                for (const [i, stop] of stopsExplicit.entries()) collections.push({ platform: assigned[i]!, stop })
+                for (const [stop, platform] of assign(stopsExplicit, platforms, false, hints)) collections.push({ platform, stop })
             } else if (platformsImplicit.length > 0 && stopsImplicit.length > 0) {
-                const assigned = assign(platformsImplicit, stopPositions, true, hints)
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                for (const [i, platform] of platformsImplicit.entries()) collections.push({ platform, stop: assigned[i]! })
+                for (const [platform, stop] of assign(platformsImplicit, stopPositions, true, hints)) collections.push({ platform, stop })
             } else if (platformsImplicit.length > 0) {
                 for (const platform of platformsImplicit) collections.push({ platform, stop: null })
             } else {
@@ -531,8 +527,7 @@ export const buildStopCollections = (stops: Stop[], memberKeys: Set<string> = ne
             const used = new Set(collections.slice(groupStart).flatMap((c) => [c.platform, c.stop]))
             const left = group.filter((s) => !used.has(s) && memberKeys.has(typedId(s)))
             const leftPlatforms = left.filter((s) => s.public_transport === PLATFORM)
-            const assigned = assign(leftPlatforms, stopPositions, true, hints)
-            for (const [i, platform] of leftPlatforms.entries()) collections.push({ platform, stop: assigned[i] ?? null })
+            for (const [platform, stop] of assign(leftPlatforms, stopPositions, true, hints)) collections.push({ platform, stop })
             for (const stop of left.filter((s) => s.public_transport === STOP_POSITION)) collections.push({ platform: null, stop })
         }
     }
@@ -571,18 +566,17 @@ export const assignMembers = (collections: Collection[], relation: { members: Os
             // relation says which one it means when it has that stop position
             // as a member too. When it does not, there is no telling.
             const meant = result.flatMap((c, j) => (c.platform && typedId(c.platform) === key && c.stop && memberKeys.has(typedId(c.stop)) ? [j] : []))
-            if (meant.length !== 1) continue
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            i = meant[0]!
+            const [only] = meant
+            if (only === undefined || meant.length !== 1) continue
+            i = only
         }
 
         if (i !== -1) {
             // a collection with this platform
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const collection = result[i]!
+            const collection = result[i]
+            if (!collection?.platform) throw new Error(`The collection found for ${key} has no platform`)
             result[i] = {
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                platform: { ...collection.platform!, member: true },
+                platform: { ...collection.platform, member: true },
                 stop: collection.stop ? { ...collection.stop, member: true } : null,
             }
         }
@@ -599,8 +593,11 @@ export const assignMembers = (collections: Collection[], relation: { members: Os
         if (stopUse.get(key) !== 1) continue
 
         const i = result.findIndex((c) => !c.platform && c.stop && typedId(c.stop) === key)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (i !== -1) result[i] = { platform: null, stop: { ...result[i]!.stop!, member: true } }
+        if (i !== -1) {
+            const stop = result[i]?.stop
+            if (!stop) throw new Error(`The collection found for ${key} has no stop position`)
+            result[i] = { platform: null, stop: { ...stop, member: true } }
+        }
     }
 
     return result

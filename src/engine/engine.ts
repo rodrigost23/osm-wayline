@@ -130,12 +130,12 @@ const findStartStopWays = (
     // of the way's pieces: one at an end of the route
     const endpointId = (wayId: number): string | null => {
         const pieceIds = idMap.get(wayId) ?? []
-        if (pieceIds.length === 0) return null
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (pieceIds.length === 1) return pieceIds[0]!
+        const first = pieceIds[0]
+        const last = pieceIds.at(-1)
+        if (first === undefined || last === undefined) return null
+        if (pieceIds.length === 1) return first
 
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        for (const pieceId of [pieceIds[0]!, pieceIds.at(-1)!]) {
+        for (const pieceId of [first, last]) {
             const piece = ways.get(pieceId)
             if (!piece) throw new Error(`Way ${pieceId} was not downloaded`)
             const memberNeighbours = piece.connectedTo.filter((id) => {
@@ -146,8 +146,9 @@ const findStartStopWays = (
             if (memberNeighbours.length <= 1) return pieceId
         }
 
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        return pieceIds[pieceIds.length >> 1]!
+        const middle = pieceIds[pieceIds.length >> 1]
+        if (middle === undefined) throw new Error(`Way ${wayId} has no piece in the middle`)
+        return middle
     }
 
     let startId: string | null = null
@@ -243,8 +244,7 @@ const waysNotLoaded = async (
     read: Map<number, ApiWay>,
 ): Promise<{ id: number; kind: string | null }[]> => {
     const loaded = new Set([...loadedWays.keys()].map(baseWayId))
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const shownAsStops = new Set(busStops.flatMap((c) => [c.platform, c.stop]).filter((e) => e?.type === "way").map((e) => String(e!.id)))
+    const shownAsStops = new Set(busStops.flatMap((c) => [c.platform, c.stop]).flatMap((e) => (e?.type === "way" ? [String(e.id)] : [])))
     const missing = [...memberWays].filter((id) => !loaded.has(String(id)) && !shownAsStops.has(String(id)))
     if (missing.length === 0) return []
 
@@ -546,8 +546,7 @@ export const createEngine = ({
         // for it, so that it is listed once, with the other half the user
         // chose. Left out here, before everything else, so that the search,
         // the route, its warnings and its members all go by the same stops.
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const inPairs = new Set(model.busStops.filter((c) => c.platform && c.stop).flatMap((c) => [typedId(c.platform!), typedId(c.stop!)]))
+        const inPairs = new Set(model.busStops.flatMap((c) => (c.platform && c.stop ? [typedId(c.platform), typedId(c.stop)] : [])))
         const collections = busStops.filter((c) => (c.platform && c.stop) || !inPairs.has(typedId(c.platform ?? c.stop)))
 
         const restrictions = model.restrictions

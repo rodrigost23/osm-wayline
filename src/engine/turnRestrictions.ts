@@ -78,25 +78,24 @@ export const buildTurnRestrictions = (relations: OsmRelation[], ways: Map<string
         if (!piece) throw new Error(`Way ${pieceId} is in the way ids but not in the ways`)
         return piece.nodes
     }
-    // the way's first and last node, or null for a way that is not there or is closed
-    const endsOf = (wayId: number): { pieceIds: string[]; first: number; last: number } | null => {
-        const pieceIds = idMap.get(wayId)
-        if (!pieceIds?.length) return null
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const first = pieceNodes(pieceIds[0]!)[0]!
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const last = pieceNodes(pieceIds.at(-1)!).at(-1)!
-        return first === last ? null : { pieceIds, first, last }
+    // the way's first and last piece and node, or null for a way that is not there or is closed
+    const endsOf = (wayId: number): { pieceIds: string[]; firstPiece: string; lastPiece: string; first: number; last: number } | null => {
+        const pieceIds = idMap.get(wayId) ?? []
+        const firstPiece = pieceIds[0]
+        const lastPiece = pieceIds.at(-1)
+        if (firstPiece === undefined || lastPiece === undefined) return null
+        const first = pieceNodes(firstPiece)[0]
+        const last = pieceNodes(lastPiece).at(-1)
+        if (first === undefined || last === undefined) throw new Error(`Way ${wayId} has a piece with no nodes`)
+        return first === last ? null : { pieceIds, firstPiece, lastPiece, first, last }
     }
     // The piece of the way at the node, driven towards the node (arriving)
     // or away from it. null when the way does not end there.
     const pieceAt = (wayId: number, node: number, arriving: boolean): Step | null => {
         const ends = endsOf(wayId)
         if (!ends) return null
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (ends.first === node) return [ends.pieceIds[0]!, !arriving]
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (ends.last === node) return [ends.pieceIds.at(-1)!, arriving]
+        if (ends.first === node) return [ends.firstPiece, !arriving]
+        if (ends.last === node) return [ends.lastPiece, arriving]
         return null
     }
     // The pieces of the way, driven from the node at one of its ends to the
@@ -116,13 +115,11 @@ export const buildTurnRestrictions = (relations: OsmRelation[], ways: Map<string
             const next = remaining.map((wayId) => along(wayId, node))
             // TODO(ts-migration): cast to Line[], not checked
             const found = next.filter(Boolean) as Line[]
-            if (found.length !== 1) return null // a gap, or a fork
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            remaining.splice(next.indexOf(found[0]!), 1)
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            steps.push(...found[0]!.steps)
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            node = found[0]!.exit
+            const [only] = found
+            if (only === undefined || found.length !== 1) return null // a gap, or a fork
+            remaining.splice(next.indexOf(only), 1)
+            steps.push(...only.steps)
+            node = only.exit
         }
         return { steps, exit: node }
     }
@@ -145,18 +142,20 @@ export const buildTurnRestrictions = (relations: OsmRelation[], ways: Map<string
         const viaWays = via.filter((member) => member.type === "way").map((member) => member.ref)
         if (viaNodes.length + viaWays.length !== via.length) continue
         if (viaNodes.length > 0 && (viaNodes.length > 1 || viaWays.length > 0)) continue
+        // the one via node, or none for via ways
+        const [viaNode] = viaNodes
 
         for (const fromWay of from) {
             // where the from way meets the via, and the way through it
             let through: { arrive: Step | null; steps: Step[]; exit: number } | null = null
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            if (viaNodes.length === 1) through = { arrive: pieceAt(fromWay, viaNodes[0]!, true), steps: [], exit: viaNodes[0]! }
+            if (viaNode !== undefined) through = { arrive: pieceAt(fromWay, viaNode, true), steps: [], exit: viaNode }
             else {
                 const ends = endsOf(fromWay)
                 const lines = (ends ? [ends.first, ends.last] : []).map((node) => ({ node, line: line(viaWays, node) })).filter((found) => found.line)
                 // one line from one end of the from way, or it is not clear which is meant
-                // TODO(ts-migration): cast to Line, not checked; a value is asserted not to be null or undefined, not checked
-                if (lines.length === 1) through = { arrive: pieceAt(fromWay, lines[0]!.node, true), ...(lines[0]!.line as Line) }
+                const [only] = lines
+                // TODO(ts-migration): cast to Line, not checked
+                if (only !== undefined && lines.length === 1) through = { arrive: pieceAt(fromWay, only.node, true), ...(only.line as Line) }
             }
             if (!through?.arrive) continue
 
