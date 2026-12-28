@@ -572,7 +572,8 @@ export class Postpass extends Overpass {
         const neighbourIds = new Set<number>()
         for (const relation of relations.values()) {
             // collectParents gave each relation a member list
-            const members = relation.member ?? []
+            const members = relation.member
+            if (members === undefined) throw new Error(`Relation ${relation["@id"]} has no member list`)
             if (members.length <= 1) continue
             if (needsAllMemberWays(relationTags(relation))) {
                 for (const member of members) if (member["@type"] === "way") neighbourIds.add(member["@ref"])

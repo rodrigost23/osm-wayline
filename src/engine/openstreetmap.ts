@@ -214,7 +214,7 @@ export class OpenStreetMap {
         for (const elements of results)
             for (const e of elements) {
                 // a deleted element has nothing else
-                if (isObject(e) && e["visible"] === false) continue
+                if (isObject(e) && !(e["visible"] ?? true)) continue
                 if (!isElement(e)) throw new Error(`OpenStreetMap sent ${describe(e)} among the ${elementsType}, which is not as expected`)
                 byId.set(e.id, e)
             }
@@ -264,7 +264,9 @@ export class OpenStreetMap {
         return isList(changesets)
             ? changesets.map((changeset) => {
                   const tags = isObject(changeset) ? changeset["tags"] : undefined
-                  return isTags(tags) ? tags : {}
+                  if (typeof tags !== "object" || tags === null) return {}
+                  if (!isTags(tags)) throw new Error("OpenStreetMap sent a changeset's tags that are not all text")
+                  return tags
               })
             : []
     }
@@ -287,6 +289,7 @@ export class OpenStreetMap {
             const r = await this._request("GET", `/0.6/changeset/${changesetId}.json`)
             if (!r.isSuccess) return null
             const data = r.json()
+            if (data === null) throw new Error("OpenStreetMap answered with no changeset")
             const changeset = isObject(data) ? data["changeset"] : undefined
             const count = isObject(changeset) ? changeset["changes_count"] : undefined
             return typeof count === "number" && Number.isInteger(count) ? count : null
