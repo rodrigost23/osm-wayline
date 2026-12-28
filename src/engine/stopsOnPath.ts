@@ -66,7 +66,6 @@ const besideWay = (pointRad: LatLng, way: PathWay): { distance: number; beside: 
     const latLngsRad = way.latLngs.map(radiansPair)
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     if (latLngsRad.length < 2) return { distance: haversineDistance(pointRad, latLngsRad[0]!, true), beside: true }
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const closed = sameLatLng(way.latLngs[0], lastPoint(way.latLngs))
     let best = Infinity
     let beside = false

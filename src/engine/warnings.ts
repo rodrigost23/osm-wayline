@@ -144,7 +144,6 @@ const turnRestrictionWarnings = (
     }
     // whether the way can be entered at the point
     const entersAt = (way: RouteWay, point: string): boolean =>
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         (latLngKey(way.latLngs[0]) === point && way.oneway !== -1) || (latLngKey(lastPoint(way.latLngs)) === point && way.oneway !== 1)
 
     const avoidedWays = new Map<number, string[]>()
@@ -204,7 +203,6 @@ const misplacedEnds = (route: BuiltRoute, ways: Map<string, RouteWay>, unusedWay
 
     // A dead end: a way with an end that no other member shares. (Ways are cut
     // where they meet, so they meet at their ends.)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
     const endsOf = (way: RouteWay): string[] => [latLngKey(way.latLngs[0]), latLngKey(lastPoint(way.latLngs))]
     const waysAtPoint = new Map<string, number>()
     for (const way of ways.values()) for (const key of new Set(endsOf(way))) waysAtPoint.set(key, (waysAtPoint.get(key) ?? 0) + 1)

@@ -105,8 +105,8 @@ const consoleLines: string[] = []
 const pageErrors: string[] = []
 
 socket.onmessage = (event) => {
-    // TODO(ts-migration): the browser's messages are assumed to have this shape, not checked
-    const message: CdpReply = JSON.parse(event.data)
+    // TODO(ts-migration): cast to CdpReply, the browser's messages are not checked
+    const message = JSON.parse(event.data) as CdpReply
     if (message.id) {
         waiting.get(message.id)?.(message)
         waiting.delete(message.id)

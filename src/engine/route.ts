@@ -231,7 +231,6 @@ export const buildGraph = (ways: Map<string, RouteWay>): Graph => {
         const nodes = graph.get(way.id)
         if (!nodes) throw new Error(`Way ${way.id} is not in the graph`)
         const { start, end } = nodes
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         const closed = sameLatLng(way.latLngs[0], last(way.latLngs))
 
         // A way may be turned on at an end where the map has a turning circle,
@@ -240,7 +239,6 @@ export const buildGraph = (ways: Map<string, RouteWay>): Graph => {
         // two-way way may be turned on (https://github.com/watmildon/humPTy-osm/issues/36).
         // uTurnTo: the nodes that are reached that way, by driving this node
         // after the turn.
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
         start.connectedTo = connectionsAt(way.latLngs[0])
         // U-turn at the start: also connect to ways at the end
         if (way.turn_in_place_start && way.oneway === 0) {
@@ -252,7 +250,6 @@ export const buildGraph = (ways: Map<string, RouteWay>): Graph => {
         end.connectedTo = connectionsAt(last(way.latLngs))
         // U-turn at the end: also connect to ways at the start
         if (way.turn_in_place_end && way.oneway === 0) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
             const beyond = connectionsAt(way.latLngs[0])
             end.connectedTo.push(...beyond)
             if (!closed) end.uTurnTo = new Set(beyond)

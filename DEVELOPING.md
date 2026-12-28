@@ -125,7 +125,7 @@ Everything is TypeScript, checked by the one [tsconfig.json](tsconfig.json) with
 These settings are on so that the compiler finds a missing value before a visitor does. Code that
 switches the check off for a line defeats them, so new code, by a person or an agent, never adds:
 
-- a `!` non-null assertion;
+- a `!` non-null assertion, or a definite assignment such as `let x!: T` or a class field `x!: T`;
 - an `as` cast (`as const` is fine), including `as unknown as`, `as never` and `<T>value`;
 - an `any` type, written or taken over from a library (`JSON.parse` returns `any`: give it to a
   function that takes `unknown` and checks what it reads);
@@ -137,10 +137,10 @@ switches the check off for a line defeats them, so new code, by a person or an a
 The lines that still have one are marked `// TODO(ts-migration): <why>` and wait to be removed.
 That comment is not a way to add a new one: a change that adds a `!`, a cast or an `any` is not
 ready, with or without the comment. `npm run check` fails on such a change, on GitHub too: it
-finds every one that is not marked, and it fails when the number of marked lines is not the one in
-`tools/ts-migration-count.json`, which may only go down (see
+finds every one that is not marked, and it fails when a file's marked ones are more or fewer than
+`tools/ts-migration-count.json` allows for that file, which may only go down (see
 [docs/TESTING.md](docs/TESTING.md#the-check)). When you change a marked line, remove what it marks if you
-can, and the comment with it.
+can, and the comment with it, then run `node tools/check-types.ts --lower`.
 
 Fixing a type must not change what the code does. Where the old code would have crashed on data
 that cannot occur, the new code may throw an `Error` that says what is missing; it never skips the
@@ -193,7 +193,7 @@ In the tests, the same rules hold, with the test's own assertions doing the chec
 | `tools/build-left-hand-traffic.ts` | Makes the outlines of the places that drive on the left; its comment says how |
 | `tools/build-hero.ts` | Draws the picture at the top of the README and in link previews, `public/img/hero.png`; its comment says how to change it, such as adding a route type. With `--sticker` it draws only the logo, for printing |
 | `tools/build-screenshot.ts` | Takes the README's picture of the editor, `docs/editor.webp`. Run it again when the page looks different |
-| `tools/check-types.ts` | The second half of `npm run check`: no new `!`, cast, `any` or suppression, and the number of lines marked `TODO(ts-migration)` in `tools/ts-migration-count.json` (see [docs/TESTING.md](docs/TESTING.md#the-check)) |
+| `tools/check-types.ts` | The second half of `npm run check`: no new `!`, cast, `any` or suppression, and for each file the number of findings marked `TODO(ts-migration)` in `tools/ts-migration-count.json` (see [docs/TESTING.md](docs/TESTING.md#the-check)) |
 | `tools/browser.ts` | Finds Chrome or Edge for the two above and for `tests/browser_smoke.ts` |
 | `.github/workflows/ci.yml` | Runs the tests, the checks and the build on GitHub for every push |
 | `.github/workflows/deploy.yml` | Publishes `main` to GitHub Pages, once those pass |

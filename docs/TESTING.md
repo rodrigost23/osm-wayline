@@ -37,15 +37,20 @@ rules in `.dependency-cruiser.json`, which hold the layers of the page's code (`
 import each other in a circle. That both load without a page is a test of its own,
 `test_modules_load.ts`.
 
-It then runs `tools/check-types.ts`, which reads every TypeScript file in `src/`, `tests/`,
-`tools/` and `vite.config.ts` and fails on two things:
+It then runs `tools/check-types.ts`, which reads every TypeScript file in the repository (`.ts`,
+`.tsx`, `.mts`, `.cts` and `.d.ts`, outside `node_modules/` and `dist/`) and fails on three things:
 
-- a non-null assertion (`!`), a type cast (`as`, other than `as const`), an `any` type or a
-  `@ts-ignore`, `@ts-expect-error` or `@ts-nocheck` comment on a line that is not marked
-  `TODO(ts-migration)`;
-- a number of marked lines other than the one in `tools/ts-migration-count.json`. More means a
-  new one was added with the mark, which is not allowed either. Fewer means some were removed: the
-  check says the new number, which then goes in that file, so the number only goes down.
+- a non-null assertion (`x!`), a definite assignment (`let x!: T`, or a class field `x!: T`), a
+  type cast (`as`, other than `as const`, and `<T>x`), an `any` type, or a `@ts-ignore`,
+  `@ts-expect-error` or `@ts-nocheck` comment, that is not marked `TODO(ts-migration)` on its line
+  or in the comment lines right above it. A comment only counts as a suppression where TypeScript
+  reads one, at its start, so a comment that names `@ts-ignore` in a sentence is fine;
+- a `TODO(ts-migration)` mark with nothing to mark on the line it is for;
+- marked findings in a file, of each kind, other than the counts in
+  `tools/ts-migration-count.json`. Each finding is counted, so a second cast on a marked line counts
+  too, and `x as unknown as T` counts once. More means a new one was added with the mark, which is
+  not allowed either. Fewer means some were removed: run `node tools/check-types.ts --lower`, which
+  writes the lower counts and refuses when any count would go up.
 
 [DEVELOPING.md](../DEVELOPING.md#typescript) says what to write instead.
 

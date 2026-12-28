@@ -1,1 +1,360 @@
-{ "marked": 515 }
+{
+    "src/busStopsLayer.ts": {
+        "non-null assertion": 5,
+        "cast": 1
+    },
+    "src/core/area.ts": {
+        "non-null assertion": 16
+    },
+    "src/core/downloadQueue.ts": {
+        "cast": 1
+    },
+    "src/core/drafts.ts": {
+        "cast": 1
+    },
+    "src/core/history.ts": {
+        "cast": 9,
+        "non-null assertion": 4
+    },
+    "src/core/imagery.ts": {
+        "cast": 6
+    },
+    "src/core/lineColour.ts": {
+        "cast": 1
+    },
+    "src/core/mapHash.ts": {
+        "cast": 1
+    },
+    "src/core/newStops.ts": {
+        "cast": 6,
+        "non-null assertion": 5
+    },
+    "src/core/pill.ts": {
+        "non-null assertion": 10
+    },
+    "src/core/routeList.ts": {
+        "cast": 3
+    },
+    "src/core/routeQueue.ts": {
+        "cast": 2
+    },
+    "src/core/session.ts": {
+        "cast": 2
+    },
+    "src/core/stops.ts": {
+        "cast": 9,
+        "non-null assertion": 3
+    },
+    "src/core/tagRows.ts": {
+        "cast": 1
+    },
+    "src/core/text.ts": {
+        "cast": 5
+    },
+    "src/core/visibility.ts": {
+        "cast": 3
+    },
+    "src/core/wayList.ts": {
+        "cast": 2
+    },
+    "src/core/wayPieces.ts": {
+        "cast": 8,
+        "non-null assertion": 2
+    },
+    "src/editView.tsx": {
+        "cast": 8,
+        "non-null assertion": 8
+    },
+    "src/engine/assignment.ts": {
+        "non-null assertion": 2
+    },
+    "src/engine/calcInput.ts": {
+        "cast": 2
+    },
+    "src/engine/cutWays.ts": {
+        "cast": 1
+    },
+    "src/engine/drivingSide.ts": {
+        "non-null assertion": 4
+    },
+    "src/engine/elementId.ts": {
+        "cast": 2
+    },
+    "src/engine/engine.ts": {
+        "non-null assertion": 10,
+        "cast": 5
+    },
+    "src/engine/geo.ts": {
+        "cast": 1,
+        "non-null assertion": 2
+    },
+    "src/engine/memberStops.ts": {
+        "cast": 4
+    },
+    "src/engine/net.ts": {
+        "cast": 1
+    },
+    "src/engine/openstreetmap.ts": {
+        "any": 1
+    },
+    "src/engine/overpass.ts": {
+        "non-null assertion": 3,
+        "cast": 5
+    },
+    "src/engine/parentRelations.ts": {
+        "non-null assertion": 7,
+        "cast": 1
+    },
+    "src/engine/platformArea.ts": {
+        "non-null assertion": 9
+    },
+    "src/engine/postpass.ts": {
+        "non-null assertion": 5,
+        "cast": 1
+    },
+    "src/engine/relationBuilder.ts": {
+        "non-null assertion": 46,
+        "cast": 7
+    },
+    "src/engine/route.ts": {
+        "non-null assertion": 8,
+        "cast": 6
+    },
+    "src/engine/routesInBox.ts": {
+        "cast": 1
+    },
+    "src/engine/stops.ts": {
+        "non-null assertion": 12,
+        "cast": 3
+    },
+    "src/engine/stopsOnPath.ts": {
+        "non-null assertion": 1
+    },
+    "src/engine/tags.ts": {
+        "cast": 3
+    },
+    "src/engine/turnPoints.ts": {
+        "non-null assertion": 4
+    },
+    "src/engine/turnRestrictions.ts": {
+        "non-null assertion": 13,
+        "cast": 2
+    },
+    "src/engine/warnings.ts": {
+        "non-null assertion": 3,
+        "cast": 2
+    },
+    "src/engine/xml.ts": {
+        "any": 1,
+        "non-null assertion": 2,
+        "cast": 1
+    },
+    "src/engineClient.ts": {
+        "cast": 1
+    },
+    "src/imagery.ts": {
+        "cast": 4
+    },
+    "src/listMenu.ts": {
+        "cast": 1
+    },
+    "src/loadView.tsx": {
+        "non-null assertion": 3,
+        "cast": 1
+    },
+    "src/main.ts": {
+        "cast": 1
+    },
+    "src/map.ts": {
+        "cast": 22,
+        "non-null assertion": 7
+    },
+    "src/mapMenu.ts": {
+        "non-null assertion": 1
+    },
+    "src/mapStyle.ts": {
+        "cast": 1,
+        "non-null assertion": 1
+    },
+    "src/mapView.ts": {
+        "cast": 8,
+        "non-null assertion": 6
+    },
+    "src/messageBox.ts": {
+        "non-null assertion": 4
+    },
+    "src/pinAt.ts": {
+        "non-null assertion": 7
+    },
+    "src/routeFinder.tsx": {
+        "non-null assertion": 4
+    },
+    "src/routeFlowLayer.ts": {
+        "cast": 1
+    },
+    "src/routeWorker.ts": {
+        "cast": 3
+    },
+    "src/settings.ts": {
+        "cast": 8,
+        "non-null assertion": 2
+    },
+    "src/stopList.tsx": {
+        "cast": 1,
+        "non-null assertion": 1
+    },
+    "src/stopPopup.ts": {
+        "cast": 2,
+        "non-null assertion": 2
+    },
+    "src/submitView.ts": {
+        "cast": 10,
+        "non-null assertion": 4
+    },
+    "src/tagEditor.ts": {
+        "non-null assertion": 3,
+        "cast": 3
+    },
+    "src/tooltips.ts": {
+        "cast": 1
+    },
+    "src/tutorial.ts": {
+        "non-null assertion": 7
+    },
+    "src/ui/ListRow.tsx": {
+        "cast": 1
+    },
+    "src/undoButtons.ts": {
+        "non-null assertion": 4
+    },
+    "src/utils.ts": {
+        "cast": 1
+    },
+    "src/views.ts": {
+        "non-null assertion": 2,
+        "cast": 1
+    },
+    "src/waysEndpoint.ts": {
+        "cast": 2,
+        "non-null assertion": 5
+    },
+    "src/waysList.tsx": {
+        "non-null assertion": 1,
+        "cast": 1
+    },
+    "src/worker.ts": {
+        "cast": 3
+    },
+    "tests/benchmark/measure.ts": {
+        "cast": 5
+    },
+    "tests/benchmark/run.ts": {
+        "cast": 2
+    },
+    "tests/benchmark/worker.ts": {
+        "cast": 2
+    },
+    "tests/browser_smoke.ts": {
+        "cast": 1
+    },
+    "tests/support/recordings.ts": {
+        "cast": 1
+    },
+    "tests/support/testMaps.ts": {
+        "any": 1
+    },
+    "tests/test_auth.ts": {
+        "cast": 2
+    },
+    "tests/test_benchmark.ts": {
+        "cast": 2
+    },
+    "tests/test_capabilities.ts": {
+        "cast": 1
+    },
+    "tests/test_cut_ways.ts": {
+        "cast": 3
+    },
+    "tests/test_engine_api.ts": {
+        "cast": 6
+    },
+    "tests/test_hidden_members.ts": {
+        "cast": 2
+    },
+    "tests/test_history.ts": {
+        "cast": 3
+    },
+    "tests/test_new_stops.ts": {
+        "non-null assertion": 70
+    },
+    "tests/test_ordering.ts": {
+        "cast": 3
+    },
+    "tests/test_page_text.ts": {
+        "cast": 2
+    },
+    "tests/test_pairs.ts": {
+        "cast": 2,
+        "any": 2
+    },
+    "tests/test_pill.ts": {
+        "non-null assertion": 4
+    },
+    "tests/test_pin_at.ts": {
+        "non-null assertion": 3
+    },
+    "tests/test_postpass.ts": {
+        "cast": 5
+    },
+    "tests/test_queues.ts": {
+        "cast": 1
+    },
+    "tests/test_route.ts": {
+        "cast": 4
+    },
+    "tests/test_routes_in_view.ts": {
+        "cast": 1
+    },
+    "tests/test_stop_filters.ts": {
+        "cast": 1
+    },
+    "tests/test_stop_grouping.ts": {
+        "cast": 2
+    },
+    "tests/test_stop_members.ts": {
+        "cast": 1
+    },
+    "tests/test_stop_pairing.ts": {
+        "cast": 4
+    },
+    "tests/test_storage_keys.ts": {
+        "cast": 1
+    },
+    "tests/test_tags.ts": {
+        "cast": 2
+    },
+    "tests/test_turn_restrictions.ts": {
+        "cast": 5
+    },
+    "tests/test_versatiles_style.ts": {
+        "cast": 6
+    },
+    "tests/test_visibility.ts": {
+        "cast": 1
+    },
+    "tests/test_warnings.ts": {
+        "cast": 3
+    },
+    "tests/test_way_list.ts": {
+        "cast": 4
+    },
+    "tests/test_way_pieces.ts": {
+        "cast": 1
+    },
+    "tools/build-screenshot.ts": {
+        "cast": 2
+    },
+    "vite.config.ts": {
+        "cast": 2
+    }
+}

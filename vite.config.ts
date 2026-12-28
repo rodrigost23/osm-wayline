@@ -72,7 +72,6 @@ const copiedFiles = {
         const out = join(root, "dist")
         mkdirSync(join(out, "licenses"), { recursive: true })
         cpSync(join(root, "LICENSE"), join(out, "LICENSE"))
-        // TODO(ts-migration): cast to [from: string, to: string][], not checked
         for (const [from, to] of [
             ["node_modules/maplibre-gl/LICENSE.txt", "licenses/maplibre-gl.txt"],
             ["node_modules/bootstrap/LICENSE", "licenses/bootstrap.txt"],

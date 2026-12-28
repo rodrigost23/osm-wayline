@@ -17,7 +17,6 @@ globalThis.localStorage = storage as unknown as Storage
 const popup = { location: { href: "" } }
 // what the browser calls when another tab changes the storage
 let storageChanged = (): void => {}
-// TODO(ts-migration): cast to unknown as Window, not checked
 globalThis.window = {
     location: { href: "https://example.org/wayline/index.html?relation=5" },
     screen: { width: 1000, height: 800 },

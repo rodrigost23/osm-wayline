@@ -64,8 +64,8 @@ const take = async () => {
     type Answer = { id: number; result?: unknown; error?: { message: string } }
     const waiting = new Map<number, (answer: Answer) => void>()
     socket.onmessage = (event) => {
-        // TODO(ts-migration): the browser's answers are assumed to have this shape, not checked
-        const message: Answer = JSON.parse(event.data)
+        // TODO(ts-migration): cast to Answer, the browser's answers are not checked
+        const message = JSON.parse(event.data) as Answer
         waiting.get(message.id)?.(message)
         waiting.delete(message.id)
     }
