@@ -33,7 +33,7 @@ import type { NewNode, NewPlatform, NewStopPosition } from "../engine/newNodes.t
 import { tagValue } from "../engine/tags.ts"
 import { typedId } from "../engine/stops.ts"
 import type { EntryExitChoice, Pairs, StopCollection, StopElement } from "./stops.ts"
-import { applyPairs, carryStopChoices, collectionKey, findCollection, findEntryExitCollections, isEntryExitChoice, isStopMember as isMember, looseElement, newNodeKey, stopKeys } from "./stops.ts"
+import { applyPairs, carryStopChoices, collectionKey, findCollection, findEntryExitCollections, isEntryExitChoice, isStopMember as isMember, keyOf, looseElement, newNodeKey, stopKeys } from "./stops.ts"
 import type { LatLng, WayPiece, Ways } from "./wayPieces.ts"
 import { findPiece, findPieces, nodeLatLng } from "./wayPieces.ts"
 
@@ -151,8 +151,7 @@ export const stopEntry = (label: string, collection: StopCollection, member: boo
     // what was added for the stop, its stop position or its platform, goes with it
     if (member || !state?.stops || !platform || !stop || (Number(stop.id) >= 0 && Number(platform.id) >= 0)) return entry
     const off = { platform: { ...platform, member: false }, stop: { ...stop, member: false } }
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const unpair = pairEntry(label, platformKeyOf(collection)!, null, { ...state, stops: state.stops.map((other) => (other === collection ? { ...other, ...off } : other)) })
+    const unpair = pairEntry(label, keyOf(platform), null, { ...state, stops: state.stops.map((other) => (other === collection ? { ...other, ...off } : other)) })
     return { ...unpair, stops: [...(entry.stops ?? []), ...(unpair.stops ?? [])] }
 }
 
@@ -469,34 +468,34 @@ export const resolveEntry = (entry: HistoryEntry, direction: Direction, state: H
 
     // the collections the key stands for, with care (see stops.ts): a choice
     // on the wrong stop would be uploaded as its role
-    if (entry.entryExit?.length) result.entryExit = []
+    const entryExit: [StopCollection, EntryExitChoice | null][] = []
+    if (entry.entryExit?.length) result.entryExit = entryExit
     const otherSide = direction === "undo" ? "after" : "before"
     for (const item of entry.entryExit ?? []) {
         const collections = pairing ? findPaired(item.key) : findEntryExitCollections(stops, item.key, item[otherSide]).map((index) => collectionAt(stops, index))
         for (const collection of collections) {
             if ((collection.entryExit ?? null) === item[side]) continue
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            result.entryExit!.push([collection, item[side]])
+            entryExit.push([collection, item[side]])
             result.points.push(placeOf(collection))
         }
     }
 
     // A turn-round point is a node, which is the same node however the ways
     // are cut. One that is on no loaded way (any more) changes all the same.
-    if (entry.turnNodes?.length) result.turnNodes = []
+    const turnNodes: [number, boolean][] = []
+    if (entry.turnNodes?.length) result.turnNodes = turnNodes
     const marked = new Set(state.turnNodes ?? [])
     for (const item of entry.turnNodes ?? []) {
         if (marked.has(item.node) === item[side]) continue
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        result.turnNodes!.push([item.node, item[side]])
+        turnNodes.push([item.node, item[side]])
         const latLng = nodeLatLng(state.ways, item.node)
         if (latLng) result.points.push(latLng)
     }
 
-    if (entry.tags?.length) result.tags = []
+    const tags: [string, TagChange][] = []
+    if (entry.tags?.length) result.tags = tags
     for (const item of entry.tags ?? [])
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (!sameTagChange(tagChange(state.tagChanges ?? {}, item.key), item[side])) result.tags!.push([item.key, item[side]])
+        if (!sameTagChange(tagChange(state.tagChanges ?? {}, item.key), item[side])) tags.push([item.key, item[side]])
 
     // A fix is of a member by its id, which does not change with a download.
     if (entry.memberFixes?.length) {

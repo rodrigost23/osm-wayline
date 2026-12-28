@@ -216,7 +216,8 @@ export const newStopElement = (node: NewNode): StopElement => {
 // it.
 export type Pairs = Record<string, string | null>
 
-const keyOf = (element: StopElement): string => `${element.type},${element.id}`
+// The key of one element of a collection, as stopKeys gives it.
+export const keyOf = (element: StopElement): string => `${element.type},${element.id}`
 
 const copyCollection = (collection: StopCollection): StopCollection =>
     collection.platform
@@ -238,9 +239,8 @@ const applyPair = (stops: StopCollection[], platformKey: string, stopKey: string
     const kept = own.find((collection) => (collection.stop ? keyOf(collection.stop) : null) === stopKey) ?? first
     const before = own.map((collection) => collection.stop).filter((element): element is StopElement => Boolean(element))
 
-    for (let index = stops.length - 1; index >= 0; index--) {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const collection = stops[index]!
+    // from the last, so that taking one out leaves the ones still to be seen where they were
+    for (const [index, collection] of [...stops.entries()].reverse()) {
         if (collection === kept) continue
         if (own.some((element) => element === collection)) {
             stops.splice(index, 1)
@@ -293,8 +293,8 @@ export const pinnedPlatforms = (stops: StopCollection[], pairs: Pairs | null | u
     const pinned = new Set<string>()
     for (const [platformKey, stopKey] of Object.entries(pairs ?? {})) {
         const own = stops.filter((collection) => collection.platform && keyOf(collection.platform) === platformKey)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (own.length === 1 && (own[0]!.stop ? keyOf(own[0]!.stop) : null) === stopKey) pinned.add(platformKey)
+        const [only] = own
+        if (own.length === 1 && only && (only.stop ? keyOf(only.stop) : null) === stopKey) pinned.add(platformKey)
     }
     return pinned
 }

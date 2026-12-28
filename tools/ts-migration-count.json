@@ -3,9 +3,6 @@
         "non-null assertion": 5,
         "cast": 1
     },
-    "src/core/area.ts": {
-        "non-null assertion": 16
-    },
     "src/core/downloadQueue.ts": {
         "cast": 1
     },
@@ -13,8 +10,7 @@
         "cast": 1
     },
     "src/core/history.ts": {
-        "cast": 9,
-        "non-null assertion": 4
+        "cast": 9
     },
     "src/core/imagery.ts": {
         "cast": 6
@@ -26,11 +22,7 @@
         "cast": 1
     },
     "src/core/newStops.ts": {
-        "cast": 6,
-        "non-null assertion": 5
-    },
-    "src/core/pill.ts": {
-        "non-null assertion": 10
+        "cast": 6
     },
     "src/core/routeList.ts": {
         "cast": 3
@@ -42,8 +34,7 @@
         "cast": 2
     },
     "src/core/stops.ts": {
-        "cast": 9,
-        "non-null assertion": 3
+        "cast": 9
     },
     "src/core/tagRows.ts": {
         "cast": 1
@@ -58,8 +49,7 @@
         "cast": 2
     },
     "src/core/wayPieces.ts": {
-        "cast": 8,
-        "non-null assertion": 2
+        "cast": 8
     },
     "src/editView.tsx": {
         "cast": 8,

@@ -44,11 +44,10 @@ export const nearestOnRoute = (at: LatLng, ways: Ways, within: number): Placemen
     // TODO(ts-migration): cast to WayPiece[], not checked
     for (const way of Object.values(ways) as WayPiece[]) {
         if (!way.member || !way.nodes) continue
-        for (let i = 0; i < way.latLngs.length - 1; i++) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const a = way.latLngs[i]!
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const b = way.latLngs[i + 1]!
+        for (const [i, a] of way.latLngs.entries()) {
+            const b = way.latLngs[i + 1]
+            // the last point begins no segment
+            if (b === undefined) break
             const dLat = (b[0] - a[0]) * latScale
             const dLon = (b[1] - a[1]) * lonScale
             const length = Math.hypot(dLat, dLon)
@@ -62,8 +61,11 @@ export const nearestOnRoute = (at: LatLng, ways: Ways, within: number): Placemen
             if (distance > bestDistance) continue
 
             bestDistance = distance
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            best = { wayId: Number(baseWayId(way.id)), afterNode: way.nodes[i]!, beforeNode: way.nodes[i + 1]!, at: t, latLng }
+            // a piece has a node for each of its points
+            const afterNode = way.nodes[i]
+            const beforeNode = way.nodes[i + 1]
+            if (afterNode === undefined || beforeNode === undefined) throw new Error(`Way piece ${way.id} has fewer nodes than points`)
+            best = { wayId: Number(baseWayId(way.id)), afterNode, beforeNode, at: t, latLng }
         }
     }
     return best
@@ -189,8 +191,12 @@ const nextId = (existing: NewNode[]): number => Math.min(0, ...existing.map((nod
 
 // the tags of an element that say what the other half of its stop is called
 const namingTags = (element: StopElement, keys: string[]): Record<string, string> =>
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    Object.fromEntries(keys.flatMap((key) => (element.tags?.[key]?.trim() ? [[key, element.tags[key]!.trim()]] : [])))
+    Object.fromEntries(
+        keys.flatMap((key): [string, string][] => {
+            const value = element.tags?.[key]?.trim()
+            return value ? [[key, value]] : []
+        }),
+    )
 
 // The node for a new stop position of a platform.
 export const newStopNode = (placement: Placement, platform: StopElement, existing: NewNode[], routeType: string): NewStopPosition => ({

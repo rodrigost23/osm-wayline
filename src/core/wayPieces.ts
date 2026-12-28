@@ -31,8 +31,13 @@ const segmentKeys = (id: string, nodes: number[]): string[] => {
 }
 
 // zero-length segments (repeated nodes) still count a little; i is a segment of the piece
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const segmentLength = (piece: WayPiece, i: number): number => Math.max(haversineDistance(piece.latLngs[i]!, piece.latLngs[i + 1]!), 0.01)
+const segmentLength = (piece: WayPiece, i: number): number => {
+    // a piece has a point for each of its nodes
+    const a = piece.latLngs[i]
+    const b = piece.latLngs[i + 1]
+    if (a === undefined || b === undefined) throw new Error(`Way piece ${piece.id} has no points for its segment ${i}`)
+    return Math.max(haversineDistance(a, b), 0.01)
+}
 
 // Sets way.member on every piece in ways (as loaded: { id: piece }) from the
 // previous pieces ([{ id, member, nodes? }]). A piece is a member when most of
