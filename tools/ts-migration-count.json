@@ -55,17 +55,11 @@
         "cast": 8,
         "non-null assertion": 8
     },
-    "src/engine/assignment.ts": {
-        "non-null assertion": 2
-    },
     "src/engine/calcInput.ts": {
         "cast": 2
     },
     "src/engine/cutWays.ts": {
         "cast": 1
-    },
-    "src/engine/drivingSide.ts": {
-        "non-null assertion": 4
     },
     "src/engine/elementId.ts": {
         "cast": 2
@@ -75,8 +69,7 @@
         "cast": 5
     },
     "src/engine/geo.ts": {
-        "cast": 1,
-        "non-null assertion": 2
+        "cast": 1
     },
     "src/engine/memberStops.ts": {
         "cast": 4
@@ -88,15 +81,12 @@
         "any": 1
     },
     "src/engine/overpass.ts": {
-        "non-null assertion": 3,
         "cast": 5
     },
     "src/engine/parentRelations.ts": {
-        "non-null assertion": 7,
         "cast": 1
     },
     "src/engine/postpass.ts": {
-        "non-null assertion": 5,
         "cast": 1
     },
     "src/engine/relationBuilder.ts": {
@@ -111,25 +101,17 @@
     "src/engine/stops.ts": {
         "cast": 3
     },
-    "src/engine/stopsOnPath.ts": {
-        "non-null assertion": 1
-    },
     "src/engine/tags.ts": {
         "cast": 3
-    },
-    "src/engine/turnPoints.ts": {
-        "non-null assertion": 4
     },
     "src/engine/turnRestrictions.ts": {
         "cast": 2
     },
     "src/engine/warnings.ts": {
-        "non-null assertion": 3,
         "cast": 2
     },
     "src/engine/xml.ts": {
         "any": 1,
-        "non-null assertion": 2,
         "cast": 1
     },
     "src/engineClient.ts": {

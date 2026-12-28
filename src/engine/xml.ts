@@ -107,10 +107,11 @@ export const parseXml = (
             ATTRIBUTE.lastIndex = nameEnd
             for (let match; (match = ATTRIBUTE.exec(inner)); ) {
                 // the name, and the value in one of the two quotes
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                const value = decode((match[2] ?? match[3])!)
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                element[`@${match[1]}`] = convertAttribute ? convertAttribute(match[1]!, value) : value
+                const [, attribute, doubleQuoted, singleQuoted] = match
+                const quoted = doubleQuoted ?? singleQuoted
+                if (attribute === undefined || quoted === undefined) throw new Error(`Invalid XML: an attribute of <${name}> has no name or no value`)
+                const value = decode(quoted)
+                element[`@${attribute}`] = convertAttribute ? convertAttribute(attribute, value) : value
             }
         }
 

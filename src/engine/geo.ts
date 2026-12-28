@@ -37,13 +37,17 @@ export const joinedLines = (lines: LatLng[][]): LatLng[][] => {
 // Whether a point is inside a closed ring (even-odd rule), on any flat
 // coordinates.
 export const inRing = ([x, y]: [number, number], ring: [number, number][]): boolean => {
+    const last = ring.at(-1)
+    // an empty ring has nothing inside
+    if (last === undefined) return false
     let inside = false
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const [ax, ay] = ring[i]!
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const [bx, by] = ring[j]!
+    // each side of the ring, from the point before
+    let previous = last
+    for (const point of ring) {
+        const [ax, ay] = point
+        const [bx, by] = previous
         if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside
+        previous = point
     }
     return inside
 }

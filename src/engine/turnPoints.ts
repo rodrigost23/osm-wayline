@@ -40,11 +40,9 @@ export const relationTurnNodes = (relation: Pick<OsmRelation, "members">, ways: 
             if (!piece) throw new Error(`Way ${pieceId} is in the way ids but not in the ways`)
             return piece.nodes
         })
-    // the end of the way that the other way does not touch, or null; nodes is not empty
-    const farEnd = (nodes: number[], other: number[]): number | null => {
+    // the end of the way, from first to last, that the other way does not touch, or null
+    const farEnd = (first: number, last: number, other: number[]): number | null => {
         const touching = new Set(other)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const [first, last] = [nodes[0]!, nodes.at(-1)!]
         if (touching.has(first) === touching.has(last)) return null
         return touching.has(first) ? last : first
     }
@@ -61,9 +59,11 @@ export const relationTurnNodes = (relation: Pick<OsmRelation, "members">, ways: 
         pairedWithPrevious = true
 
         const nodes = nodesOf(ref)
-        if (nodes.length > 0 && nodes[0] !== nodes.at(-1)) {
+        const first = nodes[0]
+        const last = nodes.at(-1)
+        if (first !== undefined && last !== undefined && first !== last) {
             const neighbor = i > 0 ? refs[i - 1] : refs[i + 2]
-            const node = neighbor === undefined ? null : farEnd(nodes, nodesOf(neighbor))
+            const node = neighbor === undefined ? null : farEnd(first, last, nodesOf(neighbor))
             if (node !== null) turnNodes.add(node)
         }
     }
@@ -76,10 +76,10 @@ export const relationTurnNodes = (relation: Pick<OsmRelation, "members">, ways: 
 // A way has two nodes at least.
 export const withTurnNodes = <Way extends { nodes?: number[]; turn_in_place_start?: boolean | undefined; turn_in_place_end?: boolean | undefined }>(way: Way, turnNodes: Set<number>): Way => {
     if (turnNodes.size === 0 || !way.nodes) return way
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const start = turnNodes.has(way.nodes[0]!)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const end = turnNodes.has(way.nodes.at(-1)!)
+    const first = way.nodes[0]
+    const last = way.nodes.at(-1)
+    const start = first !== undefined && turnNodes.has(first)
+    const end = last !== undefined && turnNodes.has(last)
     if ((!start || way.turn_in_place_start) && (!end || way.turn_in_place_end)) return way
     return { ...way, turn_in_place_start: way.turn_in_place_start || start, turn_in_place_end: way.turn_in_place_end || end }
 }

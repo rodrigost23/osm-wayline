@@ -504,14 +504,16 @@ const organizeWays = (ways: WayElement[], turnInPlaceNodes: Set<number>): { piec
 
         for (const [i, segment] of segments.entries()) {
             const id = segments.length > 1 ? elementId(way.id, i + 1, segments.length) : elementId(way.id)
+            // a segment has two nodes or more
+            const first = segment[0]
+            const last = segment.at(-1)
+            if (first === undefined || last === undefined) throw new Error(`A piece of way ${way.id} has no nodes`)
             pieces.push({
                 ...way,
                 id: id,
                 nodes: segment,
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                turnInPlaceStart: turnInPlaceNodes.has(segment[0]!),
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                turnInPlaceEnd: turnInPlaceNodes.has(segment[segment.length - 1]!),
+                turnInPlaceStart: turnInPlaceNodes.has(first),
+                turnInPlaceEnd: turnInPlaceNodes.has(last),
                 connectedTo: new Set<string>(),
             })
             pieceIds.push(id)
@@ -570,9 +572,10 @@ export const platformOutlines = (elements: { type: string; id: number; geometry?
 export const optimizeCellsAndGetBbs = (cells: Cell[]): [Bbox[], Bbox[]] => {
     const merge = (sorted: CellBounds[]): CellBounds[] => {
         const result: CellBounds[] = []
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        let current = sorted[0]!
-        for (const next of sorted.slice(1)) {
+        const [first, ...rest] = sorted
+        if (first === undefined) throw new Error("No grid cells to merge")
+        let current = first
+        for (const next of rest) {
             if (current[2] + 1 === next[0] && current[1] === next[1] && current[3] === next[3]) {
                 current = [current[0], current[1], next[2], current[3]] // merge horizontally
             } else if (current[3] + 1 === next[1] && current[0] === next[0] && current[2] === next[2]) {

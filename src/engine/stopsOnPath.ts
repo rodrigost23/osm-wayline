@@ -64,8 +64,7 @@ const segmentDistance = (pointRad: LatLng, aRad: LatLng, bRad: LatLng): { distan
 // ends. -> { distance, beside }
 const besideWay = (pointRad: LatLng, way: PathWay): { distance: number; beside: boolean } => {
     const latLngsRad = way.latLngs.map(radiansPair)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    if (latLngsRad.length < 2) return { distance: haversineDistance(pointRad, latLngsRad[0]!, true), beside: true }
+    if (latLngsRad.length < 2) return { distance: haversineDistance(pointRad, radiansPair(way.latLngs[0]), true), beside: true }
     const closed = sameLatLng(way.latLngs[0], lastPoint(way.latLngs))
     let best = Infinity
     let beside = false

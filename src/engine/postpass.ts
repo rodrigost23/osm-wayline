@@ -363,10 +363,11 @@ export class Postpass extends Overpass {
         if (!cutOff) return ids
 
         let parts: Bbox[][]
-        // with one box, bbs[0] is it
+        // with one box, this is it
+        const [box] = bbs
         if (bbs.length > 1) parts = [bbs.slice(0, Math.ceil(bbs.length / 2)), bbs.slice(Math.ceil(bbs.length / 2))]
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        else if (Math.max(bbs[0]!.maxlon - bbs[0]!.minlon, bbs[0]!.maxlat - bbs[0]!.minlat) > SMALLEST_BOX) parts = halveBox(bbs[0]!).map((bb) => [bb])
+        else if (box === undefined) throw new Error(`No boxes to look for ${what} in`)
+        else if (Math.max(box.maxlon - box.minlon, box.maxlat - box.minlat) > SMALLEST_BOX) parts = halveBox(box).map((bb) => [bb])
         else {
             this.log(`[POSTPASS] More ${what} in one small box than a query returns, some are left out`)
             return ids

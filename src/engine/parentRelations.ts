@@ -91,9 +91,12 @@ const restrictionValues = (tags: Tags): Set<string> => {
     const values = new Set<string>()
     for (const [key, value] of Object.entries(tags)) {
         if (key !== "restriction" && !key.startsWith("restriction:")) continue
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (key.endsWith(":conditional")) for (const m of value.matchAll(/(?:^|;)\s*([a-z_]+)\s*@/g)) values.add(m[1]!)
-        else for (const part of value.split(";")) values.add(part.trim())
+        if (key.endsWith(":conditional")) {
+            for (const [, restriction] of value.matchAll(/(?:^|;)\s*([a-z_]+)\s*@/g)) {
+                if (restriction === undefined) throw new Error(`no restriction value in ${key}=${value}`)
+                values.add(restriction)
+            }
+        } else for (const part of value.split(";")) values.add(part.trim())
     }
     return values
 }
@@ -102,8 +105,12 @@ const invalid = (problem: string): Problem => ({ problem, invalid: true })
 const unsupported = (problem: string): Problem => ({ problem, invalid: false })
 
 // a way has nodes
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const ends = (nodes: number[]): [number, number] => [nodes[0]!, nodes.at(-1)!]
+const ends = (nodes: number[]): [number, number] => {
+    const first = nodes[0]
+    const last = nodes.at(-1)
+    if (first === undefined || last === undefined) throw new Error("a way has no nodes")
+    return [first, last]
+}
 const hasEnd = (nodes: number[], nodeId: Id | null | undefined): boolean => nodes[0] === nodeId || nodes.at(-1) === nodeId
 const isClosed = (nodes: number[]): boolean => nodes.length > 1 && nodes[0] === nodes.at(-1)
 
@@ -136,8 +143,8 @@ const lineOfWays = (refs: Id[], nodesOf: NodesOf): { line: LineEntry[]; first: n
         if (found === undefined) return null
         const [i, { ref, nodes }] = found
         remaining.delete(i)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const exit = nodes[0] === at ? nodes.at(-1)! : nodes[0]!
+        const [start, end] = ends(nodes)
+        const exit = start === at ? end : start
         line.push({ ref, entry: at, exit })
         at = exit
     }
@@ -306,11 +313,11 @@ export const updateMembers = (kind: Kind, tags: Tags, members: Member[], nodesOf
 
         if (member.role === "via") {
             // all pieces, in the direction of travel: a via way is on the line
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const step = junction.line!.find((entry) => entry.ref === member.ref)
+            const step = junction.line?.find((entry) => entry.ref === member.ref)
             if (step === undefined) throw new Error(`the via way ${member.ref} is not on the line of via ways`)
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const ordered = wayPieces[0]!.nodes[0] === step.entry ? wayPieces : wayPieces.toReversed()
+            const [firstPiece] = wayPieces
+            if (firstPiece === undefined) throw new Error(`the via way ${member.ref} has no pieces`)
+            const ordered = firstPiece.nodes[0] === step.entry ? wayPieces : wayPieces.toReversed()
             for (const piece of ordered) result.push({ ...member, ref: piece.id })
             continue
         }

@@ -198,7 +198,8 @@ const turnRestrictionWarnings = (
 // -> [{ code, title, extra }]: extra is the dead end, where the route may
 // really end (or start), then the other unused ways that lead there.
 const misplacedEnds = (route: BuiltRoute, ways: Map<string, RouteWay>, unusedWayIds: string[], endWayId: string): MisplacedEnd[] => {
-    if (route.ways.length === 0 || unusedWayIds.length === 0) return []
+    const [startWay] = route.ways
+    if (startWay === undefined || unusedWayIds.length === 0) return []
     const memberNeighbors = (id: string): string[] => (ways.get(id)?.connectedTo ?? []).filter((other) => other !== id && ways.has(other))
 
     // A dead end: a way with an end that no other member shares. (Ways are cut
@@ -220,9 +221,7 @@ const misplacedEnds = (route: BuiltRoute, ways: Map<string, RouteWay>, unusedWay
         const group: string[] = []
         const queue = [id]
         grouped.add(id)
-        while (queue.length > 0) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const current = queue.shift()!
+        for (let current = queue.shift(); current !== undefined; current = queue.shift()) {
             group.push(current)
             for (const next of memberNeighbors(current))
                 if (unused.has(next) && !grouped.has(next)) {
@@ -264,8 +263,7 @@ const misplacedEnds = (route: BuiltRoute, ways: Map<string, RouteWay>, unusedWay
         return found
     }
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const startWayId = routeIds[0]!
+    const startWayId = startWay.way.id
     const endReached = routeIds.includes(endWayId)
     // the unused ways are members
     const lengthOf = (group: string[]): number =>
@@ -350,9 +348,7 @@ const routeGaps = (route: BuiltRoute, ways: Map<string, RouteWay>, endWayId: str
         const piece: string[] = []
         const queue = [id]
         pieceOf.set(id, pieces.length)
-        while (queue.length > 0) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const current = queue.pop()!
+        for (let current = queue.pop(); current !== undefined; current = queue.pop()) {
             piece.push(current)
             for (const other of ways.get(current)?.connectedTo ?? [])
                 if (ways.has(other) && !pieceOf.has(other)) {

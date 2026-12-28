@@ -4,9 +4,9 @@
 // rows ascending.
 export const linearSumAssignment = (cost: number[][]): [rows: number[], columns: number[]] => {
     const n = cost.length
-    if (n === 0) return [[], []]
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const m = cost[0]!.length
+    const [firstRow] = cost
+    if (firstRow === undefined) return [[], []]
+    const m = firstRow.length
     if (n > m) throw new Error("linearSumAssignment requires rows <= columns")
 
     // 1-indexed
@@ -23,8 +23,8 @@ export const linearSumAssignment = (cost: number[][]): [rows: number[], columns:
         do {
             used[j0] = true
             const i0 = match[j0]
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const row = cost[i0 - 1]!
+            const row = cost[i0 - 1]
+            if (row === undefined) throw new Error(`linearSumAssignment has no row ${i0}`)
             let delta = Infinity
             let j1 = 0
             for (const [column, value] of row.entries()) {
