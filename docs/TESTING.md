@@ -2,7 +2,7 @@
 
 ```sh
 npm test                                  # everything below, under Node
-npm run check                             # layering and import cycles of the page's scripts
+npm run check                             # layering and import cycles of the page's scripts, and no new !, casts or any
 npm run typecheck                         # TypeScript, with the strict settings of tsconfig.json
 node tests/browser_smoke.ts               # the whole page in headless Chrome or Edge, downloading with Postpass
 node tests/browser_smoke.ts --overpass    # the same, downloading with Overpass
@@ -36,6 +36,18 @@ rules in `.dependency-cruiser.json`, which hold the layers of the page's code (`
 `engine/` imports nothing outside itself, `core/` only itself and the engine, and no modules
 import each other in a circle. That both load without a page is a test of its own,
 `test_modules_load.ts`.
+
+It then runs `tools/check-types.ts`, which reads every TypeScript file in `src/`, `tests/`,
+`tools/` and `vite.config.ts` and fails on two things:
+
+- a non-null assertion (`!`), a type cast (`as`, other than `as const`), an `any` type or a
+  `@ts-ignore`, `@ts-expect-error` or `@ts-nocheck` comment on a line that is not marked
+  `TODO(ts-migration)`;
+- a number of marked lines other than the one in `tools/ts-migration-count.json`. More means a
+  new one was added with the mark, which is not allowed either. Fewer means some were removed: the
+  check says the new number, which then goes in that file, so the number only goes down.
+
+[DEVELOPING.md](../DEVELOPING.md#typescript) says what to write instead.
 
 ## The typecheck
 

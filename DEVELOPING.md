@@ -27,7 +27,7 @@ in front of the defaults (see the comment in [vite.config.ts](vite.config.ts)).
 
 ```sh
 npm test                                  # everything below, under Node
-npm run check                             # layering and import cycles of the page's scripts
+npm run check                             # layering and import cycles of the page's scripts, and no new !, casts or any
 npm run typecheck                         # TypeScript, with the strict settings of tsconfig.json
 node tests/browser_smoke.ts               # the whole page in headless Chrome or Edge, downloading with Postpass
 node tests/browser_smoke.ts --overpass    # the same, downloading with Overpass
@@ -136,7 +136,10 @@ switches the check off for a line defeats them, so new code, by a person or an a
 
 The lines that still have one are marked `// TODO(ts-migration): <why>` and wait to be removed.
 That comment is not a way to add a new one: a change that adds a `!`, a cast or an `any` is not
-ready, with or without the comment. When you change a marked line, remove what it marks if you
+ready, with or without the comment. `npm run check` fails on such a change, on GitHub too: it
+finds every one that is not marked, and it fails when the number of marked lines is not the one in
+`tools/ts-migration-count.json`, which may only go down (see
+[docs/TESTING.md](docs/TESTING.md#the-check)). When you change a marked line, remove what it marks if you
 can, and the comment with it.
 
 Fixing a type must not change what the code does. Where the old code would have crashed on data
@@ -190,6 +193,7 @@ In the tests, the same rules hold, with the test's own assertions doing the chec
 | `tools/build-left-hand-traffic.ts` | Makes the outlines of the places that drive on the left; its comment says how |
 | `tools/build-hero.ts` | Draws the picture at the top of the README and in link previews, `public/img/hero.png`; its comment says how to change it, such as adding a route type. With `--sticker` it draws only the logo, for printing |
 | `tools/build-screenshot.ts` | Takes the README's picture of the editor, `docs/editor.webp`. Run it again when the page looks different |
+| `tools/check-types.ts` | The second half of `npm run check`: no new `!`, cast, `any` or suppression, and the number of lines marked `TODO(ts-migration)` in `tools/ts-migration-count.json` (see [docs/TESTING.md](docs/TESTING.md#the-check)) |
 | `tools/browser.ts` | Finds Chrome or Edge for the two above and for `tests/browser_smoke.ts` |
 | `.github/workflows/ci.yml` | Runs the tests, the checks and the build on GitHub for every push |
 | `.github/workflows/deploy.yml` | Publishes `main` to GitHub Pages, once those pass |
