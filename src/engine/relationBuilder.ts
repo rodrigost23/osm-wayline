@@ -15,7 +15,7 @@ import type { NewNode, NewStopPosition } from "./newNodes.ts"
 import type { OpenStreetMap } from "./openstreetmap.ts"
 import type { OsmMember } from "./osm.ts"
 import { KIND_ALL_PIECES, relationKind, relationLabel, relationTags, updateMembers } from "./parentRelations.ts"
-import type { Kind, Member, Piece, Problem, XmlRelation } from "./parentRelations.ts"
+import type { Kind, Member, Piece, XmlRelation } from "./parentRelations.ts"
 import type { Route } from "./route.ts"
 import { bestOf, isStopRole, typedId } from "./stops.ts"
 import type { Collection, Stop } from "./stops.ts"
@@ -70,17 +70,17 @@ export const getRelationMembers = (relation: { members: OsmMember[] }): Relation
 export const isRoundtrip = (route: { tags: Tags }): boolean => (route.tags["roundtrip"] ?? "no") === "yes"
 
 // The path ends at the very point where it starts.
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-export const endsWhereItStarts = (route: { latLngs: LatLng[] }): boolean => route.latLngs.length > 0 && latLngKey(route.latLngs[0]!) === latLngKey(route.latLngs.at(-1)!)
+export const endsWhereItStarts = (route: { latLngs: LatLng[] }): boolean => {
+    const first = route.latLngs[0]
+    const last = route.latLngs.at(-1)
+    return first !== undefined && last !== undefined && latLngKey(first) === latLngKey(last)
+}
 
 // The path's last way is its first way, driven the same way round.
 const drivesFirstWayAgain = (route: Pick<BuiltRoute, "ways">): boolean => {
-    // there is a first and a last way where they are compared
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const first = route.ways[0]!
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const last = route.ways.at(-1)!
-    return route.ways.length > 1 && first.way.id === last.way.id && first.reversed_latLngs === last.reversed_latLngs
+    const first = route.ways[0]
+    const last = route.ways.at(-1)
+    return route.ways.length > 1 && first !== undefined && last !== undefined && first.way.id === last.way.id && first.reversed_latLngs === last.reversed_latLngs
 }
 
 // The typed keys of the stop position and the platform of a route's stop as
@@ -93,18 +93,24 @@ const givenStopKeys = (collections: RouteStop[]) => (collection: RouteStop): Set
     return new Set(([collection.stop, collection.platform, given.stop, given.platform].filter(Boolean) as Stop[]).map(typedId))
 }
 
+// A stop listed at both ends of a roundtrip: the first stop, also listed at the
+// end, or the last, also listed at the start.
+type RepeatedStop = { end: "first" | "last"; collection: RouteStop }
+
 // The relation's stop positions and platforms, by their roles: typed keys.
 const listedStops = (relationMembers: RelationMember[]): string[] => relationMembers.filter((m) => isStopRole(m.role)).map(typedId)
 
-// Which stop of a roundtrip is listed at both ends: "first" (also at the end),
-// "last" (also at the start) or null (every stop once). Only when something
-// says the route starts and ends at that stop: being close together is not
-// enough, as a terminus often has one stop to arrive at and another to leave
-// from (https://github.com/watmildon/humPTy-osm/issues/13).
+// Which stop of a roundtrip is listed at both ends, with that stop: the first
+// (also at the end), the last (also at the start), or null (every stop once).
+// Only when something says the route starts and ends at that stop: being close
+// together is not enough, as a terminus often has one stop to arrive at and
+// another to leave from (https://github.com/watmildon/humPTy-osm/issues/13).
 // firstWayStopIds, collections: as buildMembers takes them.
-const repeatedStop = (route: BuiltRoute, relationMembers: RelationMember[], firstWayStopIds: Set<string>, collections: RouteStop[]): "first" | "last" | null => {
+const repeatedStop = (route: BuiltRoute, relationMembers: RelationMember[], firstWayStopIds: Set<string>, collections: RouteStop[]): RepeatedStop | null => {
     const stops = route.busStops
-    if (stops.length === 0) return null
+    const first = stops[0]
+    const last = stops.at(-1)
+    if (first === undefined || last === undefined) return null
     const keysOf = givenStopKeys(collections)
 
     // The relation already lists one stop at both ends, and the path comes
@@ -117,29 +123,20 @@ const repeatedStop = (route: BuiltRoute, relationMembers: RelationMember[], firs
     // A path that drives its first way again does say: it passes the first
     // stop at both ends, so there only the first stop can be listed twice.
     const again = drivesFirstWayAgain(route)
-    const ends: [which: "first" | "last", collection: RouteStop][] = again
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        ? [["first", stops[0]!]]
+    const ends: RepeatedStop[] = again
+        ? [{ end: "first", collection: first }]
         : [
-              // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-              ["last", stops.at(-1)!],
-              // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-              ["first", stops[0]!],
+              { end: "last", collection: last },
+              { end: "first", collection: first },
           ]
     const listed = listedStops(relationMembers)
-    if (listed.length > 0 && (endsWhereItStarts(route) || again)) {
-        for (const [which, collection] of ends) {
-            const keys = keysOf(collection)
+    const firstListed = listed[0]
+    const lastListed = listed.at(-1)
+    if (firstListed !== undefined && lastListed !== undefined && (endsWhereItStarts(route) || again)) {
+        for (const repeated of ends) {
+            const keys = keysOf(repeated.collection)
             const ofThisStop = listed.filter((k) => keys.has(k))
-            if (
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                keys.has(listed[0]!) &&
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                keys.has(listed.at(-1)!) &&
-                ofThisStop.length < listed.length &&
-                new Set(ofThisStop).size < ofThisStop.length
-            )
-                return which
+            if (keys.has(firstListed) && keys.has(lastListed) && ofThisStop.length < listed.length && new Set(ofThisStop).size < ofThisStop.length) return repeated
         }
     }
 
@@ -150,7 +147,7 @@ const repeatedStop = (route: BuiltRoute, relationMembers: RelationMember[], firs
     if (again) {
         // by type and id: a node and a way can have the same number
         const onFirstWay = stops.filter((collection) => firstWayStopIds.has(typedId(bestOf(collection))))
-        if (onFirstWay.length === 1 && onFirstWay[0] === stops[0]) return "first"
+        if (onFirstWay.length === 1 && onFirstWay[0] === first) return { end: "first", collection: first }
     }
     return null
 }
@@ -257,10 +254,8 @@ export const buildMembers = (
     // a roundtrip that starts and ends at one stop lists it at both ends
     const repeated = roundtrip ? repeatedStop(route, relationMembers, firstWayStopIds, collections) : null
     const order = [...route.busStops]
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    if (repeated === "last") order.unshift(route.busStops.at(-1)!)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    if (repeated === "first") order.push(route.busStops[0]!)
+    if (repeated?.end === "last") order.unshift(repeated.collection)
+    if (repeated?.end === "first") order.push(repeated.collection)
 
     // each stop's members, in the order stop position, platform
     const members = order.flatMap((collection, i) => {
@@ -355,8 +350,14 @@ const stripMetadata = (element: Record<string, unknown>, includeChangesetId: boo
     else delete element["@changeset"]
 }
 
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const hasEndNode = (way: WayWithNodes, nodeId: number): boolean => way.nd[0]!["@ref"] === nodeId || way.nd[way.nd.length - 1]!["@ref"] === nodeId
+// Whether the node is at an end of the way. nodeId: undefined is no node,
+// which is at no end.
+const hasEndNode = (way: WayWithNodes, nodeId: number | undefined): boolean => {
+    const first = way.nd[0]
+    const last = way.nd.at(-1)
+    if (first === undefined || last === undefined) throw new Error(`Way ${way["@id"]} has no nodes`)
+    return first["@ref"] === nodeId || last["@ref"] === nodeId
+}
 
 // Updates the other relations of the split ways, as parentRelations.ts
 // describes: changes the relations of `parents`. -> { relations: the changed
@@ -399,15 +400,13 @@ const updateRelationsAfterSplit = (
     const updateOnePiece = (relation: XmlParent, kind: Kind, tags: Tags): void => {
         const members: Member[] = relation.member.map((m) => ({ type: m["@type"], ref: m["@ref"], role: m["@role"] }))
         // a problem, or the members
-        const updated: Partial<Problem> & { members?: Member[] } = updateMembers(kind, tags, members, nodesOf, pieceLists)
-        if (updated.problem) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            problems.push({ relation, tags, problem: updated.problem, invalid: updated.invalid! })
+        const updated = updateMembers(kind, tags, members, nodesOf, pieceLists)
+        if ("problem" in updated) {
+            problems.push({ relation, tags, problem: updated.problem, invalid: updated.invalid })
             return
         }
         if (updated.members === members) return
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        relation.member = updated.members!.map((m) => ({ "@type": m.type, "@ref": m.ref, "@role": m.role }))
+        relation.member = updated.members.map((m) => ({ "@type": m.type, "@ref": m.ref, "@role": m.role }))
         result.set(relation["@id"], relation)
     }
 
@@ -438,9 +437,8 @@ const updateRelationsAfterSplit = (
                 return way?.nd?.length ? (way as WayWithNodes) : null
             }
 
-            for (let memberIndex = 0; memberIndex < members.length; ) {
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                const member = members[memberIndex]!
+            let memberIndex = 0
+            for (let member = members[memberIndex]; member !== undefined; member = members[memberIndex]) {
                 if (!(member["@ref"] === wayId && member["@type"] === "way")) {
                     memberIndex += 1
                     continue
@@ -448,10 +446,11 @@ const updateRelationsAfterSplit = (
 
                 const role = member["@role"]
                 const ordered = [...pieces]
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                let firstNode = pieceNodes(ordered[0]!)[0]!
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                let lastNode = pieceNodes(ordered[ordered.length - 1]!).at(-1)!
+                const firstPiece = ordered[0]
+                const lastPiece = ordered.at(-1)
+                if (firstPiece === undefined || lastPiece === undefined) throw new Error(`Split way ${wayId} has no pieces`)
+                let firstNode = pieceNodes(firstPiece)[0]
+                let lastNode = pieceNodes(lastPiece).at(-1)
 
                 const beforeWay = neighbourWay(memberIndex - 1)
                 const afterWay = neighbourWay(memberIndex + 1)
@@ -493,20 +492,17 @@ const updateRelationsAfterSplit = (
 // inside it; else the first piece first.
 // pieceNodes: the node ids of the way's pieces, in order. -> an index into them
 export const ringStart = (pieceNodes: number[][], beforeWay: WayWithNodes | null, afterWay: WayWithNodes | null): number => {
-    const inside = (way: WayWithNodes) => (nodes: number[]) => nodes.slice(1, -1).some((nodeId) => hasEndNode(way, nodeId))
-    // a rule's test is used only when its way is there
-    const rules: [way: WayWithNodes | null, test: ((nodes: number[]) => boolean) | null, after: number][] = [
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        [beforeWay, (nodes) => hasEndNode(beforeWay!, nodes[0]!), 0],
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        [afterWay, (nodes) => hasEndNode(afterWay!, nodes.at(-1)!), 1],
-        [beforeWay, beforeWay && inside(beforeWay), 0],
-        [afterWay, afterWay && inside(afterWay), 1],
+    const inside = (way: WayWithNodes, nodes: number[]): boolean => nodes.slice(1, -1).some((nodeId) => hasEndNode(way, nodeId))
+    // a rule's test is used only when its way is there, and is given that way
+    const rules: [way: WayWithNodes | null, test: (way: WayWithNodes, nodes: number[]) => boolean, after: number][] = [
+        [beforeWay, (way, nodes) => hasEndNode(way, nodes[0]), 0],
+        [afterWay, (way, nodes) => hasEndNode(way, nodes.at(-1)), 1],
+        [beforeWay, inside, 0],
+        [afterWay, inside, 1],
     ]
     for (const [way, test, after] of rules) {
         if (!way) continue
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const found = pieceNodes.findIndex(test!)
+        const found = pieceNodes.findIndex((nodes) => test(way, nodes))
         if (found >= 0) return (found + after) % pieceNodes.length
     }
     return 0
@@ -671,14 +667,15 @@ type ReadMember = { type: string; ref: string; role: string }
 // anchors comes out in its place, the taken off first. A member that keeps its place with another role
 // is a role change at that place.
 export const diffMembers = (was: ReadMember[], now: ReadMember[]): MemberChange[] => {
-    const n = was.length
-    const m = now.length
     // common[i][j]: the length of the longest common run of was[i..] and now[j..]
-    const common: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0))
-    for (let i = n - 1; i >= 0; i--)
-        for (let j = m - 1; j >= 0; j--)
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            common[i]![j] = memberKey(was[i]!) === memberKey(now[j]!) ? common[i + 1]![j + 1]! + 1 : Math.max(common[i + 1]![j]!, common[i]![j + 1]!)
+    const common: number[][] = []
+    // past the end of either list the common run is empty
+    const run = (i: number, j: number): number => common[i]?.[j] ?? 0
+    for (const [i, old] of [...was.entries()].reverse()) {
+        const row = new Array<number>(now.length).fill(0)
+        common[i] = row
+        for (const [j, member] of [...now.entries()].reverse()) row[j] = memberKey(old) === memberKey(member) ? run(i + 1, j + 1) + 1 : Math.max(run(i + 1, j), run(i, j + 1))
+    }
 
     const result: MemberChange[] = []
     let taken: MemberChange[] = []
@@ -690,28 +687,21 @@ export const diffMembers = (was: ReadMember[], now: ReadMember[]): MemberChange[
     }
     let i = 0
     let j = 0
-    while (i < n || j < m) {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        if (i < n && j < m && memberKey(was[i]!) === memberKey(now[j]!)) {
+    for (;;) {
+        const old = was[i]
+        const member = now[j]
+        if (old === undefined && member === undefined) break
+        if (old !== undefined && member !== undefined && memberKey(old) === memberKey(member)) {
             flush()
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const old = was[i]!
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const member = now[j]!
             if (old.role !== member.role)
                 result.push({ op: "role", type: member.type, ref: member.ref, role: member.role, before: old.role, after: member.role })
             i++
             j++
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        } else if (j < m && (i >= n || common[i]![j + 1]! >= common[i + 1]![j]!)) {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const member = now[j]!
+        } else if (member !== undefined && (old === undefined || run(i, j + 1) >= run(i + 1, j))) {
             put.push({ op: "add", type: member.type, ref: member.ref, role: member.role })
             j++
-        } else {
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            const member = was[i]!
-            taken.push({ op: "del", type: member.type, ref: member.ref, role: member.role })
+        } else if (old !== undefined) {
+            taken.push({ op: "del", type: old.type, ref: old.ref, role: old.role })
             i++
         }
     }
@@ -836,16 +826,17 @@ export const buildOsmChangeWithSummary = async (
         created.push({ id: String(node.id), tags: node.tags })
         createNode(node, node.tags)
     }
-    // Puts the new nodes of a way into its node list as it is on OpenStreetMap
-    // now. place: a node list of the way or of a piece of it.
-    const placeNodes = (wayData: XmlWay, nodeLists: number[][]): number[][] => {
+    // Puts the new nodes of a way into its node lists as they are on
+    // OpenStreetMap now. lists: each node list of the way or of a piece of it,
+    // with what it belongs to, which comes back with the new list.
+    const placeNodes = <T>(wayData: XmlWay, lists: [owner: T, refs: number[]][]): [owner: T, refs: number[]][] => {
         const wayId = Number(wayData["@id"])
         const own = newStopPositions.filter((node) => node.wayId === wayId)
         const placed = new Set<NewStopPosition>()
-        const result = nodeLists.map((refs) => {
+        const result = lists.map(([owner, refs]): [owner: T, refs: number[]] => {
             const inserted = insertNewNodes(refs, own)
             for (const node of inserted.placed) placed.add(node)
-            return inserted.refs
+            return [owner, inserted.refs]
         })
         if (placed.size !== own.length)
             throw new ApiError(409, `Conflict: Way ${wayId} was modified on OpenStreetMap after it was downloaded.`, ERROR_WAY_CONFLICT, { type: "way", id: wayId })
@@ -904,11 +895,9 @@ export const buildOsmChangeWithSummary = async (
                     })),
             })
 
-            const entries = [...numbered]
-            const nodeLists = placeNodes(wayData, entries.map(([, pieceId]) => pieceOfWay(pieceId).nodes))
-            for (const [i, [extraNum, pieceId]] of entries.entries()) {
-                // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                const newData = { ...wayData, nd: nodeLists[i]!.map((nodeId) => ({ "@ref": nodeId })) }
+            const nodeLists = placeNodes(wayData, [...numbered].map((entry): [owner: typeof entry, refs: number[]] => [entry, pieceOfWay(entry[1]).nodes]))
+            for (const [[extraNum, pieceId], refs] of nodeLists) {
+                const newData = { ...wayData, nd: refs.map((nodeId) => ({ "@ref": nodeId })) }
 
                 if (extraNum === 1) {
                     // the first piece keeps the way's id
@@ -950,9 +939,9 @@ export const buildOsmChangeWithSummary = async (
     if (unsplit.length > 0)
         for (const wayData of await osm.getWaysXml(unsplit)) {
             stripMetadata(wayData, forUpload)
-            const [refs] = placeNodes(wayData, [[wayData.nd ?? []].flat().map((nd: XmlNd) => Number(nd["@ref"]))])
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            change.osmChange.modify.way.push({ ...wayData, nd: refs!.map((nodeId) => ({ "@ref": nodeId })) })
+            // one list, the way's own
+            for (const [, refs] of placeNodes(wayData, [[wayData, [wayData.nd ?? []].flat().map((nd: XmlNd) => Number(nd["@ref"]))]]))
+                change.osmChange.modify.way.push({ ...wayData, nd: refs.map((nodeId) => ({ "@ref": nodeId })) })
         }
 
     // A stop position tagged as the bus stop hands the tag to the new platform

@@ -113,7 +113,6 @@
         "cast": 1
     },
     "src/engine/relationBuilder.ts": {
-        "non-null assertion": 46,
         "cast": 7
     },
     "src/engine/route.ts": {
