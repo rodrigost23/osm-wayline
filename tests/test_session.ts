@@ -5,9 +5,9 @@ import { test } from "node:test"
 
 import { endpointEntry, entryExitEntry, removeMemberEntry, stopEntry, turnEntry, waysEntry } from "../src/core/history.ts"
 import { createSession } from "../src/core/session.ts"
-import type { QueryResult, Route, Session, SessionEvents } from "../src/core/session.ts"
+import type { QueryResult, Session, SessionEvents } from "../src/core/session.ts"
 import type { StopCollection, StopElement } from "../src/core/stops.ts"
-import { engineStop, piece, platform, result } from "./support/session_data.ts"
+import { emptyRoute, engineStop, piece, platform, result } from "./support/session_data.ts"
 
 const opened = (data: QueryResult = result()) => {
     const session = createSession()
@@ -103,8 +103,8 @@ test("loading a relation takes in the result as it is on OpenStreetMap", () => {
     assert.deepEqual(session.tags, { type: "route", route: "bus" })
     assert.equal(session.nameOrRef, "Line 5")
     assert.equal(session.baseVersion, 7)
-    assert.deepEqual(session.downloadHistory, { session: "a", history: [[1]] })
-    assert.deepEqual(session.downloadTriggers, { 4: ["cell"] })
+    assert.deepEqual(session.downloadHistory, { session: "a", history: [[{ x: 1, y: 1 }]] })
+    assert.deepEqual(session.downloadTriggers, { 4: [{ x: 4, y: 1 }] })
     assert.equal(session.edited, false)
 
     const last = events.at(-1)
@@ -285,7 +285,7 @@ test("a draft holds the choices, and restores them on fresh data", () => {
             relationId: 5,
             nameOrRef: "Line 5",
             relationVersion: 7,
-            downloadHistory: { session: "a", history: [[1]] },
+            downloadHistory: { session: "a", history: [[{ x: 1, y: 1 }]] },
             ways: { 1: true, 2: true, 3: false, 4: false },
             nodes: undefined,
             stops: ["node,101", "node,102", "node,103"],
@@ -349,7 +349,7 @@ test("the removal of a member that is no stop or way is kept in a draft", () => 
 test("a route is taken for the revision it was asked for, and announced", () => {
     const { session, events } = opened()
     events.length = 0
-    const route = { latLngs: [], warnings: [] }
+    const route = emptyRoute()
 
     assert.equal(session.setRoute(session.revision, route), true)
     assert.equal(session.route, route)
@@ -367,8 +367,7 @@ test("a route is taken for the revision it was asked for, and announced", () => 
 test("every change drops the route, and a route asked for before the change is refused", () => {
     const { session, events, names } = opened()
     const asked = session.revision
-    // TODO(ts-migration): cast to Route, not checked
-    session.setRoute(asked, { latLngs: [] } as Route)
+    session.setRoute(asked, emptyRoute())
     events.length = 0
 
     session.commit(waysEntry("Add way", [wayOf(session, "4")], true))
@@ -378,19 +377,16 @@ test("every change drops the route, and a route asked for before the change is r
     assert.equal(names().at(-1), "edit", "and the change is announced after that")
 
     // the calculation that was running comes back
-    // TODO(ts-migration): cast to Route, not checked
-    assert.equal(session.setRoute(asked, { latLngs: [[1, 1]] } as Route), false)
+    assert.equal(session.setRoute(asked, { ...emptyRoute(), latLngs: [[1, 1]] }), false)
     assert.equal(session.route, null)
 
     // undo, redo and taking in more map count as changes too
     for (const change of [() => session.undo(), () => session.redo(), () => session.load(result({ fetchMerge: true }))]) {
         const before = session.revision
-        // TODO(ts-migration): cast to Route, not checked
-        session.setRoute(before, { latLngs: [] } as Route)
+        session.setRoute(before, emptyRoute())
         change()
         assert.equal(session.route, null)
-        // TODO(ts-migration): cast to Route, not checked
-        assert.equal(session.setRoute(before, { latLngs: [] } as Route), false)
+        assert.equal(session.setRoute(before, emptyRoute()), false)
     }
 })
 
@@ -402,11 +398,9 @@ test("a route asked for before the relation was closed or loaded again is refuse
     session.open(5)
     session.load(result())
 
-    // TODO(ts-migration): cast to Route, not checked
-    assert.equal(session.setRoute(asked, { latLngs: [] } as Route), false, "the same relation id, but not the same data")
+    assert.equal(session.setRoute(asked, emptyRoute()), false, "the same relation id, but not the same data")
     assert.equal(session.route, null)
-    // TODO(ts-migration): cast to Route, not checked
-    assert.equal(session.setRoute(session.revision, { latLngs: [] } as Route), true)
+    assert.equal(session.setRoute(session.revision, emptyRoute()), true)
 })
 
 test("opening and closing a relation start a new epoch; changes and more map do not", () => {
@@ -638,8 +632,7 @@ test("the ends of the route are the loaded way objects, also when the result has
 test("closing the relation empties the session", () => {
     const { session, events, names } = opened()
     session.commit(waysEntry("Add way", [wayOf(session, "4")], true))
-    // TODO(ts-migration): cast to Route, not checked
-    session.setRoute(session.revision, { latLngs: [] } as Route)
+    session.setRoute(session.revision, emptyRoute())
     events.length = 0
 
     session.clear()

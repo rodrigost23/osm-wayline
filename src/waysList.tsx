@@ -11,7 +11,6 @@ import type { GapRow, ListGap, WayList, WayRow } from "./core/wayList.ts"
 import { joinedLines } from "./engine/geo.ts"
 import type { WayPiece } from "./core/wayPieces.ts"
 import { WARNING_ROUTE_GAP, WARNING_WAYS_AFTER_END, WARNING_WAYS_BEFORE_START } from "./engine/codes.ts"
-import type { Warning } from "./engine/warnings.ts"
 import { byId } from "./elements.ts"
 import { openListMenu } from "./listMenu.ts"
 import { wayRowMenu } from "./waysEndpoint.ts"
@@ -178,13 +177,11 @@ const show = (route: Route | null) => {
     const ways = session.ways
     if (!ways) return
 
-    // TODO(ts-migration): cast to Warning[], not checked
-    const gaps: ListGap[] = ((route?.warnings ?? []) as Warning[])
+    const gaps: ListGap[] = (route?.warnings ?? [])
         .filter((warning) => warning.code === WARNING_ROUTE_GAP)
         // TODO(ts-migration): cast to [string, string], not checked
         .map((warning) => ({ pieces: warning.extra as [string, string], ends: warning.ends, at: warning.at }))
-    // TODO(ts-migration): cast to { way: { id: string }; reversed_latLngs: boolean }[] | undef, not checked
-    const routeWays = route?.ways as { way: { id: string }; reversed_latLngs: boolean }[] | undefined
+    const routeWays = route?.ways
 
     shown = wayList({
         ways,
@@ -193,15 +190,13 @@ const show = (route: Route | null) => {
         startWayId: session.startWay?.id ?? null,
         endWayId: session.stopWay?.id ?? null,
         unused: unusedWayIds(route),
-        // TODO(ts-migration): cast to Warning[], not checked
-        marks: wayMarks((route?.warnings ?? []) as Warning[], session.stopWay?.id ?? null),
+        marks: wayMarks(route?.warnings ?? [], session.stopWay?.id ?? null),
     })
     renderList(false)
     showErrorWays(joinedLines(errorPieces(shown.rows).flatMap((id) => (ways[id] ? [ways[id].latLngs] : []))))
     showCount(
         shown,
-        // TODO(ts-migration): cast to Warning[], not checked
-        ((route?.warnings ?? []) as Warning[]).some((warning) => problemTabOf(warning.code) === "ways"),
+        (route?.warnings ?? []).some((warning) => problemTabOf(warning.code) === "ways"),
     )
 }
 

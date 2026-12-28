@@ -3,7 +3,6 @@ import { render } from "preact"
 import { call, describeError, onEngineStatus } from "./engineClient.ts"
 import { listDrafts, loadDraft, relationIdOfDraftKey, removeDraft } from "./core/drafts.ts"
 import type { Draft, DraftListing } from "./core/drafts.ts"
-import type { QueryResult } from "./core/session.ts"
 import type { DownloadHistory } from "./engine/overpass.ts"
 import { Icon } from "./ui/Icon.tsx"
 import { ListRow } from "./ui/ListRow.tsx"
@@ -116,8 +115,7 @@ export const loadRelation = (id: number, { restoreDraft }: { restoreDraft: boole
     call("query", request)
         .then((data) => {
             draftInvolved = Boolean(draft)
-            // TODO(ts-migration): the engine's query result does not match QueryResult in core, so it is cast
-            session.load(data as unknown as QueryResult, draft)
+            session.load(data, draft)
             draftInvolved = false
             if ((data.unsupportedWays?.length ?? 0) > 0) showUnsupportedWays(id, data.unsupportedWays)
         })

@@ -14,7 +14,6 @@ import { searchRoute, selectBest } from "../src/engine/route.ts"
 import { buildTurnRestrictions, busRestriction } from "../src/engine/turnRestrictions.ts"
 import { calcInput } from "./support/calcInput.ts"
 import { PLATFORM, POSTPASS_URL, ROAD, ROUTE_TAGS, at, makeWorld, wayIds } from "./support/world.ts"
-import type { QueryResult } from "../src/core/session.ts"
 import type { CalcRoute, MethodModel } from "../src/engine/engine.ts"
 import type { OpenStreetMap } from "../src/engine/openstreetmap.ts"
 import type { Path } from "../src/engine/route.ts"
@@ -296,8 +295,7 @@ test("the editing session keeps the restrictions with the map, and gives them to
     const { query } = await load(junction([10, 11, 13, 14]))
     const session = createSession()
     session.open(1)
-    // TODO(ts-migration): the engine's query result does not match QueryResult in core, so it is cast
-    session.load(query as unknown as QueryResult)
+    session.load(query)
     const input = session.calcInput()
     assert.ok(input, "a relation is loaded")
     assert.deepEqual(input.restrictions, query.restrictions)

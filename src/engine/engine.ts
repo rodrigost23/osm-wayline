@@ -75,7 +75,7 @@ export type CalcRoute = BuiltRoute & { members: RelationMember[]; warnings: Warn
 
 // A stop collection as the page gives it to calc_route, before it is checked
 // to have a platform or a stop position.
-type GivenStop = { platform: Stop | null; stop: Stop | null; entryExit?: string | undefined }
+type GivenStop = { platform: Stop | null; stop: Stop | null; entryExit?: string | null }
 
 // What calc_route takes (see calcInput.ts).
 export type CalcModel = {
@@ -84,7 +84,7 @@ export type CalcModel = {
     stopWay: string
     ways: Map<string, GivenWay> | [string, GivenWay][] | Record<string, GivenWay>
     busStops: GivenStop[]
-    tags: Tags | null
+    tags: Tags
     loaded: { stops: string[]; ways: string[]; platforms?: string[] | undefined }
     restrictions: TurnRestriction[]
     turnNodes: number[]
@@ -403,7 +403,8 @@ export const createEngine = ({
             throw error
         }
 
-        const tags = relation.tags ?? {}
+        const tags: Tags = relation.tags ?? {}
+        const version: number | null = relation.version ?? null
         const routeType = getRouteType(tags)
         if (routeType === null) throw new ApiError(400, "Relation must be a PTv2 bus/trolleybus/tram/subway/train route")
 
@@ -428,7 +429,7 @@ export const createEngine = ({
         // its route ways, loaded whatever their tags
         const memberWays = new Set<number>((relation.members ?? []).filter((m: OsmMember) => m.type === "way" && !isStopRole(m.role ?? "")).map((m: OsmMember) => m.ref))
         const data = await timed("Querying relation data", () =>
-            source().queryRelation(relationId, downloadHistory, downloadTargets, routeType, { version: relation.version ?? null, memberStops, memberWays }),
+            source().queryRelation(relationId, downloadHistory, downloadTargets, routeType, { version, memberStops, memberWays }),
         )
 
         const [startWay, stopWay] = findStartStopWays(data.ways, data.idMap, relation)
@@ -466,7 +467,7 @@ export const createEngine = ({
             dataSource: source().name,
             // saved drafts record it, so the page can tell when the relation
             // was changed on OpenStreetMap after a draft
-            relationVersion: relation.version ?? null,
+            relationVersion: version,
         }
     }
 
@@ -574,8 +575,7 @@ export const createEngine = ({
 
         // the page gives the relation's tags; the tag changes, members and
         // warnings are added below
-        // TODO(ts-migration): the session's route type is looser than the engine's CalcRoute, so it is cast
-        const route = finalizeRoute(found, members, collections, model.tags as Tags, model.newNodes) as CalcRoute
+        const route: BuiltRoute & Pick<CalcRoute, "unreachedStops"> = finalizeRoute(found, members, collections, model.tags, model.newNodes)
         if (Object.keys(tagChanges).length > 0) route.tagChanges = tagChanges
         if (model.newNodes?.length) route.newNodes = model.newNodes
 
@@ -603,9 +603,11 @@ export const createEngine = ({
             return parts.extraNum !== null && pathWays.has(parts.id)
         })
         // the hidden members take no part in the rules for the others
-        route.members = keepHiddenMembers(buildMembers(route, shownMembers, { firstWayStopIds: stopsOnFirstWay(found), collections }), keptMembers, isHidden)
-        route.warnings = checkForIssues(
-            route,
+        const withMembers = Object.assign(route, {
+            members: keepHiddenMembers(buildMembers(route, shownMembers, { firstWayStopIds: stopsOnFirstWay(found), collections }), keptMembers, isHidden),
+        })
+        const warnings = checkForIssues(
+            withMembers,
             members,
             stopWayId,
             collections,
@@ -617,9 +619,10 @@ export const createEngine = ({
                 doubledBack: found.doubledBack ?? [],
                 stopped: found.stopped === true,
             },
-            memberProblems(route, collections, relationMembers, keptMembers, isHidden, model.loaded.platforms),
+            memberProblems(withMembers, collections, relationMembers, keptMembers, isHidden, model.loaded.platforms),
         )
-        return route
+        const calculated: CalcRoute = Object.assign(withMembers, { warnings })
+        return calculated
     }
 
     // Warnings about the other relations of the ways a calculated route splits,
@@ -627,7 +630,7 @@ export const createEngine = ({
     // { relationId, route } -> { warnings }, none when it splits no way. These
     // relations are downloaded, one way at a time, and kept for a minute; the
     // change asks for the same.
-    const check_split_relations = async (model: { relationId: number | string; route: CalcRoute }) => {
+    const check_split_relations = async (model: { relationId: number | string | null; route: CalcRoute }) => {
         const relationId = Number(model.relationId)
         const wayIds = [...cutForUpload(model.route).splitWays].sort((a, b) => a - b)
         if (wayIds.length === 0) return { warnings: [] }

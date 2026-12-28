@@ -20,6 +20,7 @@ import { currentView, onViewShown } from "./views.ts"
 import type { Route, Warning } from "./core/session.ts"
 import type { StopCollection } from "./core/stops.ts"
 import type { UnmatchedMember } from "./engine/stops.ts"
+import type { RouteStop } from "./engine/relationBuilder.ts"
 import { byId } from "./elements.ts"
 import { Icon } from "./ui/Icon.tsx"
 import { ListRow } from "./ui/ListRow.tsx"
@@ -42,7 +43,7 @@ let checked = new Set<string>()
 let marked = new Set<string>()
 
 // A stop at its place on the route, with the key of that place (see checked).
-type Place = { key: string; collection: StopCollection }
+type Place = { key: string; collection: RouteStop }
 
 // A member the route cannot use as it is. after: the typed id of the stop on the
 // route that the relation lists before it, or null.
@@ -65,7 +66,7 @@ let heldKeys = new Set<string>()
 // its list of stops is not the route's yet.
 let ticking = true
 
-const placesOf = (busStops: StopCollection[]): Place[] => {
+const placesOf = (busStops: RouteStop[]): Place[] => {
     const passes = new Map<string | null, number>()
     return busStops.map((collection) => {
         const key = collectionKey(collection)
@@ -162,7 +163,7 @@ const Badge = ({ element, letter, kind, title, missing, onPick, waiting }: { ele
 
 // The mark after the name of a stop where passengers only get on or only get off, as the design has
 // it: a login or logout icon (none when they both get on and off).
-const EntryExitMark = ({ collection }: { collection: StopCollection }) => {
+const EntryExitMark = ({ collection }: { collection: RouteStop }) => {
     const choice = entryExitChoiceOf(collection)
     if (choice !== "entry_only" && choice !== "exit_only") return null
     return (
@@ -348,7 +349,7 @@ const Member = ({ member, picking }: { member: UnmatchedMember; picking: Picking
 // relation lists before it, or at the top; several after one stop keep their
 // order.
 const rowsOf = (shown: Shown, picking: Picking | null) => {
-    const holds = (collection: StopCollection, key: string): boolean => [collection.platform, collection.stop].some((element) => element && `${element.type}/${element.id}` === key)
+    const holds = (collection: RouteStop, key: string): boolean => [collection.platform, collection.stop].some((element) => element && `${element.type}/${element.id}` === key)
     const membersAfter = (index: number) =>
         shown.problems
             .filter(({ after }) => (after === null ? -1 : shown.places.findIndex(({ collection }) => holds(collection, after))) === index)
@@ -378,18 +379,15 @@ const processRouteStops = (data: Route, blocked: boolean): void => {
 
     // While the route has errors the relation's stops that it does not reach are listed too, after
     // those it does, so that a gap does not leave the list empty. They are not on the route.
-    // TODO(ts-migration): cast to StopCollection[], not checked
-    const unreached: StopCollection[] = blocked ? ((data["unreachedStops"] ?? []) as StopCollection[]) : []
-    // TODO(ts-migration): cast to StopCollection[], not checked
-    const listed = [...(data.busStops as StopCollection[]), ...unreached]
+    const unreached: StopCollection[] = blocked ? (data.unreachedStops ?? []) : []
+    const listed = [...data.busStops, ...unreached]
 
     const places = placesOf(listed)
     const keys = places.map(({ key }) => key)
     const problems = memberProblemsOf(data.warnings)
     const choices = listed.map((collection) => entryExitChoiceOf(collection) ?? "").join(",")
     // what the warnings say of each stop, named by the element it is known by
-    // TODO(ts-migration): cast to Parameters<typeof stopMarks>[0], not checked
-    const marks = stopMarks(data.warnings as unknown as Parameters<typeof stopMarks>[0])
+    const marks = stopMarks(data.warnings)
     const marksOf = listed.map((collection) => marks.get(typedId(bestOf(collection))) ?? [])
     const markedCodes = marksOf.map((of) => of.map((mark) => mark.code).join(" ")).join(",")
     const signature = `${stopKind}|${blocked}|${keys.join("|")}|${choices}|${markedCodes}|${problems.map((problem) => `${problem.member.key}@${problem.after}`).join("|")}`

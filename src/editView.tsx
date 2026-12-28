@@ -10,7 +10,7 @@ import { removeDraft } from "./core/drafts.ts"
 import { removeMemberEntry, waysEntry } from "./core/history.ts"
 import { describeDataAge, escapeHtml, formatSavedAt, hiddenMembers } from "./core/text.ts"
 import { gapsTogether, problemTabOf, turnsTogether } from "./core/problems.ts"
-import type { CallError, QueryResult, Route } from "./core/session.ts"
+import type { QueryResult, Route } from "./core/session.ts"
 import { pinPlacer } from "./core/visibility.ts"
 import {
     ERROR_ROUTE_CANCELLED,
@@ -194,8 +194,7 @@ session.on("clear", hideDraftNotice)
 
 // A warning when the downloaded data is old (see describeDataAge).
 const processDataAge = (data: QueryResult) => {
-    // TODO(ts-migration): the query result type does not declare the data age fields, so it is cast
-    dataAge = describeDataAge(data as Parameters<typeof describeDataAge>[0], Date.now())
+    dataAge = describeDataAge(data, Date.now())
     renderNotices()
 }
 
@@ -479,7 +478,7 @@ const processRouteWarnings = (data: RouteWarnings) => {
 
 // What a list of warnings is drawn from: a route's, or one made here when
 // there is no route.
-type RouteWarnings = { warnings: Warning[]; relationCheck?: Route["relationCheck"]; relationCheckError?: CallError | undefined }
+type RouteWarnings = Pick<Route, "warnings" | "relationCheck" | "relationCheckError">
 
 // A calculation that takes longer than this gets a notice with a button to
 // stop it. Most take a few milliseconds; one of a tangled set of ways can
@@ -521,8 +520,7 @@ session.on("route", ({ route, error, pending }) => {
         processRouteWarnings({
             warnings: [{ severity: SEVERITY_HIGH, code: "calculation_failed", title: "The route could not be calculated", description: describeError(error), extra: [] }],
         })
-    // TODO(ts-migration): the session's warnings type is looser than the engine's, so it is cast
-    } else if (route) processRouteWarnings(route as RouteWarnings)
+    } else if (route) processRouteWarnings(route)
     else {
         // a route on its way keeps the summary open (see processRouteWarnings);
         // without one coming, there is nothing to sum up

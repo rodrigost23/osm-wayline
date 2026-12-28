@@ -18,7 +18,8 @@
 // onBusy(busy): called when downloads start, and when none is left.
 // onError(error): called for each failed download, before it is tried again.
 
-import type { CallError, Cell, EngineCall, QueryResult, Session } from "./session.ts"
+import type { MethodResult } from "../engine/engine.ts"
+import type { CallError, Cell, EngineCall, Session } from "./session.ts"
 
 export type DownloadQueueOptions = {
     session: Session
@@ -29,7 +30,10 @@ export type DownloadQueueOptions = {
 }
 
 // What a query came to: { data }, { error } or { stale: true }.
-type Answer = { data?: QueryResult; error?: CallError; stale?: true }
+type Answer =
+    | { data: MethodResult<"query">; error?: undefined; stale?: undefined }
+    | { error: CallError; data?: undefined; stale?: undefined }
+    | { stale: true; data?: undefined; error?: undefined }
 
 export const MIN_RETRY_INTERVAL = 1000
 export const MAX_RETRY_INTERVAL = 30000
@@ -76,7 +80,9 @@ export const createDownloadQueue = ({ session, call, schedule = (fn, ms) => setT
         running = true
 
         try {
-            const data = await call("query", { relationId: session.relationId, downloadHistory: session.downloadHistory, ...model })
+            const relationId = session.relationId
+            if (relationId === null) throw new Error("Map is downloaded for a relation, but none is open")
+            const data = await call("query", { relationId, downloadHistory: session.downloadHistory, ...model })
             return startedIn === session.epoch ? { data } : { stale: true }
         } catch (error) {
             // TODO(ts-migration): cast to CallError, not checked
@@ -96,8 +102,7 @@ export const createDownloadQueue = ({ session, call, schedule = (fn, ms) => setT
         else if (answer.error) for (const { reject } of asked) reject(answer.error)
         else {
             // asked for by the user: the changes carry on from the relation as it is now
-            // TODO(ts-migration): the engine's query result does not match QueryResult in core, so it is cast
-            session.load(answer.data as QueryResult, null, { rebase: true })
+            session.load(answer.data, null, { rebase: true })
             for (const { resolve } of asked) resolve(true)
         }
 
@@ -132,8 +137,7 @@ export const createDownloadQueue = ({ session, call, schedule = (fn, ms) => setT
 
         retryInterval = MIN_RETRY_INTERVAL
         downloadingCells = []
-        // TODO(ts-migration): the engine's query result does not match QueryResult in core, so it is cast
-        session.load(answer.data as QueryResult)
+        session.load(answer.data)
         reportBusy()
         next()
     }

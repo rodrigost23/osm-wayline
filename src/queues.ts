@@ -7,15 +7,12 @@ import { createRouteQueue } from "./core/routeQueue.ts"
 import { call } from "./engineClient.ts"
 import { hideDownloadBar, showDownloadBar } from "./map.ts"
 import { session } from "./session.ts"
-import type { EngineCall } from "./core/session.ts"
 
-// TODO(ts-migration): the typed engine call does not fit EngineCall in core, so it is cast
-export const routeQueue = createRouteQueue({ session, call: call as EngineCall })
+export const routeQueue = createRouteQueue({ session, call })
 
 const downloads = createDownloadQueue({
     session,
-    // TODO(ts-migration): the typed engine call does not fit EngineCall in core, so it is cast
-    call: call as EngineCall,
+    call,
     onBusy: (busy) => (busy ? showDownloadBar() : hideDownloadBar()),
     onError: (error) => console.error(error),
 })

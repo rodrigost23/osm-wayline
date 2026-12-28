@@ -4,7 +4,7 @@
 import { call, describeErrorHtml } from "./engineClient.ts"
 import { showMessage } from "./messageBox.ts"
 import { session } from "./session.ts"
-import type { CalcRoute, MethodModel } from "./engine/engine.ts"
+import type { MethodModel } from "./engine/engine.ts"
 
 // button: disabled while the file is built.
 export const downloadOsmChange = (button: HTMLButtonElement): void => {
@@ -19,8 +19,7 @@ export const downloadOsmChange = (button: HTMLButtonElement): void => {
 
     call("download_osm_change", {
         relationId: relationId,
-        // TODO(ts-migration): the session's route type is looser than the engine's CalcRoute, so it is cast
-        route: session.route as CalcRoute,
+        route: session.route,
         tags: loaded.tags,
         relationVersion: session.baseVersion,
     // TODO(ts-migration): the code sends tags, which the download_osm_change model does not declare

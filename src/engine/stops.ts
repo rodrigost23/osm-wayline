@@ -55,6 +55,9 @@ export type UnmatchedMember = {
     description: string
 }
 
+// What the user can choose for a stop in the editor (see ENTRY_EXIT_CHOICES in calcInput.ts).
+export type EntryExitChoice = "entry_and_exit" | "entry_only" | "exit_only"
+
 export const bestOf = (collection: Collection): Stop => collection.platform ?? collection.stop
 export const typedId = (stop: { type: string; id: string | number }): string => `${stop.type}/${stop.id}`
 // The same for a relation member, which has a ref in place of an id.

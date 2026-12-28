@@ -2,6 +2,7 @@
 import type { EmptyCollection, StopCollection, StopElement } from "./stops.ts"
 import { stopKeys } from "./stops.ts"
 import { bestOf, nearestOnOutline } from "../engine/stops.ts"
+import type { Collection } from "../engine/stops.ts"
 import { stopNameHtml } from "./text.ts"
 import type { LatLng, Ways } from "./wayPieces.ts"
 
@@ -68,7 +69,7 @@ export const memberSegmentBoxes = (ways: Ways, maxDistanceMeters: number = STOP_
 // collection is shown on its stop position instead; and where that is shared
 // too, halfway between the two, which is a place of its own.
 // -> a function (collection) -> latLng
-export const pinPlacer = (stops: (StopCollection | EmptyCollection)[]): ((collection: StopCollection) => LatLng) => {
+export const pinPlacer = (stops: (StopCollection | EmptyCollection)[]): ((collection: Collection) => LatLng) => {
     const uses = new Map<string, number>()
     for (const collection of stops) for (const key of stopKeys(collection)) uses.set(key, (uses.get(key) ?? 0) + 1)
 

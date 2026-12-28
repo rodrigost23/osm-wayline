@@ -40,6 +40,10 @@ import { applyTagChanges, effectiveTagChanges, nameOrRefOf } from "../engine/tag
 import type { NewNode } from "../engine/newNodes.ts"
 import type { UnmatchedMember } from "../engine/stops.ts"
 import type { TurnRestriction } from "../engine/turnRestrictions.ts"
+import type { CalcRoute, MethodModel, MethodName, MethodResult } from "../engine/engine.ts"
+import type { Cell as EngineCell } from "../engine/geo.ts"
+import type { DownloadHistory as EngineDownloadHistory } from "../engine/overpass.ts"
+import type { Warning as EngineWarning } from "../engine/warnings.ts"
 import type { NewDraft } from "./drafts.ts"
 import { memberFixesOf } from "./drafts.ts"
 import type { Direction, HistoryEntry, MemberFixes, ResolvedEntry, SavedHistory } from "./history.ts"
@@ -50,68 +54,39 @@ import { applyPairs, entryExitChoices, newNodeKey, pairsOf, pinnedPlatforms, set
 import type { WayPiece, Ways } from "./wayPieces.ts"
 import { carryOverMembership, findPiece, piecesForDraft, piecesFromDraft } from "./wayPieces.ts"
 
-// The engine's answers are not typed yet: these name the parts the session
-// reads or sets, and leave the others open.
+// A warning about a route (see engine/warnings.ts).
+export type Warning = EngineWarning
 
-// A warning about a route (see engine/issues.js).
-// TODO(ts-migration): typed as any, not checked
-export type Warning = { severity: number; [part: string]: any }
-
-// A route as calc_route gives it (see engine/engine.ts). Its line, ways,
-// stops and members are named, but not typed until the engine is.
-export type Route = {
-    warnings: Warning[]
+// A route as calc_route gives it (see engine/engine.ts), with what the
+// session adds: whether the other relations of the ways it splits were
+// checked (see setRelationCheck).
+export type Route = CalcRoute & {
     relationCheck?: "pending" | "done" | "failed"
     relationCheckError?: CallError
-    // TODO(ts-migration): typed as any, not checked
-    latLngs?: any
-    // TODO(ts-migration): typed as any, not checked
-    ways?: any
-    // TODO(ts-migration): typed as any, not checked
-    busStops?: any
-    // TODO(ts-migration): typed as any, not checked
-    members?: any
-    tagChanges?: Record<string, string | null>
-    // TODO(ts-migration): typed as any, not checked
-    [part: string]: any
 }
 
 // A map cell, as the engine gives and takes them (see engine/overpass.ts).
-export type Cell = unknown
+export type Cell = EngineCell
 
 // Which map cells were downloaded: the cells of each query, in one session of
 // the map server's (see engine/overpass.ts).
-export type DownloadHistory = { session: string; history: Cell[][] }
+export type DownloadHistory = EngineDownloadHistory
 
-// A result of the engine's query (see engine/engine.ts).
-export type QueryResult = {
-    relationVersion?: number | null
-    fetchMerge?: boolean
-    nameOrRef?: string | null
-    tags: Record<string, string>
-    ways: Ways
-    startWay?: WayPiece | null | undefined
-    stopWay?: WayPiece | null | undefined
+// A result of the engine's query (see engine/engine.ts), with the stops as
+// the page keeps them. The session also takes one without the first and the
+// last way, which then has no route to calculate.
+export type QueryResult = Omit<MethodResult<"query">, "busStops" | "startWay" | "stopWay"> & {
     busStops: StopCollection[]
-    restrictions?: TurnRestriction[] | null
-    turnNodes?: unknown
-    downloadHistory: DownloadHistory | null
-    // the map cells to download when a way is added to the route, by way ID
-    downloadTriggers: Record<string, Cell[]> | null
-    // the members of the relation with a stop or platform role that the
-    // route cannot use as they are (see engine/stops.ts)
-    unmatchedMembers?: UnmatchedMember[] | null | undefined
-    // TODO(ts-migration): typed as any, not checked
-    [part: string]: any
+    startWay?: WayPiece | undefined
+    stopWay?: WayPiece | undefined
 }
 
 // What a failed engine call rejects with: an ApiError (see engineClient.ts),
 // or another error, as when the worker could not be started.
 export type CallError = Error & { code?: string | null }
 
-// Runs an engine method (see engineClient.ts). What it gives is not typed yet.
-// TODO(ts-migration): typed as any, not checked
-export type EngineCall = (method: string, model: object, options?: { signal?: AbortSignal | null }) => Promise<any>
+// Runs an engine method (see engineClient.ts).
+export type EngineCall = <M extends MethodName>(method: M, model: MethodModel<M>, options?: { signal?: AbortSignal | null }) => Promise<MethodResult<M>>
 
 // The session's events and what each listener is given (see above).
 export type SessionEvents = {
@@ -207,7 +182,7 @@ export const createSession = () => {
 
     // which map cells were downloaded, and which to download when a way is added
     let downloadHistory: DownloadHistory | null = null
-    let downloadTriggers: QueryResult["downloadTriggers"] = null
+    let downloadTriggers: QueryResult["downloadTriggers"] | null = null
 
     // the route calculated from the above
     let route: Route | null = null
@@ -604,6 +579,7 @@ export const createSession = () => {
         // when there is nothing to calculate from.
         calcInput() {
             if (!startWay || !stopWay || !ways || !stops) return null
+            if (tags === null) throw new Error("The ways of a relation are loaded, but not its tags")
             return buildCalcInput({ relationId, ways, busStops: stops, startWay: startWay.id, stopWay: stopWay.id, tags, restrictions, turnNodes: [...turnNodes], tagChanges: currentTagChanges(), memberFixes: Object.fromEntries(memberFixes), newNodes: pairedNodes() })
         },
 
@@ -634,8 +610,8 @@ export const createSession = () => {
                 route.relationCheckError = error
             } else {
                 route.relationCheck = "done"
-                // TODO(ts-migration): cast to Warning[], not checked
-                route.warnings = [...route.warnings, ...(warnings as Warning[])].sort((a, b) => b.severity - a.severity)
+                if (warnings === null) throw new Error("The relation check ended with neither warnings nor an error")
+                route.warnings = [...route.warnings, ...warnings].sort((a, b) => b.severity - a.severity)
             }
             emit("route", { route, error: null, pending: false })
             return true

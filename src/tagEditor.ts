@@ -5,7 +5,6 @@ import { tagEntry } from "./core/history.ts"
 import { STANDARD_KEYS, editRows, summaryRows, tagRows } from "./core/tagRows.ts"
 import type { TagRow } from "./core/tagRows.ts"
 import { isNeededTag, newKeyProblem, tagChangeProblem, tagValue } from "./engine/tags.ts"
-import type { TagChanges, Tags } from "./engine/tags.ts"
 import { session } from "./session.ts"
 import { byId } from "./elements.ts"
 import { iconSvg } from "./icons.ts"
@@ -47,8 +46,7 @@ const setTag = (key: string, value: string | null): boolean => {
     if (problem) return false
 
     const verb = value === null ? "Remove" : tagValue(loaded.tags, key) === null ? "Add" : "Change"
-    // TODO(ts-migration): tagEntry wants relation tags that are not null, which the session type does not promise
-    session.commit(tagEntry(`${verb} tag ${key}`, key, value, session as { relationTags: Tags; tagChanges: TagChanges }))
+    session.commit(tagEntry(`${verb} tag ${key}`, key, value, { relationTags: loaded.relationTags, tagChanges: session.tagChanges }))
     return true
 }
 

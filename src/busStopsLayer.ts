@@ -5,12 +5,13 @@ import { clearBusStopsPopup, entryExitText, markEntryExit, showContextMenu, stop
 import type { StopAction, StopMenu } from "./stopPopup.ts"
 import { entryExitEntry, newPlatformEntry, newStopEntry, pairEntry, replaceMemberEntry, stopEntry } from "./core/history.ts"
 import { newPlatformNode, newStopNode, offersNewPlatform, offersNewStop, placementAt, platformPlacementAt } from "./core/newStops.ts"
-import { collectionKey, entryExitInEffect, isStopMember, stopElement, stopKeys, stopKindOf } from "./core/stops.ts"
+import { collectionKey, entryExitInEffect, isEntryExitChoice, isStopMember, stopElement, stopKeys, stopKindOf } from "./core/stops.ts"
 import { routeRefsHtml, stopLabel } from "./core/text.ts"
 import { memberSegmentBoxes, pairDrawing, visibleStops } from "./core/visibility.ts"
 import { WARNING_STOPS_FAR_AWAY, WARNING_STOPS_NOT_REACHED } from "./engine/codes.ts"
 import { PLATFORM, typedId } from "./engine/stops.ts"
 import type { UnmatchedMember } from "./engine/stops.ts"
+import type { RouteStop } from "./engine/relationBuilder.ts"
 import { map, showOnMap } from "./map.ts"
 import { setMapHandlers, setPicking, showStops } from "./mapView.ts"
 import type { NewStopAt, PickKind, StopPart } from "./mapView.ts"
@@ -147,16 +148,18 @@ const stopAt = (index: number) => (session.stops?.[index] ? stopElement(session.
 // The choice in effect at a stop on the route, as its popup marks it: read
 // from the route's members, which have the roles the engine gave; without a
 // route, the user's own choice if there is one.
-const entryExitOf = (collection: StopCollection): EntryExitChoice | null => entryExitInEffect(collection, session.route?.members) ?? collection.entryExit ?? null
+// a route stop carries the choice as the page gave it, which is one of the choices or none
+const entryExitOf = (collection: RouteStop): EntryExitChoice | null =>
+    entryExitInEffect(collection, session.route?.members) ?? (isEntryExitChoice(collection.entryExit) ? collection.entryExit : null)
 
 // The choice in effect at a stop, for the stop list to mark it (see entryExitOf).
-export const entryExitChoiceOf = (collection: StopCollection): EntryExitChoice | null => entryExitOf(collection)
+export const entryExitChoiceOf = (collection: RouteStop): EntryExitChoice | null => entryExitOf(collection)
 
 // The stop's number in the stop list (its first pass, for a stop the route passes twice), or
 // null while there is no route or the route does not reach it.
-const routeNumberOf = (collection: StopCollection): number | null => {
+const routeNumberOf = (collection: RouteStop): number | null => {
     const key = collectionKey(collection)
-    const index = session.route?.busStops.findIndex((other: StopCollection) => collectionKey(other) === key) ?? -1
+    const index = session.route?.busStops.findIndex((other) => collectionKey(other) === key) ?? -1
     return index === -1 ? null : index + 1
 }
 
@@ -320,7 +323,7 @@ const pair = (platform: StopElement, stop: StopElement | null): void => {
 }
 
 // Waits for the partner of a collection's platform, or of its stop position when it has no platform.
-export const startPairing = (collection: StopCollection): void => {
+export const startPairing = (collection: RouteStop): void => {
     const element = stopElement(collection)
     if (element) setPending({ mode: "pair", key: elementKey(element), name: elementName(element), kind: collection.platform ? "platform" : "stop" })
 }

@@ -23,7 +23,7 @@ import { isOnWay } from "../engine/newNodes.ts"
 import type { NewNode } from "../engine/newNodes.ts"
 import type { RelationMember } from "../engine/relationBuilder.ts"
 import { stopFromData } from "../engine/stops.ts"
-import type { Collection, Stop } from "../engine/stops.ts"
+import type { Collection, EntryExitChoice, Stop } from "../engine/stops.ts"
 
 // A stop position or a platform, as the engine gives it (see stopFromData in
 // engine/stops.ts). A stop that the user added is made the same way (see
@@ -31,7 +31,7 @@ import type { Collection, Stop } from "../engine/stops.ts"
 export type StopElement = Stop
 
 // The user's choice of entry and exit at a stop.
-export type EntryExitChoice = "entry_and_exit" | "entry_only" | "exit_only"
+export type { EntryExitChoice }
 
 // A platform, with the stop position it is paired with or none, or a stop
 // position alone. entryExit: the user's choice, if any
@@ -45,15 +45,15 @@ export type EmptyCollection = { platform: null; stop: null; entryExit?: EntryExi
 export type RouteMember = RelationMember
 
 // The element a collection is known by.
-export const stopElement = (collection: StopCollection | EmptyCollection): StopElement | null => collection.platform ?? collection.stop ?? null
+export const stopElement = (collection: Collection | EmptyCollection): StopElement | null => collection.platform ?? collection.stop ?? null
 
 // The keys of all elements of a collection: the platform's, the stop position's.
-export const stopKeys = (collection: StopCollection | EmptyCollection): string[] =>
+export const stopKeys = (collection: Collection | EmptyCollection): string[] =>
     [collection.platform, collection.stop].filter((element): element is StopElement => Boolean(element)).map((element) => `${element.type},${element.id}`)
 
 // The key of a collection: of both elements for a pair ("way,1+node,2"),
 // otherwise of the one there is. null for an empty collection.
-export const collectionKey = (collection: StopCollection | EmptyCollection): string | null => stopKeys(collection).join("+") || null
+export const collectionKey = (collection: Collection | EmptyCollection): string | null => stopKeys(collection).join("+") || null
 
 // The element by which a collection with the given key is looked for when it
 // is no longer there as it was.
@@ -181,7 +181,7 @@ const ROLE_FORM = /^(stop|platform)(_entry_only|_exit_only)?$/
 // in the route's members, or its members do not all say the same in those
 // plain forms (another role, such as "platform_on_demand", is none of the
 // three).
-export const entryExitInEffect = (collection: StopCollection, routeMembers: RouteMember[] | null | undefined): EntryExitChoice | null => {
+export const entryExitInEffect = (collection: Collection, routeMembers: RouteMember[] | null | undefined): EntryExitChoice | null => {
     const keys = new Set(stopKeys(collection))
     const roles = (routeMembers ?? []).filter((m) => keys.has(`${m.type},${m.id}`)).map((m) => ROLE_FORM.exec(m.role))
     if (roles.length === 0 || roles.some((match) => !match)) return null

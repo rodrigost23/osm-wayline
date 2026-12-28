@@ -42,7 +42,7 @@ export const createRouteQueue = ({ session, call }: { session: Session; call: En
         controller = new AbortController()
 
         try {
-            const route = await call("calc_route", input, { signal: controller.signal })
+            const route: Route = await call("calc_route", input, { signal: controller.signal })
             if (session.setRoute(revision, route) && route?.relationCheck === "pending") checkSplitRelations(revision, input.relationId, route)
         } catch (error) {
             // TODO(ts-migration): cast to CallError, not checked

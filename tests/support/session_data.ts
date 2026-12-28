@@ -1,6 +1,6 @@
 // Made-up results of the engine's query, for the tests of the page's session
 // and its queues.
-import type { QueryResult } from "../../src/core/session.ts"
+import type { QueryResult, Route } from "../../src/core/session.ts"
 import type { StopCollection, StopElement } from "../../src/core/stops.ts"
 import type { Line } from "../../src/engine/geo.ts"
 import type { LatLng, WayPiece } from "../../src/core/wayPieces.ts"
@@ -9,7 +9,18 @@ export const latLngOf = (node: number): LatLng => [47.6 + node * 0.001, -122.4]
 // a way's nodes: two or more, as on OpenStreetMap
 type Nodes = [number, number, ...number[]]
 const lineOf = ([first, second, ...rest]: Nodes): Line => [latLngOf(first), latLngOf(second), ...rest.map(latLngOf)]
-export const piece = (id: string, nodes: Nodes, member = false): WayPiece => ({ id, nodes, latLngs: lineOf(nodes), midpoint: latLngOf(nodes[0]), member, connectedTo: [] })
+// two-way, not a roundabout; its length is not used
+export const piece = (id: string, nodes: Nodes, member = false): WayPiece => ({
+    id,
+    nodes,
+    latLngs: lineOf(nodes),
+    midpoint: latLngOf(nodes[0]),
+    member,
+    connectedTo: [],
+    oneway: 0,
+    roundabout: false,
+    length: 0,
+})
 // A stop element as the engine gives it (see stopFromData in engine/stops.ts),
 // with what a test leaves out empty: no tags and no name, no membership, in no
 // stop area. id: the element's number on OpenStreetMap, which the engine gives
@@ -45,9 +56,20 @@ export const result = ({ pieces, stops, start = "1", stop = "3", ...more }: Resu
         tags: { type: "route", route: "bus" },
         nameOrRef: "Line 5",
         relationVersion: 7,
-        downloadHistory: { session: "a", history: [[1]] },
-        downloadTriggers: { 4: ["cell"] },
-        bounds: {},
+        downloadHistory: { session: "a", history: [[{ x: 1, y: 1 }]] },
+        downloadTriggers: { 4: [{ x: 4, y: 1 }] },
+        bounds: { minlat: 47.6, minlon: -122.4, maxlat: 47.61, maxlon: -122.4 },
+        // what a relation with nothing else to say has
+        fetchMerge: false,
+        unmatchedMembers: [],
+        unsupportedWays: [],
+        restrictions: [],
+        turnNodes: [],
+        overpassTimestamp: null,
+        dataSource: "Overpass",
         ...more,
     }
 }
+
+// A calculated route with nothing on it.
+export const emptyRoute = (): Route => ({ ways: [], latLngs: [], busStops: [], tags: {}, members: [], warnings: [] })

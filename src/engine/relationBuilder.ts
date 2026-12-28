@@ -30,7 +30,9 @@ export type RelationMember = { id: string | number; type: string; role: string }
 
 // A stop of the route, with the choice made for it in the editor (see
 // calcInput.ts, ENTRY_EXIT_CHOICES).
-export type RouteStop = Collection & { entryExit?: string | undefined }
+// entryExit: the choice the page gave for the stop, passed on as it came; one
+// that is not an EntryExitChoice is no choice (see stopMember)
+export type RouteStop = Collection & { entryExit?: string | null }
 
 // A route as finalizeRoute gives it, and what the engine adds to it: the
 // member list, the other editor pieces of its ways, the user's tag changes
@@ -236,7 +238,7 @@ export const buildMembers = (
         stop: Stop,
         kind: "stop" | "platform",
         suffix: string,
-        { choice, wasFirst, wasLast, atFront, atEnd }: { choice: string | undefined; wasFirst: boolean; wasLast: boolean; atFront: boolean; atEnd: boolean },
+        { choice, wasFirst, wasLast, atFront, atEnd }: { choice: string | null | undefined; wasFirst: boolean; wasLast: boolean; atFront: boolean; atEnd: boolean },
     ): RelationMember => {
         // TODO(ts-migration): cast to PropertyKey, not checked
         if (Object.hasOwn(CHOICE_SUFFIXES, choice as PropertyKey)) return { id: stop.id, type: stop.type, role: kind + CHOICE_SUFFIXES[choice as string] }

@@ -4,27 +4,15 @@
 // back with new IDs. Membership is therefore carried over by position: segment
 // by segment (pairs of consecutive nodes), which do not depend on the cuts.
 import { baseWayId } from "../engine/elementId.ts"
-import type { LatLng, Line } from "../engine/geo.ts"
+import type { LatLng } from "../engine/geo.ts"
 import { haversineDistance, lastPoint } from "../engine/geo.ts"
+import type { DownloadedWay } from "../engine/overpass.ts"
 
 // a position is the engine's [lat, lon]
 export type { LatLng }
 
 // A loaded piece of a way, as the engine gives it (see overpass.ts).
-export type WayPiece = {
-    id: string
-    member: boolean
-    nodes: number[]
-    latLngs: Line
-    connectedTo: string[]
-    midpoint: LatLng
-    name?: string
-    oneway?: number
-    roundabout?: boolean
-    length?: number
-    turn_in_place_start?: boolean | undefined
-    turn_in_place_end?: boolean | undefined
-}
+export type WayPiece = DownloadedWay
 
 // The loaded pieces: { id: piece }.
 export type Ways = Record<string, WayPiece>

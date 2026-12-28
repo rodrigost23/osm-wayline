@@ -14,7 +14,7 @@ import { session } from "./session.ts"
 import { signIn } from "./signIn.ts"
 import { attachSuggestions } from "./suggestions.ts"
 import { currentView, onViewShown, switchView } from "./views.ts"
-import type { CalcRoute, MethodResult } from "./engine/engine.ts"
+import type { MethodResult } from "./engine/engine.ts"
 import { byId } from "./elements.ts"
 
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
@@ -476,8 +476,7 @@ const askSummary = (): void => {
 
     call("review_osm_change", {
         relationId,
-        // TODO(ts-migration): the session's route type is looser than the engine's CalcRoute, so it is cast
-        route: route as CalcRoute,
+        route,
         relationVersion: session.baseVersion,
     })
         .then((answer) => {
@@ -692,14 +691,14 @@ submitUploadBtn.onclick = () => {
     // a route is only calculated for a loaded relation
     const uploadRelationId = session.relationId
     const loaded = session.loaded()
-    if (uploadRelationId === null || !loaded) throw new Error("There is a route, but no relation is loaded")
+    const route = session.route
+    if (uploadRelationId === null || !loaded || !route) throw new Error("There is a route, but no relation is loaded")
     const uploadEpoch = session.epoch
     setUploading(true)
 
     call("upload_osm", {
         relationId: uploadRelationId,
-        // TODO(ts-migration): the session's route type is looser than the engine's CalcRoute, so it is cast
-        route: session.route as CalcRoute,
+        route,
         tags: loaded.tags,
         relationVersion: session.baseVersion,
         accessToken: getAccessToken(),

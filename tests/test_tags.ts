@@ -6,12 +6,12 @@ import { test } from "node:test"
 
 import { createHistory, isEmptyEntry, tagEntry, waysEntry } from "../src/core/history.ts"
 import { createSession } from "../src/core/session.ts"
-import type { QueryResult, Session } from "../src/core/session.ts"
+import type { Session } from "../src/core/session.ts"
 import { editRows, summaryRows, tagRows } from "../src/core/tagRows.ts"
 import { createEngine } from "../src/engine/engine.ts"
 import type { CalcModel, CalcRoute, Engine } from "../src/engine/engine.ts"
 import { applyTagChanges, effectiveTagChanges, isNeededTag, newKeyProblem, tagChangeProblem, tagValue } from "../src/engine/tags.ts"
-import type { TagChanges, Tags } from "../src/engine/tags.ts"
+import type { Tags } from "../src/engine/tags.ts"
 import { parseXml } from "../src/engine/xml.ts"
 import { calcInput } from "./support/calcInput.ts"
 import { result } from "./support/session_data.ts"
@@ -100,8 +100,11 @@ const opened = (data = result({ tags: TAGS })) => {
     session.load(data)
     return session
 }
-// TODO(ts-migration): tagEntry wants relation tags that are not null, which the session type does not promise
-const set = (session: Session, key: string, value: string | null) => session.commit(tagEntry(`Set ${key}`, key, value, session as { relationTags: Tags; tagChanges: TagChanges }))
+const set = (session: Session, key: string, value: string | null) => {
+    const loaded = session.loaded()
+    assert.ok(loaded, "a relation is loaded")
+    return session.commit(tagEntry(`Set ${key}`, key, value, { relationTags: loaded.relationTags, tagChanges: session.tagChanges }))
+}
 
 test("the user's changes are in the session's tags and go to the calculation, with undo and redo", () => {
     const session = opened()
@@ -285,8 +288,7 @@ const load = async () => {
     const engine = createEngine({ transport: makeWorld(definition).transport })
     const session = createSession()
     session.open(1)
-    // TODO(ts-migration): the engine's query result does not match QueryResult in core, so it is cast
-    session.load(await engine.call("query", { relationId: 1 }) as unknown as QueryResult)
+    session.load(await engine.call("query", { relationId: 1 }))
     return { relation, engine, session }
 }
 const uploadedRelation = async (engine: Engine, route: CalcRoute) => {
@@ -351,8 +353,7 @@ test("a roundtrip that is neither yes nor no gets a warning, also one that the r
     relation.tags["roundtrip"] = "true"
     engine.clearCaches()
     session.open(1)
-    // TODO(ts-migration): the engine's query result does not match QueryResult in core, so it is cast
-    session.load(await engine.call("query", { relationId: 1 }) as unknown as QueryResult)
+    session.load(await engine.call("query", { relationId: 1 }))
     // TODO(ts-migration): cast to CalcModel, not checked
     assert.deepEqual(codes(await engine.call("calc_route", session.calcInput() as unknown as CalcModel)), ["unchanged", "roundtrip_value"])
 })
@@ -378,8 +379,7 @@ test("taking off the name, number or an end of the route gets a warning; never h
 
     delete relation.tags["ref"]
     engine.clearCaches()
-    // TODO(ts-migration): the engine's query result does not match QueryResult in core, so it is cast
-    session.load(await engine.call("query", { relationId: 1 }) as unknown as QueryResult)
+    session.load(await engine.call("query", { relationId: 1 }))
     set(session, "via", "X")
     assert.equal(await removed(), undefined)
 })

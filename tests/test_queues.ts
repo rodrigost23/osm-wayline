@@ -22,7 +22,16 @@ type Call = { method: string; model: any; signal: AbortSignal | null; resolve: (
 const manualEngine = () => {
     const calls: Call[] = []
     const call: EngineCall = (method, model, options) =>
-        new Promise((resolve, reject) => calls.push({ method, model: structuredClone(model), signal: options?.signal ?? null, resolve, reject }))
+        new Promise((resolve, reject) =>
+            calls.push({
+                method,
+                model: structuredClone(model),
+                signal: options?.signal ?? null,
+                // TODO(ts-migration): the test answers with made-up results, which are not typed as the engine's, so they are cast
+                resolve: (value) => resolve(value as never),
+                reject,
+            }),
+        )
     return { call, calls }
 }
 
@@ -62,7 +71,20 @@ const downloadedCells = (session: Session) => {
 // lets everything that waits on an answered call run
 const settle = () => new Promise((resolve) => setImmediate(resolve))
 
-const routeOf = (input: { ways: object }): Route => ({ latLngs: [], warnings: [], ways: Object.keys(input.ways) })
+// A made-up route: in place of its ways, the ids of the ways it was calculated
+// from, which tell which calculation it came from. The session marks it as it
+// marks a route (relationCheck).
+type MadeUpRoute = {
+    latLngs: []
+    warnings: object[]
+    ways: string[]
+    members?: { id: string; type: string; role: string }[]
+    extraWaysToUpdate?: { id: string }[]
+    relationCheck?: Route["relationCheck"]
+    relationCheckError?: CallError
+}
+
+const routeOf = (input: { ways: object }): MadeUpRoute => ({ latLngs: [], warnings: [], ways: Object.keys(input.ways) })
 
 // ---------- the route queue ----------
 
@@ -285,7 +307,7 @@ test("with nothing to calculate from, nothing is calculated and no route is comi
 // ---------- the other relations of split ways ----------
 
 // a route that ends part-way along way 3: its pieces "3_1_2" and "3_2_2"
-const splittingRouteOf = (input: { ways: object }): Route => ({
+const splittingRouteOf = (input: { ways: object }): MadeUpRoute => ({
     ...routeOf(input),
     members: [{ id: "1", type: "way", role: "" }, { id: "3_1_2", type: "way", role: "" }],
     extraWaysToUpdate: [{ id: "3_2_2" }],

@@ -65,7 +65,7 @@ export const buildCalcInput = <Way extends InputWay, C extends InputCollection>(
     busStops: C[]
     startWay: string
     stopWay: string
-    tags: Tags | null
+    tags: Tags
     restrictions?: TurnRestriction[] | undefined
     turnNodes?: number[] | undefined
     tagChanges?: TagChanges | undefined
