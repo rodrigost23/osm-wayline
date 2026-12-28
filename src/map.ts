@@ -16,6 +16,7 @@ import { iconSvg } from "./icons.ts"
 import { showStartupProblems } from "./preflight.ts"
 import { session } from "./session.ts"
 import { createElementFromHTML } from "./utils.ts"
+import { bySelector } from "./elements.ts"
 import type { Imagery, Screen } from "./core/imagery.ts"
 import type { Catalogue } from "./imagery.ts"
 import type { AddLayerObject, IControl, Map as MapLibreMap, MapOptions, PopupOptions, PositionAnchor } from "maplibre-gl"
@@ -36,15 +37,17 @@ type StyleJson = {
     [key: string]: unknown
 }
 
-// A background to choose from (see baseLayers).
+// A background to choose from (see baseLayers): raster tiles, a style built here or a style to
+// download, one of the three.
 type BaseLayer = {
     label: string
-    build?: () => StyleJson
-    tiles?: string
-    style?: string
     attribution?: Record<string, string>
     dark?: boolean
-}
+} & (
+    | { tiles: string; build?: never; style?: never }
+    | { build: () => StyleJson; tiles?: never; style?: never }
+    | { style: string; tiles?: never; build?: never }
+)
 
 type BaseLayerName =
     | "VersaTiles Colorful"
@@ -214,9 +217,8 @@ const baseStyle = async (name: string) => {
         return asBaseStyle(imageryStyle(imagery) as unknown as StyleJson)
     }
     // TODO(ts-migration): cast to BaseLayerName, not checked
-    const { tiles, style, build, attribution } = baseLayers[name as BaseLayerName]
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    return asBaseStyle(tiles ? rasterStyle(tiles) : build ? build() : await fetchStyle(style!), attribution)
+    const layer = baseLayers[name as BaseLayerName]
+    return asBaseStyle(layer.tiles !== undefined ? rasterStyle(layer.tiles) : layer.build ? layer.build() : await fetchStyle(layer.style), layer.attribution)
 }
 
 const layerLabel = (name: string): string => {
@@ -415,8 +417,10 @@ export const fitToBounds = (bounds: Bbox): void => {
         ],
         { padding: 20 },
     )
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    if (camera) map.jumpTo({ center: camera.center!, zoom: Math.floor(camera.zoom!) })
+    if (!camera) return
+    const { center, zoom } = camera
+    if (center === undefined || zoom === undefined) throw new Error("MapLibre fitted the bounds without a centre or a zoom")
+    map.jumpTo({ center, zoom: Math.floor(zoom) })
 }
 
 // The map under the panel (#menu) is out of sight, so the map's middle is
@@ -488,12 +492,10 @@ const layerControl = createElementFromHTML(`
             </fieldset>
         </div>
     </div>`) as HTMLElement // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked; a value is asserted not to be null or undefined, not checked
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const layerButton = layerControl.querySelector("button")!
+const layerButton = bySelector(layerControl, "button", HTMLButtonElement)
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const layerPanel = layerControl.querySelector(".layer-panel") as HTMLElement
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const backgroundList = layerPanel.querySelector(".layer-backgrounds")!
+const backgroundList = bySelector(layerPanel, ".layer-backgrounds", HTMLFieldSetElement)
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const imageryFieldset = layerPanel.querySelector(".layer-imagery") as HTMLElement
 
@@ -503,12 +505,10 @@ const layerChoice = (name: string, label: string): HTMLElement => {
             <input class="form-check-input" type="radio" name="base-layer">
             <span class="form-check-label"></span>
         </label>`) as HTMLElement // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked; a value is asserted not to be null or undefined, not checked
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const input = choice.querySelector("input")!
+    const input = bySelector(choice, "input", HTMLInputElement)
     input.value = name
     input.checked = name === selectedBaseLayer
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    choice.querySelector("span")!.textContent = label
+    bySelector(choice, "span", HTMLSpanElement).textContent = label
     return choice
 }
 

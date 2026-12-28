@@ -20,6 +20,7 @@ import { FINISH_SYMBOL, START_SYMBOL, TURN_SYMBOL, VEHICLE_SYMBOLS } from "./pin
 import type { HatchShape } from "./hatchLayer.ts"
 import { channelsOf, darken, MAP, ownColour, readableOnColour, routeColour, setRouteColourTag, stopColour } from "./mapStyle.ts"
 import { createRouteFlow } from "./routeFlowLayer.ts"
+import { bySelector } from "./elements.ts"
 import type { LngLat } from "./routeFlowLayer.ts"
 
 // A way as the map draws it: oneway is 1 along the way, -1 against it, 0 both ways.
@@ -275,9 +276,7 @@ export const showEndpoints = (start: LatLng | null, stop: LatLng | null): void =
             // TODO(ts-migration): cast to [LatLng | null, string][], not checked
             ] as [LatLng | null, string][]
         )
-            .filter(([latLng]) => latLng)
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            .map(([latLng, icon]) => ({ type: "Feature", properties: { icon }, geometry: { type: "Point", coordinates: toLngLat(latLng!) } })),
+            .flatMap(([latLng, icon]) => (latLng ? [{ type: "Feature", properties: { icon }, geometry: { type: "Point", coordinates: toLngLat(latLng) } }] : [])),
     )
     push("endpoints")
 }
@@ -358,8 +357,7 @@ const showPickTether = (target: Target, newStop: NewStop | null = null): void =>
 const newStopElement = document.createElement("div")
 newStopElement.className = "new-stop-preview"
 newStopElement.innerHTML = `<span class="new-stop-preview-dot"><span class="icon" aria-hidden="true">${iconSvg("add")}</span></span><span class="new-stop-preview-label"></span>`
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const newStopLabel = newStopElement.querySelector(".new-stop-preview-label")!
+const newStopLabel = bySelector(newStopElement, ".new-stop-preview-label", HTMLSpanElement)
 const newStopMarker = new Marker({ element: newStopElement })
 const showNewStop = (newStop: NewStop | null): void => {
     if (!newStop) {
@@ -672,18 +670,18 @@ const addHatchLayers = () => {
 // screen). Drawn denser and shrunk by the map, small symbols come out jagged;
 // drawn less dense and enlarged, they come out blurred.
 
-// A square canvas for an image size pixels wide, and its pixels per pixel.
-const imageCanvas = (size: number, density: number): [HTMLCanvasElement, number] => {
+// A square canvas for an image size pixels wide, what draws on it, and its pixels per pixel.
+const imageCanvas = (size: number, density: number): [HTMLCanvasElement, CanvasRenderingContext2D, number] => {
     const canvas = document.createElement("canvas")
     canvas.width = canvas.height = Math.max(1, Math.round(size * density))
-    return [canvas, canvas.width / size]
+    const context = canvas.getContext("2d")
+    if (!context) throw new Error("a new canvas gave no 2D context")
+    return [canvas, context, canvas.width / size]
 }
 
 // An arrowhead pointing right (along the line), size pixels long.
 const arrowImage = (color: string, density: number, size: number = 12): [ImageData, { pixelRatio: number }] => {
-    const [canvas, scale] = imageCanvas(size, density)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const context = canvas.getContext("2d")!
+    const [canvas, context, scale] = imageCanvas(size, density)
     context.scale(scale, scale)
     context.fillStyle = color
     context.beginPath()
@@ -697,9 +695,7 @@ const arrowImage = (color: string, density: number, size: number = 12): [ImageDa
 
 // The dashed ring round what a pick on the map started from.
 const ringImage = (color: string, density: number, size: number = 28): [ImageData, { pixelRatio: number }] => {
-    const [canvas, scale] = imageCanvas(size, density)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const context = canvas.getContext("2d")!
+    const [canvas, context, scale] = imageCanvas(size, density)
     context.scale(scale, scale)
     context.strokeStyle = color
     context.lineWidth = 2
@@ -712,9 +708,7 @@ const ringImage = (color: string, density: number, size: number = 28): [ImageDat
 
 // A stop position the user added: its circle with a plus in it, as the preview shows it.
 const newStopImage = (color: string, density: number, size: number = 22): [ImageData, { pixelRatio: number }] => {
-    const [canvas, scale] = imageCanvas(size, density)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const context = canvas.getContext("2d")!
+    const [canvas, context, scale] = imageCanvas(size, density)
     context.scale(scale, scale)
     const middle = size / 2
     context.fillStyle = "#fff"
@@ -751,9 +745,7 @@ const imageOfSvg = async (text: string, name: string): Promise<HTMLImageElement>
 
 // A loaded SVG as a square image, size pixels wide.
 const svgImage = (image: HTMLImageElement, size: number, density: number): [ImageData, { pixelRatio: number }] => {
-    const [canvas, scale] = imageCanvas(size, density)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const context = canvas.getContext("2d")!
+    const [canvas, context, scale] = imageCanvas(size, density)
     context.drawImage(image, 0, 0, canvas.width, canvas.height)
     return [context.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: scale }]
 }

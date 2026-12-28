@@ -8,6 +8,7 @@ import { baseWayId } from "./engine/elementId.ts"
 import { openInOpenStreetMap, openPopup } from "./map.ts"
 import { showEndpoints, showGaps, showRoute, showTurnPoints } from "./mapView.ts"
 import { session } from "./session.ts"
+import { bySelector } from "./elements.ts"
 import type { Route } from "./core/session.ts"
 import type { WayPiece } from "./core/wayPieces.ts"
 import type { LatLng } from "./engine/geo.ts"
@@ -90,8 +91,7 @@ export function showContextMenu(latLng: LatLng, way: WayPiece): void {
     if (!way.member) {
         closePopup = openPopup(latLng, menuHtml("Way actions", inspectItem), { className: "popup-menu" })
         setMenuHeading(closePopup.element, `way ${baseWayId(way.id)}`)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        closePopup.element.querySelector<HTMLButtonElement>("#ep-open-osm")!.onclick = () => inspect(way)
+        bySelector(closePopup.element, "#ep-open-osm", HTMLButtonElement).onclick = () => inspect(way)
         return
     }
 
@@ -121,14 +121,10 @@ export function showContextMenu(latLng: LatLng, way: WayPiece): void {
 
     // scoped to this popup, not the document, as the menus of the map are closed and opened again
     const content = closePopup.element
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const setStartButton = content.querySelector<HTMLButtonElement>("#ep-set-start")!
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const setStopButton = content.querySelector<HTMLButtonElement>("#ep-set-stop")!
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const setTurnButton = content.querySelector<HTMLButtonElement>("#ep-set-turn")!
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const openOsmButton = content.querySelector<HTMLButtonElement>("#ep-open-osm")!
+    const setStartButton = bySelector(content, "#ep-set-start", HTMLButtonElement)
+    const setStopButton = bySelector(content, "#ep-set-stop", HTMLButtonElement)
+    const setTurnButton = bySelector(content, "#ep-set-turn", HTMLButtonElement)
+    const openOsmButton = bySelector(content, "#ep-open-osm", HTMLButtonElement)
 
     setStartButton.onclick = () => {
         clearPopup()

@@ -6,27 +6,21 @@ import { Modal } from "bootstrap"
 import { clampStep, markSeen, opensOnLoad, readSeen } from "./core/tutorial.ts"
 import { iconSvg } from "./icons.ts"
 import type { StartParams } from "./core/startParams.ts"
-import { byId } from "./elements.ts"
+import { byId, bySelector } from "./elements.ts"
 import { offRoutePinSvg } from "./core/pins.ts"
 import { VEHICLE_SYMBOLS } from "./pins.ts"
 
 const modalElement = byId("tutorial-modal", HTMLElement)
 const modal = Modal.getOrCreateInstance(modalElement)
 const steps = [...modalElement.querySelectorAll<HTMLElement>(".tutorial-step")]
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const dotsElement = modalElement.querySelector(".tutorial-dots")!
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const indicator = modalElement.querySelector<HTMLElement>(".tutorial-indicator")!
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const backButton = modalElement.querySelector<HTMLButtonElement>(".tutorial-back")!
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const nextButton = modalElement.querySelector<HTMLButtonElement>(".tutorial-next")!
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const nextIcon = nextButton.querySelector(".icon")!
+const dotsElement = bySelector(modalElement, ".tutorial-dots", HTMLDivElement)
+const indicator = bySelector(modalElement, ".tutorial-indicator", HTMLElement)
+const backButton = bySelector(modalElement, ".tutorial-back", HTMLButtonElement)
+const nextButton = bySelector(modalElement, ".tutorial-next", HTMLButtonElement)
+const nextIcon = bySelector(nextButton, ".icon", HTMLElement)
 
 // the pin of a stop that is not on the route, as the map draws it
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-modalElement.querySelector(".tutorial-pin-off")!.innerHTML = offRoutePinSvg(VEHICLE_SYMBOLS.bus, false)
+bySelector(modalElement, ".tutorial-pin-off", HTMLElement).innerHTML = offRoutePinSvg(VEHICLE_SYMBOLS.bus, false)
 
 let current = 0
 let openedOnLoad = false
@@ -99,8 +93,7 @@ modalElement.addEventListener("hidden.bs.modal", () => {
     openedOnLoad = false
 
     const loadView = byId("view-load", HTMLElement)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const relationIdInput = loadView.querySelector<HTMLInputElement>("input[name=relation-id]")!
+    const relationIdInput = bySelector(loadView, "input[name=relation-id]", HTMLInputElement)
     if (!loadView.classList.contains("d-none") && !relationIdInput.disabled) relationIdInput.focus()
 })
 

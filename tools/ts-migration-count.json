@@ -1,6 +1,5 @@
 {
     "src/busStopsLayer.ts": {
-        "non-null assertion": 5,
         "cast": 1
     },
     "src/core/downloadQueue.ts": {
@@ -52,8 +51,7 @@
         "cast": 8
     },
     "src/editView.tsx": {
-        "cast": 8,
-        "non-null assertion": 8
+        "cast": 8
     },
     "src/engine/calcInput.ts": {
         "cast": 2
@@ -131,8 +129,7 @@
         "cast": 1
     },
     "src/map.ts": {
-        "cast": 22,
-        "non-null assertion": 7
+        "cast": 22
     },
     "src/mapMenu.ts": {
         "non-null assertion": 1
@@ -142,14 +139,10 @@
         "non-null assertion": 1
     },
     "src/mapView.ts": {
-        "cast": 8,
-        "non-null assertion": 6
+        "cast": 8
     },
     "src/messageBox.ts": {
         "non-null assertion": 4
-    },
-    "src/pinAt.ts": {
-        "non-null assertion": 7
     },
     "src/routeFinder.tsx": {
         "non-null assertion": 4
@@ -183,9 +176,6 @@
     "src/tooltips.ts": {
         "cast": 1
     },
-    "src/tutorial.ts": {
-        "non-null assertion": 7
-    },
     "src/ui/ListRow.tsx": {
         "cast": 1
     },
@@ -200,8 +190,7 @@
         "cast": 1
     },
     "src/waysEndpoint.ts": {
-        "cast": 2,
-        "non-null assertion": 5
+        "cast": 2
     },
     "src/waysList.tsx": {
         "non-null assertion": 1,

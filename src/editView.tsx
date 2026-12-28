@@ -52,7 +52,7 @@ import type { Problem } from "./ui/ProblemSummary.tsx"
 import { RowButton } from "./ui/RowButton.tsx"
 import { ListRow } from "./ui/ListRow.tsx"
 import { currentView, switchView } from "./views.ts"
-import { byId } from "./elements.ts"
+import { byId, bySelector } from "./elements.ts"
 import { revealGapRow, revealWayRows } from "./waysList.tsx"
 
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
@@ -221,21 +221,28 @@ const selectTab = (selected: HTMLElement, { focus = false }: { focus?: boolean }
 for (const tab of tabs) tab.onclick = () => selectTab(tab)
 
 // the arrow keys move between the tabs, as in any tab list
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-document.querySelector<HTMLElement>("#view-edit .view-tabs")!.addEventListener("keydown", (e) => {
+bySelector(document, "#view-edit .view-tabs", HTMLElement).addEventListener("keydown", (e) => {
     // TODO(ts-migration): cast to Record<string, number | undefined>, not checked
     const step = ({ ArrowRight: 1, ArrowLeft: -1 } as Record<string, number | undefined>)[e.key]
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    if (e.key === "Home" || e.key === "End") selectTab(tabs.at(e.key === "Home" ? 0 : -1)!, { focus: true })
-    // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked; a value is asserted not to be null or undefined, not checked
-    else if (step) selectTab(tabs[(tabs.indexOf(document.activeElement as HTMLElement) + step + tabs.length) % tabs.length]!, { focus: true })
-    else return
+    if (e.key === "Home" || e.key === "End") {
+        const tab = tabs.at(e.key === "Home" ? 0 : -1)
+        if (!tab) throw new Error("the edit view has no tabs")
+        selectTab(tab, { focus: true })
+    } else if (step) {
+        // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
+        const tab = tabs[(tabs.indexOf(document.activeElement as HTMLElement) + step + tabs.length) % tabs.length]
+        if (!tab) throw new Error("the edit view has no tabs")
+        selectTab(tab, { focus: true })
+    } else return
     e.preventDefault()
 })
 
 // a relation that is closed or another that is opened starts at the stops
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-session.on("clear", () => selectTab(tabs[0]!))
+session.on("clear", () => {
+    const [first] = tabs
+    if (!first) throw new Error("the edit view has no tabs")
+    selectTab(first)
+})
 
 // --- the route ---
 
@@ -246,8 +253,13 @@ const removeUnusedWays = (wayIds: (string | number)[]) => {
     const loaded = session.loaded()
     const { startWay, stopWay } = session
     if (!loaded || !startWay || !stopWay) throw new Error("Unused ways are taken off the route, but it has no start or end")
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const pieces = wayIds.filter((wayId) => wayId !== startWay.id && wayId !== stopWay.id).map((wayId) => loaded.ways[wayId]!)
+    const pieces = wayIds
+        .filter((wayId) => wayId !== startWay.id && wayId !== stopWay.id)
+        .map((wayId) => {
+            const piece = loaded.ways[wayId]
+            if (!piece) throw new Error(`the unused way ${wayId} is not among the loaded ways`)
+            return piece
+        })
     session.commit(waysEntry(pieces.length === 1 ? "Deselect unused way" : `Deselect ${pieces.length} unused ways`, pieces, false))
 }
 
@@ -494,8 +506,7 @@ const showRouteProgress = (pending: boolean) => {
     if (pending) routeProgressTimer = setTimeout(() => editRouteProgress.classList.remove("d-none"), ROUTE_PROGRESS_DELAY)
 }
 
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-editRouteProgress.querySelector("button")!.onclick = () => routeQueue.cancel()
+bySelector(editRouteProgress, "button", HTMLButtonElement).onclick = () => routeQueue.cancel()
 
 // A route was calculated, or could not be, or the one there was has gone
 // because something changed. Only a route of what is on the screen can be
@@ -563,10 +574,8 @@ editStartOverBtn.onclick = startOver
 // The refresh button turns into a spinner while the map data downloads.
 const refreshTip = editRefreshBtn.dataset["tip"]
 const showRefreshing = (busy: boolean) => {
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    editRefreshBtn.querySelector(".icon")!.classList.toggle("d-none", busy)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    editRefreshBtn.querySelector(".spinner-border")!.classList.toggle("d-none", !busy)
+    bySelector(editRefreshBtn, ".icon", HTMLElement).classList.toggle("d-none", busy)
+    bySelector(editRefreshBtn, ".spinner-border", HTMLElement).classList.toggle("d-none", !busy)
     editRefreshBtn.dataset["tip"] = busy ? "Refreshing the map data…" : refreshTip
 }
 

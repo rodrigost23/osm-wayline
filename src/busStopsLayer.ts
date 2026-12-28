@@ -50,10 +50,8 @@ const STOP_WARNINGS = [WARNING_STOPS_NOT_REACHED, WARNING_STOPS_FAR_AWAY]
 let warnedIds: Map<string, "error" | "warning"> = new Map()
 
 // Each stop pin has a ring when it is checked off, and a halo when a warning names it.
-// stops: the session's, which the shown stops index.
-const withRings = (stops: StopCollection[]) => (shownStop: ShownStop) => {
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const collection = stops[shownStop.index]!
+// collection: the session's stop that the shown stop stands for.
+const withRings = (collection: StopCollection, shownStop: ShownStop) => {
     const elements = [collection.platform, collection.stop].filter((element) => element !== null)
     return {
         ...shownStop,
@@ -64,37 +62,39 @@ const withRings = (stops: StopCollection[]) => (shownStop: ShownStop) => {
 }
 
 // Under the name that shows when a stop is pointed at, the lines that serve it.
-// stops: as for withRings.
-const withRouteRefs = (stops: StopCollection[]) => <S extends ShownStop>(shownStop: S) => ({
+// collection: as for withRings.
+const withRouteRefs = <S extends ShownStop>(collection: StopCollection, shownStop: S) => ({
     ...shownStop,
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    name: shownStop.name + routeRefsHtml(stops[shownStop.index]!, session.tags?.["ref"]),
+    name: shownStop.name + routeRefsHtml(collection, session.tags?.["ref"]),
 })
 
 // What tells a platform from a stop position on the map, and a pair's line and circle.
-// stops: as for withRings.
-const withPair = (stops: StopCollection[]) => <S extends ShownStop>(shownStop: S) => ({
+// collection: as for withRings.
+const withPair = <S extends ShownStop>(collection: StopCollection, shownStop: S) => ({
     ...shownStop,
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    ...pairDrawing(stops[shownStop.index]!, shownStop.latLng),
+    ...pairDrawing(collection, shownStop.latLng),
 })
 
 // Which of a stop's elements the waiting pick started from, if any.
-const withPickSource = (stops: StopCollection[]) => <S extends ShownStop>(shownStop: S) => {
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const { platform, stop } = stops[shownStop.index]!
+const withPickSource = <S extends ShownStop>({ platform, stop }: StopCollection, shownStop: S) => {
     const isSource = (element: StopElement | null | undefined) => Boolean(element && pending?.mode === "pair" && elementKey(element) === pending.key)
     return { ...shownStop, source: isSource(platform) ? ("platform" as const) : isSource(stop) ? ("stop" as const) : undefined }
 }
 
-// Shown are the member stops, and the others near a member way.
-const draw = () => {
-    const isNearRoute = (latLng: LatLng) =>
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        surroundings!.search({ minX: latLng[0], minY: latLng[1], maxX: latLng[0], maxY: latLng[1] }).length > 0
+// Shown are the member stops, and the others near a member way, each with what its pin shows.
+// nearby: the index of the surroundings.
+const shownStops = (stops: StopCollection[], nearby: RBush<Box>) => {
+    const isNearRoute = (latLng: LatLng) => nearby.search({ minX: latLng[0], minY: latLng[1], maxX: latLng[0], maxY: latLng[1] }).length > 0
+    return visibleStops(stops, isNearRoute).map((shownStop) => {
+        const collection = stops[shownStop.index]
+        if (!collection) throw new Error(`no stop at index ${shownStop.index} for a shown stop`)
+        return withPickSource(collection, withPair(collection, withRouteRefs(collection, withRings(collection, shownStop))))
+    })
+}
 
+const draw = () => {
     const stops = session.stops
-    const shown = stops && surroundings ? visibleStops(stops, isNearRoute).map(withRings(stops)).map(withRouteRefs(stops)).map(withPair(stops)).map(withPickSource(stops)) : []
+    const shown = stops && surroundings ? shownStops(stops, surroundings) : []
 
     // the pins show the vehicle of the route: route=bus, trolleybus, tram, subway or train
     showStops(shown, stopKindOf(session.tags))
