@@ -26,21 +26,49 @@ if (!bordersPath || !commit) {
 // A ring of [lon, lat] points, a polygon of rings.
 type Ring = [lon: number, lat: number][]
 
-// TODO(ts-migration): the borders file is assumed to have this shape, not checked; typed as any, not checked
-const borders: { features: { properties: { driveSide: string; id: string; nameEn: string }; geometry: { type: string; coordinates: any } | null }[] } = JSON.parse(readFileSync(bordersPath, "utf8"))
+// A JSON object of the borders file.
+type JsonObject = { [key: string]: unknown }
+const isObject = (value: unknown): value is JsonObject => typeof value === "object" && value !== null && !Array.isArray(value)
+
+// The value, which the borders file should hold as a list; what: what it is.
+const listOf = (value: unknown, what: string): unknown[] => {
+    if (Array.isArray(value)) return value
+    throw new Error(`${bordersPath}: ${what} is not a list`)
+}
+// The polygons of a GeoJSON Polygon or MultiPolygon, as the borders file has them.
+const polygonsOf = (type: "Polygon" | "MultiPolygon", coordinates: unknown, id: unknown): Ring[][] =>
+    (type === "Polygon" ? [coordinates] : listOf(coordinates, `the coordinates of ${id}`)).map((polygon) =>
+        listOf(polygon, `a polygon of ${id}`).map((ring) =>
+            listOf(ring, `a ring of ${id}`).map((point): [number, number] => {
+                const [lon, lat] = listOf(point, `a point of ${id}`)
+                if (typeof lon !== "number" || typeof lat !== "number") throw new Error(`${bordersPath}: a point of ${id} is not [lon, lat]`)
+                return [lon, lat]
+            }),
+        ),
+    )
+
+const borders: unknown = JSON.parse(readFileSync(bordersPath, "utf8"))
+if (!isObject(borders)) throw new Error(`${bordersPath}: not a GeoJSON feature collection`)
 const round = (x: number) => Math.round(x * 1e4) / 1e4
 
 const territories = []
-for (const feature of borders.features) {
-    if (feature.properties.driveSide !== "left" || !feature.geometry) continue
+for (const feature of listOf(borders["features"], "features")) {
+    if (!isObject(feature)) throw new Error(`${bordersPath}: a feature is not an object`)
+    const { properties, geometry } = feature
+    if (!isObject(properties)) throw new Error(`${bordersPath}: a feature has no properties`)
+    if (properties["driveSide"] !== "left" || !geometry) continue
 
-    const { type, coordinates } = feature.geometry
-    if (type !== "Polygon" && type !== "MultiPolygon") throw new Error(`${feature.properties.id}: unexpected ${type}`)
-    const polygons = type === "Polygon" ? [coordinates] : coordinates
+    const id = properties["id"]
+    const name = properties["nameEn"]
+    if (!isObject(geometry)) throw new Error(`${id}: the geometry is not an object`)
+    const type = geometry["type"]
+    if (type !== "Polygon" && type !== "MultiPolygon") throw new Error(`${id}: unexpected ${type}`)
+    if (typeof name !== "string") throw new Error(`${id}: no English name`)
+    const polygons = polygonsOf(type, geometry["coordinates"], id)
 
     let [minLon, minLat, maxLon, maxLat] = [180, 90, -180, -90]
     // each ring flat: [lon, lat, lon, lat, ...]
-    const rings = polygons.map((polygon: Ring[]) =>
+    const rings = polygons.map((polygon) =>
         polygon.map((ring) =>
             ring.flatMap(([lon, lat]) => {
                 minLon = Math.min(minLon, lon)
@@ -51,7 +79,7 @@ for (const feature of borders.features) {
             }),
         ),
     )
-    territories.push({ name: feature.properties.nameEn, bbox: [minLon, minLat, maxLon, maxLat].map(round), polygons: rings })
+    territories.push({ name, bbox: [minLon, minLat, maxLon, maxLat].map(round), polygons: rings })
 }
 territories.sort((a, b) => (a.name < b.name ? -1 : 1))
 

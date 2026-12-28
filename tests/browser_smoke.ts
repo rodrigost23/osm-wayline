@@ -131,11 +131,27 @@ const send = (method: string, params: object = {}) =>
     })
 
 // What a script on the page gives back: any value that JSON can carry.
-// TODO(ts-migration): the value is not typed, so each caller assumes its shape, not checked; typed as any, not checked
-const evaluate = async (expression: string): Promise<any> => {
+const evaluate = async (expression: string): Promise<unknown> => {
     const reply = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })
     if (reply.result?.exceptionDetails) throw new Error(reply.result.exceptionDetails.exception?.description)
     return reply.result?.result?.value
+}
+// The same, for a script that gives back text (or null, or a number): the
+// smoke test stops here when it gives back something else.
+const evaluateText = async (expression: string): Promise<string> => {
+    const value = await evaluate(expression)
+    if (typeof value !== "string") throw new Error(`The page gave ${JSON.stringify(value)} for ${expression.slice(0, 80)}, not text`)
+    return value
+}
+const evaluateTextOrNull = async (expression: string): Promise<string | null> => {
+    const value = await evaluate(expression)
+    if (value !== null && typeof value !== "string") throw new Error(`The page gave ${JSON.stringify(value)} for ${expression.slice(0, 80)}, not text or null`)
+    return value
+}
+const evaluateNumber = async (expression: string): Promise<number> => {
+    const value = await evaluate(expression)
+    if (typeof value !== "number") throw new Error(`The page gave ${JSON.stringify(value)} for ${expression.slice(0, 80)}, not a number`)
+    return value
 }
 
 const waitFor = async (description: string, expression: string, timeoutMs: number) => {
@@ -249,7 +265,7 @@ await waitFor("route calculated, warnings rendered or finish button enabled", `$
 
 await waitFor("map layers set up", `(async () => (await import("/src/mapView.ts")).shownCounts().ready)()`, 30000)
 
-const summary = await evaluate(`(async () => JSON.stringify({
+const summary = await evaluateText(`(async () => JSON.stringify({
     tags: [...document.querySelectorAll("#edit-tags tr")].map((tr) => tr.innerText.replace(/\\s+/g, " ")),
     dataAge: document.getElementById("edit-data-age").innerText,
     warnings: [...document.querySelectorAll("#edit-warnings .problem-text, #edit-warnings .problem-summary-alone .problem-summary-text")].map((e) => e.innerText),
@@ -308,7 +324,7 @@ const rightClickStop = async (point: { x: number; y: number }) => {
     return evaluate(`document.querySelector("button[data-choice].active")?.dataset.choice ?? null`)
 }
 const stopTarget = JSON.parse(
-    await evaluate(`(async () => {
+    await evaluateText(`(async () => {
         const { session } = await import("/src/session.ts")
         const { collectionKey, stopElement } = await import("/src/core/stops.ts")
         const { map } = await import("/src/map.ts")
@@ -322,7 +338,7 @@ const stopTarget = JSON.parse(
         return JSON.stringify({ key, x: box.left + point.x, y: box.top + point.y })
     })()`),
 )
-const roleBefore = await evaluate(roleScript(stopTarget.key))
+const roleBefore = await evaluateTextOrNull(roleScript(stopTarget.key))
 const shownBefore = await rightClickStop(stopTarget)
 const inEffect = (role: string | null) => (role?.endsWith("_entry_only") ? "entry_only" : role?.endsWith("_exit_only") ? "exit_only" : "entry_and_exit")
 console.log(`     stop ${stopTarget.key}: role "${roleBefore}", popup marks ${shownBefore}`)
@@ -368,7 +384,7 @@ const tagState = `(async () => {
 })()`
 // the tags are on their own tab of the edit view
 await evaluate(`document.getElementById("edit-tab-tags").click()`)
-const tagsNow = async () => JSON.parse(await evaluate(tagState))
+const tagsNow = async () => JSON.parse(await evaluateText(tagState))
 const clickToggle = () => evaluate(`document.getElementById("edit-tags-toggle").click()`)
 const rowOf = (key: string) => `[...document.querySelectorAll("#edit-tags tr")].find((tr) => tr.querySelector(".key")?.innerText === ${JSON.stringify(key)})`
 const typeInto = async (element: string, text: string) => {
@@ -383,7 +399,7 @@ await clickToggle()
 let tags = await tagsNow()
 if (tags.rows !== tags.all) await fail(`editing the tags shows ${tags.rows} of ${tags.all}`)
 // a standard tag that is not there is an empty field: left empty it changes nothing, filled in it is a new tag
-const emptyKey = await evaluate(`document.querySelector("#edit-tags .tag-empty .key")?.innerText ?? null`)
+const emptyKey = await evaluateTextOrNull(`document.querySelector("#edit-tags .tag-empty .key")?.innerText ?? null`)
 if (emptyKey) {
     const emptyInput = `${rowOf(emptyKey)}.querySelector("input")`
     await typeInto(emptyInput, "  ")
@@ -410,7 +426,7 @@ await evaluate(`document.activeElement.blur()`)
 await evaluate(`${rowOf("to")}.querySelector("button").click()`)
 // refused, and said so: the editor needs it
 if (!(await evaluate(`${rowOf("type")}.querySelector(".tag-button").classList.contains("d-none")`))) await fail("the tag type can be taken off")
-const rowOrder = JSON.parse(await evaluate(`JSON.stringify([...document.querySelectorAll("#edit-tags tr")].map((tr) => tr.id || tr.querySelector(".key").innerText))`))
+const rowOrder = JSON.parse(await evaluateText(`JSON.stringify([...document.querySelectorAll("#edit-tags tr")].map((tr) => tr.id || tr.querySelector(".key").innerText))`))
 if (rowOrder.slice(0, 7).join() !== "name,ref,operator,network,from,to,via") await fail(`the standard tags are not first: ${rowOrder}`)
 if (rowOrder.slice(-3).sort().join() !== "public_transport:version,route,type") await fail(`the tags that cannot be taken off are not last: ${rowOrder}`)
 if (rowOrder.slice(-5, -3).join() !== "smoke_test,edit-tags-add") await fail(`the row for a new tag is not between the new tag and those that cannot be taken off: ${rowOrder}`)
@@ -440,7 +456,7 @@ await waitFor("route calculated with the tags put back", `(async () => { const {
 const downloadOsc = async (description: string, selector: string) => {
     await evaluate(`window.__osc = null; document.querySelector(${JSON.stringify(selector)}).click()`)
     await waitFor(description, `window.__osc !== null`, 60000)
-    const osc = await evaluate(`window.__osc`)
+    const osc = await evaluateText(`window.__osc`)
     if (!osc.includes("<osmChange") || !osc.includes(`<relation id="${relationId}"`))
         await fail(`${description}: the generated file is not an osmChange for this relation`)
     console.log(`     ${osc.length} characters, ${(osc.match(/<member /g) ?? []).length} members`)
@@ -477,12 +493,12 @@ if (state.canFinish) {
             })()`,
             5000,
         )
-        const navigated = JSON.parse(await evaluate(summaryState))
+        const navigated = JSON.parse(await evaluateText(summaryState))
         if (navigated.checked.some(Boolean)) await fail(`clicking the name of a stop checked ${JSON.stringify(navigated.checked)}`)
 
         // check off the first three, with the icon of the third
         await evaluate(`document.querySelectorAll("#route-summary .route-summary-item .stop-icon")[2].click()`)
-        const before = JSON.parse(await evaluate(summaryState))
+        const before = JSON.parse(await evaluateText(summaryState))
         if (before.checked.slice(0, 4).join() !== "true,true,true,false") await fail(`clicking the third stop checked ${JSON.stringify(before.checked)}`)
 
         // the stops checked off have a ring on the map
@@ -500,20 +516,20 @@ if (state.canFinish) {
         })()`)
         await waitFor("route calculated without the second stop", routeSettled, 60000)
         await waitFor("stops without the second stop", `document.querySelectorAll("#route-summary .route-summary-item").length === ${itemCount - 1}`, 10000)
-        const removed = JSON.parse(await evaluate(summaryState))
+        const removed = JSON.parse(await evaluateText(summaryState))
         if (!removed.edit) await fail("the edit view closed when a stop was taken off the route")
         if (removed.checked.slice(0, 3).join() !== "true,true,false")
             await fail(`the checks did not follow the stops: ${JSON.stringify(removed.checked.slice(0, 3))} for ${JSON.stringify(removed.names.slice(0, 3))}`)
 
-        const reviewUndoTip = await evaluate(`document.querySelector("#changes-bar .btn-undo").disabled ? null : document.querySelector("#changes-bar .btn-undo").title`)
+        const reviewUndoTip = await evaluateTextOrNull(`document.querySelector("#changes-bar .btn-undo").disabled ? null : document.querySelector("#changes-bar .btn-undo").title`)
         if (!reviewUndoTip?.startsWith("Undo: Remove smoke test stop")) await fail(`the undo button of the edit view says ${JSON.stringify(reviewUndoTip)}`)
 
         await evaluate(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }))`)
         await waitFor("route calculated with the stop put back", routeSettled, 60000)
-        const reviewRedoTip = await evaluate(`document.querySelector("#changes-bar .btn-redo").disabled ? null : document.querySelector("#changes-bar .btn-redo").title`)
+        const reviewRedoTip = await evaluateTextOrNull(`document.querySelector("#changes-bar .btn-redo").disabled ? null : document.querySelector("#changes-bar .btn-redo").title`)
         if (!reviewRedoTip?.startsWith("Redo: Remove smoke test stop")) await fail(`the redo button of the edit view says ${JSON.stringify(reviewRedoTip)}`)
         await waitFor("stops with the stop put back", `document.querySelectorAll("#route-summary .route-summary-item").length === ${itemCount}`, 10000)
-        const restored = JSON.parse(await evaluate(summaryState))
+        const restored = JSON.parse(await evaluateText(summaryState))
         if (!restored.edit) await fail("the edit view closed when the stop was put back")
         if (restored.names.join("|") !== before.names.join("|")) await fail("undo did not put the stop back in its place")
         if (restored.checked.slice(0, 4).join() !== "true,false,true,false")
@@ -532,17 +548,17 @@ if (state.canFinish) {
             session.commit(waysEntry("Remove smoke test way", [way], false))
             return true
         })()`)
-        const scrolledTo = await evaluate(`document.querySelector("#view-edit .view-scroll").scrollTop = 40, document.querySelector("#view-edit .view-scroll").scrollTop`)
+        const scrolledTo = await evaluateNumber(`document.querySelector("#view-edit .view-scroll").scrollTop = 40, document.querySelector("#view-edit .view-scroll").scrollTop`)
         if (gap) {
             await waitFor("review blocked for the route with a gap", `${visible("#view-edit")} && document.querySelector("#view-edit .btn-next").disabled`, 60000)
             await evaluate(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }))`)
             await waitFor("review possible again", enabled("#view-edit .btn-next"), 60000)
             if (Number(await evaluate(ringCounts)) === 0) await fail("the rings of the checked stops did not stay on the map through the route with a gap")
-            const again = JSON.parse(await evaluate(summaryState))
+            const again = JSON.parse(await evaluateText(summaryState))
             if (again.names.join("|") !== restored.names.join("|") || again.checked.join() !== restored.checked.join())
                 await fail(`the checks did not survive the route with a gap: ${JSON.stringify(again.checked)}`)
             if (again.fresh.join() !== restored.fresh.join()) await fail(`the marks did not survive the route with a gap: ${JSON.stringify(again.fresh)}`)
-            const scrollAgain = await evaluate(`document.querySelector("#view-edit .view-scroll").scrollTop`)
+            const scrollAgain = await evaluateNumber(`document.querySelector("#view-edit .view-scroll").scrollTop`)
             if (Math.abs(scrollAgain - scrolledTo) > 1) await fail(`the stops were scrolled to ${scrolledTo}, and are at ${scrollAgain} after the route with a gap`)
             console.log(`     checks, marks and scrolling kept through a route with a gap`)
         } else {
@@ -551,12 +567,12 @@ if (state.canFinish) {
 
         // a marked stop is marked until it is checked off
         await evaluate(`document.querySelectorAll("#route-summary .route-summary-item .stop-icon")[1].click()`)
-        const accepted = JSON.parse(await evaluate(summaryState))
+        const accepted = JSON.parse(await evaluateText(summaryState))
         if (accepted.fresh.some(Boolean)) await fail(`the stop checked off is still marked: ${JSON.stringify(accepted.fresh)}`)
 
         // clicking a checked stop takes its check off, and only its own
         await evaluate(`document.querySelectorAll("#route-summary .route-summary-item .stop-icon")[1].click()`)
-        const toggled = JSON.parse(await evaluate(summaryState))
+        const toggled = JSON.parse(await evaluateText(summaryState))
         if (toggled.checked.slice(0, 3).join() !== "true,false,true")
             await fail(`clicking the checked second stop left ${JSON.stringify(toggled.checked.slice(0, 3))}`)
     } else {
@@ -577,7 +593,7 @@ if (state.canFinish) {
 // Moving the map keeps the address up to date, in place: no history entry for
 // each move. A view put in the address moves the map.
 const mapAddress = JSON.parse(
-    await evaluate(`(async () => {
+    await evaluateText(`(async () => {
         const { map } = await import("/src/map.ts")
         const before = history.length
         for (const center of [[-122.30, 47.60], [-122.31, 47.61], [-122.32, 47.62]]) map.jumpTo({ center, zoom: 14 })
@@ -610,7 +626,7 @@ await waitFor(
 // Opened again without a view in the address, the map is where it was left.
 await send("Page.navigate", { url: `http://127.0.0.1:${serverPort}/` })
 await waitFor("page opened again", `document.readyState === "complete" && document.querySelector(".maplibregl-canvas") !== null`, 30000)
-const reopened = JSON.parse(await evaluate(`(async () => { const c = (await import("/src/map.ts")).map.getCenter(); return JSON.stringify([c.lat, c.lng]) })()`))
+const reopened = JSON.parse(await evaluateText(`(async () => { const c = (await import("/src/map.ts")).map.getCenter(); return JSON.stringify([c.lat, c.lng]) })()`))
 console.log(`     reopened at ${reopened.map((x: number) => x.toFixed(4)).join(", ")}`)
 if (Math.abs(reopened[0] - HERE.latitude) > 0.01 || Math.abs(reopened[1] - HERE.longitude) > 0.01)
     await fail(`the map did not open where it was left: ${reopened}`)

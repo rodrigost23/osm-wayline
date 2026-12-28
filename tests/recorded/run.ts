@@ -25,11 +25,10 @@ import { fetchTransport } from "../../src/engine/net.ts"
 import type { Transport } from "../../src/engine/net.ts"
 import type { Recording } from "../support/recordings.ts"
 import { loadFixture, overpassUrls, recordTransport, replayTransport, requestKey, saveFixture } from "../support/recordings.ts"
-import { RELATIONS, firstDifference, normalize, runRelation } from "./scenarios.ts"
+import { RELATIONS, errorOf, firstDifference, isObject, normalize, runRelation } from "./scenarios.ts"
 
 // The results of a run: relation id -> step -> its result, as JSON.
-// TODO(ts-migration): typed as any, not checked
-type Results = Record<string, Record<string, any>>
+type Results = Record<string, Record<string, unknown>>
 // What topup added, and the steps that used it, and what it refused.
 type Added = { key: string; steps: Set<number | null> }
 type Refused = { key: string; step: number | null }
@@ -104,13 +103,20 @@ const topupAll = async (known: Results = {}): Promise<boolean> => {
         const names = Object.keys(results)
         // the name of a step by its number, if it is one
         const nameOf = (step: number | null): string | undefined => (step === null ? undefined : names[step])
-        const failedBefore = (name: string | undefined): boolean => name !== undefined && Boolean(results[name]?.error) && known[relationId]?.[name]?.error === results[name].error
-        const failed = names.filter((name) => results[name]?.error)
+        const failedBefore = (name: string | undefined): boolean => {
+            const error = name === undefined ? undefined : errorOf(results[name])
+            return name !== undefined && Boolean(error) && errorOf(known[relationId]?.[name]) === error
+        }
+        // the steps that failed, with their errors
+        const failed = names.flatMap((name) => {
+            const error = errorOf(results[name])
+            return error ? [{ name, error }] : []
+        })
         // nothing is added for a step that failed: what only such steps used goes again
         const kept = added.filter(({ steps }) =>
             [...steps].some((step) => {
                 const name = nameOf(step)
-                return name === undefined || !failed.includes(name)
+                return name === undefined || !failed.some((failure) => failure.name === name)
             }),
         )
         const dropped = added.filter((entry) => !kept.includes(entry))
@@ -119,8 +125,8 @@ const topupAll = async (known: Results = {}): Promise<boolean> => {
         for (const { key } of kept) console.error(`    added   ${key.slice(0, 120)}`)
         for (const { key } of dropped) console.error(`    dropped ${key.slice(0, 120)} (used only in steps that failed)`)
         for (const { key, step } of refused) console.error(`    refused ${key.slice(0, 120)} (in ${nameOf(step) ?? "?"}${failedBefore(nameOf(step)) ? ", which failed so before" : ""})`)
-        for (const name of failed) console.error(`    ${name}: ${results[name].error.slice(0, 120)}${failedBefore(name) ? " (failed so before)" : ""}`)
-        if (refused.some(({ step }) => !failedBefore(nameOf(step))) || failed.some((name) => !failedBefore(name))) ok = false
+        for (const { name, error } of failed) console.error(`    ${name}: ${error.slice(0, 120)}${failedBefore(name) ? " (failed so before)" : ""}`)
+        if (refused.some(({ step }) => !failedBefore(nameOf(step))) || failed.some(({ name }) => !failedBefore(name))) ok = false
         fixtures[relationId] = fixture
     }
     if (!ok) {
@@ -139,7 +145,8 @@ const compare = (first: Results, second: Results, floatTolerance = 1e-9): number
         const b = second[relationId] ?? {}
         for (const name of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
             const diff = firstDifference(normalize(name, a[name]), normalize(name, b[name]), name, floatTolerance)
-            const note = !diff && a[name]?.error ? `  (both fail: ${a[name].error.slice(0, 70)})` : ""
+            const error = errorOf(a[name])
+            const note = !diff && error ? `  (both fail: ${error.slice(0, 70)})` : ""
             console.log(`${diff ? "DIFF" : "ok  "} ${relationId} ${description.padEnd(28)} ${name.padEnd(11)}${note}`)
             if (diff) {
                 failures += 1
@@ -155,17 +162,27 @@ const compare = (first: Results, second: Results, floatTolerance = 1e-9): number
 const started = process.argv[1]?.replaceAll("\\", "/").split("/").pop()
 if (process.argv[1] && started !== undefined && import.meta.url.endsWith(started)) {
     const [mode, ...rest] = process.argv.slice(2)
-    const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8"))
+    // the results in a file that replay wrote
+    const readResults = (path: string): Results => {
+        const parsed: unknown = JSON.parse(readFileSync(path, "utf8"))
+        if (!isObject(parsed)) throw new Error(`${path} does not hold results`)
+        return Object.fromEntries(
+            Object.entries(parsed).map(([relationId, steps]) => {
+                if (isObject(steps)) return [relationId, steps]
+                throw new Error(`${path} does not hold the results of ${relationId}`)
+            }),
+        )
+    }
 
     if (mode === "compare") {
         const [before, after] = rest
         if (before === undefined || after === undefined) throw new Error("compare takes two files")
-        process.exit(compare(readJson(before), readJson(after)) ? 1 : 0)
+        process.exit(compare(readResults(before), readResults(after)) ? 1 : 0)
     } else if (mode === "topup") {
         const knownAt = rest.indexOf("--known")
         const knownPath = knownAt === -1 ? null : rest[knownAt + 1]
         if (knownPath === undefined) throw new Error("--known takes a file")
-        process.exit((await topupAll(knownPath === null ? {} : readJson(knownPath))) ? 0 : 1)
+        process.exit((await topupAll(knownPath === null ? {} : readResults(knownPath))) ? 0 : 1)
     }
     else if (mode === "record" || mode === "replay") {
         const results = await runAll(mode)

@@ -10,6 +10,9 @@ import type { StopCollection, StopElement } from "../src/core/stops.ts"
 import { applyPairs, collectionKey } from "../src/core/stops.ts"
 import { engineStop, latLngOf, platform, result } from "./support/session_data.ts"
 
+// an event of the session, with what its listeners are given
+type SessionEvent = { [E in keyof SessionEvents]: [E, SessionEvents[E]] }[keyof SessionEvents]
+
 const position = (id: number, member: boolean | null = false): StopElement => engineStop({ type: "node", id, member, latLng: latLngOf(id), name: `Stop ${id}` })
 const bay = (id: number, member: boolean | null = false): StopElement => engineStop({ type: "way", id, member, latLng: latLngOf(id), name: `Bay ${id}` })
 
@@ -124,9 +127,9 @@ const pairedStops = (): StopCollection[] => [
 
 const opened = (data: QueryResult = result({ stops: pairedStops() })) => {
     const session = createSession()
-    // TODO(ts-migration): typed as any, not checked
-    const events: [keyof SessionEvents, any][] = []
-    for (const event of ["load", "edit"] as const) session.on(event, (detail) => events.push([event, detail]))
+    const events: SessionEvent[] = []
+    session.on("load", (detail) => events.push(["load", detail]))
+    session.on("edit", (detail) => events.push(["edit", detail]))
     session.open(5)
     session.load(data)
     return { session, events }
@@ -149,7 +152,9 @@ test("a pairing is a change: the stops are made anew, and undo and redo give bac
     assert.deepEqual(events.map(([event]) => event), ["edit"])
     const [edit] = events
     assert.ok(edit, "the edit is announced")
-    assert.equal(edit[1].changes, changes)
+    const [event, detail] = edit
+    assert.equal(event, "edit")
+    assert.equal(detail.changes, changes)
     const after = snapshot(session)
 
     const undone = session.undo()

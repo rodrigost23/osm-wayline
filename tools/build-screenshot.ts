@@ -61,8 +61,7 @@ const take = async () => {
     })
     let nextId = 1
     // What the browser's DevTools protocol answers to a call.
-    // TODO(ts-migration): typed as any, not checked
-    type Answer = { id: number; result?: any; error?: { message: string } }
+    type Answer = { id: number; result?: unknown; error?: { message: string } }
     const waiting = new Map<number, (answer: Answer) => void>()
     socket.onmessage = (event) => {
         // TODO(ts-migration): the browser's answers are assumed to have this shape, not checked
@@ -70,9 +69,8 @@ const take = async () => {
         waiting.get(message.id)?.(message)
         waiting.delete(message.id)
     }
-    // What a call gives back is not typed, so each caller assumes its shape.
-    // TODO(ts-migration): the result is not typed, not checked; typed as any, not checked
-    const send = async (method: string, params: object = {}): Promise<any> => {
+    // What a call gives back, which each caller checks.
+    const send = async (method: string, params: object = {}): Promise<unknown> => {
         const id = nextId++
         const answer = new Promise<Answer>((resolve) => waiting.set(id, resolve))
         socket.send(JSON.stringify({ id, method, params }))
@@ -80,16 +78,30 @@ const take = async () => {
         if (error) throw new Error(`${method}: ${error.message}`)
         return result
     }
-    const evaluate = async (expression: string) => {
-        const { result, exceptionDetails } = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })
-        if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text)
-        return result.value
+    // What the page threw, as the browser describes it.
+    const exceptionText = (details: object): string | undefined => {
+        const exception = "exception" in details ? details.exception : undefined
+        const description = typeof exception === "object" && exception !== null && "description" in exception ? exception.description : undefined
+        if (typeof description === "string") return description
+        return "text" in details && typeof details.text === "string" ? details.text : undefined
+    }
+    // What the expression gives on the page: any value that JSON can carry.
+    const evaluate = async (expression: string): Promise<unknown> => {
+        const answer = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })
+        if (typeof answer !== "object" || answer === null) throw new Error("Runtime.evaluate: the browser gave no result")
+        if ("exceptionDetails" in answer && answer.exceptionDetails) {
+            const details = answer.exceptionDetails
+            throw new Error(typeof details === "object" && details !== null ? exceptionText(details) : undefined)
+        }
+        if (!("result" in answer) || typeof answer.result !== "object" || answer.result === null) throw new Error("Runtime.evaluate: the browser gave no result")
+        return "value" in answer.result ? answer.result.value : undefined
     }
     // Waits until the expression is true; stops at once when the page shows an error.
     const waitFor = async (what: string, expression: string, timeout = 180000) => {
         const start = Date.now()
         while (!(await evaluate(expression))) {
             const message = await evaluate(`document.querySelector("#message-modal.show")?.innerText ?? ""`)
+            if (typeof message !== "string") throw new Error(`${what}: the page's message is not text`)
             if (message) throw new Error(`${what}: the page says "${message.trim().replace(/\s+/g, " ")}"`)
             if (Date.now() - start > timeout) throw new Error(`${what}: not within ${timeout / 1000} s`)
             await sleep(200)
@@ -117,7 +129,9 @@ const take = async () => {
     await waitFor("drawing the map", `import("/src/map.ts").then(({ map }) => map.areTilesLoaded())`, 60000)
     await sleep(3000) // the tiles and the panel fade in
 
-    const { data } = await send("Page.captureScreenshot", { format: "webp", quality: QUALITY })
+    const shot = await send("Page.captureScreenshot", { format: "webp", quality: QUALITY })
+    const data = typeof shot === "object" && shot !== null && "data" in shot ? shot.data : undefined
+    if (typeof data !== "string") throw new Error("Page.captureScreenshot: the browser gave no picture")
     writeFileSync(OUT, Buffer.from(data, "base64"))
     console.log(`wrote ${OUT} (${Math.round(statSync(OUT).size / 1024)} kB)`)
 }

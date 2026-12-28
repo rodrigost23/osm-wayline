@@ -9,11 +9,17 @@ import type { QueryResult, Session, SessionEvents } from "../src/core/session.ts
 import type { StopCollection, StopElement } from "../src/core/stops.ts"
 import { emptyRoute, engineStop, piece, platform, result } from "./support/session_data.ts"
 
+// an event of the session, with what its listeners are given
+type SessionEvent = { [E in keyof SessionEvents]: [E, SessionEvents[E]] }[keyof SessionEvents]
+
 const opened = (data: QueryResult = result()) => {
     const session = createSession()
-    // TODO(ts-migration): typed as any, not checked
-    const events: [keyof SessionEvents, any][] = []
-    for (const event of ["load", "clear", "edit", "route", "history"] as const) session.on(event, (detail) => events.push([event, detail]))
+    const events: SessionEvent[] = []
+    session.on("load", (detail) => events.push(["load", detail]))
+    session.on("clear", (detail) => events.push(["clear", detail]))
+    session.on("edit", (detail) => events.push(["edit", detail]))
+    session.on("route", (detail) => events.push(["route", detail]))
+    session.on("history", (detail) => events.push(["history", detail]))
     session.open(5)
     session.load(data)
     return { session, events, names: () => events.map(([event]) => event) }
@@ -129,7 +135,9 @@ test("a change is applied, can be undone and redone, and is announced", () => {
     assert.deepEqual(names(), ["history", "route", "edit"])
     const edit = events[2]
     assert.ok(edit, "the change is announced")
-    assert.equal(edit[1].changes, changes)
+    const [event, detail] = edit
+    assert.equal(event, "edit")
+    assert.equal(detail.changes, changes)
 
     const undone = session.undo()
     assert.ok(undone, "the change is undone")
@@ -234,7 +242,9 @@ test("more map leaves the ends alone when their ways are unchanged", () => {
 
     const last = events.at(-1)
     assert.ok(last, "the load is announced")
-    assert.equal(last[1].endpointsMoved, false)
+    const [event, detail] = last
+    assert.equal(event, "load")
+    assert.equal(detail.endpointsMoved, false)
     assert.partialDeepStrictEqual(session.startWay, { id: "1" })
     assert.partialDeepStrictEqual(session.stopWay, { id: "3" })
 })
