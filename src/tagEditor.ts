@@ -6,19 +6,18 @@ import { STANDARD_KEYS, editRows, summaryRows, tagRows } from "./core/tagRows.ts
 import type { TagRow } from "./core/tagRows.ts"
 import { isNeededTag, newKeyProblem, tagChangeProblem, tagValue } from "./engine/tags.ts"
 import { session } from "./session.ts"
-import { byId } from "./elements.ts"
+import { byId, bySelector } from "./elements.ts"
 import { iconSvg } from "./icons.ts"
 
 const rowsElement = byId("edit-tags", HTMLElement)
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const tableElement = rowsElement.closest("table")!
+const tableElement = rowsElement.closest("table")
+if (tableElement === null) throw new Error("the rows of the tags are not in a table")
 const addRow = byId("edit-tags-add", HTMLTableRowElement)
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const addKey = addRow.querySelector("input[name=tag-key]") as HTMLInputElement
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const addValue = addRow.querySelector("input[name=tag-value]") as HTMLInputElement
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const addBtn = addRow.querySelector("button")!
+const addBtn = bySelector(addRow, "button", HTMLButtonElement)
 const problemElement = byId("edit-tags-problem", HTMLElement)
 const addTagBtn = byId("edit-tags-toggle", HTMLElement)
 const showAllBtn = byId("edit-tags-show-all", HTMLElement)
@@ -159,8 +158,7 @@ const render = () => {
     const rows = loaded ? full.filter((row) => showAll || shownByDefault(row)) : full
     // as Relatify: the count is of the tags still hidden; nothing hidden, nothing to show
     const hidden = full.length - rows.length
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    showAllBtn.querySelector<HTMLElement>(".label")!.innerText = showAll ? "Show fewer tags" : `Show all tags (${hidden})`
+    bySelector(showAllBtn, ".label", HTMLElement).innerText = showAll ? "Show fewer tags" : `Show all tags (${hidden})`
     showAllBtn.classList.toggle("d-none", !loaded || (!showAll && hidden === 0))
     showAllBtn.setAttribute("aria-pressed", String(showAll))
     const before = shownRows

@@ -72,8 +72,9 @@ export function darken(colour: string, factor: number = 0.52): string {
     const match = HEX_COLOUR.exec(colour)
     if (!match) return colour
 
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    let hex = match[1]!
+    const digits = match[1]
+    if (digits === undefined) throw new Error(`no digits in the colour ${colour}`)
+    let hex = digits
     if (hex.length === 3) hex = [...hex].map((c) => c + c).join("")
 
     const channel = (i: number) =>

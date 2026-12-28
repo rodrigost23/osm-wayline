@@ -491,7 +491,7 @@ const layerControl = createElementFromHTML(`
                 <legend>Imagery</legend>
             </fieldset>
         </div>
-    </div>`) as HTMLElement // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked; a value is asserted not to be null or undefined, not checked
+    </div>`) as HTMLElement // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const layerButton = bySelector(layerControl, "button", HTMLButtonElement)
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const layerPanel = layerControl.querySelector(".layer-panel") as HTMLElement
@@ -504,7 +504,7 @@ const layerChoice = (name: string, label: string): HTMLElement => {
         <label class="form-check">
             <input class="form-check-input" type="radio" name="base-layer">
             <span class="form-check-label"></span>
-        </label>`) as HTMLElement // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked; a value is asserted not to be null or undefined, not checked
+        </label>`) as HTMLElement // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
     const input = bySelector(choice, "input", HTMLInputElement)
     input.value = name
     input.checked = name === selectedBaseLayer

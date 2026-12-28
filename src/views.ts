@@ -4,6 +4,7 @@
 // editView.tsx and submitView.ts.
 import { colourBadge } from "./core/lineColour.ts"
 import { session } from "./session.ts"
+import { bySelector } from "./elements.ts"
 
 // The views of the panel, by the end of their element's id (view-NAME).
 export type ViewName = "load" | "edit" | "submit"
@@ -57,11 +58,9 @@ const showRouteName = () => {
     const text = name || (tags["from"] && tags["to"] ? `${tags["from"]} → ${tags["to"]}` : `Relation ${session.relationId}`)
 
     for (const title of routeTitles) {
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        title.querySelector<HTMLElement>(".route-name")!.innerText = text
+        bySelector(title, ".route-name", HTMLElement).innerText = text
         // a long name is cut off
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        title.querySelector<HTMLElement>(".route-title")!.title = text
+        bySelector(title, ".route-title", HTMLElement).title = text
 
         // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
         const badge = title.querySelector(".line-badge") as HTMLElement

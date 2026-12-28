@@ -2,7 +2,7 @@ import { Modal } from "bootstrap"
 import { config } from "./config.ts"
 import { call } from "./engineClient.ts"
 import { KEY_PREFIX } from "./core/storageKeys.ts"
-import { byId } from "./elements.ts"
+import { byId, bySelector } from "./elements.ts"
 
 const STORAGE_KEY = `${KEY_PREFIX}overpassUrls`
 const SOURCE_STORAGE_KEY = `${KEY_PREFIX}downloadSource`
@@ -109,10 +109,8 @@ modalElement.addEventListener("show.bs.modal", () => {
     postpassInput.value = getCustomPostpassUrl()
     postpassInput.placeholder = config.defaultPostpassUrl
     errorElement.classList.add("d-none")
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    form.querySelector<HTMLElement>("[data-default=overpass]")!.innerText = config.defaultOverpassUrls.join("\n")
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    form.querySelector<HTMLElement>("[data-default=postpass]")!.innerText = config.defaultPostpassUrl
+    bySelector(form, "[data-default=overpass]", HTMLElement).innerText = config.defaultOverpassUrls.join("\n")
+    bySelector(form, "[data-default=postpass]", HTMLElement).innerText = config.defaultPostpassUrl
     updateSource()
 })
 

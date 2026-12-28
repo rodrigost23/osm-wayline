@@ -117,11 +117,10 @@ export function stopMenu(
                 button.onclick = () => {
                     // TODO(ts-migration): cast to EntryExitChoice, not checked
                     const choice = button.dataset["choice"] as EntryExitChoice
-                    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                    const changed = choice !== entryExit!.choice
+                    if (entryExit === null) throw new Error("a choice of the passengers was picked on a stop that has none")
+                    const changed = choice !== entryExit.choice
                     close()
-                    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-                    if (changed) entryExit!.choose(choice)
+                    if (changed) entryExit.choose(choice)
                 }
             }
         },

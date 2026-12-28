@@ -122,7 +122,6 @@
         "cast": 1
     },
     "src/loadView.tsx": {
-        "non-null assertion": 3,
         "cast": 1
     },
     "src/main.ts": {
@@ -131,21 +130,11 @@
     "src/map.ts": {
         "cast": 22
     },
-    "src/mapMenu.ts": {
-        "non-null assertion": 1
-    },
     "src/mapStyle.ts": {
-        "cast": 1,
-        "non-null assertion": 1
+        "cast": 1
     },
     "src/mapView.ts": {
         "cast": 8
-    },
-    "src/messageBox.ts": {
-        "non-null assertion": 4
-    },
-    "src/routeFinder.tsx": {
-        "non-null assertion": 4
     },
     "src/routeFlowLayer.ts": {
         "cast": 1
@@ -154,23 +143,18 @@
         "cast": 3
     },
     "src/settings.ts": {
-        "cast": 8,
-        "non-null assertion": 2
+        "cast": 8
     },
     "src/stopList.tsx": {
-        "cast": 1,
-        "non-null assertion": 1
+        "cast": 1
     },
     "src/stopPopup.ts": {
-        "cast": 2,
-        "non-null assertion": 2
+        "cast": 2
     },
     "src/submitView.ts": {
-        "cast": 10,
-        "non-null assertion": 4
+        "cast": 10
     },
     "src/tagEditor.ts": {
-        "non-null assertion": 3,
         "cast": 3
     },
     "src/tooltips.ts": {
@@ -179,21 +163,16 @@
     "src/ui/ListRow.tsx": {
         "cast": 1
     },
-    "src/undoButtons.ts": {
-        "non-null assertion": 4
-    },
     "src/utils.ts": {
         "cast": 1
     },
     "src/views.ts": {
-        "non-null assertion": 2,
         "cast": 1
     },
     "src/waysEndpoint.ts": {
         "cast": 2
     },
     "src/waysList.tsx": {
-        "non-null assertion": 1,
         "cast": 1
     },
     "src/worker.ts": {

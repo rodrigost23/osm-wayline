@@ -15,7 +15,7 @@ import { signIn } from "./signIn.ts"
 import { attachSuggestions } from "./suggestions.ts"
 import { currentView, onViewShown, switchView } from "./views.ts"
 import type { MethodResult } from "./engine/engine.ts"
-import { byId } from "./elements.ts"
+import { byId, bySelector } from "./elements.ts"
 
 // TODO(ts-migration): the element is assumed to exist and to be of this kind, not checked
 const submitBackBtn = document.querySelector("#view-submit .btn-back") as HTMLButtonElement
@@ -234,8 +234,7 @@ const memberSection = (summary: Summary): HTMLElement | null => {
     })
     if (reordered) {
         const row = reviewRow("change", "Members put in the route's order", [])
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        row.querySelector(".review-row-sign")!.replaceChildren(icon("swap_vert"))
+        bySelector(row, ".review-row-sign", Element).replaceChildren(icon("swap_vert"))
         rows.push(row)
     }
     return rows.length > 0 ? reviewSection("Route members", changes.length || null, rows) : null
@@ -575,8 +574,7 @@ const reviewContent = (waiting: boolean, unchanged: boolean): HTMLElement[] => {
 
 const conflictBanner = ({ type, id, refused }: Conflict): HTMLElement => {
     const what = type === "relation" ? "the relation" : `way ${id}`
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const title = refused ? `Upload refused: ${what} was changed by someone else` : `${what[0]!.toUpperCase()}${what.slice(1)} was changed by someone else`
+    const title = refused ? `Upload refused: ${what} was changed by someone else` : `${what.charAt(0).toUpperCase()}${what.slice(1)} was changed by someone else`
     const text = element(
         "div",
         "review-conflict-text",
@@ -736,8 +734,7 @@ submitUploadBtn.onclick = () => {
             )
             // this changeset is now among their latest: asked again when the review is next shown
             recentFor = null
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            removeDraft(uploadRelationId!)
+            removeDraft(uploadRelationId)
             // only the relation that was uploaded is closed
             if (session.epoch === uploadEpoch) session.clear()
         })
@@ -759,8 +756,7 @@ const setUploading = (value: boolean): void => {
     uploading = value
     pageElement.inert = value
     document.body.classList.toggle("uploading", value)
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    submitUploadBtn.querySelector(".spinner-border")!.classList.toggle("d-none", !value)
+    bySelector(submitUploadBtn, ".spinner-border", Element).classList.toggle("d-none", !value)
     if (value) window.addEventListener("beforeunload", warnBeforeLeaving)
     else window.removeEventListener("beforeunload", warnBeforeLeaving)
     updateUploadButton()

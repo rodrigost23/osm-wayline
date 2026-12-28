@@ -4,18 +4,15 @@ import { isAnyInView, moveToShow } from "./map.ts"
 import { session } from "./session.ts"
 import type { ResolvedEntry } from "./core/history.ts"
 import { currentView, onViewShown } from "./views.ts"
-import { byId } from "./elements.ts"
+import { byId, bySelector } from "./elements.ts"
 
 // The bar over the map, at the top centre, shown while a relation is open (the edit view and the
 // summary): the buttons to undo and redo, how many changes there are, and the button to
 // discard them (which editView.tsx takes care of).
 const bar = byId("changes-bar", HTMLElement)
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const undoBtn = bar.querySelector<HTMLButtonElement>(".btn-undo")!
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const redoBtn = bar.querySelector<HTMLButtonElement>(".btn-redo")!
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const discardBtn = bar.querySelector<HTMLButtonElement>(".btn-start-over")!
+const undoBtn = bySelector(bar, ".btn-undo", HTMLButtonElement)
+const redoBtn = bySelector(bar, ".btn-redo", HTMLButtonElement)
+const discardBtn = bySelector(bar, ".btn-start-over", HTMLButtonElement)
 const countElement = byId("changes-count", HTMLElement)
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
@@ -38,8 +35,7 @@ const updateButtons = () => {
 const updateCount = () => {
     const { edited, undoCount } = session
     const text = !edited ? "No changes" : undoCount === 0 ? "Edited" : undoCount === 1 ? "1 change" : `${undoCount} changes`
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    countElement.querySelector(".changes-bar-text")!.textContent = text
+    bySelector(countElement, ".changes-bar-text", Element).textContent = text
     countElement.classList.toggle("changes-bar-count-edited", edited)
     discardBtn.disabled = !edited
 }

@@ -1,17 +1,13 @@
 import { Modal } from "bootstrap"
-import { byId } from "./elements.ts"
+import { byId, bySelector } from "./elements.ts"
 import { iconSvg } from "./icons.ts"
 
 const messageModalSelector = byId("message-modal", HTMLElement)
 const messageModal = new Modal(messageModalSelector, {})
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const messageModalHeader = messageModalSelector.querySelector<HTMLElement>(".modal-header")!
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const messageModalTitle = messageModalSelector.querySelector<HTMLElement>(".modal-title")!
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const messageModalBody = messageModalSelector.querySelector<HTMLElement>(".modal-body")!
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const messageModalFooter = messageModalSelector.querySelector<HTMLElement>(".modal-footer")!
+const messageModalHeader = bySelector(messageModalSelector, ".modal-header", HTMLElement)
+const messageModalTitle = bySelector(messageModalSelector, ".modal-title", HTMLElement)
+const messageModalBody = bySelector(messageModalSelector, ".modal-body", HTMLElement)
+const messageModalFooter = bySelector(messageModalSelector, ".modal-footer", HTMLElement)
 
 // The symbol in front of the title, by state (the same marks as the cards on the route).
 const ICONS: Record<string, string | undefined> = { danger: "error", success: "check_circle", warning: "warning" }

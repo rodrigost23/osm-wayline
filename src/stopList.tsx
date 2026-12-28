@@ -179,9 +179,8 @@ const loadedStops = () => {
     return loaded.stops
 }
 
-const Stop = ({ shown, index, picking }: { shown: Shown; index: number; picking: Picking | null }) => {
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const { key, collection } = shown.places[index]!
+const Stop = ({ shown, place, index, picking }: { shown: Shown; place: Place; index: number; picking: Picking | null }) => {
+    const { key, collection } = place
     const why = shown.marks[index] ?? []
     const unreached = index >= shown.reachedCount
     const isChecked = checked.has(key)
@@ -355,7 +354,7 @@ const rowsOf = (shown: Shown, picking: Picking | null) => {
             .filter(({ after }) => (after === null ? -1 : shown.places.findIndex(({ collection }) => holds(collection, after))) === index)
             .map(({ member }) => <Member key={`member:${member.key}`} member={member} picking={picking} />)
 
-    return [...membersAfter(-1), ...shown.places.flatMap(({ key }, index) => [<Stop key={key} shown={shown} index={index} picking={picking} />, ...membersAfter(index)])]
+    return [...membersAfter(-1), ...shown.places.flatMap((place, index) => [<Stop key={place.key} shown={shown} place={place} index={index} picking={picking} />, ...membersAfter(index)])]
 }
 
 const renderList = (): void => render(shown && <>{rowsOf(shown, currentPick())}</>, routeSummary)

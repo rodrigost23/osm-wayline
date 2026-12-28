@@ -163,12 +163,12 @@ export const revealGapRow = (pieces: readonly unknown[]): void => {
 export const revealWayRows = (code?: string): void => {
     const rows = container.querySelectorAll<HTMLElement>(code === undefined ? ".way-row.list-row-error" :`.way-row[data-codes~="${code}"]`)
     const first = rows[0]
+    const last = rows[rows.length - 1]
     const scroller = container.closest<HTMLElement>(".view-scroll")
-    if (!first || !scroller) return
+    if (!first || !last || !scroller) return
     const view = scroller.getBoundingClientRect()
     const top = first.getBoundingClientRect().top
-    // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-    const bottom = rows[rows.length - 1]!.getBoundingClientRect().bottom
+    const bottom = last.getBoundingClientRect().bottom
     const middle = bottom - top <= view.height ? (top + bottom) / 2 : top + first.offsetHeight / 2
     scroller.scrollTop += middle - (view.top + view.height / 2)
 }

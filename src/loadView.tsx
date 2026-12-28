@@ -11,13 +11,11 @@ import { escapeHtml, formatSavedAt, unsupportedWaysHtml } from "./core/text.ts"
 import { confirmDialog } from "./confirmBox.ts"
 import { showMessage } from "./messageBox.ts"
 import { session } from "./session.ts"
-import { byId } from "./elements.ts"
+import { byId, bySelector } from "./elements.ts"
 
 const loadRelationForm = byId("load-relation-form", HTMLFormElement)
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const loadRelationBtn = loadRelationForm.querySelector<HTMLButtonElement>("button[type=submit]")!
-// TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-const relationIdInput = loadRelationForm.querySelector<HTMLInputElement>("input[name=relation-id]")!
+const loadRelationBtn = bySelector(loadRelationForm, "button[type=submit]", HTMLButtonElement)
+const relationIdInput = bySelector(loadRelationForm, "input[name=relation-id]", HTMLInputElement)
 const draftsElement = byId("drafts", HTMLElement)
 const draftsList = byId("drafts-list", HTMLElement)
 const engineStatus = byId("engine-status", HTMLElement)
@@ -107,15 +105,15 @@ export const loadRelation = (id: number, { restoreDraft }: { restoreDraft: boole
         ? { relationId: id, downloadHistory: draft.downloadHistory as DownloadHistory, downloadTargets: [], reload: true }
         : { relationId: id }
 
-    // whether the draft is why it failed: it said what to download, or it
-    // was being put back on what was downloaded
-    let draftInvolved = Boolean(request.downloadHistory)
+    // the draft, while it is why a failure would be: it said what to download, or it
+    // was being put back on what was downloaded; null otherwise
+    let draftInvolved = draft?.downloadHistory ? draft : null
 
     call("query", request)
         .then((data) => {
-            draftInvolved = Boolean(draft)
+            draftInvolved = draft
             session.load(data, draft)
-            draftInvolved = false
+            draftInvolved = null
             if ((data.unsupportedWays?.length ?? 0) > 0) showUnsupportedWays(id, data.unsupportedWays)
         })
         .catch((error) => {
@@ -123,8 +121,7 @@ export const loadRelation = (id: number, { restoreDraft }: { restoreDraft: boole
             // Nothing is open: a draft that was put back in part must not
             // carry over into the next attempt (its base version, its history).
             if (session.epoch === epoch) session.clear()
-            // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-            if (draftInvolved) showRestoreFailed(id, draft!, error)
+            if (draftInvolved) showRestoreFailed(id, draftInvolved, error)
             else showMessage("danger", "Relation load failed", escapeHtml(describeError(error)))
         })
         .finally(() => {
