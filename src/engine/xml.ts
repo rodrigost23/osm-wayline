@@ -22,10 +22,15 @@ const decode = (text: string): string =>
 
 const ATTRIBUTE = /([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g
 
-// An element as it is built up. What a document holds depends on the
-// document, so parseXml gives it untyped: its readers know its shape.
-// TODO(ts-migration): typed as any, not checked
-type Element = Record<string, any>
+// An element as it is built up: its attributes, its text and its children.
+// What a document holds depends on the document, so parseXml gives it
+// untyped: its readers know its shape.
+type Element = { [key: string]: unknown }
+
+const textOf = (element: Element): string => {
+    const text = element["#text"]
+    return typeof text === "string" ? text : ""
+}
 
 // Returns { rootName: element }. convertAttribute(name, value) may turn an
 // attribute's text into another value.
@@ -41,17 +46,26 @@ export const parseXml = (
     const parents: (typeof top)[] = []
     let position = 0
 
+    // the children of each element by tag name, as they are added
+    const children = new Map<Element, Map<string, Element[]>>()
     const addChild = (parent: Element, name: string, child: Element) => {
-        const existing = parent[name]
-        if (existing === undefined) parent[name] = forced.has(name) ? [child] : child
-        else if (Array.isArray(existing)) existing.push(child)
-        else parent[name] = [existing, child]
+        let byName = children.get(parent)
+        if (byName === undefined) children.set(parent, (byName = new Map()))
+        const list = byName.get(name)
+        if (list === undefined) {
+            const first = [child]
+            byName.set(name, first)
+            parent[name] = forced.has(name) ? first : child
+        } else {
+            list.push(child)
+            parent[name] = list
+        }
     }
 
     while (position < text.length) {
         const open = text.indexOf("<", position)
         const chunk = (open === -1 ? text.slice(position) : text.slice(position, open)).trim()
-        if (chunk && top.name !== null) top.element["#text"] = (top.element["#text"] ?? "") + decode(chunk)
+        if (chunk && top.name !== null) top.element["#text"] = textOf(top.element) + decode(chunk)
         if (open === -1) break
 
         if (text.startsWith("<!--", open)) {
@@ -63,7 +77,7 @@ export const parseXml = (
         if (text.startsWith("<![CDATA[", open)) {
             const end = text.indexOf("]]>", open)
             if (end === -1) throw new Error("Invalid XML: unterminated CDATA section")
-            top.element["#text"] = (top.element["#text"] ?? "") + text.slice(open + 9, end)
+            top.element["#text"] = textOf(top.element) + text.slice(open + 9, end)
             position = end + 3
             continue
         }

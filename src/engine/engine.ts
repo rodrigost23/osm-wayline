@@ -32,6 +32,7 @@ import { fetchTransport, makeRequest } from "./net.ts"
 import type { NewNode } from "./newNodes.ts"
 import type { Transport } from "./net.ts"
 import { OpenStreetMap } from "./openstreetmap.ts"
+import type { ApiWay, ElementsType } from "./openstreetmap.ts"
 import type { OsmMember } from "./osm.ts"
 import { Overpass, makeSession } from "./overpass.ts"
 import type { DownloadHistory, DownloadedWay } from "./overpass.ts"
@@ -113,10 +114,8 @@ const locateUnmatched = (members: UnmatchedMember[], read: MemberStop[], places:
     })
 }
 
-// An engine method, and the options of call().
+// The options of call().
 type CallOptions = { signal?: AbortSignal | null }
-// TODO(ts-migration): typed as any, not checked
-type Method = (model: any, options?: CallOptions) => Promise<unknown>
 
 // The first and the last way of the relation that were downloaded, as the
 // start and end of the route.
@@ -241,8 +240,7 @@ const waysNotLoaded = async (
     memberWays: Set<number>,
     loadedWays: Map<string, unknown>,
     busStops: Collection[],
-    // TODO(ts-migration): typed as any, not checked
-    read: Map<number, any>,
+    read: Map<number, ApiWay>,
 ): Promise<{ id: number; kind: string | null }[]> => {
     const loaded = new Set([...loadedWays.keys()].map(baseWayId))
     // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
@@ -250,7 +248,11 @@ const waysNotLoaded = async (
     const missing = [...memberWays].filter((id) => !loaded.has(String(id)) && !shownAsStops.has(String(id)))
     if (missing.length === 0) return []
 
-    const found = new Map(missing.filter((id) => read.has(id)).map((id) => [id, read.get(id)]))
+    const found = new Map<number, ApiWay>()
+    for (const id of missing) {
+        const way = read.get(id)
+        if (way !== undefined) found.set(id, way)
+    }
     const unread = missing.filter((id) => !found.has(id))
     try {
         if (unread.length > 0) for (const [id, way] of await osm.fetchElements("ways", unread)) found.set(id, way)
@@ -259,7 +261,10 @@ const waysNotLoaded = async (
         // TODO(ts-migration): the thrown value is assumed to have this shape, not checked
         console.warn(`Could not read the ways the route cannot use: ${(error as Error | null)?.name ?? error}`)
     }
-    return missing.map((id) => ({ id, kind: found.has(id) ? kindOfWay(found.get(id).tags) : null }))
+    return missing.map((id) => {
+        const way = found.get(id)
+        return { id, kind: way ? kindOfWay(way.tags) : null }
+    })
 }
 
 // The members with a stop or platform role that the route cannot use as they
@@ -410,12 +415,13 @@ export const createEngine = ({
 
         // the relation's own stops and platforms, read from OpenStreetMap; the
         // ways read for it are kept, for waysNotLoaded
-        const readWays = new Map()
+        const readWays = new Map<number, ApiWay>()
         const keepingOsm = Object.create(osm, {
             fetchElements: {
-                value: async (type: string, ids: Iterable<number>) => {
+                value: async (type: ElementsType, ids: Iterable<number>) => {
                     const found = await osm.fetchElements(type, ids)
-                    if (type === "ways") for (const [id, way] of found) readWays.set(id, way)
+                    // the ways are those read as ways
+                    for (const [id, element] of found) if (element.type === "way") readWays.set(id, element)
                     return found
                 },
             },
@@ -735,22 +741,25 @@ export const createEngine = ({
 
     const methods = { configure, routes_in_view, query, calc_route, check_split_relations, download_osm_change, review_osm_change, recent_changeset_texts, upload_osm }
     type Methods = typeof methods
+    // What each method takes and gives. The methods by name, as one type for
+    // every name, so that a method and its model go together in call().
+    type Models = { [M in keyof Methods]: Parameters<Methods[M]>[0] }
+    type Results = { [M in keyof Methods]: ReturnType<Methods[M]> }
+    const byName: { [M in keyof Methods]: (model: Models[M], options?: CallOptions) => Results[M] } = methods
 
     // options: { signal } for calc_route
-    const call = <M extends keyof Methods>(method: M, model: Parameters<Methods[M]>[0], options?: CallOptions): ReturnType<Methods[M]> => {
+    const call = <M extends keyof Methods>(method: M, model: Models[M], options?: CallOptions): Results[M] => {
         if (!Object.hasOwn(methods, method)) throw new Error(`Unknown method: ${method}`)
-        // each method with its own model
-        // TODO(ts-migration): cast to Method, not checked
-        return (methods[method] as Method)(model, options) as ReturnType<Methods[M]>
+        return byName[method](model, options)
     }
 
     // Like call(), but never throws:
     // -> { ok: true, result } or { ok: false, error: { status, detail, code? } }
     const dispatch = async <M extends keyof Methods>(
         method: M,
-        model: Parameters<Methods[M]>[0],
+        model: Models[M],
         options?: CallOptions,
-    ): Promise<{ ok: true; result: Awaited<ReturnType<Methods[M]>>; error?: undefined } | { ok: false; error: ErrorDescription; result?: undefined }> => {
+    ): Promise<{ ok: true; result: Awaited<Results[M]>; error?: undefined } | { ok: false; error: ErrorDescription; result?: undefined }> => {
         try {
             return { ok: true, result: await call(method, model, options) }
         } catch (error) {

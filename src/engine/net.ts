@@ -3,6 +3,7 @@
 //   transport(method, url, body, headers, timeoutSeconds) -> { status, text }
 import { VERSION } from "./config.ts"
 import { HttpStatusError, NetworkError } from "./errors.ts"
+import { parseJson } from "./json.ts"
 
 export type Transport = (method: string, url: string, body: string | null, headers: Record<string, string>, timeout: number) => Promise<{ status: number; text: string }>
 
@@ -35,10 +36,9 @@ class Response {
         return this.statusCode >= 200 && this.statusCode < 300
     }
 
-    // the shape is the server's
-    // TODO(ts-migration): typed as any, not checked
-    json(): any {
-        return JSON.parse(this.text)
+    // the shape is the server's: the caller checks what it reads
+    json(): unknown {
+        return parseJson(this.text)
     }
 
     raiseForStatus() {

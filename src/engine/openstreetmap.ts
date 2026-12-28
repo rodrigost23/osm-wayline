@@ -1,12 +1,90 @@
 // The OpenStreetMap API: reading elements, and uploading a change.
 import { CHANGESET_ID_PLACEHOLDER, OSM_API_URL, OSM_MULTI_FETCH_CONCURRENCY, OSM_MULTI_FETCH_SIZE, TAG_MAX_LENGTH } from "./config.ts"
-import { assert, NetworkError } from "./errors.ts"
+import { assert, HttpStatusError, NetworkError } from "./errors.ts"
+import { isList, isNumberList, isObject, isTags, parseJson } from "./json.ts"
+import type { JsonObject } from "./json.ts"
 import type { Request, RequestOptions } from "./net.ts"
+import type { OsmMember } from "./osm.ts"
+import type { Tags } from "./tags.ts"
 import type { TtlCache } from "./ttlCache.ts"
 import { buildXml, parseXml } from "./xml.ts"
 
-// Elements, users and changesets come as the API gives them, in JSON or as
-// XML elements (see xml.ts), and are not typed here.
+// Elements as the API gives them in JSON, with the fields the engine reads.
+// Each is checked as it comes in. A deleted element is left out where many are
+// read, and a deleted relation read by itself is answered as the API answers it
+// by its own address: gone.
+export type ApiNode = { type: "node"; id: number; lat: number; lon: number; tags?: Tags; version?: number }
+export type ApiWay = { type: "way"; id: number; nodes: number[]; tags?: Tags; version?: number }
+export type ApiRelation = { type: "relation"; id: number; members: OsmMember[]; tags?: Tags; version?: number }
+export type ApiElement = ApiNode | ApiWay | ApiRelation
+
+// The elements of each kind, by the name of the API's list of them.
+type ApiElements = { nodes: ApiNode; ways: ApiWay; relations: ApiRelation }
+export type ElementsType = keyof ApiElements
+
+// The signed-in user, with the fields the engine reads.
+export type ApiUser = { id: number; changesets: { count: number } }
+
+// An element as the API's XML gives it (see xml.ts): its attributes as text,
+// its tags, and for a relation its members, one or a list of them. A member
+// that is written back may have a number for its ref.
+type XmlTag = { "@k": string; "@v": string }
+type XmlMember = { "@type": string; "@ref": number | string; "@role": string }
+export type XmlApiElement = { "@id": string; "@version"?: string; tag?: XmlTag | XmlTag[]; [key: string]: unknown }
+export type XmlApiRelation = XmlApiElement & { member?: XmlMember | XmlMember[] }
+
+const isMember = (value: unknown): value is OsmMember =>
+    isObject(value) && typeof value["type"] === "string" && typeof value["ref"] === "number" && typeof value["role"] === "string"
+
+// The fields every element has, and its tags and version where it has them.
+const isElementOf = (value: JsonObject, type: string): boolean =>
+    value["type"] === type && typeof value["id"] === "number" && (value["tags"] === undefined || isTags(value["tags"])) && (value["version"] === undefined || typeof value["version"] === "number")
+
+export const isApiNode = (value: unknown): value is ApiNode =>
+    isObject(value) && isElementOf(value, "node") && typeof value["lat"] === "number" && typeof value["lon"] === "number"
+export const isApiWay = (value: unknown): value is ApiWay => isObject(value) && isElementOf(value, "way") && isNumberList(value["nodes"])
+export const isApiRelation = (value: unknown): value is ApiRelation => {
+    if (!isObject(value) || !isElementOf(value, "relation")) return false
+    const members = value["members"]
+    return isList(members) && members.every(isMember)
+}
+const isApiElement = (value: unknown): value is ApiElement => isApiNode(value) || isApiWay(value) || isApiRelation(value)
+
+const ELEMENT_CHECKS: { [T in ElementsType]: (value: unknown) => value is ApiElements[T] } = { nodes: isApiNode, ways: isApiWay, relations: isApiRelation }
+
+const isApiUser = (value: unknown): value is ApiUser => {
+    if (!isObject(value) || typeof value["id"] !== "number") return false
+    const changesets = value["changesets"]
+    return isObject(changesets) && typeof changesets["count"] === "number"
+}
+
+const isXmlTag = (value: unknown): value is XmlTag => isObject(value) && typeof value["@k"] === "string" && typeof value["@v"] === "string"
+const isXmlMember = (value: unknown): value is XmlMember =>
+    isObject(value) && typeof value["@type"] === "string" && typeof value["@ref"] === "string" && typeof value["@role"] === "string"
+// One child element, or a list of them, or none (see xml.ts).
+const isChildren = (value: unknown, isChild: (child: unknown) => boolean): boolean => value === undefined || isChild(value) || (isList(value) && value.every(isChild))
+
+const isXmlElement = (value: unknown): value is XmlApiElement =>
+    isObject(value) && typeof value["@id"] === "string" && (value["@version"] === undefined || typeof value["@version"] === "string") && isChildren(value["tag"], isXmlTag)
+const isXmlRelation = (value: unknown): value is XmlApiRelation => isXmlElement(value) && isChildren(value["member"], isXmlMember)
+
+// What a message says an element is: its type and id, where it has them.
+const describe = (value: unknown): string =>
+    isObject(value) && typeof value["type"] === "string" && typeof value["id"] === "number" ? `${value["type"]} ${value["id"]}` : "an element without a type and id"
+
+// The list of elements of an answer in JSON, each to be checked.
+const elementsOf = (data: unknown): unknown[] => {
+    const elements = isObject(data) ? data["elements"] : undefined
+    if (!isList(elements)) throw new Error("OpenStreetMap answered without a list of elements")
+    return elements
+}
+
+// The elements of an answer in JSON, each checked.
+const checkedElements = <E>(data: unknown, isElement: (value: unknown) => value is E): E[] =>
+    elementsOf(data).map((element) => {
+        if (!isElement(element)) throw new Error(`OpenStreetMap sent ${describe(element)}, which is not as expected`)
+        return element
+    })
 
 // What an upload came to (see uploadOsmChange).
 export type UploadResult = {
@@ -58,29 +136,42 @@ export class OpenStreetMap {
     }
 
     // The current version of a relation, as in the API's JSON output.
-    // TODO(ts-migration): typed as any, not checked
-    async getRelation(relationId: number): Promise<any> {
-        return (await this._getElements("relations", [relationId], true))[0]
+    async getRelation(relationId: number): Promise<ApiRelation> {
+        const [relation] = elementsOf(parseJson(await this._getElementsText("relations", [relationId], true)))
+        if (isObject(relation) && relation["visible"] === false) throw new HttpStatusError(SERVICE, 410)
+        if (!isApiRelation(relation)) throw new Error(`OpenStreetMap sent ${describe(relation)} for relation ${relationId}, which is not as expected`)
+        return relation
     }
 
     // The current version of a relation, as an XML element (see xml.ts).
-    // TODO(ts-migration): typed as any, not checked
-    async getRelationXml(relationId: number): Promise<any> {
-        return (await this._getElements("relations", [relationId], false))[0]
+    async getRelationXml(relationId: number): Promise<XmlApiRelation> {
+        const [relation] = await this._getElementsXml("relations", [relationId])
+        if (!isXmlRelation(relation)) throw new Error(`OpenStreetMap sent relation ${relationId} in XML that is not as expected`)
+        return relation
     }
 
     // TODO(ts-migration): typed as any, not checked
     getWaysXml(wayIds: (number | string)[]): Promise<any[]> {
-        return this._getElements("ways", wayIds, false)
+        return this._getElementsXml("ways", wayIds)
     }
 
-    // TODO(ts-migration): typed as any, not checked
-    getNodesXml(nodeIds: (number | string)[]): Promise<any[]> {
-        return this._getElements("nodes", nodeIds, false)
+    async getNodesXml(nodeIds: (number | string)[]): Promise<XmlApiElement[]> {
+        return (await this._getElementsXml("nodes", nodeIds)).map((node) => {
+            if (!isXmlElement(node)) throw new Error("OpenStreetMap sent a node in XML that is not as expected")
+            return node
+        })
     }
 
-    // TODO(ts-migration): typed as any, not checked
-    async _getElements(elementsType: string, elementIds: (number | string)[], json: boolean): Promise<any[]> {
+    // The elements as XML elements (see xml.ts), each to be checked.
+    async _getElementsXml(elementsType: ElementsType, elementIds: (number | string)[]): Promise<unknown[]> {
+        const document: unknown = parseXml(await this._getElementsText(elementsType, elementIds, false))
+        const root = isObject(document) ? document["osm"] : undefined
+        if (!isObject(root)) throw new Error("OpenStreetMap answered without an osm element")
+        return asList(root[elementsType.slice(0, -1)])
+    }
+
+    // The answer, as text, in JSON or in XML.
+    async _getElementsText(elementsType: ElementsType, elementIds: (number | string)[], json: boolean): Promise<string> {
         const load = async () => {
             const r = await this._request("GET", `/0.6/${elementsType}${json ? ".json" : ""}`, {
                 params: { [elementsType]: elementIds.join(",") },
@@ -89,16 +180,14 @@ export class OpenStreetMap {
             return r.text
         }
         const key = `${elementsType}:${elementIds.join(",")}:${json}`
-        const text = this.cache ? await this.cache.get(key, load) : await load()
-        // parsed on every call: callers are free to change what they get
-        if (json) return JSON.parse(text).elements
-        return asList(parseXml(text).osm[elementsType.slice(0, -1)])
+        // parsed by the caller on every call: callers are free to change what they get
+        return this.cache ? await this.cache.get(key, load) : await load()
     }
 
     // --- bulk reads ---
 
-    // TODO(ts-migration): typed as any, not checked
-    async _fetchBatch(elementsType: string, elementIds: number[]): Promise<any[]> {
+    // The elements, each to be checked.
+    async _fetchBatch(elementsType: ElementsType, elementIds: number[]): Promise<unknown[]> {
         const r = await this._request("GET", `/0.6/${elementsType}.json`, {
             params: { [elementsType]: elementIds.join(",") },
             timeout: 60,
@@ -113,27 +202,31 @@ export class OpenStreetMap {
             ]
         }
         r.raiseForStatus()
-        return r.json().elements
+        return elementsOf(r.json())
     }
 
     // Current versions of many elements, as a Map by id. Deleted and unknown ids are left out.
-    // TODO(ts-migration): typed as any, not checked
-    async fetchElements(elementsType: string, elementIds: Iterable<number>): Promise<Map<number, any>> {
+    async fetchElements<T extends ElementsType>(elementsType: T, elementIds: Iterable<number>): Promise<Map<number, ApiElements[T]>> {
         const ids = [...new Set(elementIds)].sort((a, b) => a - b)
         const results = await gatherLimited(batches(ids).map((batch) => () => this._fetchBatch(elementsType, batch)))
-        // TODO(ts-migration): typed as any, not checked
-        const byId = new Map<number, any>()
-        for (const elements of results) for (const e of elements) if (e.visible ?? true) byId.set(e.id, e)
+        const isElement = ELEMENT_CHECKS[elementsType]
+        const byId = new Map<number, ApiElements[T]>()
+        for (const elements of results)
+            for (const e of elements) {
+                // a deleted element has nothing else
+                if (isObject(e) && e["visible"] === false) continue
+                if (!isElement(e)) throw new Error(`OpenStreetMap sent ${describe(e)} among the ${elementsType}, which is not as expected`)
+                byId.set(e.id, e)
+            }
         return byId
     }
 
     // A relation with its members and the nodes of its member ways; null if it is gone.
-    // TODO(ts-migration): typed as any, not checked
-    async getRelationFull(relationId: number | string): Promise<any[] | null> {
+    async getRelationFull(relationId: number | string): Promise<ApiElement[] | null> {
         const r = await this._request("GET", `/0.6/relation/${relationId}/full.json`, { timeout: 60 })
         if (r.statusCode === 404 || r.statusCode === 410) return null
         r.raiseForStatus()
-        return r.json().elements
+        return checkedElements(r.json(), isApiElement)
     }
 
     // The relations a way is a member of, as OSM XML text.
@@ -151,11 +244,13 @@ export class OpenStreetMap {
         return r.text
     }
 
-    // TODO(ts-migration): typed as any, not checked
-    async getAuthorizedUser(): Promise<any> {
+    async getAuthorizedUser(): Promise<ApiUser> {
         const r = await this._request("GET", "/0.6/user/details.json")
         r.raiseForStatus()
-        return r.json().user
+        const data = r.json()
+        const user = isObject(data) ? data["user"] : undefined
+        if (!isApiUser(user)) throw new Error("OpenStreetMap sent the user's details without an id and a changeset count")
+        return user
     }
 
     // The tags of the latest closed changesets of a user, newest first (up to 100; the API's own
@@ -163,8 +258,15 @@ export class OpenStreetMap {
     async getUserChangesetTags(userId: number): Promise<Record<string, string>[]> {
         const r = await this._request("GET", "/0.6/changesets.json", { params: { user: String(userId), closed: "true" } })
         r.raiseForStatus()
-        const changesets: unknown = r.json().changesets
-        return Array.isArray(changesets) ? changesets.map((changeset) => (changeset?.tags && typeof changeset.tags === "object" ? changeset.tags : {})) : []
+        const data = r.json()
+        if (!isObject(data)) throw new Error("OpenStreetMap answered with no changesets")
+        const changesets = data["changesets"]
+        return isList(changesets)
+            ? changesets.map((changeset) => {
+                  const tags = isObject(changeset) ? changeset["tags"] : undefined
+                  return isTags(tags) ? tags : {}
+              })
+            : []
     }
 
     // Closes a changeset. -> whether it was closed. A changeset that is left
@@ -184,8 +286,10 @@ export class OpenStreetMap {
         try {
             const r = await this._request("GET", `/0.6/changeset/${changesetId}.json`)
             if (!r.isSuccess) return null
-            const count = r.json().changeset?.changes_count
-            return Number.isInteger(count) ? count : null
+            const data = r.json()
+            const changeset = isObject(data) ? data["changeset"] : undefined
+            const count = isObject(changeset) ? changeset["changes_count"] : undefined
+            return typeof count === "number" && Number.isInteger(count) ? count : null
         } catch (error) {
             if (error instanceof NetworkError || error instanceof SyntaxError) return null
             throw error

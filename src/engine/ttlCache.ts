@@ -1,9 +1,7 @@
 // Minimal TTL cache for async functions. Values are cached once they resolve;
 // the key is built by the caller.
-// Keys are compared as a Map compares them. Until the code that uses it is
-// typed, a value is any by default.
-// TODO(ts-migration): typed as any, not checked
-export class TtlCache<V = any, K = string | number> {
+// Keys are compared as a Map compares them.
+export class TtlCache<V, K = string | number> {
     declare maxsize: number
     declare ttl: number // in seconds
     declare entries: Map<K, { expires: number; value: V }>
@@ -38,8 +36,11 @@ export class TtlCache<V = any, K = string | number> {
     set(key: K, value: V) {
         const now = this.now()
         for (const [k, entry] of this.entries) if (entry.expires <= now) this.entries.delete(k)
-        // TODO(ts-migration): cast to K, not checked
-        while (this.entries.size >= this.maxsize) this.entries.delete(this.entries.keys().next().value as K)
+        // the oldest first, until there is room
+        for (const oldest of this.entries.keys()) {
+            if (this.entries.size < this.maxsize) break
+            this.entries.delete(oldest)
+        }
         this.entries.set(key, { expires: now + this.ttl, value })
     }
 

@@ -15,6 +15,7 @@ import { baseWayId, elementId } from "./elementId.ts"
 import { ApiError, HttpStatusError, NetworkError, assert } from "./errors.ts"
 import { bboxContains, bboxFromGridCells, bboxString, cellKey, chunkCells, corridorCells, extendBboxDegrees, gridCells, isLine, lengthAndMidpoint } from "./geo.ts"
 import type { Bbox, Cell, LatLng } from "./geo.ts"
+import { isList, isNumberList, isObject, isTags } from "./json.ts"
 import type { MemberStop } from "./memberStops.ts"
 import { relationArea } from "./platformArea.ts"
 import type { AreaMember } from "./platformArea.ts"
@@ -75,32 +76,102 @@ type XmlRelationIn = XmlRelation & { "@id": number; member?: XmlMember[]; [key: 
 // The parents of one way, as the cache keeps them.
 type ParentsEntry = { relations: XmlParent[]; ways: Parents["ways"] }
 
-// An element as Overpass's JSON gives it, with its metadata.
-type JsonElement = {
+// An element as Overpass's JSON gives it, with every field that some query
+// asks for, and its metadata; checked as it comes in (see isOverpassElement).
+// The element lists of a download (see buildQuery) hold these, and so do
+// those that postpass.ts makes. An element with no tags has none.
+export type OverpassElement = {
     type: string
     id: number
+    tags?: Tags | undefined
     nodes?: number[]
+    members?: AreaMember[]
+    lat?: number
+    lon?: number
+    center?: Point
+    bounds?: Bbox
+    geometry?: (Point | null)[]
     version?: number
     timestamp?: string
     changeset?: number
     uid?: number
     user?: string
-    members?: OsmMember[]
-    tags?: Tags
 }
+
+const isNumber = (value: unknown): value is number => typeof value === "number"
+const isString = (value: unknown): value is string => typeof value === "string"
+// a field that an element may leave out
+const optional = (value: unknown, check: (value: unknown) => boolean): boolean => value === undefined || check(value)
+
+const isPoint = (value: unknown): value is Point => isObject(value) && isNumber(value["lat"]) && isNumber(value["lon"])
+const isBbox = (value: unknown): value is Bbox =>
+    isObject(value) && isNumber(value["minlat"]) && isNumber(value["minlon"]) && isNumber(value["maxlat"]) && isNumber(value["maxlon"])
+// a point that is gone is null
+const isGeometry = (value: unknown): value is (Point | null)[] => isList(value) && value.every((point) => point === null || isPoint(point))
+const isMember = (value: unknown): value is AreaMember =>
+    isObject(value) && isString(value["type"]) && isNumber(value["ref"]) && isString(value["role"]) && optional(value["geometry"], isGeometry)
+
+export const isOverpassElement = (value: unknown): value is OverpassElement =>
+    isObject(value) &&
+    isString(value["type"]) &&
+    isNumber(value["id"]) &&
+    optional(value["tags"], isTags) &&
+    optional(value["nodes"], isNumberList) &&
+    optional(value["members"], (members) => isList(members) && members.every(isMember)) &&
+    optional(value["lat"], isNumber) &&
+    optional(value["lon"], isNumber) &&
+    optional(value["center"], isPoint) &&
+    optional(value["bounds"], isBbox) &&
+    optional(value["geometry"], isGeometry) &&
+    optional(value["version"], isNumber) &&
+    optional(value["timestamp"], isString) &&
+    optional(value["changeset"], isNumber) &&
+    optional(value["uid"], isNumber) &&
+    optional(value["user"], isString)
+
+// What a message says an element is: its type and id, where it has them.
+const describe = (value: unknown): string =>
+    isObject(value) && isString(value["type"]) && isNumber(value["id"]) ? `${value["type"]} ${value["id"]}` : "an element without a type and id"
+
+const checkedElement = (value: unknown): OverpassElement => {
+    if (!isOverpassElement(value)) throw new Error(`Overpass sent ${describe(value)}, which is not as expected`)
+    return value
+}
+
+// The elements of a list of the download, each checked to have what the
+// list's elements have (has); what: the list, missing: what has checks.
+const checkedList = <T extends OverpassElement, E extends T>(list: T[], has: (element: T) => element is E, what: string, missing: string): E[] =>
+    list.map((element) => {
+        if (!has(element)) throw new Error(`The download's ${what} include ${typedId(element)}, which has no ${missing}`)
+        return element
+    })
+
+// with its tags
+const isTagged = <T extends OverpassElement>(element: T): element is T & { tags: Tags } => element.tags !== undefined
+const isWayElement = (element: OverpassElement): element is OverpassElement & { tags: Tags; nodes: number[] } => element.tags !== undefined && element.nodes !== undefined
+const isNodeElement = (element: OverpassElement): element is OverpassElement & { lat: number; lon: number } => element.lat !== undefined && element.lon !== undefined
+const isStopAreaElement = (element: OverpassElement): element is OverpassElement & { tags: Tags; members: AreaMember[] } =>
+    element.tags !== undefined && element.members !== undefined
+// with its members; with its tags too, or none at all
+const isRelationElement = (element: OverpassElement): element is OverpassElement & { members: AreaMember[]; tags?: Tags } =>
+    element.members !== undefined && (element.tags !== undefined || !("tags" in element))
+// with its place, and an outline with no point missing
+const isPlacedStop = <T extends OverpassElement>(element: T): element is T & { lat: number; lon: number; geometry?: Point[] } =>
+    element.lat !== undefined && element.lon !== undefined && (element.geometry === undefined || element.geometry.every((point) => point !== null))
 
 // [x, y, xMax, yMax] of a box of grid cells
 type CellBounds = [x: number, y: number, xMax: number, yMax: number]
 
-// Splits a list of elements at the "count" elements that end each part.
-const splitByCount = <E extends { type: string }>(elements: E[]): E[][] => {
-    const result: E[][] = []
-    let current: E[] = []
+// Splits a list of elements at the "count" elements that end each part, and
+// checks the others.
+const splitByCount = (elements: unknown[]): OverpassElement[][] => {
+    const result: OverpassElement[][] = []
+    let current: OverpassElement[] = []
     for (const e of elements) {
-        if (e.type === "count") {
+        if (isObject(e) && e["type"] === "count") {
             result.push(current)
             current = []
-        } else current.push(e)
+        } else current.push(checkedElement(e))
     }
     assert(current.length === 0, "Last element must be count type")
     return result
@@ -563,8 +634,7 @@ export class Overpass {
     declare urls: string[]
     declare lastTimestamp: string | null
     // the element lists of each download, and the data of each relation
-    // TODO(ts-migration): typed as any, not checked
-    declare cellsCache: TtlCache<any[][], string>
+    declare cellsCache: TtlCache<OverpassElement[][], string>
     declare relationCache: TtlCache<RelationData, string>
     declare parentsCache: TtlCache<ParentsEntry, number>
 
@@ -596,9 +666,8 @@ export class Overpass {
     // way of reading answers. Overpass reports some failures (timeouts, out of
     // memory) with status 200 and a "remark", so those are treated like server
     // errors: read as they are, they would look like an answer with nothing in it.
-    // the JSON is the server's
-    // TODO(ts-migration): typed as any, not checked
-    async _post(query: string, timeout: number): Promise<any> {
+    // -> its elements, each to be checked
+    async _post(query: string, timeout: number): Promise<{ elements: unknown[] }> {
         let lastError: Error | null = null
         for (const [i, url] of this.urls.entries()) {
             const label = `[OVERPASS] Endpoint ${i + 1}/${this.urls.length}`
@@ -626,15 +695,21 @@ export class Overpass {
                 lastError = new HttpStatusError(SERVICE, 502)
                 continue
             }
-            const remark = data.remark ?? ""
+            if (!isObject(data)) throw new Error("Overpass answered with JSON that is not an object")
+            const remark = data["remark"] ?? ""
+            if (!isString(remark)) throw new Error("Overpass answered with a remark that is not text")
             if (remark.startsWith("runtime error")) {
                 this.log(`${label} failed: ${remark.slice(0, 200)}`)
                 lastError = new HttpStatusError(SERVICE, 504)
                 continue
             }
 
-            this.lastTimestamp = data.osm3s?.timestamp_osm_base || null
-            return data
+            const osm3s = data["osm3s"]
+            const timestamp = isObject(osm3s) ? osm3s["timestamp_osm_base"] : undefined
+            this.lastTimestamp = isString(timestamp) && timestamp ? timestamp : null
+            const elements = data["elements"]
+            if (!isList(elements)) throw new Error("Overpass answered without a list of elements")
+            return { elements }
         }
         throw lastError
     }
@@ -644,9 +719,9 @@ export class Overpass {
     // The relation's member ways, as objects with "id" and "bounds".
     async _queryRelationWayLines(relationId: number | string): Promise<WayLine[]> {
         const timeout = 60
-        const data: { elements: { id: number; geometry?: (Point | null)[] }[] } = await this._post(buildWayLinesQuery(relationId, timeout), timeout * 2)
+        const { elements } = await this._post(buildWayLinesQuery(relationId, timeout), timeout * 2)
         // a node that is gone leaves a null in the geometry
-        return data.elements.map((way) => ({ id: way.id, points: (way.geometry ?? []).filter((p): p is Point => p !== null).map((p): LatLng => [p.lat, p.lon]) }))
+        return elements.map(checkedElement).map((way) => ({ id: way.id, points: (way.geometry ?? []).filter((p): p is Point => p !== null).map((p): LatLng => [p.lat, p.lon]) }))
     }
 
     // Everything in the given boxes, as the element lists of buildQuery().
@@ -654,10 +729,8 @@ export class Overpass {
     // It is also given the relation's route ways (see queryRelation), which
     // this query does not need: it gets every road, whatever its tags.
     // postpass.ts also takes the relation's route ways
-    // TODO(ts-migration): typed as any, not checked
-    _downloadCells(session: string, cellBbs: Bbox[], cellBbsExpanded: Bbox[], routeType: RouteType, memberWays?: Set<number>): Promise<any[][]>
-    // TODO(ts-migration): typed as any, not checked
-    _downloadCells(session: string, cellBbs: Bbox[], cellBbsExpanded: Bbox[], routeType: RouteType): Promise<any[][]> {
+    _downloadCells(session: string, cellBbs: Bbox[], cellBbsExpanded: Bbox[], routeType: RouteType, memberWays?: Set<number>): Promise<OverpassElement[][]>
+    _downloadCells(session: string, cellBbs: Bbox[], cellBbsExpanded: Bbox[], routeType: RouteType): Promise<OverpassElement[][]> {
         const timeout = 180
         const query = buildQuery(cellBbs, cellBbsExpanded, timeout, routeType)
         return this.cellsCache.get(`${session}\n${query}`, async () => splitByCount((await this._post(query, timeout * 2)).elements))
@@ -665,8 +738,12 @@ export class Overpass {
 
     // Downloads every set of cells in the history (the cache holds all but the
     // newest) and joins the results. -> [the element lists, the downloaded boxes]
-    // TODO(ts-migration): typed as any, not checked
-    async _queryRelationHistory(relationId: number | string, downloadHistory: DownloadHistory, routeType: RouteType, memberWays: Set<number>): Promise<[any[][], Bbox[]]> {
+    async _queryRelationHistory(
+        relationId: number | string,
+        downloadHistory: DownloadHistory,
+        routeType: RouteType,
+        memberWays: Set<number>,
+    ): Promise<[OverpassElement[][], Bbox[]]> {
         const [first, ...rest] = downloadHistory.history
         if (first === undefined || downloadHistory.history.some((cells) => cells.length === 0)) throw new Error("No grid cells to download")
 
@@ -674,10 +751,8 @@ export class Overpass {
 
         // More cells than one query can take are downloaded in parts, one after
         // the other, and their lists joined as the downloads of the history are.
-        // TODO(ts-migration): typed as any, not checked
-        const download = async (cells: Cell[]): Promise<any[][]> => {
-            // TODO(ts-migration): typed as any, not checked
-            let joined: any[][] | null = null
+        const download = async (cells: Cell[]): Promise<OverpassElement[][]> => {
+            let joined: OverpassElement[][] | null = null
             for (const part of chunkCells(cells, DOWNLOAD_MAX_CELLS)) {
                 const [cellBbs, cellBbsExpanded] = optimizeCellsAndGetBbs(part)
                 allBbs.push(...cellBbs)
@@ -771,25 +846,34 @@ export class Overpass {
 
         const [elementsSplit, bbs] = await this._queryRelationHistory(relationId, downloadHistory, routeType, memberWays)
 
-        // the lists of buildQuery, which are there
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const maybeRoadElements: WayElement[] = preprocessElements(elementsSplit[0]!)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const nodeElements: NodeElement[] = preprocessElements(elementsSplit[1]!)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const turnInPlaceElements: NodeElement[] = preprocessElements(elementsSplit[2]!)
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const stopElements: StopElement[] = elementsSplit[3]!
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const stopAreaRelations: RelationElement[] = elementsSplit[4]!
+        // the lists of buildQuery; the eighth is there for a bus route only
+        const [roadList, nodeList, turnInPlaceList, stopList, stopAreaList, stopAreaPlatformList, stopAreaStopPositionList, restrictionList = []] = elementsSplit
+        if (
+            roadList === undefined ||
+            nodeList === undefined ||
+            turnInPlaceList === undefined ||
+            stopList === undefined ||
+            stopAreaList === undefined ||
+            stopAreaPlatformList === undefined ||
+            stopAreaStopPositionList === undefined
+        )
+            throw new Error("The download has fewer element lists than the query makes")
+        const maybeRoadElements: WayElement[] = checkedList(preprocessElements(roadList), isWayElement, "ways", "tags or nodes")
+        const nodeElements: NodeElement[] = checkedList(preprocessElements(nodeList), isNodeElement, "nodes of the ways", "place")
+        // only their ids are read
+        const turnInPlaceElements = preprocessElements(turnInPlaceList)
+        const stopElements = checkedList(stopList, isTagged, "stops and platforms", "tags")
+        const stopAreaRelations: RelationElement[] = checkedList(stopAreaList, isStopAreaElement, "stop areas", "tags or members")
         // copies: their tags are changed below.
         // A stop area's station is listed with the role station; one listed with
         // the role platform or stop is still no platform or stop position, and
         // is not made one by the role.
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const stopAreaPlatformElements: StopElement[] = elementsSplit[5]!.filter((e) => !isStation(e.tags)).map((e) => ({ ...e }))
-        // TODO(ts-migration): a value is asserted not to be null or undefined, not checked
-        const stopAreaStopPositionElements: StopElement[] = elementsSplit[6]!.filter((e) => !isStation(e.tags)).map((e) => ({ ...e }))
+        const stopAreaPlatformElements = checkedList(stopAreaPlatformList, isTagged, "platforms of the stop areas", "tags")
+            .filter((e) => !isStation(e.tags))
+            .map((e) => ({ ...e }))
+        const stopAreaStopPositionElements = checkedList(stopAreaStopPositionList, isTagged, "stop positions of the stop areas", "tags")
+            .filter((e) => !isStation(e.tags))
+            .map((e) => ({ ...e }))
 
         mergeRelationsTags(stopAreaRelations, stopAreaPlatformElements, "platform", "platform")
         mergeRelationsTags(stopAreaRelations, stopAreaStopPositionElements, "stop", "stop_position")
@@ -834,8 +918,19 @@ export class Overpass {
         const inStopArea = new Set([...stopAreaPlatformElements, ...stopAreaStopPositionElements].map(typedId))
         const ownStopElements = routeType === "bus" || routeType === "train" ? stopElements.filter((e) => "name" in e.tags || !inStopArea.has(typedId(e))) : stopElements
         const downloaded = preprocessElements([...stopAreaPlatformElements, ...stopAreaStopPositionElements, ...ownStopElements])
+        // A stop that is shown has a place, and an outline with no point
+        // missing. One with no place (an area with no members) cannot be
+        // shown: it is left out, and the log says so.
+        const placed = (element: (typeof downloaded)[number]): StopElement[] => {
+            if (element.lat === undefined || element.lon === undefined) {
+                this.log(`[${this.name.toUpperCase()}] ${typedId(element)} has no place, and is left out`)
+                return []
+            }
+            if (!isPlacedStop(element)) throw new Error(`The download has ${typedId(element)} with a point of its outline missing`)
+            return [element]
+        }
         const isModeElement = ELEMENT_FILTERS[routeType]
-        let elementsEx = downloaded.filter((e) => isModeElement(e.tags))
+        let elementsEx = downloaded.filter((e) => isModeElement(e.tags)).flatMap(placed)
 
         // The relation's own stops and platforms are shown whatever the
         // filters say. One that was downloaded keeps the tags it got from its
@@ -846,7 +941,10 @@ export class Overpass {
         const downloadedByKey = new Map(downloaded.map((e) => [typedId(e), e]))
         for (const member of members) {
             const key = typedId(member)
-            if (!shown.has(key)) elementsEx.push(downloadedByKey.get(key) ?? member)
+            if (shown.has(key)) continue
+            const found = downloadedByKey.get(key)
+            const [element = member] = found ? placed(found) : []
+            elementsEx.push(element)
         }
 
         // A stop position on a way the route uses wins over one about as near
@@ -879,7 +977,7 @@ export class Overpass {
         const downloadTriggers = getDownloadTriggers(bbs, cells, ways)
 
         // the eighth list: there is none for a tram route
-        const restrictions = buildTurnRestrictions(preprocessElements(elementsSplit[7] ?? []), ways, idMap)
+        const restrictions = buildTurnRestrictions(checkedList(preprocessElements(restrictionList), isRelationElement, "turn restrictions", "members"), ways, idMap)
 
         return { bounds, downloadHistory, downloadTriggers, ways, idMap, stopCollections, restrictions }
     }
@@ -893,8 +991,8 @@ export class Overpass {
         truncated: boolean
     }> {
         const timeout = 60
-        const { elements }: { elements: JsonElement[] } = await this._post(buildRoutesInBoxQuery(bb, timeout), timeout * 2)
-        const isMaster = (e: { tags?: Tags }): boolean => e.tags?.["type"] === "route_master"
+        const elements = (await this._post(buildRoutesInBoxQuery(bb, timeout), timeout * 2)).elements.map(checkedElement)
+        const isMaster = (e: { tags?: Tags | undefined }): boolean => e.tags?.["type"] === "route_master"
         return {
             routes: elements.filter((e) => !isMaster(e)).map((e) => ({ id: e.id, tags: e.tags ?? {} })),
             masters: elements
@@ -940,7 +1038,7 @@ export class Overpass {
 
     async _queryParents(wayIds: number[]): Promise<Parents> {
         const timeout = 60
-        const { elements }: { elements: JsonElement[] } = await this._post(buildParentsQuery(wayIds, timeout), timeout * 2)
+        const elements = (await this._post(buildParentsQuery(wayIds, timeout), timeout * 2)).elements.map(checkedElement)
         const relations = elements.filter((element) => element.type === "relation").map(relationAsXml)
         const ways = elements.filter((element) => element.type === "way").map(wayAsXml)
         return collectParents(relations, ways, new Set(wayIds))
@@ -954,7 +1052,7 @@ const withoutUndefined = (object: Record<string, unknown>): Record<string, unkno
 // is built from: attributes as "@name", ids, refs and versions as numbers,
 // attributes in the order Overpass writes them in XML, and no list where there
 // is nothing to list. (A tag key that is a number, rare, comes first in JSON.)
-const relationAsXml = (element: JsonElement): XmlRelationIn => {
+const relationAsXml = (element: OverpassElement): XmlRelationIn => {
     const members = (element.members ?? []).map((m) => ({ "@type": m.type, "@ref": m.ref, "@role": m.role }))
     const tags = Object.entries(element.tags ?? {}).map(([k, v]) => ({ "@k": k, "@v": v }))
     return withoutUndefined({
@@ -970,7 +1068,7 @@ const relationAsXml = (element: JsonElement): XmlRelationIn => {
     }) as XmlRelationIn
 }
 
-const wayAsXml = (element: JsonElement): XmlWay =>
+const wayAsXml = (element: OverpassElement): XmlWay =>
     // TODO(ts-migration): cast to XmlWay, not checked
     withoutUndefined({ "@id": element.id, nd: element.nodes?.length ? element.nodes.map((ref) => ({ "@ref": ref })) : undefined }) as XmlWay
 
