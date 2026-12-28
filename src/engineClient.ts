@@ -23,8 +23,9 @@ class ApiError extends Error {
 }
 
 const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })
-// TODO(ts-migration): typed as any, not checked
-const pending = new Map<number, { resolve: (value: any) => void; reject: (error: unknown) => void }>()
+// The calls that wait for the engine's answer, by id: each settles its promise
+// with the worker's message that answers it.
+const pending = new Map<number, (message: MessageEvent) => void>()
 const statusListeners: EngineStatusListener[] = []
 let nextId = 1
 let status: EngineStatus = { stage: "starting" }
@@ -38,14 +39,10 @@ worker.onmessage = (e) => {
         return
     }
 
-    const waiting = pending.get(message.id)
-    if (!waiting) throw new Error(`The engine answered call ${message.id}, which is not waiting`)
-    const { resolve, reject } = waiting
+    const answer = pending.get(message.id)
+    if (!answer) throw new Error(`The engine answered call ${message.id}, which is not waiting`)
     pending.delete(message.id)
-
-    const envelope = message.envelope
-    if (envelope.ok) resolve(envelope.result)
-    else reject(new ApiError(envelope.error.status, envelope.error.detail, envelope.error.code, envelope.error.element))
+    answer(e)
 }
 
 worker.onerror = (e) => {
@@ -66,12 +63,13 @@ export const call = <M extends MethodName>(method: M, model: MethodModel<M>, { s
     new Promise((resolve, reject) => {
         const id = nextId++
         const cancel = () => worker.postMessage({ type: "cancel", id })
-        // TODO(ts-migration): typed as any, not checked
-        const settled = (settle: (value: any) => void) => (value: any) => {
+        // the worker posts the engine's answer to this call under its id (see worker.ts)
+        pending.set(id, (answer) => {
             signal?.removeEventListener("abort", cancel)
-            settle(value)
-        }
-        pending.set(id, { resolve: settled(resolve), reject: settled(reject) })
+            const envelope = answer.data.envelope
+            if (envelope.ok) resolve(envelope.result)
+            else reject(new ApiError(envelope.error.status, envelope.error.detail, envelope.error.code, envelope.error.element))
+        })
         worker.postMessage({ id, method, model })
 
         if (signal?.aborted) cancel()

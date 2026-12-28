@@ -516,43 +516,49 @@ export const resolveEntry = (entry: HistoryEntry, direction: Direction, state: H
 
 // --- the stack ---
 
-// These read what a draft holds, which can be anything, so they take any.
-// TODO(ts-migration): typed as any, not checked
-const isRef = (ref: any): boolean => ref === null || (typeof ref?.id === "string" && (ref.nodes === undefined || Array.isArray(ref.nodes)))
-// TODO(ts-migration): typed as any, not checked
-const isChange = (change: any): boolean => change === undefined || (isRef(change?.before) && isRef(change?.after))
-// TODO(ts-migration): typed as any, not checked
-const isChoice = (choice: any): boolean => choice === null || isEntryExitChoice(choice)
+// These read what a draft holds, which can be anything, so they take unknown
+// and check each field they read.
 
-// TODO(ts-migration): typed as any, not checked
-const isTagChange = (change: any): boolean => change === null || (typeof change === "object" && (change.value === null || typeof change.value === "string"))
+// A value of a draft as an object, whose fields are still to be checked.
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null
 
-// TODO(ts-migration): typed as any, not checked
-const isPairChange = (change: any): boolean => change === null || (typeof change === "object" && (change.stop === null || typeof change.stop === "string"))
+const isBoolean = (value: unknown): boolean => typeof value === "boolean"
 
-// TODO(ts-migration): typed as any, not checked
-const isMemberFixChange = (change: any): boolean => change === null || (typeof change === "object" && (change.to === null || typeof change.to === "string"))
+// A list of an entry: none (undefined or null) counts as empty.
+const isListOf = (list: unknown, isItem: (item: unknown) => boolean): boolean => list === undefined || list === null || (Array.isArray(list) && list.every(isItem))
 
-// TODO(ts-migration): typed as any, not checked
-const isEntry = (entry: any): boolean =>
-    typeof entry?.label === "string" &&
-    // TODO(ts-migration): typed as any, not checked
-    (entry.ways ?? []).every?.((w: any) => isRef(w) && w !== null && typeof w.before === "boolean" && typeof w.after === "boolean") &&
-    // TODO(ts-migration): typed as any, not checked
-    (entry.stops ?? []).every?.((s: any) => typeof s?.key === "string" && typeof s.before === "boolean" && typeof s.after === "boolean") &&
-    // TODO(ts-migration): typed as any, not checked
-    (entry.entryExit ?? []).every?.((s: any) => typeof s?.key === "string" && isChoice(s.before) && isChoice(s.after)) &&
-    // TODO(ts-migration): typed as any, not checked
-    (entry.turnNodes ?? []).every?.((t: any) => Number.isSafeInteger(t?.node) && typeof t.before === "boolean" && typeof t.after === "boolean") &&
-    // TODO(ts-migration): typed as any, not checked
-    (entry.tags ?? []).every?.((t: any) => typeof t?.key === "string" && isTagChange(t.before) && isTagChange(t.after)) &&
-    // TODO(ts-migration): typed as any, not checked
-    (entry.pairs ?? []).every?.((p: any) => typeof p?.platform === "string" && isPairChange(p.before) && isPairChange(p.after)) &&
-    // TODO(ts-migration): typed as any, not checked
-    (entry.memberFixes ?? []).every?.((m: any) => typeof m?.key === "string" && isMemberFixChange(m.before) && isMemberFixChange(m.after)) &&
-    isChange(entry.start) &&
-    isChange(entry.stop) &&
-    (entry.imagery === undefined || typeof entry.imagery === "string")
+// An item of an entry's list, with a value before and after that pass the check.
+const hasChange = (item: Record<string, unknown>, isValue: (value: unknown) => boolean): boolean => isValue(item["before"]) && isValue(item["after"])
+
+const isRef = (ref: unknown): boolean => ref === null || (isRecord(ref) && typeof ref["id"] === "string" && (ref["nodes"] === undefined || Array.isArray(ref["nodes"])))
+const isChange = (change: unknown): boolean => change === undefined || (isRecord(change) && isRef(change["before"]) && isRef(change["after"]))
+const isChoice = (choice: unknown): boolean => choice === null || isEntryExitChoice(choice)
+
+const isTagChange = (change: unknown): boolean => change === null || (isRecord(change) && (change["value"] === null || typeof change["value"] === "string"))
+
+const isPairChange = (change: unknown): boolean => change === null || (isRecord(change) && (change["stop"] === null || typeof change["stop"] === "string"))
+
+const isMemberFixChange = (change: unknown): boolean => change === null || (isRecord(change) && (change["to"] === null || typeof change["to"] === "string"))
+
+// An item of an entry's list that names what it changes by a text field.
+const isNamed = (item: unknown, name: string, isValue: (value: unknown) => boolean): boolean => isRecord(item) && typeof item[name] === "string" && hasChange(item, isValue)
+
+const isEntry = (entry: unknown): entry is HistoryEntry =>
+    isRecord(entry) &&
+    typeof entry["label"] === "string" &&
+    isListOf(entry["ways"], (w) => isRef(w) && isRecord(w) && hasChange(w, isBoolean)) &&
+    isListOf(entry["stops"], (s) => isNamed(s, "key", isBoolean)) &&
+    isListOf(entry["entryExit"], (s) => isNamed(s, "key", isChoice)) &&
+    isListOf(entry["turnNodes"], (t) => isRecord(t) && Number.isSafeInteger(t["node"]) && hasChange(t, isBoolean)) &&
+    isListOf(entry["tags"], (t) => isNamed(t, "key", isTagChange)) &&
+    isListOf(entry["pairs"], (p) => isNamed(p, "platform", isPairChange)) &&
+    isListOf(entry["memberFixes"], (m) => isNamed(m, "key", isMemberFixChange)) &&
+    isChange(entry["start"]) &&
+    isChange(entry["stop"]) &&
+    (entry["imagery"] === undefined || typeof entry["imagery"] === "string")
+
+// The entries of a saved stack, when every one of them can be read.
+const isEntries = (entries: unknown): entries is HistoryEntry[] => Array.isArray(entries) && entries.every(isEntry)
 
 // onChange is called whenever what can be undone or redone changes.
 export const createHistory = ({ limit = HISTORY_LIMIT, onChange = () => {} }: { limit?: number; onChange?: () => void } = {}) => {
@@ -606,11 +612,12 @@ export const createHistory = ({ limit = HISTORY_LIMIT, onChange = () => {} }: { 
         save: (): SavedHistory => ({ undo: undoStack, redo: redoStack }),
         // Replaces the stacks with saved ones, or with nothing if those cannot be read.
         // A draft can hold anything here, so the stacks are checked.
-        // TODO(ts-migration): typed as any, not checked
-        load(saved: any) {
-            const readable = [saved?.undo, saved?.redo].every((entries) => Array.isArray(entries) && entries.every(isEntry))
-            undoStack = readable ? saved.undo.slice(-limit) : []
-            redoStack = readable ? saved.redo.slice(-limit) : []
+        load(saved: unknown) {
+            const undo = isRecord(saved) ? saved["undo"] : undefined
+            const redo = isRecord(saved) ? saved["redo"] : undefined
+            const readable = isEntries(undo) && isEntries(redo)
+            undoStack = readable ? undo.slice(-limit) : []
+            redoStack = readable ? redo.slice(-limit) : []
             onChange()
         },
     }

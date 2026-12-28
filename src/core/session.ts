@@ -131,13 +131,12 @@ const entryExitDraft = (stops: StopCollection[] | null) => {
 }
 
 export const createSession = () => {
-    // TODO(ts-migration): typed as any, not checked
-    const listeners = new Map<keyof SessionEvents, Set<Listener<any>>>()
+    const listeners: { [E in keyof SessionEvents]: Set<Listener<E>> } = { load: new Set(), clear: new Set(), edit: new Set(), route: new Set(), history: new Set() }
 
     // clear and history come with nothing to tell
     // TODO(ts-migration): cast to SessionEvents[E], not checked
     const emit = <E extends keyof SessionEvents>(event: E, detail = {} as SessionEvents[E]) => {
-        for (const listener of [...(listeners.get(event) ?? [])]) listener(detail)
+        for (const listener of [...listeners[event]]) listener(detail)
     }
 
     // the relation
@@ -286,8 +285,7 @@ export const createSession = () => {
     return {
         // Returns a function that removes the listener again.
         on<E extends keyof SessionEvents>(event: E, listener: Listener<E>): () => void {
-            let eventListeners = listeners.get(event)
-            if (!eventListeners) listeners.set(event, (eventListeners = new Set()))
+            const eventListeners = listeners[event]
             eventListeners.add(listener)
             return () => eventListeners.delete(listener)
         },
